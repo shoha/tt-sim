@@ -1060,10 +1060,8 @@ and drew the place as a film, the pale flat slab. The model, one rule for all of
   stroke (`own_level_at`: a point inside the stroke's own channel, no wider than the station's
   own half-width, so the channel beside a bank never counts however the width varies; a bend
   tighter than the channel is wide, a self-crossing, a closure). Held stations raise no event and
-  no film. `stations()` marks them (`junction`: `JUNCTION_OTHER`, `JUNCTION_OWN`) and
-  `WaterJunctions.find(doc)` lists the places (`{pos, radius, level, bodies, own}`, runs of marked
-  stations merged where their circles overlap, so three bodies meeting are one record), for
-  tests, hints and the renderer's later use. An erased or edited body needs no bookkeeping.
+  no film. `stations()` marks them (`junction`: `JUNCTION_OTHER`, `JUNCTION_OWN`). An erased or
+  edited body needs no bookkeeping.
 - One level: the terrain core joins a river to the water it meets at that water's level, and a
   tributary's end takes the main stream's level.
 - One bed: the carve is unchanged. It only lowers, so two beds at one level are one bed.

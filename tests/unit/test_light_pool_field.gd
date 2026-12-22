@@ -330,3 +330,73 @@ func test_every_pool_reading_shader_compiles() -> void:
 		assert_gt(
 			variant.get_shader_uniform_list().size(), 0, "TokenToon %s" % defines.strip_edges()
 		)
+
+
+## Native C++17 VisibilityNative rasterizer matches the GDScript reference within 1 LSB across
+## all light kinds, overlapping colors, partial dirty rects, and closed-outline containment.
+func test_native_raster_matches_gdscript_reference_and_respects_outlines() -> void:
+	if not VisibilityNative.is_available():
+		pending("native library not loaded: GDScript fallback only")
+		return
+	# 1. Open floor: every light kind (torch, fire/breathing, shaft/firm) + blended colors.
+	var native_field := _field()
+	var ref_field := _field()
+	var lights := {
+		"t0":
+		{
+			"position": Vector3(-4.0, 1.4, -2.0),
+			"radius": 6.0,
+			"color": Color(1.0, 0.7, 0.35),
+			"kind": "torch",
+		},
+		"f1":
+		{
+			"position": Vector3(2.0, 0.5, 1.5),
+			"radius": 5.5,
+			"color": Color(1.0, 0.45, 0.2),
+			"strength": 0.85,
+			"kind": "fire",
+		},
+		"s2":
+		{
+			"position": Vector3(-1.0, 3.0, 4.0),
+			"radius": 4.5,
+			"color": Color(0.75, 0.88, 1.0),
+			"strength": 0.7,
+			"kind": "shaft",
+		},
+	}
+	for id: String in lights:
+		native_field.set_light(id, lights[id])
+		ref_field.set_light(id, lights[id])
+	native_field.flush()
+	ref_field._data.resize(ref_field.size.x * ref_field.size.y * 4)
+	ref_field._raster_gdscript(0, 0, ref_field.size.x, ref_field.size.y, ROOM)
+	var max_diff := 0
+	for k in native_field._data.size():
+		max_diff = maxi(max_diff, absi(int(native_field._data[k]) - int(ref_field._data[k])))
+	assert_lte(max_diff, 1, "open-floor native vs GDScript parity within 1 LSB (max=%d)" % max_diff)
+
+	# 2. Simultaneous inside/outside closed outline containment in one raster pass.
+	var hall := PackedVector2Array(
+		[Vector2(-3.0, -3.0), Vector2(3.0, -3.0), Vector2(3.0, 3.0), Vector2(-3.0, 3.0)]
+	)
+	var occ_field := _field()
+	occ_field.set_occluders([hall] as Array[PackedVector2Array])
+	occ_field.set_light("in", _torch(Vector2(0.0, 0.0), 5.0, Color(1.0, 0.0, 0.0)))
+	occ_field.set_light("out", _torch(Vector2(5.0, 0.0), 5.0, Color(0.0, 0.0, 1.0)))
+	occ_field.flush()
+	var inside_c := occ_field.sample(Vector2(1.6, 0.1))
+	assert_gt(inside_c.a, 0.4, "inside source lights hall interior")
+	assert_gt(inside_c.r, 0.95, "inside red source dominates hall interior")
+	assert_eq(inside_c.b, 0.0, "outside blue source is strictly blocked by closed outline")
+	var outside_c := occ_field.sample(Vector2(3.6, 0.1))
+	assert_gt(outside_c.r, 0.05, "inside source shines past its containing outline")
+	assert_gt(outside_c.b, 0.05, "and blends with outside source outside the hall")
+
+	# 3. Partial dirty rect update leaves untouched texels bit-identical.
+	var before := occ_field.sample(Vector2(-1.5, -1.5))
+	occ_field.remove_light("out")
+	occ_field.flush()
+	assert_eq(occ_field.sample(Vector2(-1.5, -1.5)), before, "untouched area bit-identical")
+	assert_eq(occ_field.sample(Vector2(6.5, 0.0)).a, 0.0, "removed light area cleared")

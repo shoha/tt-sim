@@ -118,9 +118,11 @@ std::vector<std::vector<Vec2d>> intersect_poly_with_star_2d(const std::vector<Ve
 		const Vec2d &star_origin, const std::vector<Vec2d> &star_poly);
 
 // Fast pure-C++ RGBA8 light-pool rasterizer for one floor over a dirty texel rectangle
-// `[x0, x1) x [z0, z1)`. Each light uses an exact 2D visibility polygon against `segments`
-// (skipping occluder segments within `near_m` of the light so a wall-mounted torch still lights
-// its room), guaranteeing zero grazing corner leaks and sub-millisecond door-toggle refreshes.
+// `[x0, x1) x [z0, z1)`. Each light uses an exact 2D visibility polygon against `segments` and
+// closed `outlines` (skipping any closed outline that strictly contains the light so a lamp inside
+// a building hall or torch set into a pillar still lights its room, and skipping occluder segments
+// within `near_m` of the light), guaranteeing zero grazing corner leaks and sub-millisecond
+// door-toggle refreshes.
 // Writes directly into `rgba_out` (size = grid_w * grid_h * 4).
 // If `interior_mask` is non-empty (size = grid_w * grid_h), lights with `clip_to_interior` are
 // gated by `interior_mask[idx] / 255.0`.
@@ -128,6 +130,16 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 		double texel_m, int32_t x0, int32_t z0, int32_t x1, int32_t z1,
 		const std::vector<LightSource2d> &lights, const std::vector<Seg2d> &segments,
 		const std::vector<uint8_t> &interior_mask, std::vector<uint8_t> &rgba_out,
-		double wall_soft_m = 0.2, double near_m = 0.2);
+		double wall_soft_m = 0.2, double near_m = 0.2,
+		const std::vector<std::vector<Vec2d>> &outlines = {});
+
+// OR-rasterizes 2D polygons into a packed 1-bit-per-texel row-major bitset
+// (size = (grid_w * grid_h + 7) / 8 bytes) over [origin_x, origin_x + width_m] x
+// [origin_z, origin_z + height_m]. Each texel center is tested with the exact even-odd rule
+// matching `point_in_polygon_2d(..., include_boundary = false)`. Returns the count of newly
+// flipped 0 -> 1 bits.
+int64_t raster_polygons_bitset(int32_t grid_w, int32_t grid_h, double origin_x, double origin_z,
+		double width_m, double height_m, const std::vector<std::vector<Vec2d>> &polygons,
+		std::vector<uint8_t> &bitset_io);
 
 } // namespace ttvis

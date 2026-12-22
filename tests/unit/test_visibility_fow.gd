@@ -629,11 +629,15 @@ func test_same_frame_reset_and_double_recompute_preserves_clear_and_pending_expl
 			]
 		)
 	)
-	var exp_count_1 := fow._exp_polys[0].size()
-	# Redundant recompute with identical observers must not duplicate _exp_polys.
+	var exp_bits_1 := fow._exp_bits[0].duplicate()
+	var pending_1 := fow._exp_pending_fans[0].size()
+	# Redundant recompute with identical observers must not mutate explored bits or duplicate fans.
 	fow.recompute()
+	assert_eq(fow._exp_bits[0], exp_bits_1, "unchanged recompute leaves explored bitset untouched")
 	assert_eq(
-		fow._exp_polys[0].size(), exp_count_1, "unchanged recompute does not duplicate _exp_polys"
+		fow._exp_pending_fans[0].size(),
+		pending_1,
+		"unchanged recompute does not duplicate pending explored fans"
 	)
 	# Move observer to a second position STILL on the same frame before GPU render!
 	(
@@ -744,3 +748,58 @@ func test_light_pool_corner_rays_have_zero_leak_in_both_wedge_orders() -> void:
 			0,
 			"exact 0-rad corner ray behind wall has 0 light (mirror=%d)" % mirror
 		)
+
+
+func test_fow_explored_memory_stays_bounded_across_500_token_moves_and_round_trips() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	var expected_bytes := fow.floor_count * ((fow.resolution * fow.resolution + 7) >> 3)
+	assert_eq(
+		fow.explored_memory_bytes(), expected_bytes, "constant O(1) initial explored bitset size"
+	)
+
+	# 500 observer moves across the main hall (no intervening draws: stresses pending-fan cap too).
+	for step in 500:
+		var ang := float(step) * 0.23
+		var pos := Vector3(-1.5 + cos(ang) * 2.5, 0.0, 0.5 + sin(ang) * 2.0)
+		fow.set_observer("walker", pos, 0, 14.0, 1.5)
+		assert_lte(
+			fow._exp_pending_fans[0].size(),
+			FowField.MAX_PENDING_FANS,
+			"pending explored fans stay strictly bounded on move %d" % step
+		)
+	assert_eq(
+		fow.explored_memory_bytes(),
+		expected_bytes,
+		"explored memory stays strictly constant after 500 token moves"
+	)
+	assert_gt(fow.explored_cell_count(0), 100, "explored bitset recorded visited main hall cells")
+	assert_true(fow.is_explored_2d(0, Vector2(-1.5, 0.5)), "visited hall remains explored")
+	assert_false(fow.is_explored_2d(0, Vector2(4.8, 0.0)), "closed storeroom remains unexplored")
+
+	# Save/load & late-joiner sync round-trip preserves exact explored state.
+	var saved := fow.serialize_explored()
+	var before_cells := fow.explored_cell_count(0)
+	fow.reset_explored()
+	assert_eq(fow.explored_cell_count(0), 0, "reset_explored clears every explored bit")
+	assert_eq(fow.explored_memory_bytes(), expected_bytes, "reset keeps fixed buffer size")
+	assert_false(fow.is_explored_2d(0, Vector2(-1.5, 0.5)), "reset clears explored hall")
+
+	assert_true(fow.deserialize_explored(saved), "deserialize_explored restores saved bitsets")
+	assert_eq(fow.explored_cell_count(0), before_cells, "exact explored cell count restored")
+	assert_true(fow.is_explored_2d(0, Vector2(-1.5, 0.5)), "restored hall is explored")
+	assert_false(fow.is_explored_2d(0, Vector2(4.8, 0.0)), "unvisited storeroom stays unexplored")
+	assert_false(
+		fow.deserialize_explored({"resolution": 999, "bounds": fow.bounds, "floors": []}),
+		"mismatched resolution rejected cleanly"
+	)
+
+	# Frame post-draw clears pending state after deserialization/compaction cleanly.
+	await wait_process_frames(1)
+	RenderingServer.force_draw(false, 0.016)
+	assert_true(fow._exp_pending_fans[0].is_empty(), "post-draw clears pending fans")
+	assert_null(fow._exp_mask_texs[0], "post-draw releases temporary compacted mask texture")

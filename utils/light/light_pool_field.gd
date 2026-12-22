@@ -89,6 +89,10 @@ var revision := 0
 
 var _lights: Dictionary = {}
 var _occluders: Array[PackedVector2Array] = []
+## Pre-split occluders for VisibilityNative.raster_light_pools_rect: open 2-point wall segments
+## and closed >=3-point outlines (skipped per light when the light sits inside the outline).
+var _occluder_segs := PackedVector2Array()
+var _occluder_polys: Array[PackedVector2Array] = []
 var _source := Callable()
 var _stale := false
 var _depths: Dictionary = {}
@@ -170,7 +174,16 @@ func _take_occluders(outlines: Array[PackedVector2Array]) -> bool:
 	if outlines == _occluders:
 		return false
 	_occluders = outlines.duplicate()
+	_occluder_segs = PackedVector2Array()
+	_occluder_polys.clear()
+	for outline in _occluders:
+		if outline.size() == 2:
+			_occluder_segs.append(outline[0])
+			_occluder_segs.append(outline[1])
+		elif outline.size() >= 3:
+			_occluder_polys.append(outline)
 	_depths.clear()
+	_spans.clear()
 	for id: String in _lights:
 		_dirty.append(_rect_of(_lights[id]))
 	return true
@@ -186,6 +199,7 @@ func set_light(id: String, record: Dictionary) -> void:
 		_dirty.append(_rect_of(_lights[id]))
 	_lights[id] = light
 	_depths.erase(id)
+	_spans.erase(id)
 	_dirty.append(_rect_of(light))
 	revision += 1
 	_queue()
@@ -198,6 +212,7 @@ func remove_light(id: String) -> void:
 	_dirty.append(_rect_of(_lights[id]))
 	_lights.erase(id)
 	_depths.erase(id)
+	_spans.erase(id)
 	revision += 1
 	_queue()
 
@@ -339,7 +354,9 @@ func flush() -> void:
 			texels += _raster(rect)
 		_upload()
 	_dirty.clear()
-	_last = {"texels": texels, "lights": _lights.size(), "ms": (Time.get_ticks_usec() - t0) / 1000.0}
+	_last = {
+		"texels": texels, "lights": _lights.size(), "ms": (Time.get_ticks_usec() - t0) / 1000.0
+	}
 	_publish()
 
 
@@ -397,6 +414,8 @@ static func _rect_of(light: Dictionary) -> Rect2:
 
 
 ## Rasters every texel of the world rect `rect` from the sources that reach it.
+## Uses the pure C++17 VisibilityNative rasterizer when the native extension is loaded, falling
+## back to the GDScript reference path otherwise.
 func _raster(rect: Rect2) -> int:
 	var lo := ((rect.position - origin) / texel_m).floor()
 	var hi := ((rect.end - origin) / texel_m).ceil()
@@ -406,6 +425,47 @@ func _raster(rect: Rect2) -> int:
 	var z1 := clampi(int(hi.y), 0, size.y)
 	if x1 <= x0 or z1 <= z0:
 		return 0
+	if VisibilityNative.is_available():
+		var near_native: Array = []
+		for id: String in _lights:
+			var light: Dictionary = _lights[id]
+			if _rect_of(light).intersects(rect):
+				var spec: Dictionary = KINDS[light["kind"]]
+				(
+					near_native
+					. append(
+						{
+							"xz": light["xz"],
+							"radius": light["radius"],
+							"color": light["color"],
+							"strength": light["strength"],
+							"breathe": float(spec["breathe"]),
+							"firm": float(spec["firm"]),
+							"phase": light["phase"],
+							"clip_to_interior": false,
+						}
+					)
+				)
+		var expected := size.x * size.y * 4
+		var bytes := VisibilityNative.raster_light_pools_outlines(
+			size,
+			origin,
+			texel_m,
+			Rect2i(x0, z0, x1 - x0, z1 - z0),
+			near_native,
+			_occluder_segs,
+			_occluder_polys,
+			_data,
+			WALL_SOFT_M,
+			NEAR_M
+		)
+		if bytes.size() == expected:
+			_data = bytes
+			return (x1 - x0) * (z1 - z0)
+	return _raster_gdscript(x0, z0, x1, z1, rect)
+
+
+func _raster_gdscript(x0: int, z0: int, x1: int, z1: int, rect: Rect2) -> int:
 	var near: Array[Dictionary] = []
 	var depth: Array[PackedFloat32Array] = []
 	var spans: Array[PackedFloat32Array] = []
@@ -567,7 +627,9 @@ static func depth_map(
 		var to := from + Vector2(cos(th), sin(th)) * reach
 		var best := reach * 2.0
 		for e in range(0, edges.size(), 2):
-			var hit: Variant = Geometry2D.segment_intersects_segment(from, to, edges[e], edges[e + 1])
+			var hit: Variant = Geometry2D.segment_intersects_segment(
+				from, to, edges[e], edges[e + 1]
+			)
 			if hit != null and from.distance_to(hit) >= NEAR_M:
 				best = minf(best, from.distance_to(hit))
 		out[b] = best

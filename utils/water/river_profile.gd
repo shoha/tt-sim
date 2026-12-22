@@ -36,9 +36,9 @@ extends RefCounted
 ## Other water is another body of the document (other_level_at()) or another pass of this stroke
 ## (own_level_at(): a point inside the stroke's own channel, which a local bank never is: the
 ## inside of a tight bend, a self-crossing, a ring's closure). Derived from the bodies on every
-## build, never stored, so it follows every edit; stations() says which stations a junction holds
-## and WaterJunctions.find() lists the places. An end inside the stroke's own channel (a ring
-## closing on itself) is an open end: it does not taper.
+## build, never stored, so it follows every edit; stations() says which stations a junction holds.
+## An end inside the stroke's own channel (a ring closing on itself) is an open end: it does not
+## taper.
 
 ## A station of a junction: its bank or bed is held by another body's water ...
 const JUNCTION_OTHER := 1

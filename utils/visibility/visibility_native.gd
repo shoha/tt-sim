@@ -8,7 +8,7 @@ extends RefCounted
 ## when the native extension has not been built, and the start-up script graph never grows.
 
 const NATIVE_CLASS := &"TTVisibilityNative"
-const NATIVE_VERSION := "ttvis 1 sweep2d los3d lightpool"
+const NATIVE_VERSION := "ttvis 2 sweep2d los3d lightpool outlines bitset"
 
 const HIT_NONE := 0
 const HIT_WALL := 1
@@ -171,6 +171,113 @@ static func raster_light_pools_rect(
 			near_m
 		)
 	return rgba_in
+
+
+## Fast C++ exact-visibility RGBA8 light-pool rasterizer with closed polygon `outlines` (size >= 3):
+## a light strictly inside an outline is not stopped by it, while lights outside it are occluded.
+static func raster_light_pools_outlines(
+	grid_size: Vector2i,
+	origin: Vector2,
+	texel_m: float,
+	dirty_rect: Rect2i,
+	lights: Array,
+	segments: PackedVector2Array,
+	outlines: Array,
+	rgba_in: PackedByteArray,
+	wall_soft_m := 0.2,
+	near_m := 0.2
+) -> PackedByteArray:
+	var inst := _get_instance()
+	if inst != null:
+		return inst.call(
+			&"raster_light_pools_rect",
+			grid_size,
+			origin,
+			texel_m,
+			dirty_rect,
+			lights,
+			segments,
+			PackedByteArray(),
+			rgba_in,
+			wall_soft_m,
+			near_m,
+			outlines
+		)
+	return rgba_in
+
+
+## OR-rasterizes 2D `polygons` into a packed 1-bit-per-texel row-major bitset of `grid_size` over
+## `[origin, origin + extent]`. Falls back to exact GDScript scanline fill when native is absent.
+static func raster_polygons_bitset(
+	grid_size: Vector2i,
+	origin: Vector2,
+	extent: Vector2,
+	polygons: Array,
+	bitset_in: PackedByteArray
+) -> PackedByteArray:
+	var inst := _get_instance()
+	if inst != null:
+		return inst.call(&"raster_polygons_bitset", grid_size, origin, extent, polygons, bitset_in)
+	return _fallback_raster_polygons_bitset(grid_size, origin, extent, polygons, bitset_in)
+
+
+static func _fallback_raster_polygons_bitset(
+	grid_size: Vector2i,
+	origin: Vector2,
+	extent: Vector2,
+	polygons: Array,
+	bitset_in: PackedByteArray
+) -> PackedByteArray:
+	var gw := grid_size.x
+	var gh := grid_size.y
+	if gw <= 0 or gh <= 0 or extent.x <= 1e-6 or extent.y <= 1e-6:
+		return PackedByteArray()
+	var total := gw * gh
+	var byte_count := (total + 7) >> 3
+	var bits := bitset_in.duplicate()
+	if bits.size() != byte_count:
+		bits.resize(byte_count)
+		bits.fill(0)
+	var step_z := extent.y / float(gh)
+	var inv_x := float(gw) / extent.x
+	var inv_z := float(gh) / extent.y
+	for raw_poly in polygons:
+		if not raw_poly is PackedVector2Array:
+			continue
+		var poly: PackedVector2Array = raw_poly
+		var n := poly.size()
+		if n < 3:
+			continue
+		var min_z := poly[0].y
+		var max_z := poly[0].y
+		for i in range(1, n):
+			min_z = minf(min_z, poly[i].y)
+			max_z = maxf(max_z, poly[i].y)
+		if max_z <= origin.y or min_z >= origin.y + extent.y:
+			continue
+		var iz0 := clampi(floori((min_z - origin.y) * inv_z - 0.5), 0, gh - 1)
+		var iz1 := clampi(ceili((max_z - origin.y) * inv_z - 0.5), 0, gh - 1)
+		for iz in range(iz0, iz1 + 1):
+			var pz := origin.y + (float(iz) + 0.5) * step_z
+			var xs: Array[float] = []
+			var j := n - 1
+			for i in n:
+				var a := poly[j]
+				var b := poly[i]
+				if (a.y > pz) != (b.y > pz):
+					xs.append(a.x + (pz - a.y) * (b.x - a.x) / (b.y - a.y))
+				j = i
+			if xs.size() < 2:
+				continue
+			xs.sort()
+			var row_base := iz * gw
+			for k in range(0, xs.size() - 1, 2):
+				var ix0 := clampi(floori((xs[k] - origin.x) * inv_x - 0.5) + 1, 0, gw)
+				var ix1 := clampi(ceili((xs[k + 1] - origin.x) * inv_x - 0.5), 0, gw)
+				for ix in range(ix0, ix1):
+					var bit := row_base + ix
+					bits[bit >> 3] = bits[bit >> 3] | (1 << (bit & 7))
+	return bits
 
 
 static func _fallback_circle_poly(origin: Vector2, radius: float) -> PackedVector2Array:

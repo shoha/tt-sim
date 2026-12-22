@@ -44,10 +44,14 @@ var _tasks: PackedInt64Array = PackedInt64Array()
 var _outs: Array[Dictionary] = []
 
 
-## Starts the tasks for `doc`, which must not change until finish().
-static func start(doc: MapDocument) -> AuthoredLoadPrep:
+## Starts the tasks for `doc`, which must not change until finish(). With `with_ground` false
+## (a map whose ground is drawn by GroundGrid from a TerraSession's derive, which provides its own
+## rule fields and wet dressing), skips DRESSING, FIELDS and CHUNKS.
+static func start(doc: MapDocument, with_ground: bool = true) -> AuthoredLoadPrep:
 	var prep := AuthoredLoadPrep.new()
-	var parts: Array[String] = [DRESSING, FIELDS, SKIRT]
+	var parts: Array[String] = [SKIRT]
+	if with_ground:
+		parts = [DRESSING, FIELDS, SKIRT]
 	if not doc.water_bodies.is_empty():
 		parts.append(WATER)
 	if _needs_flow(doc):
@@ -94,11 +98,13 @@ func finish() -> Dictionary:
 
 
 ## Everything start() and finish() would give, on the calling thread (tests).
-static func compute(doc: MapDocument) -> Dictionary:
+static func compute(doc: MapDocument, with_ground: bool = true) -> Dictionary:
 	var out := {}
 	if not doc.structures.is_empty():
 		StructureRecipes.ensure_served()
 	for part in [DRESSING, FIELDS, SKIRT, WATER, FLOW, CROSSINGS, WALLS, STRUCTURES]:
+		if not with_ground and (part == DRESSING or part == FIELDS):
+			continue
 		if part == WATER and doc.water_bodies.is_empty():
 			continue
 		if part == FLOW and not _needs_flow(doc):

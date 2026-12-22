@@ -103,12 +103,18 @@ void TTVisibilityNative::_bind_methods() {
 			&TTVisibilityNative::project_opening_visibility_2d);
 	ClassDB::bind_method(
 			D_METHOD("raster_light_pools_rect", "grid_size", "origin", "texel_m", "dirty_rect",
-					"lights", "segments", "interior_mask", "rgba_in", "wall_soft_m", "near_m"),
-			&TTVisibilityNative::raster_light_pools_rect, DEFVAL(0.2f), DEFVAL(0.2f));
+					"lights", "segments", "interior_mask", "rgba_in", "wall_soft_m", "near_m",
+					"outlines"),
+			&TTVisibilityNative::raster_light_pools_rect, DEFVAL(0.2f), DEFVAL(0.2f),
+			DEFVAL(Array()));
+	ClassDB::bind_method(
+			D_METHOD("raster_polygons_bitset", "grid_size", "origin", "extent", "polygons",
+					"bitset_in"),
+			&TTVisibilityNative::raster_polygons_bitset);
 }
 
 String TTVisibilityNative::version() const {
-	return String("ttvis 1 sweep2d los3d lightpool");
+	return String("ttvis 2 sweep2d los3d lightpool outlines bitset");
 }
 
 PackedVector2Array TTVisibilityNative::visibility_polygon_2d(
@@ -275,7 +281,8 @@ Array TTVisibilityNative::project_opening_visibility_2d(const Vector3 &eye, floa
 PackedByteArray TTVisibilityNative::raster_light_pools_rect(const Vector2i &grid_size,
 		const Vector2 &origin, float texel_m, const Rect2i &dirty_rect, const Array &lights,
 		const PackedVector2Array &segments, const PackedByteArray &interior_mask,
-		const PackedByteArray &rgba_in, float wall_soft_m, float near_m) const {
+		const PackedByteArray &rgba_in, float wall_soft_m, float near_m,
+		const Array &outlines) const {
 	const int32_t gw = grid_size.x;
 	const int32_t gh = grid_size.y;
 	if (gw <= 0 || gh <= 0 || !finite_v2(origin) || !std::isfinite(texel_m) || texel_m <= 0.0f) {
@@ -327,6 +334,17 @@ PackedByteArray TTVisibilityNative::raster_light_pools_rect(const Vector2i &grid
 	}
 
 	const std::vector<ttvis::Seg2d> segs = to_segments(segments);
+	std::vector<std::vector<ttvis::Vec2d>> outline_vec;
+	outline_vec.reserve(static_cast<size_t>(outlines.size()));
+	for (int64_t i = 0; i < outlines.size(); ++i) {
+		if (outlines[i].get_type() != Variant::PACKED_VECTOR2_ARRAY) {
+			continue;
+		}
+		std::vector<ttvis::Vec2d> poly = to_poly(outlines[i]);
+		if (poly.size() >= 3) {
+			outline_vec.push_back(std::move(poly));
+		}
+	}
 	const int64_t rx0 = std::max<int64_t>(0, std::min<int64_t>(gw, dirty_rect.position.x));
 	const int64_t rz0 = std::max<int64_t>(0, std::min<int64_t>(gh, dirty_rect.position.y));
 	const int64_t rx1 = std::max<int64_t>(
@@ -339,7 +357,7 @@ PackedByteArray TTVisibilityNative::raster_light_pools_rect(const Vector2i &grid
 			static_cast<int32_t>(rx0), static_cast<int32_t>(rz0),
 			static_cast<int32_t>(rx1), static_cast<int32_t>(rz1),
 			light_vec, segs, mask, rgba, static_cast<double>(wall_soft_m),
-			static_cast<double>(near_m));
+			static_cast<double>(near_m), outline_vec);
 
 	PackedByteArray out;
 	out.resize(static_cast<int64_t>(byte_count));
@@ -348,6 +366,51 @@ PackedByteArray TTVisibilityNative::raster_light_pools_rect(const Vector2i &grid
 		return PackedByteArray();
 	}
 	std::memcpy(out_ptr, rgba.data(), byte_count);
+	return out;
+}
+
+PackedByteArray TTVisibilityNative::raster_polygons_bitset(const Vector2i &grid_size,
+		const Vector2 &origin, const Vector2 &extent, const Array &polygons,
+		const PackedByteArray &bitset_in) const {
+	const int32_t gw = grid_size.x;
+	const int32_t gh = grid_size.y;
+	if (gw <= 0 || gh <= 0 || !finite_v2(origin) || !finite_v2(extent) ||
+			extent.x <= 1e-6f || extent.y <= 1e-6f) {
+		return PackedByteArray();
+	}
+	const uint64_t total_cells = static_cast<uint64_t>(gw) * static_cast<uint64_t>(gh);
+	if (total_cells == 0 || total_cells > ttvis::MAX_LIGHT_GRID_TEXELS) {
+		return PackedByteArray();
+	}
+	const size_t byte_count = static_cast<size_t>((total_cells + 7ULL) >> 3);
+	std::vector<uint8_t> bits(byte_count, 0);
+	if (static_cast<size_t>(bitset_in.size()) == byte_count && bitset_in.ptr() != nullptr) {
+		std::memcpy(bits.data(), bitset_in.ptr(), byte_count);
+	}
+
+	std::vector<std::vector<ttvis::Vec2d>> poly_vec;
+	poly_vec.reserve(static_cast<size_t>(polygons.size()));
+	for (int64_t i = 0; i < polygons.size(); ++i) {
+		if (polygons[i].get_type() != Variant::PACKED_VECTOR2_ARRAY) {
+			continue;
+		}
+		std::vector<ttvis::Vec2d> poly = to_poly(polygons[i]);
+		if (poly.size() >= 3) {
+			poly_vec.push_back(std::move(poly));
+		}
+	}
+
+	ttvis::raster_polygons_bitset(gw, gh, static_cast<double>(origin.x),
+			static_cast<double>(origin.y), static_cast<double>(extent.x),
+			static_cast<double>(extent.y), poly_vec, bits);
+
+	PackedByteArray out;
+	out.resize(static_cast<int64_t>(byte_count));
+	uint8_t *out_ptr = out.ptrw();
+	if (out_ptr == nullptr) {
+		return PackedByteArray();
+	}
+	std::memcpy(out_ptr, bits.data(), byte_count);
 	return out;
 }
 
