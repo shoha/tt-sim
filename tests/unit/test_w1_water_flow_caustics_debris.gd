@@ -856,3 +856,58 @@ func test_water_mesh_builder_snapshot_matches_full_doc_flow_with_obstacles() -> 
 		full_baked["flow"],
 		"post-snapshot mutations to doc do not affect snapshot flow bake"
 	)
+
+
+func test_structure_preview_then_set_plan_refreshes_water_flow_and_respects_drawn_and_tree(
+) -> void:
+	StructureRecipes.ensure_served()
+	var doc := _make_river_doc(24)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+	var water := AuthoredWater.create(doc)
+	map.add_child(water)
+	var history := AuthoringHistory.new()
+	var editor := AuthoringEditor.create(doc, map, history)
+
+	var plan_a := StructurePlacement.rect_plan(Vector2(-4.0, 2.5), Vector2(5.0, 4.0), 0.0)
+	var sid := editor.structures.add(editor.structures.lot("core:cottage", plan_a, 7))
+	assert_gt(sid, 0, "structure placed beside river")
+	assert_true(water.is_refreshing(), "adding structure triggers flow refresh")
+	water.finish_refresh()
+	var stamp_a := doc.water_flow_stamp
+	var flow_a := doc.water_flow.duplicate()
+	assert_eq(stamp_a, WaterFlowBaker.stamp(doc), "stamp matches placed structure")
+
+	# Interactive drag: preview() mutates doc.structures without triggering a flow bake, then
+	# set_plan() commits the drag and MUST refresh water_flow to match the new footprint.
+	var plan_b := StructurePlacement.rect_plan(Vector2(2.0, 1.0), Vector2(5.0, 4.0), 0.0)
+	var moved := editor.structures.get_structure(sid)
+	moved.footprint = plan_b
+	assert_true(editor.structures.preview(moved), "drag preview updates doc.structures")
+	assert_false(water.is_refreshing(), "preview() skips flow bake during drag")
+	assert_true(editor.structures.set_plan(sid, plan_b, "Move"), "set_plan() commits drag")
+	assert_true(water.is_refreshing(), "set_plan() after preview() triggers flow refresh")
+	water.finish_refresh()
+	assert_ne(doc.water_flow_stamp, stamp_a, "flow stamp updated for moved footprint")
+	assert_ne(doc.water_flow, flow_a, "flow pixels updated for moved footprint")
+	assert_eq(doc.water_flow_stamp, WaterFlowBaker.stamp(doc), "flow stamp fresh after drag")
+	assert_eq(
+		doc.water_flow,
+		WaterFlowBaker.baked(doc)["flow"],
+		"flow pixels match fresh bake after preview -> set_plan"
+	)
+
+	# WaterEditor.refresh_flow() skips scheduling worker tasks when drawn == false (Painted look)
+	# or when AuthoredWater is outside the scene tree.
+	water.drawn = false
+	editor.water.refresh_flow()
+	assert_false(water.is_refreshing(), "refresh_flow skips worker when water.drawn == false")
+	water.drawn = true
+	var parent := map.get_parent()
+	parent.remove_child(map)
+	editor.water.refresh_flow()
+	assert_false(water.is_refreshing(), "refresh_flow skips worker when water is outside tree")
+	parent.add_child(map)
+	StructureLoadWait.settle(map)

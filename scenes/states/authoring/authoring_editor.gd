@@ -810,36 +810,28 @@ func _begin_prop_edit(cell: Vector2i, label: String) -> void:
 
 
 ## Sets props cell `cell` to `rows` (asset id -> rows; a copy is kept): the undo and redo of a
-## prop gesture, a live props edit, and the props side of a sculpt's or water edit's.
-func set_prop_cell(cell: Vector2i, rows: Dictionary, animate: bool = true) -> void:
+## prop gesture, a live props edit, and the props side of a sculpt's or water edit's. Pass
+## `sync_flow` false when a multi-cell caller batches the document sync and flow refresh itself.
+func set_prop_cell(
+	cell: Vector2i, rows: Dictionary, animate: bool = true, sync_flow: bool = true
+) -> void:
 	if not is_instance_valid(props):
 		return
-	var before := _cell_rows(cell)
+	var before := _cell_rows(cell) if sync_flow else {}
 	var after := rows.duplicate(true)
 	props.set_cells({cell: after}, animate)
-	if not PropRows.same_rows(before, after):
+	if sync_flow and not PropRows.same_rows(before, after):
 		_sync_obstacle_props(before, after)
 
 
 func _sync_obstacle_props(before: Dictionary, after: Dictionary) -> void:
 	if document == null or not is_instance_valid(props):
 		return
-	if not _has_obstacle_prop_diff(before, after):
+	if not WaterEditor.has_obstacle_prop_diff(before, after):
 		return
 	document.props = props.rows_by_asset()
 	if water != null:
 		water.refresh_flow()
-
-
-static func _has_obstacle_prop_diff(before: Dictionary, after: Dictionary) -> bool:
-	for asset_id: String in before:
-		if WaterFlowBaker.is_obstacle_asset(asset_id):
-			if not after.has(asset_id) or before[asset_id] != after[asset_id]:
-				return true
-	for asset_id: String in after:
-		if WaterFlowBaker.is_obstacle_asset(asset_id) and not before.has(asset_id):
-			return true
-	return false
 
 
 ## A deep copy of a props cell's rows (asset id -> rows): history must not alias live arrays.

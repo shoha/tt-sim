@@ -444,10 +444,10 @@ func restore(record: Dictionary, _redo: bool) -> void:
 
 ## Puts `structures` into the document and refreshes the nodes (and the scatter over `area`, map
 ## XZ): the undo and redo of a structure edit, and a live structures edit.
-func apply_list(structures: Array[Structure], area: Rect2) -> void:
+func apply_list(structures: Array[Structure], area: Rect2, force_flow: bool = false) -> void:
 	var e := _editor()
 	var footprints_changed := (
-		area.has_area() and not _same_footprints(e.document.structures, structures)
+		force_flow or (area.has_area() and not _same_footprints(e.document.structures, structures))
 	)
 	var copied: Array[Structure] = []
 	copied.assign(structures)
@@ -541,7 +541,8 @@ func _change(label: String, shown: Array[Structure], from: Array[Structure] = []
 		if not shown.any(func(s: Structure) -> bool: return s.id == structure_id):
 			_previewed.erase(structure_id)
 	var area := _area_of(before, after)
-	apply_list(shown, area)
+	var flow_changed := not _same_footprints(before, after)
+	apply_list(shown, area, flow_changed)
 	(
 		e
 		. history
