@@ -73,6 +73,36 @@ extends RefCounted
 ## (101.7 ms vs. 88.1 ms, minimum of three reps each) -- about 0.5% of this map's ~2,474 ms
 ## GLB parse time. Negligible. See docs/history/performance_log.md's "Map load cost" section.
 const CHUNK_SIZE_WORLD_UNITS: float = 10.0
+## Adaptive render MultiMesh chunk sizing for large maps (keeping 10 m brush regen cells intact).
+## Using exact integer multiples of CHUNK_SIZE_WORLD_UNITS (2x = 20 m on 160-319 m maps, 3x = 30 m
+## on >= 320 m maps) cuts foliage scene nodes 4x-9x with zero regen-cell straddling.
+const LARGE_MAP_EXTENT_M: float = 160.0
+const VERY_LARGE_MAP_EXTENT_M: float = 320.0
+const RENDER_FACTOR_MEDIUM: int = 2
+const RENDER_FACTOR_LARGE: int = 3
+
+
+## Integer multiple of CHUNK_SIZE_WORLD_UNITS used for render MultiMesh chunks on a map of
+## maximum horizontal extent `extent_m`: 1 (10 m) below 160 m, 2 (20 m) for 160..319 m,
+## 3 (30 m) for >= 320 m.
+static func render_cell_factor_for_extent(extent_m: float) -> int:
+	if extent_m >= VERY_LARGE_MAP_EXTENT_M:
+		return RENDER_FACTOR_LARGE
+	if extent_m >= LARGE_MAP_EXTENT_M:
+		return RENDER_FACTOR_MEDIUM
+	return 1
+
+
+## Render MultiMesh chunk width in world meters for a map of maximum extent `extent_m`.
+static func render_chunk_size_for_extent(extent_m: float) -> float:
+	return CHUNK_SIZE_WORLD_UNITS * float(render_cell_factor_for_extent(extent_m))
+
+
+## Maps a 10 m brush regen cell to its enclosing render MultiMesh cell for `factor` (>= 1).
+static func render_cell_for(cell: Vector2i, factor: int) -> Vector2i:
+	if factor <= 1:
+		return cell
+	return Vector2i(floori(float(cell.x) / float(factor)), floori(float(cell.y) / float(factor)))
 
 
 ## The grid cell a world position falls in, on X and Z only.

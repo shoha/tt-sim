@@ -118,12 +118,13 @@ static func trees_in(
 	var found: Array[Dictionary] = []
 	if scatter == null:
 		return found
+	var seen_nodes := {}
 	for cell: Vector2i in cells:
 		var rows_by_asset := scatter.cell_rows(cell)
 		for asset_id: String in rows_by_asset:
 			if skip != "" and asset_id.begins_with(skip):
 				continue
-			_collect(scatter, cell, asset_id, rows_by_asset[asset_id], measure, found)
+			_collect(scatter, cell, asset_id, rows_by_asset[asset_id], measure, found, seen_nodes)
 	return found
 
 
@@ -133,11 +134,18 @@ static func _collect(
 	asset_id: String,
 	rows: PackedFloat32Array,
 	measure: Callable,
-	found: Array[Dictionary]
+	found: Array[Dictionary],
+	seen_nodes: Dictionary = {}
 ) -> void:
 	var node := scatter.get_cell_node(cell, asset_id)
 	if node != null:
-		_collect_node(scatter, cell, asset_id, node, rows, measure, found)
+		var nid := node.get_instance_id()
+		if seen_nodes.has(nid):
+			return
+		seen_nodes[nid] = true
+		var rcell := scatter.render_cell_for(cell)
+		var rrows := scatter.render_cell_rows(rcell, asset_id) if scatter.render_cell_factor > 1 else rows
+		_collect_node(scatter, cell, rcell, asset_id, node, rrows, measure, found)
 		return
 	if RenderStyle.tree_species_kind(asset_id) == 0:
 		return
@@ -150,6 +158,7 @@ static func _collect(
 static func _collect_node(
 	scatter: AuthoredScatter,
 	cell: Vector2i,
+	rcell: Vector2i,
 	asset_id: String,
 	node: MultiMeshInstance3D,
 	rows: PackedFloat32Array,
@@ -169,7 +178,7 @@ static func _collect_node(
 	for i in keys.size():
 		all[i] = i
 	var order := ScatterRows.instance_order(
-		keys, all, AuthoredScatter.node_name_for(asset_id, cell)
+		keys, all, AuthoredScatter.node_name_for(asset_id, rcell)
 	)
 	var visible_count := node.multimesh.visible_instance_count
 	var drawn := order.size() if visible_count < 0 else mini(visible_count, order.size())

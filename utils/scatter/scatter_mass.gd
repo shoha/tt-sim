@@ -25,6 +25,10 @@ extends RefCounted
 
 ## Past this many anchors a holder's table starts over (a long session of regenerated maps).
 const MAX_ANCHORS := 2000000
+## Sentinel key identifying the compact per-(cell, asset) PackedFloat32Array anchor store.
+const COMPACT_KEY := &"_scatter_mass_compact"
+## Sentinel for IEEE-754 float32 -0.0 in signed 32-bit int form (canonicalized to +0.0).
+const _NEG_ZERO_I32 := -2147483648
 ## The hash salt of a mass parent's zone keep (zone_kept).
 const SALT_ZONE := 0x4C957F2D
 ## Each zone its own family (clump zone_family when absent).
@@ -42,25 +46,136 @@ const FILL_CORE_RING := 0.5
 const ANCHOR_SLACK_M := 0.01
 
 
+## Creates an empty compact anchor store backed by parallel PackedFloat32Array (dx, dz) arrays
+## and sorted PackedInt64Array (x, z) bit keys per (cell, asset) (~16 B/anchor vs ~100 B/anchor
+## for a flat Vector2-keyed GDScript Dictionary).
+static func new_compact() -> Dictionary:
+	return {COMPACT_KEY: true, "cells": {}, "count": 0}
+
+
+## True when `table` uses the compact per-(cell, asset) packed array layout.
+static func is_compact(table: Dictionary) -> bool:
+	return table.has(COMPACT_KEY)
+
+
+## Total number of anchors stored in `table` (compact or legacy flat Dictionary).
+static func anchor_count(table: Dictionary) -> int:
+	if table.is_empty():
+		return 0
+	if table.has(COMPACT_KEY):
+		return int(table.get("count", 0))
+	return table.size()
+
+
+## Packed payload bytes held by a compact table's keys + dx + dz arrays (tests/benchmarks).
+static func memory_bytes(table: Dictionary) -> int:
+	if not table.has(COMPACT_KEY):
+		return 0
+	var total := 0
+	var cells: Dictionary = table["cells"]
+	for cell_dict: Dictionary in cells.values():
+		for bucket: Dictionary in cell_dict.values():
+			total += (bucket["keys"] as PackedInt64Array).size() * 8
+			total += (bucket["dx"] as PackedFloat32Array).size() * 4
+			total += (bucket["dz"] as PackedFloat32Array).size() * 4
+	return total
+
+
+## Packs canonical float32 (x, z) bits into a lossless signed 64-bit lookup key (-0.0 == +0.0).
+static func pack_key(x: float, z: float) -> int:
+	var buf := PackedByteArray()
+	buf.resize(8)
+	buf.encode_float(0, 0.0 if x == 0.0 else x)
+	buf.encode_float(4, 0.0 if z == 0.0 else z)
+	var bx := buf.decode_s32(0)
+	var bz := buf.decode_s32(4)
+	return (bx << 32) | (bz & 0xFFFFFFFF)
+
+
+## Converts any anchor table (compact or flat) into a flat {Vector2: Vector2} Dictionary (tests).
+static func to_flat_dict(table: Dictionary) -> Dictionary:
+	if not table.has(COMPACT_KEY):
+		return table.duplicate()
+	var out := {}
+	var cells: Dictionary = table["cells"]
+	for cell_dict: Dictionary in cells.values():
+		for bucket: Dictionary in cell_dict.values():
+			_append_bucket_to_flat(bucket, out)
+	return out
+
+
+## Extracts a tiny transient {Vector2: Vector2} Dictionary covering ONLY `cell_list` and
+## `asset_id` (plus "" fallback) for native chunk building; returns {} in O(1) when unanchored.
+static func flat_for_cells(
+	table: Dictionary, cell_list: Array[Vector2i], asset_id: String = ""
+) -> Dictionary:
+	if table.is_empty():
+		return {}
+	if not table.has(COMPACT_KEY):
+		return table
+	if int(table.get("count", 0)) == 0:
+		return {}
+	var cells: Dictionary = table["cells"]
+	var out := {}
+	for cell: Vector2i in cell_list:
+		var per_asset: Variant = cells.get(cell)
+		if per_asset == null:
+			continue
+		var cell_dict: Dictionary = per_asset
+		if asset_id != "":
+			if cell_dict.has(asset_id):
+				_append_bucket_to_flat(cell_dict[asset_id], out)
+			if cell_dict.has(""):
+				_append_bucket_to_flat(cell_dict[""], out)
+		else:
+			for bucket: Dictionary in cell_dict.values():
+				_append_bucket_to_flat(bucket, out)
+	return out
+
+
 ## The offset from a placed mass row at `origin` (the rows' frame) to its clump parent in
-## `table` (collect's form), or null.
-static func anchor_in(table: Dictionary, origin: Vector3) -> Variant:
+## `table` (compact or legacy flat), or null.
+static func anchor_in(table: Dictionary, origin: Vector3, asset_id: String = "") -> Variant:
 	if table.is_empty():
 		return null
-	return table.get(Vector2(origin.x, origin.z))
+	if not table.has(COMPACT_KEY):
+		return table.get(Vector2(origin.x, origin.z))
+	if int(table.get("count", 0)) == 0:
+		return null
+	var cell := ScatterChunker.cell_for(origin, ScatterChunker.CHUNK_SIZE_WORLD_UNITS)
+	var per_asset: Variant = (table["cells"] as Dictionary).get(cell)
+	if per_asset == null:
+		return null
+	var cell_dict: Dictionary = per_asset
+	var key := pack_key(origin.x, origin.z)
+	if asset_id != "":
+		if cell_dict.has(asset_id):
+			var hit: Variant = _bucket_lookup(cell_dict[asset_id], key)
+			if hit != null:
+				return hit
+		if cell_dict.has(""):
+			return _bucket_lookup(cell_dict[""], key)
+		return null
+	for bucket: Dictionary in cell_dict.values():
+		var hit: Variant = _bucket_lookup(bucket, key)
+		if hit != null:
+			return hit
+	return null
 
 
 ## The instance custom data of `transforms` under `table` (ScatterGlbUtils.build_multimesh):
 ## Color(0, dx, dz, 1) for an anchored instance, null for one without an anchor, or [] when none
 ## is anchored (the MultiMesh then has no custom data).
-static func custom_data(table: Dictionary, transforms: Array[Transform3D]) -> Array:
-	if table.is_empty():
+static func custom_data(
+	table: Dictionary, transforms: Array[Transform3D], asset_id: String = ""
+) -> Array:
+	if table.is_empty() or (table.has(COMPACT_KEY) and int(table.get("count", 0)) == 0):
 		return []
 	var out := []
 	out.resize(transforms.size())
 	var any := false
 	for i in transforms.size():
-		var offset: Variant = anchor_in(table, transforms[i].origin)
+		var offset: Variant = anchor_in(table, transforms[i].origin, asset_id)
 		if offset != null:
 			out[i] = Color(0.0, offset.x, offset.y, 1.0)
 			any = true
@@ -70,15 +185,59 @@ static func custom_data(table: Dictionary, transforms: Array[Transform3D]) -> Ar
 ## Adds each placed row's offset to its parent to `out` (caller-owned, never shared between
 ## threads): `anchors` holds one parent (x, z) per row of `placed`, keyed by the row's saved
 ## position (MapDocumentIO.snap_rows, idempotent), the offset snapped as the level saves it
-## (MapAnchorsIO.snap), so a reopened level's offsets equal the session's.
+## (MapAnchorsIO.snap), so a reopened level's offsets equal the session's. Writes compact parallel
+## PackedFloat32Array buckets when `out` is compact (new_compact()), else legacy Vector2 entries.
 @warning_ignore("integer_division")
 static func collect(
-	placed: PackedFloat32Array, anchors: PackedFloat32Array, out: Dictionary
+	placed: PackedFloat32Array,
+	anchors: PackedFloat32Array,
+	out: Dictionary,
+	asset_id: String = ""
 ) -> void:
 	var rows := placed.duplicate()
 	MapDocumentIO.snap_rows(rows)
 	var stride := MapDocument.ROW_STRIDE
-	for r in anchors.size() / 2:
+	var count := anchors.size() / 2
+	if count <= 0:
+		return
+	if out.has(COMPACT_KEY):
+		var bits := rows.to_byte_array().to_int32_array()
+		var staged_keys: Dictionary = {}
+		var staged_dx: Dictionary = {}
+		var staged_dz: Dictionary = {}
+		var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+		for r in count:
+			var base := r * stride
+			var x := rows[base]
+			var z := rows[base + 2]
+			var cell := Vector2i(floori(x / size), floori(z / size))
+			var bx := bits[base]
+			var bz := bits[base + 2]
+			if bx == _NEG_ZERO_I32:
+				bx = 0
+			if bz == _NEG_ZERO_I32:
+				bz = 0
+			var k := (bx << 32) | (bz & 0xFFFFFFFF)
+			var dx := MapAnchorsIO.snap(anchors[r * 2] - x)
+			var dz := MapAnchorsIO.snap(anchors[r * 2 + 1] - z)
+			if not staged_keys.has(cell):
+				staged_keys[cell] = []
+				staged_dx[cell] = []
+				staged_dz[cell] = []
+			(staged_keys[cell] as Array).append(k)
+			(staged_dx[cell] as Array).append(dx)
+			(staged_dz[cell] as Array).append(dz)
+		for cell: Vector2i in staged_keys:
+			_insert_compact_bucket(
+				out,
+				cell,
+				asset_id,
+				PackedInt64Array(staged_keys[cell]),
+				PackedFloat32Array(staged_dx[cell]),
+				PackedFloat32Array(staged_dz[cell])
+			)
+		return
+	for r in count:
 		var x := rows[r * stride]
 		var z := rows[r * stride + 2]
 		out[Vector2(x, z)] = Vector2(
@@ -87,12 +246,91 @@ static func collect(
 
 
 ## Merges a job's `fresh` anchors into a holder's `table`, starting over past MAX_ANCHORS.
-static func merge_into(table: Dictionary, fresh: Dictionary) -> void:
-	if fresh.is_empty():
+## Accepts compact or legacy flat `fresh` into either compact or legacy flat `table`.
+static func merge_into(table: Dictionary, fresh: Dictionary, asset_id: String = "") -> void:
+	var fresh_count := anchor_count(fresh)
+	if fresh_count == 0:
 		return
-	if table.size() + fresh.size() > MAX_ANCHORS:
+	if table.has(COMPACT_KEY):
+		if int(table.get("count", 0)) + fresh_count > MAX_ANCHORS:
+			(table["cells"] as Dictionary).clear()
+			table["count"] = 0
+		if fresh.has(COMPACT_KEY):
+			var src_cells: Dictionary = fresh["cells"]
+			for cell: Vector2i in src_cells:
+				var per_asset: Dictionary = src_cells[cell]
+				for aid: String in per_asset:
+					var b: Dictionary = per_asset[aid]
+					_insert_compact_bucket(table, cell, aid, b["keys"], b["dx"], b["dz"])
+		else:
+			_ingest_flat_into_compact(table, fresh, asset_id)
+		return
+	if table.size() + fresh_count > MAX_ANCHORS:
 		table.clear()
-	table.merge(fresh, true)
+	if fresh.has(COMPACT_KEY):
+		table.merge(to_flat_dict(fresh), true)
+	else:
+		table.merge(fresh, true)
+
+
+## Merges a ScatterRegen job's `fresh` anchors into compact `table`, associating each anchor with
+## its exact (cell, asset_id) bucket from `rows_by_cell` ({cell -> {asset_id -> rows}}).
+@warning_ignore("integer_division")
+static func merge_for_cells(
+	table: Dictionary, fresh: Dictionary, rows_by_cell: Dictionary
+) -> void:
+	var fresh_count := anchor_count(fresh)
+	if fresh_count == 0:
+		return
+	if not table.has(COMPACT_KEY):
+		merge_into(table, fresh)
+		return
+	if int(table.get("count", 0)) + fresh_count > MAX_ANCHORS:
+		(table["cells"] as Dictionary).clear()
+		table["count"] = 0
+	if fresh.has(COMPACT_KEY):
+		merge_into(table, fresh)
+		return
+	var matched := {}
+	var stride := MapDocument.ROW_STRIDE
+	for cell: Vector2i in rows_by_cell:
+		var per_asset: Dictionary = rows_by_cell[cell]
+		for asset_id: String in per_asset:
+			var rows: PackedFloat32Array = per_asset[asset_id]
+			var n := rows.size() / stride
+			if n <= 0:
+				continue
+			var ks := PackedInt64Array()
+			var dxs := PackedFloat32Array()
+			var dzs := PackedFloat32Array()
+			var bits := PackedInt32Array()
+			for r in n:
+				var x := rows[r * stride]
+				var z := rows[r * stride + 2]
+				var vkey := Vector2(x, z)
+				var off: Variant = fresh.get(vkey)
+				if off == null:
+					continue
+				if bits.is_empty():
+					bits = rows.to_byte_array().to_int32_array()
+				var bx := bits[r * stride]
+				var bz := bits[r * stride + 2]
+				if bx == _NEG_ZERO_I32:
+					bx = 0
+				if bz == _NEG_ZERO_I32:
+					bz = 0
+				ks.append((bx << 32) | (bz & 0xFFFFFFFF))
+				dxs.append((off as Vector2).x)
+				dzs.append((off as Vector2).y)
+				matched[vkey] = true
+			if not ks.is_empty():
+				_insert_compact_bucket(table, cell, asset_id, ks, dxs, dzs)
+	if matched.size() < fresh.size():
+		var rest := {}
+		for vkey: Vector2 in fresh:
+			if not matched.has(vkey):
+				rest[vkey] = fresh[vkey]
+		_ingest_flat_into_compact(table, rest, "")
 
 
 ## A level's anchors entry for `rows_by_asset` (MapDocument.scatter's form) under `table`: per
@@ -103,28 +341,59 @@ static func anchors_entry(
 	table: Dictionary, rows_by_asset: Dictionary
 ) -> Dictionary[String, PackedFloat32Array]:
 	var out: Dictionary[String, PackedFloat32Array] = {}
-	if table.is_empty():
+	if anchor_count(table) == 0:
 		return out
 	var stride := MapDocument.ROW_STRIDE
+	var compact := table.has(COMPACT_KEY)
+	var cells: Dictionary = table["cells"] if compact else {}
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
 	for asset_id: String in rows_by_asset:
 		var rows: PackedFloat32Array = rows_by_asset[asset_id]
+		var n := rows.size() / stride
 		var offsets := PackedFloat32Array()
-		offsets.resize(rows.size() / stride * 2)
+		offsets.resize(n * 2)
 		var any := false
-		for r in rows.size() / stride:
-			var offset: Variant = table.get(Vector2(rows[r * stride], rows[r * stride + 2]))
-			if offset != null:
-				offsets[r * 2] = offset.x
-				offsets[r * 2 + 1] = offset.y
-				any = true
+		if compact:
+			var bits := rows.to_byte_array().to_int32_array()
+			for r in n:
+				var base := r * stride
+				var cell := Vector2i(floori(rows[base] / size), floori(rows[base + 2] / size))
+				var per_asset: Variant = cells.get(cell)
+				if per_asset == null:
+					continue
+				var cell_dict: Dictionary = per_asset
+				var bx := bits[base]
+				var bz := bits[base + 2]
+				if bx == _NEG_ZERO_I32:
+					bx = 0
+				if bz == _NEG_ZERO_I32:
+					bz = 0
+				var key := (bx << 32) | (bz & 0xFFFFFFFF)
+				var off: Variant = null
+				if cell_dict.has(asset_id):
+					off = _bucket_lookup(cell_dict[asset_id], key)
+				if off == null and cell_dict.has(""):
+					off = _bucket_lookup(cell_dict[""], key)
+				if off != null:
+					offsets[r * 2] = (off as Vector2).x
+					offsets[r * 2 + 1] = (off as Vector2).y
+					any = true
+		else:
+			for r in n:
+				var offset: Variant = table.get(Vector2(rows[r * stride], rows[r * stride + 2]))
+				if offset != null:
+					offsets[r * 2] = offset.x
+					offsets[r * 2 + 1] = offset.y
+					any = true
 		if any:
 			out[asset_id] = offsets
 	return out
 
 
-## The anchor table of a level's anchors `entry` over its `rows_by_asset`: an asset's offsets are
-## dropped with a warning when their count is not two per row, when the asset belongs to no mass
-## rule (`reach_table`, reach_by_asset()'s form) or when one lies beyond its rule's reach.
+## The compact anchor table of a level's anchors `entry` over its `rows_by_asset`: an asset's
+## offsets are dropped with a warning when their count is not two per row, when the asset belongs
+## to no mass rule (`reach_table`, reach_by_asset()'s form) or when one lies beyond its rule's
+## reach. Returns {} when no anchors survive, else a compact per-(cell, asset) packed store.
 @warning_ignore("integer_division")
 static func table_of(
 	entry: Dictionary,
@@ -132,8 +401,9 @@ static func table_of(
 	reach_table: Dictionary,
 	warnings: Array[String]
 ) -> Dictionary:
-	var table := {}
+	var table := new_compact()
 	var stride := MapDocument.ROW_STRIDE
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
 	for asset_id: String in entry:
 		var offsets: PackedFloat32Array = entry[asset_id]
 		var rows: PackedFloat32Array = rows_by_asset.get(asset_id, PackedFloat32Array())
@@ -148,10 +418,169 @@ static func table_of(
 		if problem != "":
 			warnings.append("mass anchors of '%s' dropped: %s" % [asset_id, problem])
 			continue
-		for r in rows.size() / stride:
-			var key := Vector2(rows[r * stride], rows[r * stride + 2])
-			table[key] = Vector2(offsets[r * 2], offsets[r * 2 + 1])
-	return table
+		var n := rows.size() / stride
+		if n <= 0:
+			continue
+		var bits := rows.to_byte_array().to_int32_array()
+		var staged_keys: Dictionary = {}
+		var staged_dx: Dictionary = {}
+		var staged_dz: Dictionary = {}
+		for r in n:
+			var base := r * stride
+			var cell := Vector2i(floori(rows[base] / size), floori(rows[base + 2] / size))
+			var bx := bits[base]
+			var bz := bits[base + 2]
+			if bx == _NEG_ZERO_I32:
+				bx = 0
+			if bz == _NEG_ZERO_I32:
+				bz = 0
+			var k := (bx << 32) | (bz & 0xFFFFFFFF)
+			if not staged_keys.has(cell):
+				staged_keys[cell] = []
+				staged_dx[cell] = []
+				staged_dz[cell] = []
+			(staged_keys[cell] as Array).append(k)
+			(staged_dx[cell] as Array).append(offsets[r * 2])
+			(staged_dz[cell] as Array).append(offsets[r * 2 + 1])
+		for cell: Vector2i in staged_keys:
+			_insert_compact_bucket(
+				table,
+				cell,
+				asset_id,
+				PackedInt64Array(staged_keys[cell]),
+				PackedFloat32Array(staged_dx[cell]),
+				PackedFloat32Array(staged_dz[cell])
+			)
+	return {} if int(table["count"]) == 0 else table
+
+
+static func _bucket_lookup(bucket: Dictionary, key: int) -> Variant:
+	var keys: PackedInt64Array = bucket["keys"]
+	if keys.is_empty():
+		return null
+	var idx := keys.bsearch(key)
+	if idx < keys.size() and keys[idx] == key:
+		var dx: PackedFloat32Array = bucket["dx"]
+		var dz: PackedFloat32Array = bucket["dz"]
+		return Vector2(dx[idx], dz[idx])
+	return null
+
+
+static func _append_bucket_to_flat(bucket: Dictionary, out: Dictionary) -> void:
+	var keys: PackedInt64Array = bucket["keys"]
+	var n := keys.size()
+	if n <= 0:
+		return
+	var dx: PackedFloat32Array = bucket["dx"]
+	var dz: PackedFloat32Array = bucket["dz"]
+	var i32 := PackedInt32Array()
+	i32.resize(n * 2)
+	for i in n:
+		var k := keys[i]
+		i32[i * 2] = k >> 32
+		i32[i * 2 + 1] = k & 0xFFFFFFFF
+	var xz := i32.to_byte_array().to_float32_array()
+	for i in n:
+		out[Vector2(xz[i * 2], xz[i * 2 + 1])] = Vector2(dx[i], dz[i])
+
+
+static func _ingest_flat_into_compact(
+	table: Dictionary, flat: Dictionary, asset_id: String
+) -> void:
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+	var staged_keys: Dictionary = {}
+	var staged_dx: Dictionary = {}
+	var staged_dz: Dictionary = {}
+	for vkey: Vector2 in flat:
+		var off: Vector2 = flat[vkey]
+		var cell := Vector2i(floori(vkey.x / size), floori(vkey.y / size))
+		var k := pack_key(vkey.x, vkey.y)
+		if not staged_keys.has(cell):
+			staged_keys[cell] = []
+			staged_dx[cell] = []
+			staged_dz[cell] = []
+		(staged_keys[cell] as Array).append(k)
+		(staged_dx[cell] as Array).append(off.x)
+		(staged_dz[cell] as Array).append(off.y)
+	for cell: Vector2i in staged_keys:
+		_insert_compact_bucket(
+			table,
+			cell,
+			asset_id,
+			PackedInt64Array(staged_keys[cell]),
+			PackedFloat32Array(staged_dx[cell]),
+			PackedFloat32Array(staged_dz[cell])
+		)
+
+
+static func _insert_compact_bucket(
+	table: Dictionary,
+	cell: Vector2i,
+	asset_id: String,
+	new_keys: PackedInt64Array,
+	new_dx: PackedFloat32Array,
+	new_dz: PackedFloat32Array
+) -> void:
+	if new_keys.is_empty():
+		return
+	var cells: Dictionary = table["cells"]
+	if not cells.has(cell):
+		cells[cell] = {}
+	var per_asset: Dictionary = cells[cell]
+	var prev_size := 0
+	var ks := new_keys.duplicate()
+	var dxs := new_dx.duplicate()
+	var dzs := new_dz.duplicate()
+	if per_asset.has(asset_id):
+		var old: Dictionary = per_asset[asset_id]
+		var ok: PackedInt64Array = old["keys"]
+		prev_size = ok.size()
+		var combined_k := ok.duplicate()
+		var combined_dx: PackedFloat32Array = (old["dx"] as PackedFloat32Array).duplicate()
+		var combined_dz: PackedFloat32Array = (old["dz"] as PackedFloat32Array).duplicate()
+		combined_k.append_array(ks)
+		combined_dx.append_array(dxs)
+		combined_dz.append_array(dzs)
+		ks = combined_k
+		dxs = combined_dx
+		dzs = combined_dz
+	var built := _sort_and_dedup(ks, dxs, dzs)
+	per_asset[asset_id] = built
+	table["count"] = int(table["count"]) + (built["keys"] as PackedInt64Array).size() - prev_size
+
+
+## Sorts parallel (keys, dx, dz) arrays ascending by key with latest-wins deduplication using
+## Godot's native C++ PackedInt64Array.sort() and PackedInt64Array.bsearch().
+static func _sort_and_dedup(
+	ks: PackedInt64Array, dxs: PackedFloat32Array, dzs: PackedFloat32Array
+) -> Dictionary:
+	var n := ks.size()
+	if n <= 1:
+		return {"keys": ks, "dx": dxs, "dz": dzs}
+	var sorted_ks := ks.duplicate()
+	sorted_ks.sort()
+	# Compact unique sorted keys in one linear pass (skipping writes until the first duplicate).
+	var w := 1
+	var has_dup := false
+	for i in range(1, n):
+		if sorted_ks[i] != sorted_ks[w - 1]:
+			if has_dup:
+				sorted_ks[w] = sorted_ks[i]
+			w += 1
+		else:
+			has_dup = true
+	if has_dup:
+		sorted_ks.resize(w)
+	var out_dx := PackedFloat32Array()
+	var out_dz := PackedFloat32Array()
+	out_dx.resize(w)
+	out_dz.resize(w)
+	# Native C++ bsearch maps each (dx, dz) to its sorted slot; iterating 0..n-1 gives latest-wins.
+	for i in n:
+		var pos := sorted_ks.bsearch(ks[i])
+		out_dx[pos] = dxs[i]
+		out_dz[pos] = dzs[i]
+	return {"keys": sorted_ks, "dx": out_dx, "dz": out_dz}
 
 
 ## Asset id -> the reach (meters) of its mass rule, the farthest a row can stand from its parent,

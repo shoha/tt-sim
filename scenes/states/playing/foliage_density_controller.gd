@@ -119,18 +119,28 @@ static func apply(map_root: Node) -> int:
 	return ground
 
 
-## Moves the fraction to `keep` and re-sizes every ground chunk; returns how many it wrote.
-## Does nothing when it is already there.
+## Moves the fraction to `keep` and re-sizes every ground chunk whose visible count changes;
+## returns how many it wrote. Does nothing when it is already there.
 static func set_fraction(tree: SceneTree, keep: float) -> int:
 	if is_equal_approx(keep, fraction):
 		return 0
 	fraction = keep
 	var written := 0
+	var full := keep >= 1.0
 	for node in tree.get_nodes_in_group(GROUP):
 		var chunk := node as MultiMeshInstance3D
-		if chunk != null and chunk.multimesh != null:
-			chunk.multimesh.visible_instance_count = thinned_count(
-				chunk.multimesh.instance_count, keep
-			)
+		if chunk == null:
+			continue
+		var mm := chunk.multimesh
+		if mm == null:
+			continue
+		var count := mm.instance_count
+		var want := (
+			maxi(count, 0)
+			if (count <= 0 or full)
+			else clampi(ceili(float(count) * keep), 1, count)
+		)
+		if mm.visible_instance_count != want:
+			mm.visible_instance_count = want
 			written += 1
 	return written

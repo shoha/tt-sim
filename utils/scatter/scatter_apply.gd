@@ -113,7 +113,11 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 			continue
 		finished.erase(entry)
 		leads += 1 if lead else 0
-		ScatterMass.merge_into(scatter.mass_anchors, entry.result.get("anchors", {}))
+		ScatterMass.merge_for_cells(
+			scatter.mass_anchors,
+			entry.result.get("anchors", {}),
+			entry.result.get("rows_by_cell", {})
+		)
 		var fresh: Dictionary = entry.result.get("rows_by_cell", {})
 		var current := regen.accept(job)
 		var shown: Array[Vector2i] = []

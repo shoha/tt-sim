@@ -68,6 +68,8 @@ static var switches: Array = [
 	[TerraCore, "native_version_override_for_tests"],
 	[TerraBridge, "handover_cap_usec"],
 	[PainterWaterPack, "verify"],
+	[PainterTreeTablesNative, "force_gdscript"],
+	[PainterTreeTablesNative, "version_override_for_tests"],
 	[PainterLife, "clock_override"],
 	[DriverSliceClips, "fist_goal"],
 	[DriverSliceClips, "foot_ik"],
@@ -112,6 +114,7 @@ static func reset() -> void:
 	StructureGeometry.manner_records = false
 	PainterSheet.clear_cache()
 	PainterTreeImpostor.clear_cache()
+	PainterTreeArchetypes.clear_cache()
 	PainterFields.reset()
 	PainterAir.clear_globals()
 	SunShadowQuality.reset()

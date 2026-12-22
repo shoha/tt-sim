@@ -145,11 +145,20 @@ var _tree_tex: ImageTexture = null
 var _tree_dirty := false
 ## The row map and the occluder table (_tables), built on a worker (PainterTreeTables).
 var _tables_host := PainterTreeTables.new(trees, MAP_W, NEAR_M, _bind_tables)
+## Bounded archetype pool (PainterTreeArchetypes): arch_key -> {"d", "layer", "base", "texels"}.
+var _archetypes: Dictionary = {}
+## Archetype keys currently growing on WorkerThreadPool.
+var _arch_pending: Dictionary = {}
 var _layers: Array[Dictionary] = []
 var _dirty_layers: Dictionary = {}
 var _mass_tex: Texture2DArray = null
 var _tex_layers := 0
-## The growth in flight, oldest first: {"keys", "jobs", "out", "groups", "waited", "next"}.
+## Adaptive render cell sizes (10 m / 15 m below 160 m; 20 m on 160-319 m; 30 m on >= 320 m).
+var _cell_m := CELL_M
+var _bush_cell_m := BUSH_CELL_M
+## Deferred impostor rebuild flag: coalesces streaming installs into one rebuild per settled batch.
+var _impostor_dirty := false
+## The growth in flight, oldest first.
 var _batches: Array[Dictionary] = []
 ## Keys queued in a batch and not installed yet.
 var _pending: Dictionary = {}
@@ -180,6 +189,12 @@ func paint(map: Node3D, scatters: Array, doc: MapDocument, state: Dictionary) ->
 	_map = map
 	_scatters = scatters
 	_doc = doc
+	var extent_m := 0.0
+	if _doc != null:
+		var ext := _doc.extent_m()
+		extent_m = maxf(ext.x, ext.y)
+	_cell_m = ScatterChunker.render_chunk_size_for_extent(extent_m)
+	_bush_cell_m = maxf(BUSH_CELL_M, _cell_m)
 	if _materials.is_empty():
 		_make_materials()
 	if _root == null or not is_instance_valid(_root):
@@ -254,7 +269,11 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	if bare_changed:
 		impostor.mark_dirty()
 		if impostor.enabled and impostor.has_any_atlas():
-			sync_impostor()
+			if _batches.is_empty():
+				_impostor_dirty = false
+				sync_impostor()
+			else:
+				_impostor_dirty = true
 
 
 ## The tree shader a material draws with: the block-in's (`block`) or the strokes', in leaf or in
@@ -427,14 +446,39 @@ func release() -> void:
 	bush_cells.clear()
 	_rows.clear()
 	_free_rows.clear()
+	_archetypes.clear()
+	_arch_pending.clear()
 	_layers.clear()
 	_dirty_layers.clear()
 	_mass_tex = null
 	_tex_layers = 0
+	_cell_m = CELL_M
+	_bush_cell_m = BUSH_CELL_M
+	_impostor_dirty = false
 	_map = null
 	_doc = null
 	_scatters = []
 	_lod = -99.0
+
+
+## Active tree render cell width in meters (10 m < 160 m, 20 m on 160-319 m, 30 m on >= 320 m).
+func cell_size_m() -> float:
+	return _cell_m
+
+
+## Number of unique archetypes placed in mass_tex for this painted map.
+func archetype_count() -> int:
+	return _archetypes.size()
+
+
+## Number of FORMAT_RGBAF layers allocated in mass_tex (each 256x256 RGBA32F layer = 1.0 MB).
+func mass_tex_layers() -> int:
+	return _tex_layers
+
+
+## Total VRAM allocated by mass_tex in megabytes (FORMAT_RGBAF).
+func mass_tex_vram_mb() -> float:
+	return float(_tex_layers)
 
 
 ## Whether trees are being drawn.
@@ -481,7 +525,7 @@ func water_reached(grid: WaterGrid, box: Rect2) -> int:
 	var n := 0
 	for bush in [false, true]:
 		var store: Dictionary = bush_cells if bush else cells
-		var m: float = BUSH_CELL_M if bush else CELL_M
+		var m: float = _bush_cell_m if bush else _cell_m
 		var local := to_world.affine_inverse() * Vector3(box.position.x, 0.0, box.position.y)
 		var far := to_world.affine_inverse() * Vector3(box.end.x, 0.0, box.end.y)
 		var c0 := Vector2i(floori(minf(local.x, far.x) / m), floori(minf(local.z, far.z) / m))
@@ -790,30 +834,46 @@ func _grow(keys: Array, want: Dictionary, retire: Array = [], ease := false) -> 
 			)
 	)
 	var jobs: Array = []
+	var arch_keys: Array[String] = []
+	var arch_specs: Array = []
 	for key: Vector3i in keys:
 		var w: Dictionary = want[key]
-		# (The architecture cache is filled here, on the main thread, before any worker reads it.)
-		if not PainterTreeSpecies.is_bush(w["species"]):
-			PainterTreeSpecies.architecture(w["species"])
-		jobs.append(w)
+		var spec := PainterTreeArchetypes.spec_for(w)
+		var arch_key: String = spec["key"]
+		if not _archetypes.has(arch_key) and not _arch_pending.has(arch_key):
+			var cached := PainterTreeArchetypes.cached(arch_key)
+			if not cached.is_empty():
+				_commit_archetype(arch_key, cached)
+			else:
+				# (Architecture cache is filled on the main thread before any worker reads it.)
+				if not bool(spec["bush"]):
+					PainterTreeSpecies.architecture(w["species"])
+				_arch_pending[arch_key] = true
+				arch_keys.append(arch_key)
+				arch_specs.append(spec)
+		jobs.append({"w": w, "arch_key": arch_key, "basis": spec["basis"]})
 		_pending[key] = true
-	var out: Array = []
-	out.resize(jobs.size())
-	var groups: Array[int] = []
-	for start in range(0, jobs.size(), GROW_CHUNK):
-		var n := mini(GROW_CHUNK, jobs.size() - start)
-		groups.append(WorkerThreadPool.add_group_task(_grow_job.bind(start, jobs, out), n))
-	var waited: Array[bool] = []
-	waited.resize(groups.size())
+	var arch_out: Array = []
+	arch_out.resize(arch_specs.size())
+	var arch_groups: Array[int] = []
+	for start in range(0, arch_specs.size(), GROW_CHUNK):
+		var n := mini(GROW_CHUNK, arch_specs.size() - start)
+		arch_groups.append(
+			WorkerThreadPool.add_group_task(_grow_arch_job.bind(start, arch_specs, arch_out), n)
+		)
+	var arch_waited: Array[bool] = []
+	arch_waited.resize(arch_groups.size())
 	(
 		_batches
 		. append(
 			{
 				"keys": keys,
 				"jobs": jobs,
-				"out": out,
-				"groups": groups,
-				"waited": waited,
+				"arch_keys": arch_keys,
+				"arch_out": arch_out,
+				"arch_groups": arch_groups,
+				"arch_waited": arch_waited,
+				"arch_next": 0,
 				"next": 0,
 				"retire": retire.duplicate(),
 				"ease": ease,
@@ -823,24 +883,9 @@ func _grow(keys: Array, want: Dictionary, retire: Array = [], ease := false) -> 
 	_queue_step()
 
 
-## One tree grown and packed (a worker thread): reads only its job, writes only its slot.
-static func _grow_job(i: int, start: int, jobs: Array, out: Array) -> void:
-	var w: Dictionary = jobs[start + i]
-	var species: String = w["species"]
-	if PainterTreeSpecies.is_bush(species):
-		var d := PainterTreePack.pack_bush(
-			PainterTreeBush.masses(w["box"], int(w["seed"])), int(w["seed"])
-		)
-		d["bush"] = true
-		out[start + i] = d
-		return
-	var masses := PainterTreeGrowth.tree(
-		PainterTreeSpecies.architecture(species),
-		w["cx"],
-		int(w["seed"]),
-		PainterTreeSpecies.is_conifer(species)
-	)
-	out[start + i] = PainterTreePack.pack(masses, int(w["seed"]), 3.0, PainterTreeSpecies.wide())
+## One unique archetype grown and packed on a worker: reads only its spec, writes only its slot.
+static func _grow_arch_job(i: int, start: int, specs: Array, out: Array) -> void:
+	out[start + i] = PainterTreeArchetypes.grow_and_pack(specs[start + i])
 
 
 func _queue_step() -> void:
@@ -859,15 +904,33 @@ func _step() -> void:
 		_queue_step()
 
 
-## Installs the grown trees whose chunk has finished, nearest first, for about `budget_us` of
-## this frame; a row erased or moved meanwhile (not in the last sync's rows) is dropped. A batch
-## that swaps moved rows (its "retire") waits until all of it has grown, then installs whole and
-## erases the trees it replaces in the same frame, past the budget.
+## Installs the grown trees whose archetypes have finished, nearest first, for about `budget_us`
+## of this frame; a row erased or moved meanwhile (not in the last sync's rows) is dropped. A
+## batch that swaps moved rows (its "retire") waits until its archetypes have grown, then installs
+## whole and erases the trees it replaces in the same frame, past the budget.
 func _install_some(budget_us: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var dirty := {}
 	while not _batches.is_empty():
 		var b: Dictionary = _batches[0]
+		var arch_keys: Array[String] = b["arch_keys"]
+		var arch_next: int = b["arch_next"]
+		while arch_next < arch_keys.size():
+			var achunk := arch_next / GROW_CHUNK
+			if not b["arch_waited"][achunk]:
+				if not WorkerThreadPool.is_group_task_completed(b["arch_groups"][achunk]):
+					break
+				WorkerThreadPool.wait_for_group_task_completion(b["arch_groups"][achunk])
+				b["arch_waited"][achunk] = true
+			var ak := arch_keys[arch_next]
+			var packed: Dictionary = b["arch_out"][arch_next]
+			PainterTreeArchetypes.store(ak, packed)
+			_commit_archetype(ak, packed)
+			b["arch_out"][arch_next] = null
+			arch_next += 1
+			b["arch_next"] = arch_next
+		if arch_next < arch_keys.size():
+			break
 		var keys: Array = b["keys"]
 		var next: int = b["next"]
 		if next >= keys.size():
@@ -875,34 +938,40 @@ func _install_some(budget_us: float) -> void:
 			_batches.pop_front()
 			continue
 		var swap := not (b["retire"] as Array).is_empty()
-		if swap and next == 0 and not _grown(b):
-			break
 		if not swap and Time.get_ticks_usec() - t0 >= budget_us:
 			break
-		var chunk := next / GROW_CHUNK
-		if not b["waited"][chunk]:
-			if not WorkerThreadPool.is_group_task_completed(b["groups"][chunk]):
-				break
-			WorkerThreadPool.wait_for_group_task_completion(b["groups"][chunk])
-			b["waited"][chunk] = true
 		var key: Vector3i = keys[next]
 		_pending.erase(key)
 		if _want.has(key) and not trees.has(key):
-			_install_tree(key, b["jobs"][next], b["out"][next], dirty)
+			var job: Dictionary = b["jobs"][next]
+			var arch: Dictionary = _archetypes[job["arch_key"]]
+			_install_tree(key, job["w"], job["arch_key"], job["basis"], arch, dirty)
 			if b["ease"]:
 				_settle.arrive(trees[key]["row"])
-		b["out"][next] = null
 		b["next"] = next + 1
 	_rebuild(dirty)
 	_settle.flush()
 
 
-## True when every chunk of batch `b` has grown.
-func _grown(b: Dictionary) -> bool:
-	for k in (b["groups"] as Array).size():
-		if not b["waited"][k] and not WorkerThreadPool.is_group_task_completed(b["groups"][k]):
-			return false
-	return true
+## Commits a packed archetype into this host's mass_tex layer pool once.
+func _commit_archetype(arch_key: String, d: Dictionary) -> void:
+	_arch_pending.erase(arch_key)
+	if _archetypes.has(arch_key):
+		return
+	var need: int = d["texels"]
+	var layer := -1
+	for l in _layers.size():
+		if int(_layers[l]["used"]) + need <= PainterTreePack.LAYER_TEXELS:
+			layer = l
+			break
+	if layer < 0:
+		layer = _layers.size()
+		_layers.append({"used": 0, "arches": []})
+	var base: int = _layers[layer]["used"]
+	(_layers[layer]["arches"] as Array).append(arch_key)
+	_layers[layer]["used"] = base + need
+	_dirty_layers[layer] = true
+	_archetypes[arch_key] = {"d": d, "layer": layer, "base": base, "texels": need}
 
 
 ## Erases the trees of `keys` a swap replaced (still drawn, no longer wanted, not an event's).
@@ -915,22 +984,34 @@ func _retire(keys: Array, dirty: Dictionary) -> void:
 ## Waits for every chunk in flight (release() and complete()).
 func _wait_all() -> void:
 	for b: Dictionary in _batches:
-		for k in (b["groups"] as Array).size():
-			if not b["waited"][k]:
-				WorkerThreadPool.wait_for_group_task_completion(b["groups"][k])
-				b["waited"][k] = true
+		for k in (b["arch_groups"] as Array).size():
+			if not b["arch_waited"][k]:
+				WorkerThreadPool.wait_for_group_task_completion(b["arch_groups"][k])
+				b["arch_waited"][k] = true
 
 
-func _install_tree(key: Vector3i, w: Dictionary, d: Dictionary, dirty: Dictionary) -> void:
+func _install_tree(
+	key: Vector3i,
+	w: Dictionary,
+	arch_key: String,
+	basis: Basis,
+	arch: Dictionary,
+	dirty: Dictionary
+) -> void:
 	var p: Vector3 = w["pos"]
+	var d: Dictionary = arch["d"]
 	var row: int = _free_rows.pop_back() if not _free_rows.is_empty() else _new_row()
 	var e := _rows[row]
 	e["hue"] = (PainterTreeSpecies._vnoise(p.x / 11.0 + 40.0, p.z / 11.0 + 40.0) - 0.5) * 0.75
 	e["value"] = (PainterTreeSpecies._vnoise(p.x / 11.0 + 90.0, p.z / 11.0 + 7.0) - 0.5) * 0.09
 	e["moss"] = smoothstep(0.55, 1.0, float((w["cx"] as Dictionary)["age"]))
-	_place(row, d)
+	e["layer"] = int(arch["layer"])
+	e["base"] = int(arch["base"])
+	e["texels"] = int(arch["texels"])
+	e["d"] = d
+	_write_row(row)
 	var bush := bool(d.get("bush", false))
-	var cell_m := BUSH_CELL_M if bush else CELL_M
+	var cell_m := _bush_cell_m if bush else _cell_m
 	var cell := Vector2i(floori(p.x / cell_m), floori(p.z / cell_m))
 	var store := bush_cells if bush else cells
 	if not store.has(cell):
@@ -941,10 +1022,12 @@ func _install_tree(key: Vector3i, w: Dictionary, d: Dictionary, dirty: Dictionar
 		"row": row,
 		"d": d,
 		"pos": p,
+		"basis": basis,
 		"cell": cell,
 		"species": w["species"],
 		"bush": bush,
 		"seed": int(w["seed"]),
+		"arch_key": arch_key,
 	}
 	_tables_host.note(key)
 
@@ -968,13 +1051,11 @@ func _erase_tree(key: Vector3i, dirty: Dictionary) -> void:
 	var t: Dictionary = trees[key]
 	var row: int = t["row"]
 	var e := _rows[row]
-	if int(e["layer"]) >= 0:
-		var layer := _layers[int(e["layer"])]
-		layer["used"] = int(layer["used"]) - int(e["texels"])
-		(layer["rows"] as Array).erase(row)
-		_dirty_layers[int(e["layer"])] = true
+	# Shared archetype slices remain resident in mass_tex until release(), so erasing a tree never
+	# dirties or re-uploads mass_tex.
 	e["layer"] = -1
 	e["texels"] = 0
+	e["d"] = null
 	_free_rows.append(row)
 	_settle.forget(key, row)
 	put_stamp(row, 0.0)
@@ -999,45 +1080,33 @@ func _new_row() -> int:
 	return _rows.size() - 1
 
 
-## Gives a tree's texels room in a layer (the first with room, else a new one).
-func _place(row: int, d: Dictionary) -> void:
-	var need: int = d["texels"]
-	var layer := -1
-	for l in _layers.size():
-		if int(_layers[l]["used"]) + need <= PainterTreePack.LAYER_TEXELS:
-			layer = l
-			break
-	if layer < 0:
-		layer = _layers.size()
-		_layers.append({"used": 0, "rows": []})
-	(_layers[layer]["rows"] as Array).append(row)
-	_layers[layer]["used"] = int(_layers[layer]["used"]) + need
-	_dirty_layers[layer] = true
-	var e := _rows[row]
-	e["layer"] = layer
-	e["texels"] = need
-	e["d"] = d
-
-
 # ---------------------------------------------------------------- the tables and the cells
 
 
 ## Uploads the changed layers and the tree table, rebuilds the row map and the occluders, and
-## rebuilds the `dirty` cells.
+## rebuilds the `dirty` cells. Defers impostor rebuilds until streaming batches settle (O(N) once
+## per settled batch instead of O(N^2) per 2 ms install frame).
 func _rebuild(dirty: Dictionary) -> void:
-	if dirty.is_empty() and _dirty_layers.is_empty():
+	var settle_impostor := _impostor_dirty and _batches.is_empty()
+	if dirty.is_empty() and _dirty_layers.is_empty() and not _tree_dirty and not settle_impostor:
 		return
-	_flush()
-	_tables()
-	for k: Variant in dirty:
-		if k is Vector3i:
-			_rebuild_cell(bush_cells, Vector2i(k.x, k.y), true)
-		else:
-			_rebuild_cell(cells, k, false)
-	impostor.mark_dirty()
-	if impostor.enabled and impostor.has_any_atlas():
-		sync_impostor()
-	changed.emit()
+	var touched := not dirty.is_empty() or not _dirty_layers.is_empty() or _tree_dirty
+	if touched:
+		_flush()
+		_tables()
+		for k: Variant in dirty:
+			if k is Vector3i:
+				_rebuild_cell(bush_cells, Vector2i(k.x, k.y), true)
+			else:
+				_rebuild_cell(cells, k, false)
+		impostor.mark_dirty()
+		_impostor_dirty = true
+	if _impostor_dirty and _batches.is_empty():
+		_impostor_dirty = false
+		if impostor.enabled and impostor.has_any_atlas():
+			sync_impostor()
+	if touched:
+		changed.emit()
 
 
 ## Ensures the impostor material holds current uniforms, rebuilds its MultiMesh, and applies zoom.
@@ -1061,14 +1130,10 @@ func _camera() -> Camera3D:
 
 func _layer_image(l: int) -> Image:
 	var buf := PackedFloat32Array()
-	var base := 0
 	if l < _layers.size():
-		for row: int in _layers[l]["rows"]:
-			var e := _rows[row]
-			e["base"] = base
-			buf.append_array((e["d"] as Dictionary)["data"])
-			base += int(e["texels"])
-			_write_row(row)
+		for arch_key: String in _layers[l]["arches"]:
+			var arch: Dictionary = _archetypes[arch_key]
+			buf.append_array((arch["d"] as Dictionary)["data"])
 	buf.resize(PainterTreePack.LAYER_TEXELS * 4)
 	return Image.create_from_data(
 		PainterTreePack.W, PainterTreePack.W, false, Image.FORMAT_RGBAF, buf.to_byte_array()
@@ -1097,9 +1162,9 @@ func _tree_image() -> Image:
 func _flush() -> void:
 	if not _dirty_layers.is_empty():
 		if _layers.size() > _tex_layers or _mass_tex == null:
-			# Sized for every wanted tree with room to spare, so an edit that adds trees seldom
-			# regrows the array (each regrow rebuilds every layer: 8.6 to 10.8 ms at 300 trees).
-			_tex_layers = maxi(_layers.size() + maxi(2, _layers.size() / 4), _layers_for_want())
+			# Bounded by the archetype pool (typically 2-6 FORMAT_RGBAF layers = 2-6 MB flat,
+			# independent of tree instance count).
+			_tex_layers = maxi(_layers.size() + 1, 2)
 			var images: Array[Image] = []
 			for l in _tex_layers:
 				images.append(_layer_image(l))
@@ -1113,18 +1178,6 @@ func _flush() -> void:
 	if _tree_dirty:
 		_tree_tex.update(_tree_image())
 		_tree_dirty = false
-
-
-## The mass layers the last sync's wanted trees fill at the installed trees' mean size, a quarter
-## over and one more (0 before a tree is installed).
-func _layers_for_want() -> int:
-	if trees.is_empty():
-		return 0
-	var used := 0
-	for layer: Dictionary in _layers:
-		used += int(layer["used"])
-	var mean := float(used) / float(trees.size())
-	return ceili(maxf(_want.size(), trees.size()) * mean * 1.25 / PainterTreePack.LAYER_TEXELS) + 1
 
 
 ## The row map (each tree's role rows and its eight nearest crowns) and the occluder table: the new
@@ -1159,7 +1212,8 @@ func _restroke() -> void:
 				if _held.has(key):
 					continue
 				var t: Dictionary = trees[key]
-				var xf := Transform3D(Basis.IDENTITY, t["pos"])
+				var basis: Basis = t.get("basis", Basis.IDENTITY)
+				var xf := Transform3D(basis, t["pos"])
 				PainterTreePack.add_instances(buf, xf, t["row"], _slot_units(t["d"]), per_slot)
 			for k in range(2, 5):
 				if nodes[k] != null and is_instance_valid(nodes[k]):
@@ -1216,16 +1270,15 @@ func _make_nodes(
 	for key: Vector3i in keys:
 		var t: Dictionary = trees[key]
 		var d: Dictionary = t["d"]
-		var xf := Transform3D(Basis.IDENTITY, Vector3.ZERO if local else t["pos"])
+		var basis: Basis = t.get("basis", Basis.IDENTITY)
+		var xf := Transform3D(basis, Vector3.ZERO if local else t["pos"])
 		var row: int = t["row"]
 		PainterTreePack.add_instances(bufs[0], xf, row, int(d["n_ell"]), per_ell)
 		PainterTreePack.add_instances(
 			bufs[1], xf, row, int(d["n_seg"]), PainterTreePack.SEG_PER_INST
 		)
 		PainterTreePack.add_instances(bufs[2], xf, row, _slot_units(d), per_slot)
-		var b: AABB = d["aabb"]
-		if not local:
-			b.position += t["pos"]
+		var b := PainterTreePack.transformed_aabb(d["aabb"], xf)
 		box = b if first else box.merge(b)
 		first = false
 	# A tree that falls sweeps a sphere of its own height round its foot.

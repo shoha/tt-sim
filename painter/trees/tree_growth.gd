@@ -7,6 +7,13 @@ extends PainterTreeCrown
 ## on a worker thread.
 
 
+## Height growth curve matching PainterTreeSkeleton.skeleton() (0..1 age -> relative height).
+## Used by PainterTreeArchetypes to scale a quantized archetype toward a row's continuous age.
+static func height_factor(age: float) -> float:
+	var a := clampf(age, 0.0, 1.0)
+	return 0.16 + 0.84 * (1.0 - pow(1.0 - minf(a / 0.72, 1.0), 1.7))
+
+
 ## The whole tree: skeleton strands, then the crown at the branch ends.
 static func tree(
 	sp: Dictionary, cx: Dictionary, rng_seed: int, conifer: bool

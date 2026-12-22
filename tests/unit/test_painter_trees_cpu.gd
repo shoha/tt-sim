@@ -58,7 +58,8 @@ func _expected(trees: PainterTrees, keys: Array, k: int, bush: bool) -> PackedFl
 	for key: Vector3i in keys:
 		var t: Dictionary = trees.trees[key]
 		var d: Dictionary = t["d"]
-		var xf := Transform3D(Basis.IDENTITY, t["pos"])
+		var basis: Basis = t.get("basis", Basis.IDENTITY)
+		var xf := Transform3D(basis, t["pos"])
 		if k == 0:
 			PainterTreePack.add_instances(out, xf, t["row"], int(d["n_ell"]), per_ell)
 		elif k == 1:
