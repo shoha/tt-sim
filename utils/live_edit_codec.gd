@@ -68,6 +68,7 @@ const KINDS: Array[String] = [
 	"settlements",
 	"rooms",
 	"lights",
+	"caves",
 	"terra",
 	"terra_check",
 ]
@@ -103,6 +104,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			key = "rooms." + key
 		&"LightEditor":
 			key = "lights." + key
+		&"CaveEditor":
+			key = "caves." + key
 		&"TerraEditor":
 			key = "terra." + key
 		&"AuthoringEditor":
@@ -126,6 +129,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			return _op("rooms", [args[0]])
 		"lights.apply_list":
 			return _op("lights", [args[0]])
+		"caves.apply_list":
+			return _op("caves", [args[0]])
 		"terra.redo_gesture":
 			return _op("terra", _terra_side(args[0], true), true)
 		"terra.undo_gesture":
@@ -168,9 +173,7 @@ static func terra_check_op(editor: RefCounted) -> Dictionary:
 ## a group (AuthoringHistory.end_group, "parts") one op per part, in order for its redo and in
 ## reverse for its undo, as the group's own undo runs them. Parts that are none of op_of()'s
 ## methods are left out.
-static func ops_of(
-	entry: Dictionary, editor: RefCounted, undo: bool = false
-) -> Array[Dictionary]:
+static func ops_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> Array[Dictionary]:
 	var ops: Array[Dictionary] = []
 	var parts: Array = entry.get("parts", [entry])
 	if undo:
@@ -246,6 +249,8 @@ static func apply(op: Dictionary, editor: RefCounted) -> void:
 			editor.rooms.apply_plan(args[0])
 		"lights":
 			editor.lights.apply_list(args[0])
+		"caves":
+			editor.caves.apply_list(args[0])
 		"props":
 			editor.set_prop_cell(args[0], args[1])
 		"terra":
@@ -355,9 +360,7 @@ class Queue:
 	## Decodes `bytes` against the editor's document and queues the op: "", or why it was
 	## refused (nothing queued).
 	func push(bytes: PackedByteArray) -> String:
-		var decoded: Dictionary = LiveEditCodec.decode(
-			bytes, editor.document, editor.palette_root
-		)
+		var decoded: Dictionary = LiveEditCodec.decode(bytes, editor.document, editor.palette_root)
 		if decoded.problem == "":
 			_ops.append(decoded.op)
 		return decoded.problem

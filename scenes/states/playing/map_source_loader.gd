@@ -220,6 +220,7 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 	add_fire_field(root, document)
 	add_room_view(root, document)
 	add_light_view(root, document)
+	add_cave_view(root, document)
 
 	var groups: Array = [[SCATTER_NODE, cells.get(SCATTER_NODE, {})]]
 	if _apart() or cells.has(PROPS_NODE):
@@ -348,6 +349,16 @@ static func add_light_view(root: Node3D, doc: MapDocument) -> LightView:
 	if doc == null:
 		return null
 	var view := LightView.create(doc)
+	root.add_child(view)
+	return view
+
+
+## Adds the CaveView of `doc`'s placed cave overhang collars to a map root (only on authored maps
+## with their own ground).
+static func add_cave_view(root: Node3D, doc: MapDocument) -> CaveView:
+	if doc == null or doc.has_base_map:
+		return null
+	var view := CaveView.create(doc)
 	root.add_child(view)
 	return view
 
@@ -758,6 +769,10 @@ static func install(
 		# Map geometry is under MapContainer by now, so the reflection probe can size itself.
 		environment.apply_level_environment(level, game_map.world_viewport)
 		WaterGlbUtils.apply_water_settings(level.water.to_dict())
+		var cave_view := CaveView.of_map(map)
+		if cave_view != null:
+			var style := environment.get_render_style()
+			cave_view.apply_look(String(style.get("sheet", "")), String(style.get("mood", "")))
 	# The weather renderer must come after the environment it adds fog to.
 	game_map.setup_weather(environment)
 	if level:

@@ -45,6 +45,7 @@ const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
 const ACTION_ATMOSPHERE := &"atmosphere"
+const ACTION_CUTAWAY := &"cutaway"
 const ACTION_MEASURE := &"measure"
 const ACTION_SETTINGS := &"settings"
 
@@ -70,6 +71,12 @@ const UTILITY_ITEMS: Array[Dictionary] = [
 		"icon": "section-sky",
 		"word": "Atmosphere",
 		"tooltip": "Adjust season, time of day, weather, and sky",
+	},
+	{
+		"id": ACTION_CUTAWAY,
+		"icon": "contrast",
+		"word": "Cutaway",
+		"tooltip": "Hide cave and overhang roofs without modifying terrain",
 	},
 	{
 		"id": ACTION_MEASURE,

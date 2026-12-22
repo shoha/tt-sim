@@ -34,7 +34,7 @@ enum Offer { OFFERED, GREYED, HIDDEN }
 
 ## The tools an enclosed map leaves out (rail tools and Build's tabs).
 const ENCLOSED_HIDDEN: Array[StringName] = [
-	&"water", &"bridge", &"fire", &"structure", &"village"
+	&"cave", &"water", &"bridge", &"fire", &"structure", &"village"
 ]
 ## The tools an enclosed map shows greyed, each with the one line that says why and what to use.
 const ENCLOSED_GREYED := {

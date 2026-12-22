@@ -102,7 +102,8 @@ func test_the_hubs_hold_the_tabs_the_owner_asked_for() -> void:
 	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages", "Rooms"])
 	# The Path tool is a tab of Paint; the first tab never repeats the title.
 	assert_eq(labels.call(PaintTool.ID), ["Surface", "Path"])
-	for rail_id in [BiomeTool.ID, SculptTool.ID, FireTool.ID]:
+	assert_eq(labels.call(SculptTool.ID), ["Terrain", "Cave"])
+	for rail_id in [BiomeTool.ID, FireTool.ID]:
 		assert_true(ToolRegistry.find(rail_id).tabs.is_empty(), "%s has no tabs" % rail_id)
 
 
@@ -271,6 +272,7 @@ func test_every_hub_tab_shows_exactly_one_lead() -> void:
 	var shown: Array = [[PlaceTool.ID, PlaceTool.ID]]
 	for tab: Array in [
 		[PlaceTool.ID, ThinTool.ID],
+		[SculptTool.ID, CaveTool.ID],
 		[WaterTool.ID, &"river"],
 		[WaterTool.ID, &"pond"],
 		[WaterTool.ID, BridgeTool.ID],

@@ -65,6 +65,8 @@ static func capture(doc: MapDocument) -> MapDocumentSnapshot:
 		MapDocumentIO.rooms_io().serialize(doc, snap.entries)
 	if not doc.lights.is_empty():
 		MapDocumentIO.lights_io().serialize(doc, snap.entries)
+	if not doc.caves.is_empty():
+		MapDocumentIO.caves_io().serialize(doc, snap.entries)
 	return snap
 
 

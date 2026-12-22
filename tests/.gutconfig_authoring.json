@@ -40,6 +40,7 @@
 		"res://tests/unit/test_water_shader_live_flow.gd",
 		"res://tests/unit/test_b2_water_pack_bodies_scatter.gd",
 		"res://tests/unit/test_terrain_holes.gd",
+		"res://tests/unit/test_t1_cave_ramp_cliff.gd",
 		"res://tests/unit/test_multi_elevation_water.gd",
 		"res://tests/unit/test_painter_air_fallback.gd",
 		"res://tests/unit/test_room_water.gd",

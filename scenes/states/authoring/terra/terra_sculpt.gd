@@ -45,6 +45,8 @@ extends RefCounted
 ## The Sculpt ops past HeightBrush's (RAISE 0 to TIER_CUT 5): the tiles only the core has.
 const TERRACE := 6
 const SOFTEN := 7
+const RAMP := 8
+const CLIFF := 9
 ## Folding: the newest foldable primitives kept live, and the dabs past which a run folds.
 const KEEP_LIVE := 8
 const CONSOLIDATE_DABS := 4096
@@ -62,11 +64,15 @@ const LABELS := {
 	HeightBrush.TIER_CUT: "Cut tier",
 	TERRACE: "Terrace",
 	SOFTEN: "Soften",
+	RAMP: "Ramp",
+	CLIFF: "Cliff",
 }
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 const StrokeKind := preload("res://utils/terraform/kinds/stroke/stroke_kind.gd")
 const LevelKind := preload("res://utils/terraform/kinds/level/level_kind.gd")
+const RampKind := preload("res://utils/terraform/kinds/ramp/ramp_kind.gd")
+const CliffKind := preload("res://utils/terraform/kinds/cliff/cliff_kind.gd")
 
 ## Folds so far, and the last one: {"run": primitives, "dabs", "rasters", "usec"} (tests, bench).
 var folds := 0
@@ -353,6 +359,70 @@ func cancel_stroke() -> void:
 	var inverse := _terra().abandon_gesture()
 	if not inverse.is_empty():
 		_terra().apply_edits(inverse, record, false)
+
+
+## Adds a two-point ramp primitive (kind 21) from `start_world` to `end_world` (world meters)
+## as one undoable terrain gesture. Returns the primitive id, or -1 when refused.
+func add_ramp(
+	start_world: Vector3, end_world: Vector3, width: float, bank_width: float, curve_mode: int
+) -> int:
+	var e := _editor()
+	var terra := _terra()
+	if e == null or terra == null or not e.can_sculpt() or not terra.active():
+		return -1
+	finish_end()
+	var scale := e.map_scale()
+	var a := e.to_map(start_world)
+	var b := e.to_map(end_world)
+	if Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) < 0.25:
+		return -1
+	var data := RampKind.pack(a, b, width / scale, bank_width / scale, curve_mode)
+	terra.begin_gesture()
+	var id := terra.edit({"op": "add", "kind": TerraCore.RAMP, "data": data, "flags": 0})
+	if id < 0:
+		terra.abandon_gesture()
+		return -1
+	terra.end_gesture(LABELS[RAMP], {}, true)
+	return id
+
+
+## Adds a directional cliff / escarpment spline primitive (kind 22) along `line_world` (world XZ)
+## as one undoable terrain gesture. Returns the primitive id, or -1 when refused.
+func add_cliff(
+	line_world: PackedVector2Array,
+	high_y_world: float,
+	drop_height: float,
+	width: float,
+	drop_side: float,
+	crispness: float,
+	scree: float
+) -> int:
+	var e := _editor()
+	var terra := _terra()
+	if (
+		e == null
+		or terra == null
+		or not e.can_sculpt()
+		or not terra.active()
+		or line_world.size() < 2
+	):
+		return -1
+	finish_end()
+	var scale := e.map_scale()
+	var map_line := PackedVector2Array()
+	for p in line_world:
+		map_line.append(e.to_map_xz(Vector3(p.x, 0.0, p.y)))
+	var map_high := e.to_map(Vector3(0.0, high_y_world, 0.0)).y
+	var data := CliffKind.pack(
+		map_line, map_high, drop_height / scale, width / scale, drop_side, crispness, scree
+	)
+	terra.begin_gesture()
+	var id := terra.edit({"op": "add", "kind": TerraCore.CLIFF, "data": data, "flags": 0})
+	if id < 0:
+		terra.abandon_gesture()
+		return -1
+	terra.end_gesture(LABELS[CLIFF], {}, true)
+	return id
 
 
 ## The fold check (see the header), inside the open gesture.

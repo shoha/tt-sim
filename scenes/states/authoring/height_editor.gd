@@ -266,6 +266,8 @@ func external_derived(rect: Rect2i, derive: TerraDeriveFace, land: Callable) -> 
 	last_held_written = written
 	last_held_queued = moved
 	_queue_snap(moved)
+	if not e.document.caves.is_empty():
+		e.caves.resnap_region(written, false, _external_live)
 	_worked_frame = Engine.get_process_frames()
 	if not _ending:
 		_snap(SNAP_BUDGET_USEC)
@@ -338,6 +340,8 @@ func end_external() -> Dictionary:
 	t = _lap("work", t)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
+	if not e.document.caves.is_empty() and _external_rect.has_area():
+		e.caves.resnap_region(_external_rect, true)
 	t = _lap("settle", t)
 	var rect := _external_rect
 	var before := _external_before
@@ -430,6 +434,8 @@ func _land_wet(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool
 	e.rock_keeper.swap(kept, redo)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
+	if not e.document.caves.is_empty():
+		e.caves.resnap_region(rect, true)
 	e.water.refresh(regenerate.bind(rect), rect)
 
 
@@ -441,6 +447,8 @@ func _land_dry(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool
 	e.rock_keeper.swap(kept, redo)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
+	if not e.document.caves.is_empty():
+		e.caves.resnap_region(rect, true)
 	regenerate(rect)
 
 

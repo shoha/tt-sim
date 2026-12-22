@@ -151,7 +151,8 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	# card without scrolling); the gesture sits behind More, under the picker.
 	pane.add_child(panel.build_size_row("Biome"))
 	var more := AuthoringChrome.more_foldout(
-		"BiomeHintMore", "Shift + scroll or [ and ] size the brush; right-click puts the brush down."
+		"BiomeHintMore",
+		"Shift + scroll or [ and ] size the brush; right-click puts the brush down."
 	)
 	more.add_child(
 		AuthoringChrome.help_label(
@@ -168,14 +169,18 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	field.tiles.tile_min_size = AuthoringPanel.BIOME_TILE_SIZE
 	field.tiles.columns = AuthoringPanel.BIOME_COLUMNS
 	for entry in by_display_name(PaletteLibrary.biomes(panel.palette_root)):
-		field.tiles.add_tile(
-			StringName(String(entry["id"])),
-			AuthoringPanel.short_name(String(entry["name"])),
-			"",
-			String(entry["name"]),
-			# Deferred: the drawer is built in the open's first frame, and a cold ground albedo
-			# bakes on the prebake lane instead.
-			BiomeThumbnail.of(entry, AuthoringPanel.BIOME_THUMB_PX, panel.palette_root, true)
+		(
+			field
+			. tiles
+			. add_tile(
+				StringName(String(entry["id"])),
+				AuthoringPanel.short_name(String(entry["name"])),
+				"",
+				String(entry["name"]),
+				# Deferred: the drawer is built in the open's first frame, and a cold ground albedo
+				# bakes on the prebake lane instead.
+				BiomeThumbnail.of(entry, AuthoringPanel.BIOME_THUMB_PX, panel.palette_root, true)
+			)
 		)
 	field.tiles.selection_changed.connect(
 		func(id: StringName) -> void: panel.biome_selected.emit(String(id))
@@ -300,9 +305,9 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	field.name = "SculptField"
 	field.caption = "Brush"
 	field.tiles.tile_min_size = AuthoringPanel.SCULPT_TILE_SIZE
-	# The four brushes, Terrace and Soften: two rows of three.
+	# The four brushes, Terrace, Soften, Ramp and Cliff: two rows of four.
 	var tiles := SculptTool.all_tiles()
-	field.tiles.columns = 3
+	field.tiles.columns = 4
 	for tile in tiles:
 		field.tiles.add_tile(
 			AuthoringPanel.sculpt_tile_id(int(tile.op)),
@@ -315,12 +320,151 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		func(id: StringName) -> void:
 			var op := AuthoringPanel.sculpt_tile_op(id)
 			if op >= 0:
+				panel.show_sculpt_options(op)
 				panel.sculpt_selected.emit(op)
 	)
 	pane.add_child(field)
+	pane.add_child(_sculpt_ramp_options(panel))
+	pane.add_child(_sculpt_cliff_options(panel))
 	pane.add_child(panel.build_advanced("Sculpt"))
 	panel.sculpt_field = field
 	return pane
+
+
+static func _sculpt_ramp_options(panel: AuthoringPanel) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "SculptRampOptions"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.theme_type_variation = &"BoxContainerSnug"
+	box.visible = false
+	var profile := SegmentedTabs.new()
+	profile.name = "RampProfileTabs"
+	profile.add_tab(&"linear", "Linear", "Constant slope grade from start to end")
+	profile.add_tab(&"scurve", "S-curve", "Smooth S-curve ramp easing at both ends")
+	profile.select(&"linear")
+	var width_row := PropertyRow.new()
+	width_row.name = "RampWidthRow"
+	width_row.label = "Ramp width"
+	width_row.stacked = true
+	width_row.min_value = SculptBrush.MIN_RAMP_WIDTH
+	width_row.max_value = SculptBrush.MAX_RAMP_WIDTH
+	width_row.step = 0.25
+	width_row.value = 3.0
+	width_row.hint_low = "Narrow"
+	width_row.hint_high = "Wide"
+	width_row.strong_hints = true
+	width_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var bank_row := PropertyRow.new()
+	bank_row.name = "RampBankRow"
+	bank_row.label = "Embankment"
+	bank_row.stacked = true
+	bank_row.min_value = 0.5
+	bank_row.max_value = 6.0
+	bank_row.step = 0.25
+	bank_row.value = 2.0
+	bank_row.hint_low = "Crisp"
+	bank_row.hint_high = "Soft"
+	bank_row.strong_hints = true
+	bank_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var emit_ramp := func(_v: Variant = null) -> void:
+		panel.ramp_params_changed.emit(
+			width_row.value, bank_row.value, 1 if profile.selected == &"scurve" else 0
+		)
+	profile.tab_selected.connect(emit_ramp)
+	width_row.value_changed.connect(emit_ramp)
+	bank_row.value_changed.connect(emit_ramp)
+	box.add_child(profile)
+	box.add_child(width_row)
+	box.add_child(bank_row)
+	panel.sculpt_ramp_options = box
+	panel.ramp_profile_tabs = profile
+	panel.ramp_width_row = width_row
+	panel.ramp_bank_row = bank_row
+	return box
+
+
+static func _sculpt_cliff_options(panel: AuthoringPanel) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "SculptCliffOptions"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.theme_type_variation = &"BoxContainerSnug"
+	box.visible = false
+	var side := SegmentedTabs.new()
+	side.name = "CliffDropSideTabs"
+	side.add_tab(&"left", "Drop left (Q/E)", "Drop side on the left of the drawn line")
+	side.add_tab(&"right", "Drop right (Q/E)", "Drop side on the right of the drawn line")
+	side.select(&"left")
+	var height_row := PropertyRow.new()
+	height_row.name = "CliffHeightRow"
+	height_row.label = "Drop height"
+	height_row.stacked = true
+	height_row.min_value = 0.5
+	height_row.max_value = 12.0
+	height_row.step = 0.25
+	height_row.value = 3.0
+	height_row.hint_low = "Low"
+	height_row.hint_high = "Tall"
+	height_row.strong_hints = true
+	height_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var crisp_row := PropertyRow.new()
+	crisp_row.name = "CliffCrispnessRow"
+	crisp_row.label = "Crispness"
+	crisp_row.stacked = true
+	crisp_row.min_value = 0.0
+	crisp_row.max_value = 1.0
+	crisp_row.step = 0.05
+	crisp_row.value = 0.75
+	crisp_row.hint_low = "Sloped"
+	crisp_row.hint_high = "Sheer"
+	crisp_row.strong_hints = true
+	var scree_row := PropertyRow.new()
+	scree_row.name = "CliffScreeRow"
+	scree_row.label = "Scree foot"
+	scree_row.stacked = true
+	scree_row.min_value = 0.0
+	scree_row.max_value = 1.0
+	scree_row.step = 0.05
+	scree_row.value = 0.5
+	scree_row.hint_low = "Tight"
+	scree_row.hint_high = "Wide"
+	scree_row.strong_hints = true
+	var width_row := PropertyRow.new()
+	width_row.name = "CliffWidthRow"
+	width_row.label = "Reach width"
+	width_row.stacked = true
+	width_row.min_value = SculptBrush.MIN_CLIFF_WIDTH
+	width_row.max_value = SculptBrush.MAX_CLIFF_WIDTH
+	width_row.step = 0.5
+	width_row.value = 5.0
+	width_row.hint_low = "Tight"
+	width_row.hint_high = "Broad"
+	width_row.strong_hints = true
+	width_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var emit_cliff := func(_v: Variant = null) -> void:
+		panel.cliff_params_changed.emit(
+			height_row.value,
+			width_row.value,
+			1.0 if side.selected == &"left" else -1.0,
+			crisp_row.value,
+			scree_row.value
+		)
+	side.tab_selected.connect(emit_cliff)
+	height_row.value_changed.connect(emit_cliff)
+	crisp_row.value_changed.connect(emit_cliff)
+	scree_row.value_changed.connect(emit_cliff)
+	width_row.value_changed.connect(emit_cliff)
+	box.add_child(side)
+	box.add_child(height_row)
+	box.add_child(crisp_row)
+	box.add_child(scree_row)
+	box.add_child(width_row)
+	panel.sculpt_cliff_options = box
+	panel.cliff_drop_side_tabs = side
+	panel.cliff_height_row = height_row
+	panel.cliff_crispness_row = crisp_row
+	panel.cliff_scree_row = scree_row
+	panel.cliff_width_row = width_row
+	return box
 
 
 ## Paint: the choices first, the surface groups (filled by AuthoringPanel.ensure_paint_tiles()) in

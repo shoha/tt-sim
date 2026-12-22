@@ -350,7 +350,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 54 tile128";
+	return "terra 55 ramp cliff";
 }
 
 Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {

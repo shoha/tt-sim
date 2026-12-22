@@ -43,16 +43,30 @@ const SOFTEN_TILE := {
 	"icon": "eraser",
 	"tooltip": "Soften or take away what was sculpted, and lower hills, under the brush",
 }
+## Two-point Ramp / Slope tile (TerraSculpt.RAMP, kind 21).
+const RAMP_TILE := {
+	"label": "Ramp",
+	"icon": "walk",
+	"tooltip": "Drag two points to grade a walkable ramp between elevations (Shift+scroll: width)",
+}
+## Directional Cliff / Escarpment spline tile (TerraSculpt.CLIFF, kind 22).
+const CLIFF_TILE := {
+	"label": "Cliff",
+	"icon": "landform-gorge",
+	"tooltip": "Draw a cliff spline; Q / E flips the drop side, Shift+scroll sets width",
+}
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 
 
-## Every Sculpt tile, the pane's: TILES, then Terrace and Soften, which shape terrain primitives
-## only (TerraSculpt).
+## Every Sculpt tile, the pane's: TILES, then Terrace, Soften, Ramp and Cliff, which shape terrain
+## primitives only (TerraSculpt).
 static func all_tiles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = TILES.duplicate()
 	out.append(TerraceTool.TILE.merged({"op": TerraSculpt.TERRACE}))
 	out.append(SOFTEN_TILE.merged({"op": TerraSculpt.SOFTEN}))
+	out.append(RAMP_TILE.merged({"op": TerraSculpt.RAMP}))
+	out.append(CLIFF_TILE.merged({"op": TerraSculpt.CLIFF}))
 	return out
 
 
@@ -64,9 +78,30 @@ func _init() -> void:
 	brush_mode = SculptBrush
 	shortcut = KEY_T  # T for terrain
 	contexts = AUTHORING | PLAY
+	tabs = [
+		{
+			"id": ID,
+			"label": "Terrain",
+			"tool": ID,
+			"tip": "Terrain: raise, smooth, tier, ramp and cliff brushes",
+		},
+		{
+			"id": CaveTool.ID,
+			"label": "Cave",
+			"tool": CaveTool.ID,
+			"tip": "Cave: carve cave mouths and overhangs into hillsides",
+		},
+	]
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
 	edits_ground = true
-	help = [["Shift + Left Drag", "Smooth the ground (Sculpt, any tile)"]]
+	help = [
+		["Shift + Left Drag", "Smooth the ground (Sculpt, any brush tile)"],
+		["Left Drag (Ramp)", "Grade a two-point ramp; Shift + scroll sets width"],
+		[
+			"Left Drag (Cliff)",
+			"Draw a cliff spline; Q / E flips drop side, Shift + scroll sets width"
+		],
+	]
 
 
 ## The tool's mode on `brush`.

@@ -52,6 +52,9 @@ constexpr int KIND_PAINT = 8;
 constexpr int KIND_STROKE = 3;
 // The terrain hole polygon cutout.
 constexpr int KIND_HOLE = 20;
+// Two-point ramp / slope primitive and cliff / escarpment spline primitive.
+constexpr int KIND_RAMP = 21;
+constexpr int KIND_CLIFF = 22;
 
 enum KindShape : int {
 	KIND_STAMP = 0, // per sample, in document order (a rect stage)

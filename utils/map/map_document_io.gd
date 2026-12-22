@@ -107,6 +107,8 @@ const TERRAIN_DERIVED_ENTRY := "terrain/derived.bin"
 const ROOMS_ENTRY := "rooms.json"
 ## The light sources (MapLightIO.ENTRY, through lights_io()).
 const LIGHTS_ENTRY := "lights.json"
+## Cave mouths & overhang collars (MapCaveIO.ENTRY, through caves_io()).
+const CAVES_ENTRY := "caves.json"
 ## Every entry this format reads, in the order they are written and read.
 const KNOWN_ENTRIES: Array[String] = [
 	MANIFEST_ENTRY,
@@ -128,6 +130,7 @@ const KNOWN_ENTRIES: Array[String] = [
 	MapSettlementIO.ENTRY,
 	ROOMS_ENTRY,
 	LIGHTS_ENTRY,
+	CAVES_ENTRY,
 	FIRE_ENTRY,
 	MapAnchorsIO.ENTRY,
 	TERRAIN_ENTRY,
@@ -170,6 +173,7 @@ const ENTRY_CAPS := {
 	MapSettlementIO.ENTRY: 1024 * 1024,
 	ROOMS_ENTRY: 1024 * 1024,
 	LIGHTS_ENTRY: 256 * 1024,
+	CAVES_ENTRY: 256 * 1024,
 	FIRE_ENTRY: 4 * 1024 * 1024,
 	MapAnchorsIO.ENTRY: 16 * 1024 * 1024,
 	TERRAIN_ENTRY: MapDocument.MAX_TERRA_SECTION_BYTES,
@@ -455,6 +459,7 @@ static func capture_problem(doc: MapDocument) -> String:
 		MapSettlementIO.problem(doc),
 		"" if doc.rooms == null else rooms_io().problem(doc),
 		"" if doc.lights.is_empty() else lights_io().problem(doc),
+		"" if doc.caves.is_empty() else caves_io().problem(doc),
 	]:
 		if problem != "":
 			return problem
@@ -636,6 +641,8 @@ static func _parse_document(entries: Dictionary, warn_log: _WarningLog) -> MapDo
 		rooms_io().parse(blobs, doc, warn_log)
 	if blobs.has(LIGHTS_ENTRY):
 		lights_io().parse(blobs, doc, warn_log)
+	if blobs.has(CAVES_ENTRY):
+		caves_io().parse(blobs, doc, warn_log)
 	if blobs.has(FIRE_ENTRY):
 		var fire := _parse_mask(blobs[FIRE_ENTRY], doc, Image.FORMAT_L8, FIRE_ENTRY, warn_log)
 		doc.fire_mask = fire if has_fire(fire) else PackedByteArray()
@@ -686,14 +693,17 @@ static func _parse_manifest(
 	if format == null:
 		var older: Variant = _integer(data.get("format"), 1, MapDocument.MIN_FORMAT - 1)
 		if older != null:
-			warn_log.add(
-				(
+			(
+				warn_log
+				. add(
 					(
-						"map document format %d is from an older version: its scatter rows are JSON,"
-						+ " which this version (formats %d to %d) no longer reads. Open it in the"
-						+ " older version or build the map again."
+						(
+							"map document format %d is from an older version: its scatter rows are JSON,"
+							+ " which this version (formats %d to %d) no longer reads. Open it in the"
+							+ " older version or build the map again."
+						)
+						% [older, MapDocument.MIN_FORMAT, MapDocument.MAX_FORMAT]
 					)
-					% [older, MapDocument.MIN_FORMAT, MapDocument.MAX_FORMAT]
 				)
 			)
 		else:
@@ -824,6 +834,11 @@ static func rooms_io() -> Variant:
 ## MapLightIO, loaded by path as rooms_io() is: only a map with lights needs it.
 static func lights_io() -> Variant:
 	return load("res://utils/map/map_light_io.gd")
+
+
+## MapCaveIO, loaded by path as lights_io() is: only a map with caves needs it.
+static func caves_io() -> Variant:
+	return load("res://utils/map/map_cave_io.gd")
 
 
 ## True when the row at `start` is finite, within MAX_ROW_COMPONENT, and has a rotation

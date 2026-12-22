@@ -29,6 +29,10 @@ extends GameMapBase
 ## Toggle via set_lofi_enabled(bool) or Settings menu. The effect is applied
 ## by setting a ShaderMaterial on viewport_container. See lofi_canvas.gdshader.
 
+## Emitted whenever non-destructive Cutaway View toggles on or off (hides cave overhang roofs and
+## multi-story building roofs without modifying MapDocument or FowField).
+signal cutaway_view_changed(enabled: bool)
+
 ## A dragged token's ground downcast starts this far above the terrain's highest ground.
 const DRAG_GROUND_CAST_CLEARANCE_M := 1.0
 
@@ -48,6 +52,15 @@ var eye_view_antialiasing: bool = false:
 		eye_view_antialiasing = active
 		if _visual_effects != null:
 			_visual_effects.set_eye_view_antialiasing(active)
+## Non-destructive Cutaway View: hides cave overhang roofs (`CaveView` / `CaveOverhangCollar`) and
+## multi-story building roofs (`BuildingView`) without modifying terrain data or fog-of-war state.
+var cutaway_view: bool = false:
+	set(enabled):
+		if cutaway_view == enabled:
+			return
+		cutaway_view = enabled
+		_apply_cutaway_to_tree(map_container, enabled)
+		cutaway_view_changed.emit(enabled)
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -82,9 +95,8 @@ var cameraholder_node: Node3D = $WorldViewportLayer/SubViewportContainer/SubView
 )
 @onready
 var map_container: Node3D = $WorldViewportLayer/SubViewportContainer/SubViewport/MapContainer
-@onready
-var drag_and_drop_node: DragController = (
-	$WorldViewportLayer/SubViewportContainer/SubViewport/DragController
+@onready var drag_and_drop_node: DragController = get_node(
+	"WorldViewportLayer/SubViewportContainer/SubViewport/DragController"
 )
 
 @onready var gameplay_menu: CanvasLayer = $GameplayMenu
@@ -857,12 +869,31 @@ func notify_map_loaded() -> void:
 	# Re-collect foliage/mesh references against the new map and reset every
 	# toggle to its default -- the previous map's nodes are gone, and no toggle
 	# persists across a map switch.
+	cutaway_view = false
 	if _debug_render_toggles:
 		_debug_render_toggles.refresh()
 
 
+static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
+	if not is_instance_valid(root):
+		return
+	for child in root.get_children():
+		if child is CaveView:
+			(child as CaveView).set_cutaway(enabled)
+		elif child is CaveOverhangCollar:
+			(child as CaveOverhangCollar).set_cutaway(enabled)
+		elif child is BuildingView:
+			var bv := child as BuildingView
+			bv.set_roof_hidden(
+				enabled or (bv.plan != null and bv.view_floor < bv.plan.floor_count())
+			)
+		else:
+			_apply_cutaway_to_tree(child, enabled)
+
+
 ## Call before loading a new map; notify_map_loaded() follows it.
 func notify_map_clearing() -> void:
+	cutaway_view = false
 	AvatarShadeCache.clear()
 
 	# The camera's soft bounds and ground top belong to the map being cleared

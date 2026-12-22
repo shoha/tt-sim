@@ -39,6 +39,8 @@ var _visual_broadcast := VisualBroadcastThrottle.new()
 var _pictures: TokenPictures
 ## The measure tool whose toggles the Measure pebble follows (the map's, per level).
 var _measure_tool: Node = null
+## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
+var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
 var _browser: AssetBrowserContainer = null
 
@@ -114,6 +116,7 @@ func _build_hud() -> void:
 	hud.events_pressed.connect(_on_events_pressed)
 	hud.tokens_pressed.connect(_on_tokens_pressed)
 	hud.measure_pressed.connect(_on_measure_pressed)
+	hud.cutaway_pressed.connect(_on_cutaway_pressed)
 	hud.settings_pressed.connect(UIManager.open_settings)
 	hud.leave_pressed.connect(EventBus.pause_requested.emit)
 	room_drawer.save_requested.connect(_save_level)
@@ -274,6 +277,15 @@ func _on_measure_pressed() -> void:
 		tool.toggle()
 
 
+func _on_cutaway_pressed() -> void:
+	if not _level_play_controller:
+		return
+	var game_map := _level_play_controller.get_game_map()
+	if game_map != null:
+		game_map.cutaway_view = not game_map.cutaway_view
+		_sync_picked()
+
+
 func _game_measure_tool() -> MeasureTool:
 	if not _level_play_controller:
 		return null
@@ -296,6 +308,8 @@ func _sync_picked(_arg: Variant = null) -> void:
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
 	var tool := _game_measure_tool()
 	hud.set_picked(hud.measure_pebble, tool != null and tool.is_active())
+	var game_map := _level_play_controller.get_game_map() if _level_play_controller else null
+	hud.set_picked(hud.cutaway_pebble, game_map != null and game_map.cutaway_view)
 
 
 ## The HUD shows while a map is on the table; its words follow the map and the role.
@@ -395,6 +409,10 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_cutaway_map):
+		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+	_cutaway_map = null
 	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
@@ -420,6 +438,13 @@ func setup(level_play_controller: LevelPlayController) -> void:
 	_level_play_controller.level_loaded.connect(_on_level_loaded)
 	_level_play_controller.level_cleared.connect(_on_level_cleared)
 	_level_play_controller.token_added.connect(_on_token_added)
+	if is_instance_valid(_cutaway_map):
+		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+	_cutaway_map = _level_play_controller.get_game_map()
+	if is_instance_valid(_cutaway_map):
+		if not _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.connect(_sync_picked)
 
 	# Show default gameplay input hints
 	_set_default_hints()
@@ -505,6 +530,7 @@ func _on_level_cleared() -> void:
 	_update_edit_mode_drawer()
 	_update_room_drawer()
 	_update_hud()
+	_sync_picked()
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)
@@ -834,9 +860,7 @@ func _on_edit_look_changed(look: Dictionary) -> void:
 
 
 ## Atomic Tone preset + Season look update from the Atmosphere pane (single repaint + broadcast).
-func _on_edit_atmosphere_changed(
-	preset: String, overrides: Dictionary, look: Dictionary
-) -> void:
+func _on_edit_atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary) -> void:
 	var clean := RenderStyle.sanitize_look(look)
 	if _level_play_controller:
 		if _level_play_controller.active_level_data:
@@ -846,12 +870,15 @@ func _on_edit_atmosphere_changed(
 		_level_play_controller.apply_environment_and_look(preset, overrides, clean)
 	_update_time_words()
 	if NetworkManager.is_networked() and NetworkManager.is_host():
-		_visual_broadcast.queue(
-			{
-				"environment_preset": preset,
-				"environment_overrides": overrides,
-				"look": clean,
-			}
+		(
+			_visual_broadcast
+			. queue(
+				{
+					"environment_preset": preset,
+					"environment_overrides": overrides,
+					"look": clean,
+				}
+			)
 		)
 
 

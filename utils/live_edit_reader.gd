@@ -35,6 +35,7 @@ const ARITY := {
 	"settlements": 2,
 	"rooms": 1,
 	"lights": 1,
+	"caves": 1,
 	"props": 2,
 	"terra": 4,
 	"terra_check": 2,
@@ -133,6 +134,8 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 			out = [_room_plan(args[0])]
 		"lights":
 			out = [_light_list(args[0])]
+		"caves":
+			out = [_cave_list(args[0])]
 		"props":
 			out = [args[0], _cell_rows(args[0], args[1])]
 		"terra":
@@ -339,6 +342,16 @@ func _light_list(value: Variant) -> Dictionary:
 	var read: Variant = io.list_from(value, _doc.extent_m())
 	if read is String:
 		_fail("lights: " + read)
+		return {}
+	return io.list_json(read)
+
+
+## A caves edit's list (MapCaveIO.list_json's form), rebuilt from the records MapCaveIO reads.
+func _cave_list(value: Variant) -> Dictionary:
+	var io: Variant = MapDocumentIO.caves_io()
+	var read: Variant = io.list_from(value, _doc.extent_m())
+	if read is String:
+		_fail("caves: " + read)
 		return {}
 	return io.list_json(read)
 
@@ -561,7 +574,11 @@ func _terra_surfaces(value: Variant) -> PackedStringArray:
 		return PackedStringArray()
 	for n: String in value:
 		var ascii := n.to_ascii_buffer()
-		if n.is_empty() or ascii.size() > TERRA_MAX_SURFACE_NAME or ascii.get_string_from_ascii() != n:
+		if (
+			n.is_empty()
+			or ascii.size() > TERRA_MAX_SURFACE_NAME
+			or ascii.get_string_from_ascii() != n
+		):
 			_fail("a terrain surface name is not short ASCII")
 			return PackedStringArray()
 	return (value as PackedStringArray).duplicate()
