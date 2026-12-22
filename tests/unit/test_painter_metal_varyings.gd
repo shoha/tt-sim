@@ -23,6 +23,10 @@ const METAL_TEN: Array[String] = [
 	"res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader",
 	"res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader",
 	"res://painter/shaders/painter_water.gdshader",
+	"res://painter/shaders/painter_structure.gdshader",
+	"res://painter/shaders/painter_prop.gdshader",
+	"res://painter/shaders/painter_yard.gdshader",
+	"res://painter/shaders/painter_ground_clip_fast.gdshader",
 ]
 
 const SELECTOR_SHADERS: Array[String] = [
@@ -90,6 +94,22 @@ func test_packed_varying_budgets_preserve_metal_headroom() -> void:
 	# Painted water shader: 6 user varyings -> 21/31 Metal slots (<= 8 user varyings budget).
 	assert_lte(
 		_count_varyings("res://painter/shaders/painter_water.gdshader"),
+		6,
+		"painter_water user varyings stay <= 6 (<= 21/31 Metal slots)"
+	)
+	# Painted structure, prop, and yard shaders (with W1 wet-bank darkening: 0 new varyings).
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_structure.gdshader"),
+		14,
+		"painter_structure user varyings stay <= 14 (29/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_prop.gdshader"),
+		10,
+		"painter_prop user varyings stay <= 10 (25/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_yard.gdshader"),
 		8,
-		"painter_water user varyings stay <= 8 (<= 23/31 Metal slots; packed to 6 -> 21/31)"
+		"painter_yard user varyings stay <= 8 (23/31 Metal slots)"
 	)

@@ -1367,10 +1367,11 @@ void fragment() {
 	} else if (law_laid > 0.0 && cover > 0.0) {
 		f_shd = mix(f_shd, snow_sky_shade(f_shd, f_mid, clamp(up, 0.0, 1.0) * (1.0 - snow_under)), cover);
 	}
-	// A varying cannot be an inout argument: the burn works on copies.
+	// A varying cannot be an inout argument: burn and wet-bank darkening work on local copies.
 	vec3 burn_shd = f_shd;
 	vec3 burn_mid = f_mid;
 	vec3 burn_lit = f_lit;
+	wet_bank_apply(wp, n, burn_shd, burn_mid, burn_lit);
 	EMISSION = building_burn(wp, clamp(v_h, 0.0, 1.0), burn_shd, burn_mid, burn_lit);
 	f_shd = burn_shd;
 	f_mid = burn_mid;

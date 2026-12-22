@@ -1,6 +1,8 @@
 #include "water_bodies_native.h"
 #include "water_bodies_core.h"
+#include "water_flow_core.h"
 
+#include <cmath>
 #include <cstring>
 
 #include <godot_cpp/core/class_db.hpp>
@@ -68,6 +70,46 @@ PackedByteArray u16_to_bytes(const std::vector<uint16_t> &v) {
 	return out;
 }
 
+PackedByteArray u8_to_bytes(const std::vector<uint8_t> &v) {
+	PackedByteArray out;
+	if (v.empty()) {
+		return out;
+	}
+	out.resize(static_cast<int64_t>(v.size()));
+	std::memcpy(out.ptrw(), v.data(), v.size());
+	return out;
+}
+
+std::vector<ttwater::FlowObstacle> unpack_obstacles(const PackedFloat32Array &flat) {
+	std::vector<ttwater::FlowObstacle> out;
+	const int64_t n = flat.size() / 7;
+	if (n <= 0) {
+		return out;
+	}
+	const float *p = flat.ptr();
+	out.reserve(static_cast<size_t>(n));
+	for (int64_t k = 0; k < n; ++k) {
+		const float *q = p + k * 7;
+		if (!std::isfinite(q[1]) || !std::isfinite(q[2]) || !std::isfinite(q[3]) ||
+				!std::isfinite(q[4]) || !std::isfinite(q[5]) || !std::isfinite(q[6])) {
+			continue;
+		}
+		if (q[3] <= 0.0f || q[4] <= 0.0f) {
+			continue;
+		}
+		ttwater::FlowObstacle obs;
+		obs.kind = q[0] >= 0.5f ? ttwater::ObstacleKind::Obb : ttwater::ObstacleKind::Circle;
+		obs.cx = q[1];
+		obs.cz = q[2];
+		obs.rx = q[3];
+		obs.rz = q[4];
+		obs.cos_yaw = q[5];
+		obs.sin_yaw = q[6];
+		out.push_back(obs);
+	}
+	return out;
+}
+
 } // namespace
 
 void TTWaterBodiesNative::_bind_methods() {
@@ -89,10 +131,34 @@ void TTWaterBodiesNative::_bind_methods() {
 			DEFVAL(-1.0e9f),
 			DEFVAL(64),
 			DEFVAL(1));
+	ClassDB::bind_method(
+			D_METHOD("bake_water_flow", "args"),
+			&TTWaterBodiesNative::bake_water_flow);
+	ClassDB::bind_method(
+			D_METHOD("wrap_water_flow_rgba8", "args"),
+			&TTWaterBodiesNative::wrap_water_flow_rgba8);
+	ClassDB::bind_method(
+			D_METHOD("debris_sync", "handle", "args"),
+			&TTWaterBodiesNative::debris_sync);
+	ClassDB::bind_method(
+			D_METHOD("debris_retone", "handle", "palette"),
+			&TTWaterBodiesNative::debris_retone);
+	ClassDB::bind_method(
+			D_METHOD("debris_step", "handle", "dt"),
+			&TTWaterBodiesNative::debris_step);
+	ClassDB::bind_method(
+			D_METHOD("debris_set_particle", "handle", "index", "pos", "vel"),
+			&TTWaterBodiesNative::debris_set_particle);
+	ClassDB::bind_method(
+			D_METHOD("debris_particle_xz", "handle", "index"),
+			&TTWaterBodiesNative::debris_particle_xz);
+	ClassDB::bind_method(
+			D_METHOD("debris_destroy", "handle"),
+			&TTWaterBodiesNative::debris_destroy);
 }
 
 String TTWaterBodiesNative::version() const {
-	return String("ttwater 1 cut bodies rgba16f_tiles");
+	return String("ttwater 2 cut bodies rgba16f_tiles flow_sdf debris");
 }
 
 Dictionary TTWaterBodiesNative::cut_tile(
@@ -238,6 +304,285 @@ Dictionary TTWaterBodiesNative::pack_arrival_tiles(
 		out[tile] = u16_to_bytes(rgba);
 	}
 	return out;
+}
+
+PackedByteArray TTWaterBodiesNative::bake_water_flow(const Dictionary &args) const {
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	if (size.x < 1 || size.y < 1 || size.x > 4096 || size.y > 4096) {
+		return PackedByteArray();
+	}
+	const int64_t count = static_cast<int64_t>(size.x) * static_cast<int64_t>(size.y);
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
+	if (step.x <= 0.0f || step.y <= 0.0f) {
+		return PackedByteArray();
+	}
+
+	ttwater::WaterFlowBakeInput in;
+	in.nx = size.x;
+	in.nz = size.y;
+	in.origin_x = origin.x;
+	in.origin_z = origin.y;
+	in.step_x = step.x;
+	in.step_z = step.y;
+	in.smoothing_m = static_cast<float>(static_cast<double>(args.get(String("smoothing_m"), ttwater::FLOW_DEFAULT_SMOOTHING_M)));
+	in.bank_fade_passes = static_cast<int32_t>(static_cast<int64_t>(args.get(String("bank_fade_passes"), 1)));
+	in.edge_inset = static_cast<int32_t>(static_cast<int64_t>(args.get(String("edge_inset"), ttwater::FLOW_DEFAULT_EDGE_INSET)));
+	in.rgba8 = static_cast<bool>(args.get(String("rgba8"), true));
+
+	const PackedByteArray wet_mask = args.get(String("wet_mask"), PackedByteArray());
+	const PackedFloat32Array doc_heights = args.get(String("doc_heights"), PackedFloat32Array());
+	const PackedFloat32Array doc_levels = args.get(String("doc_levels"), PackedFloat32Array());
+	const PackedByteArray doc_sheets = args.get(String("doc_sheets"), PackedByteArray());
+	const PackedByteArray pond_mask = args.get(String("pond_mask"), PackedByteArray());
+	const PackedFloat32Array pond_levels = args.get(String("pond_levels"), PackedFloat32Array());
+	if (wet_mask.size() >= count) {
+		in.wet_mask = wet_mask.ptr();
+	} else {
+		const Vector2i doc_size = args.get(String("doc_size"), Vector2i(0, 0));
+		const int64_t doc_count = static_cast<int64_t>(doc_size.x) * static_cast<int64_t>(doc_size.y);
+		if (doc_size.x >= 2 && doc_size.y >= 2 && doc_heights.size() >= doc_count) {
+			const Vector2 doc_origin = args.get(String("doc_origin"), Vector2(0.0f, 0.0f));
+			const Vector2 doc_step = args.get(String("doc_step"), Vector2(0.25f, 0.25f));
+			in.doc_heights = doc_heights.ptr();
+			in.doc_levels = doc_levels.size() >= doc_count ? doc_levels.ptr() : nullptr;
+			in.doc_sheets = doc_sheets.size() >= doc_count ? doc_sheets.ptr() : nullptr;
+			in.pond_mask = pond_mask.size() >= doc_count ? pond_mask.ptr() : nullptr;
+			in.pond_levels = pond_levels.size() >= 256 ? pond_levels.ptr() : nullptr;
+			in.doc_nx = doc_size.x;
+			in.doc_nz = doc_size.y;
+			in.doc_origin_x = doc_origin.x;
+			in.doc_origin_z = doc_origin.y;
+			in.doc_step_x = doc_step.x;
+			in.doc_step_z = doc_step.y;
+			in.dry_sentinel = static_cast<float>(static_cast<double>(args.get(String("dry_sentinel"), -1.0e9)));
+		}
+	}
+
+	const Array rivers_arr = args.get(String("rivers"), Array());
+	std::vector<std::vector<float>> river_pts_storage;
+	std::vector<PackedFloat32Array> river_hw_storage;
+	std::vector<ttwater::RiverCourse> courses;
+	river_pts_storage.reserve(static_cast<size_t>(rivers_arr.size()));
+	river_hw_storage.reserve(static_cast<size_t>(rivers_arr.size()));
+	courses.reserve(static_cast<size_t>(rivers_arr.size()));
+	for (int64_t r = 0; r < rivers_arr.size(); ++r) {
+		const Dictionary rd = rivers_arr[r];
+		const PackedVector2Array pts = rd.get(String("points"), PackedVector2Array());
+		const PackedFloat32Array hw = rd.get(String("half_widths"), PackedFloat32Array());
+		const int64_t npts = std::min(pts.size(), hw.size());
+		if (npts < 2) {
+			continue;
+		}
+		std::vector<float> flat_pts(static_cast<size_t>(npts) * 2u);
+		const Vector2 *pp = pts.ptr();
+		for (int64_t k = 0; k < npts; ++k) {
+			flat_pts[static_cast<size_t>(k) * 2u] = pp[k].x;
+			flat_pts[static_cast<size_t>(k) * 2u + 1u] = pp[k].y;
+		}
+		river_pts_storage.push_back(std::move(flat_pts));
+		river_hw_storage.push_back(hw);
+		ttwater::RiverCourse rc;
+		rc.points_xz = river_pts_storage.back().data();
+		rc.half_widths = river_hw_storage.back().ptr();
+		rc.point_count = static_cast<int32_t>(npts);
+		rc.speed = static_cast<float>(static_cast<double>(rd.get(String("speed"), 1.0)));
+		rc.bank_m = static_cast<float>(static_cast<double>(rd.get(String("bank_m"), ttwater::FLOW_DEFAULT_BANK_M)));
+		rc.level_m = static_cast<float>(static_cast<double>(rd.get(String("level_m"), -1.0e9)));
+		rc.fed_pond_id = static_cast<uint8_t>(static_cast<int64_t>(rd.get(String("fed_pond_id"), 0)) & 0xFF);
+		courses.push_back(rc);
+	}
+	in.rivers = courses.empty() ? nullptr : courses.data();
+	in.river_count = static_cast<int32_t>(courses.size());
+
+	const PackedFloat32Array obs_flat = args.get(String("obstacles"), PackedFloat32Array());
+	const std::vector<ttwater::FlowObstacle> obstacles = unpack_obstacles(obs_flat);
+	in.obstacles = obstacles.empty() ? nullptr : obstacles.data();
+	in.obstacle_count = static_cast<int32_t>(obstacles.size());
+
+	const ttwater::WaterFlowOutput res = ttwater::bake_water_flow(in);
+	return u8_to_bytes(res.pixels);
+}
+
+PackedByteArray TTWaterBodiesNative::wrap_water_flow_rgba8(const Dictionary &args) const {
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	if (size.x < 1 || size.y < 1 || size.x > 4096 || size.y > 4096) {
+		return PackedByteArray();
+	}
+	const int64_t count = static_cast<int64_t>(size.x) * static_cast<int64_t>(size.y);
+	const PackedByteArray rg_flow = args.get(String("rg_flow"), PackedByteArray());
+	if (rg_flow.size() < count * 2) {
+		return PackedByteArray();
+	}
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
+	if (step.x <= 0.0f || step.y <= 0.0f) {
+		return PackedByteArray();
+	}
+
+	ttwater::WaterFlowWrapInput in;
+	in.nx = size.x;
+	in.nz = size.y;
+	in.origin_x = origin.x;
+	in.origin_z = origin.y;
+	in.step_x = step.x;
+	in.step_z = step.y;
+	in.rg_flow = rg_flow.ptr();
+	in.edge_inset = static_cast<int32_t>(static_cast<int64_t>(args.get(String("edge_inset"), 0)));
+
+	const PackedFloat32Array shore_sdf = args.get(String("shore_sdf"), PackedFloat32Array());
+	const PackedByteArray wet_mask = args.get(String("wet_mask"), PackedByteArray());
+	if (shore_sdf.size() >= count) {
+		in.shore_sdf = shore_sdf.ptr();
+	} else if (wet_mask.size() >= count) {
+		in.wet_mask = wet_mask.ptr();
+	}
+
+	const PackedFloat32Array obs_flat = args.get(String("obstacles"), PackedFloat32Array());
+	const std::vector<ttwater::FlowObstacle> obstacles = unpack_obstacles(obs_flat);
+	in.obstacles = obstacles.empty() ? nullptr : obstacles.data();
+	in.obstacle_count = static_cast<int32_t>(obstacles.size());
+
+	const ttwater::WaterFlowOutput res = ttwater::wrap_water_flow_rgba8(in);
+	return u8_to_bytes(res.pixels);
+}
+
+static PackedFloat32Array vec_f32_to_packed(const std::vector<float> &v) {
+	PackedFloat32Array out;
+	if (v.empty()) {
+		return out;
+	}
+	out.resize(static_cast<int64_t>(v.size()));
+	std::memcpy(out.ptrw(), v.data(), v.size() * sizeof(float));
+	return out;
+}
+
+static std::vector<float> unpack_palette(const PackedColorArray &palette) {
+	std::vector<float> out(static_cast<size_t>(palette.size()) * 4u);
+	const Color *cp = palette.ptr();
+	for (int64_t i = 0; i < palette.size(); ++i) {
+		out[static_cast<size_t>(i) * 4u + 0] = cp[i].r;
+		out[static_cast<size_t>(i) * 4u + 1] = cp[i].g;
+		out[static_cast<size_t>(i) * 4u + 2] = cp[i].b;
+		out[static_cast<size_t>(i) * 4u + 3] = 1.0f;
+	}
+	return out;
+}
+
+Dictionary TTWaterBodiesNative::debris_sync(int32_t handle, const Dictionary &args) const {
+	Dictionary out;
+	const int32_t target_count = static_cast<int32_t>(static_cast<int64_t>(args.get(String("count"), 0)));
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
+	const PackedFloat32Array w_a = args.get(String("w"), PackedFloat32Array());
+	const PackedFloat32Array ew_a = args.get(String("ew"), PackedFloat32Array());
+	const PackedFloat32Array shore_a = args.get(String("shore"), PackedFloat32Array());
+	const PackedByteArray flow_a = args.get(String("flow_bytes"), PackedByteArray());
+	const Vector2i flow_size = args.get(String("flow_size"), Vector2i(0, 0));
+	const int32_t flow_stride = static_cast<int32_t>(static_cast<int64_t>(args.get(String("flow_stride"), 2)));
+	const PackedVector2Array spawns_a = args.get(String("spawns"), PackedVector2Array());
+	const PackedColorArray palette_a = args.get(String("palette"), PackedColorArray());
+	const bool is_winter = static_cast<bool>(args.get(String("is_winter"), false));
+
+	const int64_t ncells = static_cast<int64_t>(size.x) * static_cast<int64_t>(size.y);
+	if (target_count <= 0 || size.x < 3 || size.y < 3 || w_a.size() < ncells ||
+			ew_a.size() < ncells || shore_a.size() < ncells || spawns_a.is_empty()) {
+		out["handle"] = handle;
+		out["buf"] = PackedFloat32Array();
+		return out;
+	}
+
+	std::vector<float> spawns_flat(static_cast<size_t>(spawns_a.size()) * 2u);
+	const Vector2 *sp = spawns_a.ptr();
+	for (int64_t i = 0; i < spawns_a.size(); ++i) {
+		spawns_flat[static_cast<size_t>(i) * 2u] = sp[i].x;
+		spawns_flat[static_cast<size_t>(i) * 2u + 1u] = sp[i].y;
+	}
+	const std::vector<float> pal_flat = unpack_palette(palette_a);
+
+	const int64_t needed_flow = static_cast<int64_t>(flow_size.x) * static_cast<int64_t>(flow_size.y) * flow_stride;
+	const uint8_t *fl_ptr = (flow_size.x >= 2 && flow_size.y >= 2 && flow_a.size() >= needed_flow)
+			? flow_a.ptr()
+			: nullptr;
+
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	int32_t id = handle;
+	if (id <= 0 || debris_sims.find(id) == debris_sims.end()) {
+		id = next_debris_id++;
+	}
+	ttwater::DebrisSim &sim = debris_sims[id];
+	sim.sync(
+			target_count,
+			size.x,
+			size.y,
+			origin.x,
+			origin.y,
+			step.x,
+			step.y,
+			w_a.ptr(),
+			ew_a.ptr(),
+			shore_a.ptr(),
+			fl_ptr,
+			flow_size.x,
+			flow_size.y,
+			flow_stride,
+			spawns_flat.data(),
+			static_cast<int32_t>(spawns_a.size()),
+			pal_flat.empty() ? nullptr : pal_flat.data(),
+			static_cast<int32_t>(palette_a.size()),
+			is_winter);
+	out["handle"] = id;
+	out["buf"] = vec_f32_to_packed(sim.buf);
+	return out;
+}
+
+PackedFloat32Array TTWaterBodiesNative::debris_retone(int32_t handle, const PackedColorArray &palette) const {
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	auto it = debris_sims.find(handle);
+	if (it == debris_sims.end()) {
+		return PackedFloat32Array();
+	}
+	const std::vector<float> pal_flat = unpack_palette(palette);
+	it->second.retone(pal_flat.empty() ? nullptr : pal_flat.data(), static_cast<int32_t>(palette.size()));
+	return vec_f32_to_packed(it->second.buf);
+}
+
+PackedFloat32Array TTWaterBodiesNative::debris_step(int32_t handle, float dt) const {
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	auto it = debris_sims.find(handle);
+	if (it == debris_sims.end()) {
+		return PackedFloat32Array();
+	}
+	it->second.step(dt);
+	return vec_f32_to_packed(it->second.buf);
+}
+
+void TTWaterBodiesNative::debris_set_particle(
+		int32_t handle, int32_t index, const Vector2 &pos, const Vector2 &vel) const {
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	auto it = debris_sims.find(handle);
+	if (it == debris_sims.end()) {
+		return;
+	}
+	it->second.set_particle(index, pos.x, pos.y, vel.x, vel.y);
+}
+
+Vector2 TTWaterBodiesNative::debris_particle_xz(int32_t handle, int32_t index) const {
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	auto it = debris_sims.find(handle);
+	if (it == debris_sims.end()) {
+		return Vector2();
+	}
+	float x = 0.0f;
+	float z = 0.0f;
+	it->second.get_particle_xz(index, x, z);
+	return Vector2(x, z);
+}
+
+void TTWaterBodiesNative::debris_destroy(int32_t handle) const {
+	std::lock_guard<std::mutex> lock(debris_mutex);
+	debris_sims.erase(handle);
 }
 
 } // namespace godot

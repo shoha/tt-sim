@@ -145,18 +145,22 @@ void fragment() {
 	vec3 shd = mix(ramps[base], ramps[base + 3], variant);
 	vec3 mid = mix(ramps[base + 1], ramps[base + 4], variant);
 	vec3 lit = mix(ramps[base + 2], ramps[base + 5], variant);
-	f_shd = mix(shd, snow_ramp[0], cover);
-	f_mid = mix(mid, snow_ramp[1], cover);
-	f_lit = mix(lit, snow_ramp[2], cover);
+	vec3 y_shd = mix(shd, snow_ramp[0], cover);
+	vec3 y_mid = mix(mid, snow_ramp[1], cover);
+	vec3 y_lit = mix(lit, snow_ramp[2], cover);
 	if (blob && tone == 0) {
 		// A shrub's lit side breaks into a few darker leaf dabs, as a crown's does (card
 		// painter-buildings-fix4: a small lime shrub read as one glossy tone).
 		float dab = smoothstep(0.52, 0.66, p_noise(wp * 6.5 + 3.0));
 		// and its lit top sits nearer the crowns' greens than a lime highlight (card
 		// painter-look-houses: a bright lime blob read as a stray object by the stone door).
-		f_lit = mix(f_lit, f_mid, (dab * 0.5 + 0.3) * (1.0 - cover));
-		f_mid = mix(f_mid, f_shd, dab * 0.3 * (1.0 - cover));
+		y_lit = mix(y_lit, y_mid, (dab * 0.5 + 0.3) * (1.0 - cover));
+		y_mid = mix(y_mid, y_shd, dab * 0.3 * (1.0 - cover));
 	}
+	wet_bank_apply(wp, ln, y_shd, y_mid, y_lit);
+	f_shd = y_shd;
+	f_mid = y_mid;
+	f_lit = y_lit;
 	f_n = ln;
 	f_wob = p_noise(wp * 5.0 + 5.0) - (blob ? seam * seam_dark * (1.0 - cover) : 0.0);
 }

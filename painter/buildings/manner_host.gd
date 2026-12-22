@@ -85,6 +85,8 @@ var _jobs: Dictionary = {}
 var _snow_nodes: Dictionary = {}
 ## Shared RGBA32F per-piece data atlas bound as `piece_tex` on every manner material.
 var _pieces := PainterMannerPieces.Atlas.new()
+## Shared wet-bank shader parameters forwarded from PainterSurfaces._bind_wet().
+var _wet_binding: Dictionary = {}
 
 
 func _init(buildings: PainterBuildings) -> void:
@@ -169,6 +171,20 @@ func restore_all() -> void:
 	_snow_nodes.clear()
 	_snow_on = false
 	_pieces.clear()
+	_wet_binding.clear()
+
+
+## Applies shared wet-bank shader parameters (water_weights, water_present, water_level_map,
+## layer_grid_origin/step) to every existing manner material and remembers them for new ones.
+func set_wet_binding(params: Dictionary) -> void:
+	_wet_binding = params.duplicate()
+	for pair: Array in _materials:
+		_apply_wet(pair[0])
+
+
+func _apply_wet(material: ShaderMaterial) -> void:
+	for key: StringName in _wet_binding:
+		material.set_shader_parameter(key, _wet_binding[key])
 
 
 ## Tones every material this made (PainterBuildings._tone with the part's kind), and builds or
@@ -547,4 +563,5 @@ func _surface_material(key: String) -> ShaderMaterial:
 	var owner := _owner_ref.get_ref() as PainterBuildings
 	if owner != null and not owner.applied.is_empty():
 		owner._tone(material, kind, PainterSheet.load_sheet(owner.applied["sheet"]))
+	_apply_wet(material)
 	return material

@@ -46,6 +46,7 @@ CORE_HEADERS=(
 	"$SRC_DIR/terrain_fields.h"
 	"$SRC_DIR/visibility_core.h"
 	"$SRC_DIR/water_bodies_core.h"
+	"$SRC_DIR/water_flow_core.h"
 )
 
 CORE_SRCS=(
@@ -71,6 +72,7 @@ CORE_SRCS=(
 	"$SRC_DIR/manner_fit_core.cpp"
 	"$SRC_DIR/visibility_core.cpp"
 	"$SRC_DIR/water_bodies_core.cpp"
+	"$SRC_DIR/water_flow_core.cpp"
 )
 
 # Guardrail: fail immediately if any pure core source or header includes godot_cpp/gdextension.
@@ -113,3 +115,6 @@ fi
 
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_water_bodies_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_water_bodies_core"
 "$BUILD_DIR/test_water_bodies_core"
+
+"$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_water_flow_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_water_flow_core"
+"$BUILD_DIR/test_water_flow_core"

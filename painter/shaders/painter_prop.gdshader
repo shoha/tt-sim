@@ -60,6 +60,17 @@ uniform float streak_freq = 2.6;
 uniform float ink = 0.4;
 // How much of a vertex's own lightness picks the ramp's variant (the rest is the patches').
 uniform float paint_mix = 0.65;
+// Wet-bank darkening within 0.35 m above waterline when water_present (PainterSurfaces._bind_wet(),
+// 0 new Metal varyings).
+uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
+uniform bool water_present = false;
+uniform sampler2D water_level_map : hint_default_black, filter_linear, repeat_disable;
+uniform bool water_level_map_present = false;
+uniform vec2 layer_grid_origin = vec2(0.0);
+uniform vec2 layer_grid_step = vec2(0.25);
+
+const float WET_BANK_HEIGHT_M = 0.35;
+const vec3 WET_BANK_TINT = vec3(0.60, 0.54, 0.45);
 
 varying vec3 v_wp;
 varying vec3 v_wn;
@@ -175,9 +186,41 @@ void fragment() {
 	vec3 o_shd = mix(mix(shd, deep, dark), mid, light * 0.5);
 	vec3 o_mid = mix(mix(mid, shd, dark), lit, light * 0.6);
 	vec3 o_lit = mix(mix(lit, mid, dark), lit * 1.06, light);
-	f_lit = snow_warm(o_lit, sp.w * cover);
-	f_shd = mix(o_shd, snow_sky_shade(o_shd, o_mid, clamp(n.y, 0.0, 1.0) * (1.0 - rim)), cover);
-	f_mid = o_mid;
+	vec3 p_lit = snow_warm(o_lit, sp.w * cover);
+	vec3 p_shd = mix(o_shd, snow_sky_shade(o_shd, o_mid, clamp(n.y, 0.0, 1.0) * (1.0 - rim)), cover);
+	vec3 p_mid = o_mid;
+	if (water_present) {
+		vec2 wsize = vec2(textureSize(water_weights, 0));
+		vec2 muv = ((wp.xz - layer_grid_origin) / max(layer_grid_step, vec2(1e-4)) + 0.5) / max(wsize, vec2(1.0));
+		if (muv.x >= 0.0 && muv.x <= 1.0 && muv.y >= 0.0 && muv.y <= 1.0) {
+			float wet = textureLod(water_weights, muv, 0.0).a;
+			if (wet > 0.15) {
+				float wet_n = (p_noise(wp * 3.1 + vec3(17.0, 5.0, 29.0)) - 0.5) * 0.10;
+				float horiz_k = smoothstep(0.28, 0.52, wet + wet_n * 1.4);
+				float vert_k = 1.0;
+				if (water_level_map_present) {
+					float wl = textureLod(water_level_map, muv, 0.0).r;
+					if (wl > -900.0) {
+						float above_m = wp.y - wl;
+						vert_k = 1.0 - smoothstep(WET_BANK_HEIGHT_M * 0.55, WET_BANK_HEIGHT_M, above_m + wet_n);
+					} else {
+						vert_k = 0.0;
+					}
+				}
+				float wet_band = clamp(horiz_k * vert_k, 0.0, 1.0);
+				if (wet_band > 0.001) {
+					vec3 dark_mul = mix(vec3(1.0), WET_BANK_TINT, wet_band);
+					p_shd *= dark_mul;
+					p_mid *= dark_mul;
+					float rim_k = wet_band * smoothstep(0.45, 0.88, n.y) * 0.14;
+					p_lit = p_lit * dark_mul * (1.0 + rim_k);
+				}
+			}
+		}
+	}
+	f_lit = p_lit;
+	f_shd = p_shd;
+	f_mid = p_mid;
 	f_n = n;
 	f_wob = mix(p_noise(wp * 1.7 + 5.0), sp.z, cover);
 	f_soft = vec2(mix(0.01, 0.06, cover), mix(0.12, 0.32, cover));

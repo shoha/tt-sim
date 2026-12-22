@@ -33,6 +33,8 @@ extends RefCounted
 
 const SHADER := "res://painter/shaders/painter_water.gdshader"
 const FALL_SHADER := "res://painter/shaders/painter_waterfall.gdshader"
+## Lazy-loaded floating debris pass (1 MultiMeshInstance3D, disabled on Low quality & dry maps).
+const DEBRIS_SCRIPT := "res://painter/painter_water_debris.gd"
 ## Metadata on both materials while they are painted.
 const META := &"painter_water"
 ## The sheet's color roles and the (LINEAR vec3) uniform each sets.
@@ -100,6 +102,8 @@ var _water: ShaderMaterial = null
 var _fall: ShaderMaterial = null
 var _field: PainterWaterField = null
 var _field_map: Node3D = null
+var _debris: RefCounted = null
+var _debris_rev: int = -1
 
 
 ## Paints the shared water and fall materials in `state` ({"sheet", "mood", "elevation"}), or
@@ -117,12 +121,17 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	_swap()
 	_retone(sheet)
 	_bind_field(map)
+	_sync_debris(true)
 	return true
 
 
 ## Detaches the water field and clears the sheet's tone parameters from both shared Painted
 ## materials.
 func release() -> void:
+	if _debris != null:
+		_debris.call(&"release")
+		_debris = null
+	_debris_rev = -1
 	if _field != null:
 		_field.detach()
 		_field_map = null
@@ -159,6 +168,11 @@ func fall_material() -> ShaderMaterial:
 ## The field surface host (null before the first painted map).
 func field() -> PainterWaterField:
 	return _field
+
+
+## The floating debris pass (null before the first wet painted map).
+func debris() -> RefCounted:
+	return _debris
 
 
 ## Every uniform the sheet's tones set, by name (the clear on release, the tests).
@@ -202,14 +216,18 @@ static func tones(sheet: Dictionary, mood: String, elevation: float) -> Dictiona
 ## Advances the water clocks by `dt` seconds: raw `_clock_t` (for arrival and fall mist) and
 ## continuous speed-scaled `wave_clock_t` (for surface animation), uploading both to the materials.
 func advance_clock(dt: float) -> void:
+	var rate := _wave_speed() / WAVE_SPEED_DEFAULT
 	_clock_t += dt
-	wave_clock_t += dt * (_wave_speed() / WAVE_SPEED_DEFAULT)
+	wave_clock_t += dt * rate
 	if _water != null:
 		_water.set_shader_parameter(CLOCK_UNIFORM, _clock_t)
 		_water.set_shader_parameter(WAVE_CLOCK_UNIFORM, wave_clock_t)
 		_mirror_sources()
 	if _fall != null:
 		_fall.set_shader_parameter(CLOCK_UNIFORM, _clock_t)
+	_sync_debris(false)
+	if _debris != null:
+		_debris.call(&"step", dt * rate)
 
 
 func _wave_speed() -> float:
@@ -266,8 +284,35 @@ func _bind_field(map: Node3D) -> void:
 		_field = PainterWaterField.new()
 	_field_map = map
 	_field.attach(map, _water)
+	_debris_rev = -1
 	# The water's pipelines compile now, not in the first stroke's held frames.
 	PainterWaterWarm.warm(map, _water)
+
+
+## Lazily loads and syncs floating water debris when the map holds water and look/flow changes.
+func _sync_debris(retone_only: bool) -> void:
+	if (
+		_field == null
+		or _field.field == null
+		or _field_map == null
+		or not is_instance_valid(_field_map)
+	):
+		return
+	var rev := _field.flow_revision
+	if rev != _debris_rev:
+		_debris_rev = rev
+		if _field.node == null and _debris == null:
+			return
+		if _debris == null:
+			var script := load(DEBRIS_SCRIPT) as GDScript
+			if script == null:
+				return
+			_debris = script.new()
+		_debris.call(
+			&"sync", _field_map, _field.field, _field.flow_bytes, _field.flow_size, applied
+		)
+	elif retone_only and _debris != null:
+		_debris.call(&"retone", applied)
 
 
 func _clear_tones(material: ShaderMaterial) -> void:
