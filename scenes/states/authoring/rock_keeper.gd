@@ -106,6 +106,8 @@ func finish(wait: bool, rocks: Dictionary, aligned: Dictionary, snap_start: Dict
 		for asset_id in record.kept[cell]:
 			@warning_ignore("integer_division")
 			last_kept += (record.kept[cell][asset_id] as PackedFloat32Array).size() / 10
+	if last_kept > 0 and document != null and is_instance_valid(props):
+		document.props = props.rows_by_asset()
 	return job.changed
 
 

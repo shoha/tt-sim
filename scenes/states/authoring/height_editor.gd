@@ -625,7 +625,11 @@ func work(everything: bool = false, snap: bool = true) -> void:
 ## Applies the last stroke's kept rocks once their worker is done (`wait`: waits), then
 ## requests the stroke's regeneration.
 func finish_keep(wait: bool) -> void:
-	regenerate(_editor().rock_keeper.finish(wait, _rocks, _aligned, _snap_start))
+	var e := _editor()
+	var changed := e.rock_keeper.finish(wait, _rocks, _aligned, _snap_start)
+	if changed.has_area() and e.rock_keeper.last_kept > 0:
+		e.water.refresh_flow()
+	regenerate(changed)
 
 
 ## Regenerates the scatter over the sample rectangle `rect` of a height edit.

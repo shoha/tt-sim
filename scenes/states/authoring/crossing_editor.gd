@@ -377,6 +377,7 @@ func _change(label: String, after: Array[Crossing], touched: Array[Crossing]) ->
 ## (map XZ): the undo and redo of a crossing edit, and a live crossings edit.
 func apply_list(crossings: Array[Crossing], area: Rect2) -> void:
 	var e := _editor()
+	var changed := not _same_lists(e.document.crossings, crossings)
 	var copied: Array[Crossing] = []
 	copied.assign(crossings)
 	e.document.crossings = copied
@@ -384,6 +385,8 @@ func apply_list(crossings: Array[Crossing], area: Rect2) -> void:
 	if is_instance_valid(e.map_root):
 		AuthoredCrossings.refresh_map(e.map_root, e.document)
 	last_refresh_usec = Time.get_ticks_usec() - started
+	if changed:
+		e.water.refresh_flow()
 	if is_instance_valid(e.scatter) and area.has_area():
 		e.scatter.request_region(area)
 

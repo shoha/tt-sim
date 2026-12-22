@@ -877,8 +877,8 @@ static func _bodies(
 
 
 ## A copy of the parts of `doc` build(), WaterFlowBaker.bake() and RiverExitMesh read (grid,
-## seed, heights, water bodies, pond mask), safe to hand to a worker thread while `doc` keeps
-## being edited.
+## seed, heights, water bodies, pond mask, crossings, structures and props), safe to hand to a
+## worker thread while `doc` keeps being edited.
 static func snapshot(doc: MapDocument) -> MapDocument:
 	var copy := MapDocument.new()
 	copy.size_cells = doc.size_cells
@@ -894,4 +894,18 @@ static func snapshot(doc: MapDocument) -> MapDocument:
 	for body in doc.water_bodies:
 		bodies.append(body.copy())
 	copy.water_bodies = bodies
+	var crossings: Array[Crossing] = []
+	for crossing in doc.crossings:
+		if crossing != null:
+			crossings.append(crossing.copy())
+	copy.crossings = crossings
+	var structures: Array[Structure] = []
+	for structure in doc.structures:
+		if structure != null:
+			structures.append(structure.copy())
+	copy.structures = structures
+	var props_copy: Dictionary[String, PackedFloat32Array] = {}
+	for asset_id: String in doc.props:
+		props_copy[asset_id] = doc.props[asset_id].duplicate()
+	copy.props = props_copy
 	return copy

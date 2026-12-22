@@ -131,9 +131,12 @@ static func collect_obstacles(doc: MapDocument) -> PackedFloat32Array:
 		out.append_array(PackedFloat32Array([1.0, c.x, c.y, rx, rz, ax.x, ax.y]))
 	# Hand-placed solid river props (boulders, rocks, pillars, docks, stumps).
 	var stride := MapDocument.ROW_STRIDE
+	var prop_keys: Array[String] = []
 	for asset_id: String in doc.props:
-		if not _is_obstacle_asset(asset_id):
-			continue
+		if is_obstacle_asset(asset_id):
+			prop_keys.append(asset_id)
+	prop_keys.sort()
+	for asset_id: String in prop_keys:
 		var rows: PackedFloat32Array = doc.props[asset_id]
 		var count := int(rows.size() / stride)
 		for k in count:
@@ -678,7 +681,8 @@ static func _sample_vel_gd(
 	)
 
 
-static func _is_obstacle_asset(asset_id: String) -> bool:
+## True when a hand-placed prop asset id counts as a static river flow obstacle.
+static func is_obstacle_asset(asset_id: String) -> bool:
 	var low := asset_id.to_lower()
 	for token in _OBSTACLE_PROP_TOKENS:
 		if low.contains(token):

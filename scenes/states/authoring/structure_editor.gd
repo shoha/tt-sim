@@ -446,6 +446,9 @@ func restore(record: Dictionary, _redo: bool) -> void:
 ## XZ): the undo and redo of a structure edit, and a live structures edit.
 func apply_list(structures: Array[Structure], area: Rect2) -> void:
 	var e := _editor()
+	var footprints_changed := (
+		area.has_area() and not _same_footprints(e.document.structures, structures)
+	)
 	var copied: Array[Structure] = []
 	copied.assign(structures)
 	e.document.structures = copied
@@ -453,8 +456,19 @@ func apply_list(structures: Array[Structure], area: Rect2) -> void:
 		StructureLoadWait.settle(e.map_root)
 		AuthoredStructures.refresh_map(e.map_root, e.document)
 		AuthoredSettlements.refresh_map(e.map_root, e.document)
+	if footprints_changed:
+		e.water.refresh_flow()
 	if is_instance_valid(e.scatter) and area.has_area():
 		e.scatter.request_region(area)
+
+
+static func _same_footprints(a: Array[Structure], b: Array[Structure]) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if a[i].footprint != b[i].footprint:
+			return false
+	return true
 
 
 ## The area a change from `before` to `after` reaches: the footprints (grown) of every structure
