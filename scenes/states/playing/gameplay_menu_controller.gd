@@ -39,6 +39,8 @@ var _visual_broadcast := VisualBroadcastThrottle.new()
 var _pictures: TokenPictures
 ## The measure tool whose toggles the Measure pebble follows (the map's, per level).
 var _measure_tool: Node = null
+## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
+var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
 var _browser: AssetBrowserContainer = null
 
@@ -407,6 +409,10 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_cutaway_map):
+		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+	_cutaway_map = null
 	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
@@ -432,9 +438,13 @@ func setup(level_play_controller: LevelPlayController) -> void:
 	_level_play_controller.level_loaded.connect(_on_level_loaded)
 	_level_play_controller.level_cleared.connect(_on_level_cleared)
 	_level_play_controller.token_added.connect(_on_token_added)
-	var gm := _level_play_controller.get_game_map()
-	if gm != null and not gm.cutaway_view_changed.is_connected(_sync_picked):
-		gm.cutaway_view_changed.connect(_sync_picked)
+	if is_instance_valid(_cutaway_map):
+		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+	_cutaway_map = _level_play_controller.get_game_map()
+	if is_instance_valid(_cutaway_map):
+		if not _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
+			_cutaway_map.cutaway_view_changed.connect(_sync_picked)
 
 	# Show default gameplay input hints
 	_set_default_hints()
@@ -520,6 +530,7 @@ func _on_level_cleared() -> void:
 	_update_edit_mode_drawer()
 	_update_room_drawer()
 	_update_hud()
+	_sync_picked()
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)

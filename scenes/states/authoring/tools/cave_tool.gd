@@ -23,7 +23,7 @@ func _init() -> void:
 	help = [
 		["Left Drag (Cave)", "Carve a cave mouth and aim its chamber into a hillside"],
 		["Q / E (Cave)", "Turn the cave mouth direction"],
-		["Right Click / Delete (Cave)", "Remove the cave under the pointer"],
+		["Ctrl + Click (Cave)", "Remove the cave under the pointer"],
 	]
 
 

@@ -146,6 +146,13 @@ func test_kind_22_cliff_update_equals_build_drop_side_flip_rock_slope_and_scree(
 	assert_gt(d.height_at(2.5 * left_n.x, 2.5 * left_n.y), 4.8, "flipped high side holds")
 	assert_lt(d.height_at(-2.5 * left_n.x, -2.5 * left_n.y), 2.2, "flipped drop side drops")
 
+	# Narrow cliff (width = 0.5 m < 0.35 / 0.55): must derive cleanly without clamp UB.
+	var narrow_data := CliffKind.pack(pts, 5.0, 3.5, 0.5, 1.0, 0.8, 0.6)
+	terra.replace(id, narrow_data)
+	d.set_prim(id, TerraCore.CLIFF, narrow_data)
+	d.derive()
+	_check_update_equals_build(d, doc, "narrow 0.5 m cliff across TILE=128 seam")
+
 
 func test_serialization_round_trip_map_terrain_io_and_caves_io() -> void:
 	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "t1", 19)
@@ -412,7 +419,8 @@ func test_cutaway_view_non_destructive_toggle_in_authoring_and_playing() -> void
 	var bview := BuildingView.new()
 	map_root.add_child(bview)
 	bview.setup(TavernFixture.build(), Rect2(-16.0, -16.0, 32.0, 32.0))
-	bview.set_roof_hidden(false)
+	bview.set_view_floor(bview.plan.floor_count())
+	assert_false(bview.roof_hidden, "roof/exterior floor shows roof before cutaway")
 
 	# Snapshot immutable terrain & FoW state before toggling Cutaway View.
 	var heights_before := doc.heights.duplicate()
@@ -435,10 +443,13 @@ func test_cutaway_view_non_destructive_toggle_in_authoring_and_playing() -> void
 	assert_true(game_map.cutaway_view, "Authoring CutawayPebble turns Cutaway View on")
 	assert_eq(ctrl.panel.cutaway_pebble().kind, Pebble.Kind.PICKED)
 	assert_false(col.roof_mesh.visible, "overhang roof mesh hidden in Cutaway View")
-	assert_true(col.roof_collision_shape.disabled, "roof-only collision disabled in Cutaway View")
+	assert_false(
+		col.roof_collision_shape.disabled,
+		"roof Jolt collision stays intact so tokens on roof stay grounded"
+	)
 	assert_true(col.visual_mesh.visible, "cave interior floor & cheeks remain visible")
 	assert_false(col.collision_shape.disabled, "cave floor collision remains walkable")
-	assert_true(bview.roof_hidden, "BuildingView respects Cutaway View cleanly")
+	assert_true(bview.roof_hidden, "BuildingView hides roof on exterior floor during Cutaway View")
 
 	# Verify Playing HUD also exposes CutawayPebble and toggles GameMap cleanly.
 	var play_hud := PlayHud.new()
@@ -451,8 +462,32 @@ func test_cutaway_view_non_destructive_toggle_in_authoring_and_playing() -> void
 	assert_false(game_map.cutaway_view, "Playing CutawayPebble turns Cutaway View off")
 	assert_eq(ctrl.panel.cutaway_pebble().kind, Pebble.Kind.QUIET)
 	assert_true(col.roof_mesh.visible, "overhang roof restored when Cutaway View turns off")
-	assert_false(col.roof_collision_shape.disabled, "roof collision restored cleanly")
-	assert_false(bview.roof_hidden, "BuildingView roof restored cleanly")
+	assert_false(col.roof_collision_shape.disabled, "roof collision remains intact")
+	assert_false(bview.roof_hidden, "BuildingView roof restored on exterior floor")
+
+	# BuildingView on Ground Floor (view_floor = 0) must keep roof_hidden == true across toggles!
+	bview.set_view_floor(0)
+	assert_true(bview.roof_hidden, "Ground Floor hides roof before cutaway")
+	game_map.cutaway_view = true
+	assert_true(bview.roof_hidden, "Ground Floor stays cut away while Cutaway View is on")
+	game_map.cutaway_view = false
+	assert_true(bview.roof_hidden, "Ground Floor roof stays hidden when Cutaway View turns off")
+
+	# notify_map_clearing() resets active Cutaway View cleanly.
+	game_map.cutaway_view = true
+	assert_true(game_map.cutaway_view)
+	game_map.notify_map_clearing()
+	assert_false(game_map.cutaway_view, "notify_map_clearing resets cutaway_view to false")
+
+	# AuthoringController.teardown() resets cutaway_view and disconnects cutaway_view_changed.
+	game_map.cutaway_view = true
+	assert_true(game_map.cutaway_view_changed.is_connected(ctrl._on_cutaway_toggled))
+	ctrl.teardown()
+	assert_false(game_map.cutaway_view, "AuthoringController.teardown resets cutaway_view")
+	assert_false(
+		game_map.cutaway_view_changed.is_connected(ctrl._on_cutaway_toggled),
+		"AuthoringController.teardown disconnects cutaway_view_changed"
+	)
 
 	# Confirm ZERO mutation to terrain, holes, caves, TerraDoc, or FoW!
 	assert_eq(doc.heights, heights_before, "Cutaway View never mutates MapDocument.heights")
@@ -460,4 +495,101 @@ func test_cutaway_view_non_destructive_toggle_in_authoring_and_playing() -> void
 	assert_eq(MapCaveIO.list_json(doc.caves), caves_before, "Cutaway View never mutates doc.caves")
 	assert_eq(terra.digest_for(doc), terra_digest_before, "Cutaway View never mutates TerraDoc")
 	assert_eq(bview.fow.update_count(), fow_updates_before, "Cutaway View triggers 0 FoW updates")
-	ctrl.teardown()
+
+
+func test_hostile_caves_json_and_live_edit_payloads_are_refused_without_crash() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "t1", 41)
+	var valid_item := {
+		"id": 1,
+		"hole_id": 2,
+		"center": [0.0, 0.0],
+		"yaw": 0.0,
+		"width": 4.6,
+		"depth": 6.4,
+		"floor_y": 0.0,
+		"arch_height": 2.9,
+		"roof_y": 4.3,
+	}
+	var bad_payloads: Array = [
+		{"version": 1.5, "caves": [valid_item]},
+		{"version": "1", "caves": [valid_item]},
+		{"version": {}, "caves": [valid_item]},
+		{"version": 1, "caves": [valid_item.merged({"id": {}}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"id": 1.5}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"hole_id": []}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"center": [null, 0.0]}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"center": ["x", 0.0]}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"width": "4.6"}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"yaw": NAN}, true)]},
+		{"version": 1, "caves": [valid_item.merged({"roof_y": null}, true)]},
+	]
+	for idx in bad_payloads.size():
+		var payload: Dictionary = bad_payloads[idx]
+		var res: Variant = MapCaveIO.list_from(payload, doc.extent_m())
+		assert_true(res is String, "hostile caves payload %d returns String error" % idx)
+		var op := {"v": LiveEditCodec.VERSION, "kind": "caves", "args": [payload], "redo": true}
+		var decoded := LiveEditCodec.decode(LiveEditCodec.encode(op), doc)
+		assert_ne(decoded["problem"], "", "LiveEditCodec refuses hostile caves payload %d" % idx)
+
+
+func test_cave_brush_shift_wheel_over_empty_ground_and_rotated_bounds() -> void:
+	var mode := CaveBrush.new()
+	assert_false(mode.picks, "CaveBrush does not block Shift+wheel over empty ground")
+	var wheel_up := InputEventMouseButton.new()
+	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_up.pressed = true
+	wheel_up.shift_pressed = true
+	assert_eq(
+		BrushTool.decide(wheel_up, mode.picks, false, false),
+		BrushTool.Action.GROW,
+		"Shift+wheel grows CaveBrush width over empty ground"
+	)
+	var spec := CaveOverhangCollar.merged_spec(
+		{"center": Vector2(2.0, -3.0), "yaw": PI * 0.25, "width": 6.0, "depth": 10.0}
+	)
+	var bounds := CaveOverhangCollar.spec_bounds(spec)
+	var poly := CaveOverhangCollar.hole_polygon(spec)
+	for k in range(1, poly.size() - 1, 2):
+		assert_true(
+			bounds.has_point(Vector2(poly[k], poly[k + 1])),
+			"rotated spec_bounds encloses every hole vertex at 45 deg yaw"
+		)
+
+
+func test_gameplay_menu_disconnects_cutaway_signal_on_exit_and_cave_view_tracks_look() -> void:
+	var game_map: GameMap = GAME_MAP_SCENE.instantiate()
+	var stand_in := Node.new()
+	get_tree().root.add_child(stand_in)
+	get_tree().current_scene = stand_in
+	add_child_autofree(game_map)
+	get_tree().current_scene = null
+	stand_in.free()
+
+	var play_ctrl := LevelPlayController.new()
+	add_child_autofree(play_ctrl)
+	play_ctrl.set("_game_map", game_map)
+	var menu_scene: PackedScene = load("res://scenes/states/playing/gameplay_menu.tscn")
+	var menu_layer := menu_scene.instantiate()
+	add_child(menu_layer)
+	var menu := menu_layer.get_node("GameplayMenu") as GameplayMenuController
+	menu.setup(play_ctrl)
+	assert_true(
+		game_map.cutaway_view_changed.is_connected(menu._sync_picked),
+		"GameplayMenuController connects cutaway_view_changed on setup"
+	)
+	remove_child(menu_layer)
+	assert_false(
+		game_map.cutaway_view_changed.is_connected(menu._sync_picked),
+		"GameplayMenuController disconnects cutaway_view_changed on _exit_tree"
+	)
+	menu_layer.free()
+
+	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass_meadow", "t1", 55)
+	var cave_rec := MapCaveIO.record(1, 0, Vector2.ZERO)
+	doc.caves = [cave_rec]
+	var view := CaveView.create(doc)
+	add_child_autofree(view)
+	view.apply_look("core", RenderStyle.SEASON_AUTUMN, 32.0)
+	assert_eq(view.sheet_id, "core")
+	assert_eq(view.mood, RenderStyle.SEASON_AUTUMN)
+	assert_almost_eq(view.elevation, 32.0, 1e-4)

@@ -41,7 +41,7 @@ static void cliff_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 	const double drop_side = p.d[3] >= 0.0f ? 1.0 : -1.0;
 	const double crispness = std::clamp(double(p.d[4]), 0.0, 1.0);
 	const double scree = std::clamp(double(p.d[5]), 0.0, 1.0);
-	if (drop_h <= 0.0 || wid <= 0.0) {
+	if (drop_h <= 0.0 || wid <= 1e-6) {
 		return;
 	}
 	const int raw_count = int((p.d.size() - CLIFF_HEADER) / 2);
@@ -100,7 +100,9 @@ static void cliff_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 	const double foot_share = scree * 0.20;
 	const double drop_share = LIP_SHARE - foot_share;
 	const double tan_slope = TAN_MIN_SLOPE + (TAN_MAX_SLOPE - TAN_MIN_SLOPE) * crispness;
-	const double face_w = std::clamp((drop_h * drop_share) / tan_slope, 0.35, wid * 0.55);
+	const double face_hi = std::max(1e-6, wid * 0.55);
+	const double face_lo = std::min(0.35, face_hi);
+	const double face_w = std::clamp((drop_h * drop_share) / tan_slope, face_lo, face_hi);
 	const double lip_w = std::max(0.25, (1.0 - 0.65 * crispness) * 0.8);
 	const double scree_w = std::max(0.4, std::min(wid - face_w, 0.6 + scree * 2.4));
 	const double inner_w = wid * 0.55;

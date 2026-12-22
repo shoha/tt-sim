@@ -833,6 +833,7 @@ func _on_atmosphere_look_changed(look: Dictionary) -> void:
 	var clean := RenderStyle.sanitize_look(look)
 	level.look = clean
 	_environment.set_look(clean)
+	_sync_cave_view_look()
 	if is_instance_valid(_game_map):
 		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
 	mark_edited()
@@ -855,9 +856,18 @@ func _on_atmosphere_changed(preset: String, overrides: Dictionary, look: Diction
 	level.environment_overrides = overrides.duplicate()
 	level.look = clean
 	_environment.apply_environment_and_look(preset, overrides, clean)
+	_sync_cave_view_look()
 	if is_instance_valid(_game_map):
 		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
 	mark_edited()
+
+
+func _sync_cave_view_look() -> void:
+	var view := CaveView.of_map(map_root)
+	if view == null:
+		return
+	var style := _environment.get_render_style()
+	view.apply_look(String(style.get("sheet", "")), String(style.get("mood", "")))
 
 
 func _on_atmosphere_sun_changed(settings: SunSettings) -> void:
@@ -1306,6 +1316,10 @@ func teardown() -> void:
 			measure_tool.deactivate()
 		if measure_tool.toggled.is_connected(_on_measure_toggled):
 			measure_tool.toggled.disconnect(_on_measure_toggled)
+	if is_instance_valid(_game_map):
+		_game_map.cutaway_view = false
+		if _game_map.cutaway_view_changed.is_connected(_on_cutaway_toggled):
+			_game_map.cutaway_view_changed.disconnect(_on_cutaway_toggled)
 	if editor:
 		editor.terra.release_water()
 		editor.rock_keeper.release()

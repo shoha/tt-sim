@@ -1347,10 +1347,14 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 53 hole mask`
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 55 ramp cliff`
 (`test_terra_golden` checks it). The log below lists the strings newest first.
 
-`terra 53 hole mask`: adds kind 20 (`hole`, `S_HOLES`, `A_HM`) for 1-bit terrain hole cutouts
+`terra 55 ramp cliff`: adds kind 21 (`ramp`, two-point linear / S-curve slope with soft embankments)
+and kind 22 (`cliff`, directional Chaikin escarpment spline with steep rock face and concave scree
+foot) in `S_COMPOSE` (`VersionGate.PROTOCOL` bumped `5 -> 6`). Before it, `terra 54 tile128`: raised
+`TILE` from 64 to 128 and lifted the `MAX_GRID_SIDE` clamp to 8193 (`512 m` ceiling, tiled SHD/ZN).
+Before it, `terra 53 hole mask`: adds kind 20 (`hole`, `S_HOLES`, `A_HM`) for 1-bit terrain hole cutouts
 (caves and overhangs) packed into `grid_h2.a` (`tile_bytes` kind 4) and `doc_hole_bits()` for
 per-dirty-tile Jolt `HeightMapShape3D` NaN masking. Zero pre-existing derive arrays change. Before
 it, `terra 52 one river one snap` (card legible X7): the drawn river's A/B switches are deleted. Every

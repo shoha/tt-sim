@@ -137,68 +137,71 @@ static func list_json(caves: Array[Dictionary]) -> Dictionary:
 
 
 ## Validates and reads `data` into `Array[Dictionary]`, or returns an error String.
+## Mirrors MapLightIO.list_from(): never calls raw int()/float() on untrusted fields.
 static func list_from(data: Variant, extent: Vector2) -> Variant:
 	if not data is Dictionary:
 		return "not a JSON object"
-	var ver: Variant = data.get("version")
-	if not (ver is int or ver is float) or int(ver) != VERSION:
+	var d: Dictionary = data
+	if MapDocumentIO._integer(d.get("version"), 0, 1000000) != VERSION:
 		return "unsupported caves version"
-	var raw: Variant = data.get("caves")
+	var raw: Variant = d.get("caves")
 	if not raw is Array:
 		return "caves is not an array"
 	var arr := raw as Array
 	if arr.size() > MAX_CAVES:
 		return "more than %d caves" % MAX_CAVES
-	var half := extent * 0.5 + Vector2(2.0, 2.0)
 	var seen := {}
 	var out: Array[Dictionary] = []
 	for item: Variant in arr:
-		if not item is Dictionary:
-			return "cave entry is not an object"
-		var d := item as Dictionary
-		var id := int(d.get("id", -1))
-		if id < 1 or id > MAX_ID or seen.has(id):
-			return "cave id out of range or repeated"
-		seen[id] = true
-		var hole_id := int(d.get("hole_id", -1))
-		if hole_id < 0 or hole_id > 0x7FFFFFFF:
-			return "cave hole_id out of range"
-		var c_raw: Variant = d.get("center")
-		if not c_raw is Array or (c_raw as Array).size() != 2:
-			return "cave center is not [x, z]"
-		var cx := float((c_raw as Array)[0])
-		var cz := float((c_raw as Array)[1])
-		if not (is_finite(cx) and is_finite(cz)) or absf(cx) > half.x or absf(cz) > half.y:
-			return "cave center is off the map"
-		var yaw := float(d.get("yaw", 0.0))
-		var width := float(d.get("width", 0.0))
-		var depth := float(d.get("depth", 0.0))
-		var floor_y := float(d.get("floor_y", 0.0))
-		var arch_h := float(d.get("arch_height", 0.0))
-		var roof_y := float(d.get("roof_y", 0.0))
-		for v in [yaw, width, depth, floor_y, arch_h, roof_y]:
-			if not is_finite(v) or absf(v) > MapDocument.MAX_ABS_HEIGHT_M:
-				return "cave numeric field not finite or out of range"
-		if width < MIN_WIDTH_M or width > MAX_WIDTH_M:
-			return "cave width out of range"
-		if depth < MIN_DEPTH_M or depth > MAX_DEPTH_M:
-			return "cave depth out of range"
-		if arch_h < MIN_ARCH_M or arch_h > MAX_ARCH_M:
-			return "cave arch_height out of range"
-		(
-			out
-			. append(
-				{
-					"id": id,
-					"hole_id": hole_id,
-					"center": Vector2(cx, cz),
-					"yaw": yaw,
-					"width": width,
-					"depth": depth,
-					"floor_y": floor_y,
-					"arch_height": arch_h,
-					"roof_y": roof_y,
-				}
-			)
-		)
+		var parsed: Variant = _cave_from(item, extent, seen)
+		if parsed is String:
+			return parsed
+		out.append(parsed)
 	return out
+
+
+static func _cave_from(item: Variant, extent: Vector2, seen: Dictionary) -> Variant:
+	if not item is Dictionary:
+		return "cave entry is not an object"
+	var d := item as Dictionary
+	var id: Variant = MapDocumentIO._integer(d.get("id"), 1, MAX_ID)
+	if id == null or seen.has(id):
+		return "cave id out of range or repeated"
+	seen[id] = true
+	var hole_id: Variant = MapDocumentIO._integer(d.get("hole_id"), 0, 0x7FFFFFFF)
+	if hole_id == null:
+		return "cave hole_id out of range"
+	var c_raw: Variant = d.get("center")
+	if not c_raw is Array or (c_raw as Array).size() != 2:
+		return "cave center is not [x, z]"
+	var cx: Variant = MapDocumentIO._number((c_raw as Array)[0])
+	var cz: Variant = MapDocumentIO._number((c_raw as Array)[1])
+	var half := extent * 0.5 + Vector2(2.0, 2.0)
+	if cx == null or cz == null or absf(float(cx)) > half.x or absf(float(cz)) > half.y:
+		return "cave center is not a number or is off the map"
+	var yaw: Variant = MapDocumentIO._number(d.get("yaw", 0.0))
+	var width: Variant = MapDocumentIO._number(d.get("width"))
+	var depth: Variant = MapDocumentIO._number(d.get("depth"))
+	var floor_y: Variant = MapDocumentIO._number(d.get("floor_y"))
+	var arch_h: Variant = MapDocumentIO._number(d.get("arch_height"))
+	var roof_y: Variant = MapDocumentIO._number(d.get("roof_y"))
+	for v: Variant in [yaw, width, depth, floor_y, arch_h, roof_y]:
+		if v == null or absf(float(v)) > MapDocument.MAX_ABS_HEIGHT_M:
+			return "cave numeric field not finite or out of range"
+	if float(width) < MIN_WIDTH_M or float(width) > MAX_WIDTH_M:
+		return "cave width out of range"
+	if float(depth) < MIN_DEPTH_M or float(depth) > MAX_DEPTH_M:
+		return "cave depth out of range"
+	if float(arch_h) < MIN_ARCH_M or float(arch_h) > MAX_ARCH_M:
+		return "cave arch_height out of range"
+	return {
+		"id": int(id),
+		"hole_id": int(hole_id),
+		"center": Vector2(float(cx), float(cz)),
+		"yaw": float(yaw),
+		"width": float(width),
+		"depth": float(depth),
+		"floor_y": float(floor_y),
+		"arch_height": float(arch_h),
+		"roof_y": float(roof_y),
+	}

@@ -8,7 +8,7 @@ extends BrushMode
 ##   LMB click / drag   place a cave mouth; dragging into a hillside aims the chamber direction
 ##   Q / E              rotate cave mouth yaw in 22.5 deg steps (Shift: 90 deg)
 ##   Shift + wheel / [] adjust cave mouth width (2.0..12.0 m)
-##   Ctrl + click / RMB / Delete over a cave   remove the cave and restore solid ground
+##   Ctrl + click over a cave   remove the cave and restore solid ground
 
 signal params_changed
 
@@ -28,7 +28,8 @@ var _aim_yaw: float = 0.0
 
 
 func _init() -> void:
-	picks = true
+	# Keep picks = false so Shift + scroll sizes cave width over empty ground (BrushTool.decide).
+	picks = false
 	fades = true
 
 
@@ -140,7 +141,7 @@ func cursor_tint(brush: BrushTool) -> Color:
 
 func cursor_text(brush: BrushTool) -> String:
 	if _hovered_id >= 0 and not _dragging:
-		return "Remove cave (Ctrl+click / Del)" if brush.ctrl else "Cave (RMB / Del to remove)"
+		return "Remove cave (Ctrl+click)" if brush.ctrl else "Cave (Ctrl+click to remove)"
 	var w_disp := roundi(ScaleUtils.world_to_display(width, brush.unit_cell_m, brush.unit_per_cell))
 	var d_disp := roundi(ScaleUtils.world_to_display(depth, brush.unit_cell_m, brush.unit_per_cell))
 	return "Cave  %d x %d %s  (Q/E turn)" % [w_disp, d_disp, brush.unit_label]

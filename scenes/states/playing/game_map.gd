@@ -56,11 +56,11 @@ var eye_view_antialiasing: bool = false:
 ## multi-story building roofs (`BuildingView`) without modifying terrain data or fog-of-war state.
 var cutaway_view: bool = false:
 	set(enabled):
-		var changed := cutaway_view != enabled
+		if cutaway_view == enabled:
+			return
 		cutaway_view = enabled
 		_apply_cutaway_to_tree(map_container, enabled)
-		if changed:
-			cutaway_view_changed.emit(enabled)
+		cutaway_view_changed.emit(enabled)
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -883,13 +883,17 @@ static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
 		elif child is CaveOverhangCollar:
 			(child as CaveOverhangCollar).set_cutaway(enabled)
 		elif child is BuildingView:
-			(child as BuildingView).set_roof_hidden(enabled)
+			var bv := child as BuildingView
+			bv.set_roof_hidden(
+				enabled or (bv.plan != null and bv.view_floor < bv.plan.floor_count())
+			)
 		else:
 			_apply_cutaway_to_tree(child, enabled)
 
 
 ## Call before loading a new map; notify_map_loaded() follows it.
 func notify_map_clearing() -> void:
+	cutaway_view = false
 	AvatarShadeCache.clear()
 
 	# The camera's soft bounds and ground top belong to the map being cleared

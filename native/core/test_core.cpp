@@ -770,11 +770,17 @@ static void test_terra_ramp_and_cliff() {
 				"tile-by-tile TILE=128 compose equals full-map compose bit-for-bit");
 	};
 
-	std::vector<float> h_lin, h_sc, h_cpos, h_cneg;
+	std::vector<float> h_lin, h_sc, h_cpos, h_cneg, h_cnarrow;
 	eval_all_and_tiles({ &base, &ramp_lin }, { plane_def, ramp_def }, h_lin);
 	eval_all_and_tiles({ &base, &ramp_sc }, { plane_def, ramp_def }, h_sc);
 	eval_all_and_tiles({ &base, &cliff_pos }, { plane_def, cliff_def }, h_cpos);
 	eval_all_and_tiles({ &base, &cliff_neg }, { plane_def, cliff_def }, h_cneg);
+
+	// Narrow cliff (wid = 0.5 m < 0.35 / 0.55 ~= 0.6364 m): must never trip std::clamp hi < lo UB.
+	terra::Prim cliff_narrow = cliff_pos;
+	cliff_narrow.id = 6;
+	cliff_narrow.d[2] = 0.5f;
+	eval_all_and_tiles({ &base, &cliff_narrow }, { plane_def, cliff_def }, h_cnarrow);
 
 	// Check ramp endpoints, midpoint, and linear vs S-curve quarter-point difference.
 	auto at = [&](const std::vector<float> &h, double wx, double wz) -> float {

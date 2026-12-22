@@ -8,9 +8,8 @@ extends Node3D
 ## - Tokens walk cleanly INTO the cave mouth beneath the terrain plane (cave floor at `floor_y`,
 ##   vaulted interior headroom `arch_height`) with no invisible heightfield wall;
 ## - Tokens walk cleanly ON TOP of the overhang roof deck directly above the cave chamber;
-## - `set_cutaway(enabled)` hides the overhang roof mesh (`roof_mesh`) and disables roof-only
-##   collision (`roof_collision_shape`) non-destructively so interiors & tokens are visible and
-##   selectable without mutating terrain or map data;
+## - `set_cutaway(enabled)` hides the overhang roof mesh (`roof_mesh`) visually without disabling
+##   collision or mutating terrain/map data so tokens resting on the overhang roof stay grounded;
 ## - `resnap(doc, rebuild_collision)` re-conforms rim anchors whenever terrain adjacent to the hole
 ##   is sculpted (visual-only mid-stroke, full collision rebuild on stroke release).
 
@@ -80,12 +79,14 @@ static func _rot_normal(n: Vector3, cy: float, sy: float) -> Vector3:
 	return Vector3(n.x * cy - n.z * sy, n.y, n.x * sy + n.z * cy).normalized()
 
 
-## World XZ bounding box of this collar including overlap margins.
+## World XZ bounding box of this collar including overlap margins across any yaw rotation.
 static func spec_bounds(custom_spec: Dictionary = {}) -> Rect2:
 	var s := merged_spec(custom_spec)
 	var c: Vector2 = s["center"]
+	var overlap := float(s["collar_overlap"])
 	var reach := (
-		maxf(float(s["width"]) * 0.5, float(s["depth"]) * 0.5) + float(s["collar_overlap"]) + 1.0
+		Vector2(float(s["width"]) * 0.5 + overlap + 0.5, float(s["depth"]) * 0.5 + overlap + 0.5)
+		. length()
 	)
 	return Rect2(c - Vector2(reach, reach), Vector2(reach * 2.0, reach * 2.0))
 
@@ -148,15 +149,13 @@ static func deck_heights(doc: MapDocument, custom_spec: Dictionary = {}) -> Pack
 	return out
 
 
-## Non-destructively toggles Cutaway View on this collar: hides the overhang roof mesh and disables
-## roof-only collision so cave interiors and tokens are visible & interactive without modifying
-## any terrain data.
+## Non-destructively toggles Cutaway View on this collar: hides only the overhang roof mesh
+## (`roof_mesh`) visually, keeping all Jolt collision shapes active so tokens on the roof deck
+## stay grounded during edit settles and saves without mutating terrain data.
 func set_cutaway(enabled: bool) -> void:
 	cutaway = enabled
 	if roof_mesh != null:
 		roof_mesh.visible = not enabled
-	if roof_collision_shape != null:
-		roof_collision_shape.disabled = enabled
 
 
 ## Rebuilds the collar meshes (and optionally ConcavePolygonShape3Ds) snapped to `doc`'s live
@@ -188,7 +187,7 @@ func resnap(doc: MapDocument, rebuild_collision: bool = true) -> void:
 		var rf_shape := ConcavePolygonShape3D.new()
 		rf_shape.set_faces(built["roof_collision_faces"])
 		roof_collision_shape.shape = rf_shape
-		roof_collision_shape.disabled = cutaway
+		roof_collision_shape.disabled = false
 	last_build_usec = Time.get_ticks_usec() - t0
 
 

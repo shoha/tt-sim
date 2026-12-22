@@ -11,7 +11,7 @@ signal cutaway_toggled(enabled: bool)
 const HINT := "Click or drag into a hillside to carve a cave mouth and overhang."
 const HINT_MORE := (
 	"Drag from the entrance into the slope to aim the chamber. Press Q or E to turn, Shift + scroll"
-	+ " or [ and ] to size the mouth, and right-click or Delete over a cave to remove it."
+	+ " or [ and ] to size the mouth, and Ctrl + click over a cave to remove it."
 )
 
 var width_row: PropertyRow

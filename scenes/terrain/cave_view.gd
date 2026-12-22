@@ -9,6 +9,9 @@ extends Node3D
 const NODE_NAME := "CaveView"
 
 var cutaway: bool = false
+var sheet_id: String = RenderStyle.DEFAULT_SHEET
+var mood: String = RenderStyle.SEASON_SUMMER
+var elevation: float = 45.0
 var _collars: Dictionary = {}  # cave_id: int -> CaveOverhangCollar
 var _specs: Dictionary = {}  # cave_id: int -> Dictionary (signature for skip-unchanged)
 var _doc: MapDocument = null
@@ -59,7 +62,7 @@ func sync(doc: MapDocument, rebuild_collision: bool = true) -> void:
 		else:
 			var col := CaveOverhangCollar.create(doc, spec)
 			col.name = "CaveCollar_%d" % id
-			col.apply_sheet_tones("core", "summer", 45.0)
+			col.apply_sheet_tones(sheet_id, mood, elevation)
 			col.set_cutaway(cutaway)
 			add_child(col)
 			_collars[id] = col
@@ -103,8 +106,18 @@ func resnap_intersecting(
 	return count
 
 
+## Updates sheet rock/floor tones across every collar to match the level's active season/mood.
+func apply_look(p_sheet: String, p_mood: String, p_elevation: float = 45.0) -> void:
+	sheet_id = p_sheet if not p_sheet.is_empty() else RenderStyle.DEFAULT_SHEET
+	mood = p_mood if not p_mood.is_empty() else RenderStyle.SEASON_SUMMER
+	elevation = p_elevation
+	for col: CaveOverhangCollar in _collars.values():
+		if is_instance_valid(col):
+			col.apply_sheet_tones(sheet_id, mood, elevation)
+
+
 ## Non-destructively toggles Cutaway View across every cave overhang collar (hides overhang roofs
-## and roof-only collision without mutating MapDocument or TerraDoc).
+## visually without mutating collision, MapDocument, or TerraDoc).
 func set_cutaway(enabled: bool) -> void:
 	cutaway = enabled
 	for col: CaveOverhangCollar in _collars.values():

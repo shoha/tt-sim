@@ -769,6 +769,10 @@ static func install(
 		# Map geometry is under MapContainer by now, so the reflection probe can size itself.
 		environment.apply_level_environment(level, game_map.world_viewport)
 		WaterGlbUtils.apply_water_settings(level.water.to_dict())
+		var cave_view := CaveView.of_map(map)
+		if cave_view != null:
+			var style := environment.get_render_style()
+			cave_view.apply_look(String(style.get("sheet", "")), String(style.get("mood", "")))
 	# The weather renderer must come after the environment it adds fog to.
 	game_map.setup_weather(environment)
 	if level:
