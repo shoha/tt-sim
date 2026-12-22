@@ -54,7 +54,7 @@ var _exp_needs_clear: Array[bool] = []
 var _exp_dirty_for_draw: Array[bool] = []
 var _exp_flushed: Array[bool] = []
 var _exp_pending_fans: Array[Array] = []
-## Temporary RGBA8 textures referenced by `exp_ci` after bitset compaction or deserialization,
+## Temporary L8 textures referenced by `exp_ci` after bitset compaction or deserialization,
 ## held until `_on_frame_post_draw()` confirms the GPU has drawn them.
 var _exp_mask_texs: Array[ImageTexture] = []
 var _last_cpu_ms := 0.0
@@ -85,6 +85,8 @@ func _on_frame_post_draw() -> void:
 		_exp_needs_clear[fi] = false
 		_exp_flushed[fi] = true
 		_exp_pending_fans[fi].clear()
+		if fi < _exp_nodes.size() and is_instance_valid(_exp_nodes[fi]):
+			RenderingServer.canvas_item_clear(_exp_nodes[fi].get_canvas_item())
 		if fi < _exp_mask_texs.size():
 			_exp_mask_texs[fi] = null
 		if is_instance_valid(_exp_vps[fi]):
@@ -384,7 +386,8 @@ func serialize_explored() -> Dictionary:
 ## Restores explored bitsets produced by `serialize_explored()` onto CPU and GPU SubViewports.
 ## Returns false without modifying state if dimensions or floor count do not match.
 func deserialize_explored(state: Dictionary) -> bool:
-	if int(state.get("resolution", -1)) != resolution:
+	var raw_res: Variant = state.get("resolution", null)
+	if not raw_res is int or int(raw_res) != resolution:
 		return false
 	var st_bounds: Variant = state.get("bounds", null)
 	if not st_bounds is Rect2 or not (st_bounds as Rect2).is_equal_approx(bounds):

@@ -151,4 +151,10 @@ func test_terra_session_load_attaches_ground_grid_without_building_chunks_or_fie
 	assert_gt(terrain.get_collision_bodies().size(), 0, "collision still built")
 	assert_false(doc.water_dressing.is_empty(), "native derive wet dressing landed on wet corpus")
 	assert_false(terrain.water_dressing_pending(), "wet dressing bound to ground material")
+	var shapes_probe: GDScript = load("res://tools/render_jobs/probes/terrain_shapes.gd")
+	var stats_line: String = shapes_probe.call("_stats_for", terrain, doc, [-5.0, -5.0, 5.0, 5.0])
+	assert_true(
+		stats_line.begins_with("stats "),
+		"terrain_shapes probe falls back to TerrainMeshBuilder.grid_fields under GroundGrid"
+	)
 	root.free()

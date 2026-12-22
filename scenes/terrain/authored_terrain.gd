@@ -571,10 +571,10 @@ func settle_heights() -> void:
 				_fields.curvature,
 				_fields.steep
 			)
-		for cell in _mirrors:
-			TerrainMeshBuilder.write_attribute_region(
-				_mirrors[cell], _fields_dirty, _fields, columns
-			)
+			for cell in _mirrors:
+				TerrainMeshBuilder.write_attribute_region(
+					_mirrors[cell], _fields_dirty, _fields, columns
+				)
 		var world := MaskBrush.sample_rect_to_world(document, _fields_dirty)
 		for cell in ScatterGenerator.cells_in_bounds(
 			world.grow(maxf(document.sample_step().x, 0.01))

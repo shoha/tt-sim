@@ -797,9 +797,20 @@ func test_fow_explored_memory_stays_bounded_across_500_token_moves_and_round_tri
 		fow.deserialize_explored({"resolution": 999, "bounds": fow.bounds, "floors": []}),
 		"mismatched resolution rejected cleanly"
 	)
+	assert_false(
+		fow.deserialize_explored({"resolution": null, "bounds": fow.bounds, "floors": []}),
+		"null resolution rejected cleanly without script error"
+	)
+	assert_false(
+		fow.deserialize_explored({"resolution": "256", "bounds": fow.bounds, "floors": []}),
+		"non-int resolution rejected cleanly without script error"
+	)
 
-	# Frame post-draw clears pending state after deserialization/compaction cleanly.
+	# Frame post-draw clears exp_ci before releasing _exp_mask_texs so a subsequent GPU redraw
+	# never references a freed texture RID.
 	await wait_process_frames(1)
 	RenderingServer.force_draw(false, 0.016)
 	assert_true(fow._exp_pending_fans[0].is_empty(), "post-draw clears pending fans")
 	assert_null(fow._exp_mask_texs[0], "post-draw releases temporary compacted mask texture")
+	fow.trigger_gpu_redraw_once(0)
+	RenderingServer.force_draw(false, 0.016)
