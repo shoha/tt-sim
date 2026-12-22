@@ -253,6 +253,7 @@ func detach() -> void:
 	_tiles = null
 	_next = {}
 	field = null
+	_pack.unbind(_material)
 	_pack.clear()
 	_signatures.clear()
 	_rects.clear()
@@ -789,6 +790,7 @@ func _rebuild_source() -> void:
 	_free_node()
 	_arrival_off()
 	_clear_flow()
+	_pack.unbind(_material)
 	_pack.clear()
 	source = TerraWaterField.new()
 	field = source.field
@@ -850,8 +852,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	var arr_moved := false
 	if arr != null:
 		var was_playing := arr.playing(now)
-		if not was_playing or absf(now - arr.base_t) > 512.0:
-			arr.base_t = floorf(now)
+		var had_arrival := arr.end_t != PainterWaterArrival.NONE_T
 		arr_moved = was_playing
 		if job.get("instant", false):
 			arr_moved = arr.at_once(src.field.size, changed) or arr_moved
@@ -859,6 +860,8 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 			arr_moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or arr_moved
 		else:
 			arr_moved = arr.hold(old_depth, old_ew, src.field, changed, now) or arr_moved
+		if arr_moved and (not had_arrival or absf(now - arr.base_t) > 512.0):
+			arr.base_t = floorf(now)
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	t1 = Time.get_ticks_usec()
 	# Water going out stays drawn while it sinks: ghosts patched in, then out.
@@ -874,11 +877,13 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	if arr != null and arr_moved:
 		var is_whole_pack := not bool(job.get("band", false))
 		var arr_rect := Rect2i() if is_whole_pack else reach.grow(1)
-		var active_tiles: Array[Vector2i] = []
+		var target_tiles: Variant = null
 		if is_whole_pack:
+			var active_tiles: Array[Vector2i] = []
 			active_tiles.assign((out["images"]["tiles"] as Dictionary).keys())
+			target_tiles = active_tiles
 		out["arrival_tiles"] = PainterWaterPack.pack_arrival(
-			arr, arr_rect, arr.base_t, active_tiles
+			arr, arr_rect, arr.base_t, target_tiles
 		)
 	var has_flow := (
 		not src.rivers.is_empty() and src.flow.size() == src.field.size.x * src.field.size.y * 2

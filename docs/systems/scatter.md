@@ -106,7 +106,8 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
   `ScatterTerrain.wet_sampler`, and `Ground::water_dist_at` mirrors `sample_grid` over the grid
   `ScatterNative.pack` adds to the job's `source` as `water_dist`, only for a job with a
   `water_dist` curve; the cap travels in the constants table as `water_dist_max_m`) and
-  `version()` is `ttscatter 11 curves water chunk fields wfield2 terra` (11: water_derive reads the hang
+  `version()` is `ttscatter 12 curves water chunk fields wfield2 terra crop` (12 / `crop`: window-cropped
+  snapshots via `crop_origin`, `full_columns`, `full_rows`; 11: water_derive reads the hang
   share's `hang` key, card river-box; `terra`: the library also
   holds `TerraDerive`, docs/systems/terraform.md; 10 and `wfield2`: the water
   field's foot seam pass and the marks' CUSTOM2 in the mesh call, card painter-water-editcost; 9 and

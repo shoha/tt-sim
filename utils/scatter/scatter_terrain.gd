@@ -137,43 +137,73 @@ static func _build_water_grid(
 	return grid
 
 
-## Exact water distance grid over `crop_rect` alone (bit-identical to water_distance_grid(doc) on
-## every sample inside `crop_rect`, reading WATER_BYTE within WATER_DIST_MAX_M around `crop_rect`
-## without duplicating full-map water_dressing). Empty when `doc` has no wet dressing.
-static func water_distance_crop(doc: MapDocument, crop_rect: Rect2i) -> PackedFloat32Array:
+## Slices only the search-padded water_dressing bytes around `crop_rect` on the main thread
+## (< 0.3 ms at 512 m, zero DistanceField.transform work on main thread), for deferred worker
+## evaluation via water_distance_crop_from_input(). Empty when `doc` has no wet dressing.
+static func water_distance_crop_input(doc: MapDocument, crop_rect: Rect2i) -> Dictionary:
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()
 	var field := doc.water_dressing
 	if field.size() != columns * rows * WaterDressing.CHANNELS or not crop_rect.has_area():
-		return PackedFloat32Array()
+		return {}
 	var step := doc.sample_step()
+	var pad := ceili(WATER_DIST_MAX_M / minf(step.x, step.y))
+	var search := crop_rect.grow(pad).intersection(Rect2i(0, 0, columns, rows))
+	if not search.has_area():
+		return {}
+	var row_bytes := columns * WaterDressing.CHANNELS
+	var x0 := search.position.x * WaterDressing.CHANNELS
+	var x1 := search.end.x * WaterDressing.CHANNELS
+	var bytes := PackedByteArray()
+	for z in range(search.position.y, search.end.y):
+		var row := z * row_bytes
+		bytes.append_array(field.slice(row + x0, row + x1))
+	return {"search": search, "bytes": bytes}
+
+
+## Computes the exact water distance grid over `crop_rect` on a worker thread from the compact
+## search-padded slice returned by water_distance_crop_input() (bit-identical to
+## water_distance_grid(doc) on every sample inside `crop_rect`).
+static func water_distance_crop_from_input(
+	input: Dictionary, crop_rect: Rect2i, step: Vector2
+) -> PackedFloat32Array:
+	if input.is_empty() or not crop_rect.has_area():
+		return PackedFloat32Array()
+	var search: Rect2i = input["search"]
+	var field: PackedByteArray = input["bytes"]
+	var sw := search.size.x
+	var sh := search.size.y
+	if field.size() != sw * sh * WaterDressing.CHANNELS:
+		return PackedFloat32Array()
 	var cw := crop_rect.size.x
 	var ch := crop_rect.size.y
 	var out := PackedFloat32Array()
 	out.resize(cw * ch)
 	out.fill(WATER_DIST_MAX_M)
-	var pad := ceili(WATER_DIST_MAX_M / minf(step.x, step.y))
-	var search := crop_rect.grow(pad).intersection(Rect2i(0, 0, columns, rows))
 	var wet_rect := Rect2i()
-	for z in range(search.position.y, search.end.y):
-		var row := z * columns
+	for z in sh:
+		var row := z * sw
 		var first := -1
 		var last := -1
-		for x in range(search.position.x, search.end.x):
+		for x in sw:
 			if field[(row + x) * WaterDressing.CHANNELS + 3] == WATER_BYTE:
 				if first < 0:
 					first = x
 				last = x
 		if first >= 0:
-			wet_rect = MaskBrush.merge_rect(wet_rect, Rect2i(first, z, last - first + 1, 1))
+			wet_rect = MaskBrush.merge_rect(
+				wet_rect, Rect2i(search.position.x + first, search.position.y + z, last - first + 1, 1)
+			)
 	if not wet_rect.has_area():
 		return out
 	# Exact EDT over the union of crop_rect and the nearby wet samples inside search.
 	var eval_rect := crop_rect.merge(wet_rect).intersection(search)
 	var feature := PackedByteArray()
 	feature.resize(eval_rect.size.x * eval_rect.size.y)
+	var ox := eval_rect.position.x - search.position.x
+	var oz := eval_rect.position.y - search.position.y
 	for j in eval_rect.size.y:
-		var row := (eval_rect.position.y + j) * columns + eval_rect.position.x
+		var row := (oz + j) * sw + ox
 		for i in eval_rect.size.x:
 			if field[(row + i) * WaterDressing.CHANNELS + 3] == WATER_BYTE:
 				feature[j * eval_rect.size.x + i] = 1
@@ -193,6 +223,14 @@ static func water_distance_crop(doc: MapDocument, crop_rect: Rect2i) -> PackedFl
 	return out
 
 
+## Exact water distance grid over `crop_rect` alone (convenience wrapper over
+## water_distance_crop_input + water_distance_crop_from_input).
+static func water_distance_crop(doc: MapDocument, crop_rect: Rect2i) -> PackedFloat32Array:
+	return water_distance_crop_from_input(
+		water_distance_crop_input(doc, crop_rect), crop_rect, doc.sample_step()
+	)
+
+
 ## Callable(Vector2 map XZ) -> float: the distance to the nearest water in meters, bilinear on
 ## water_distance_grid (the same filter as the wet sampler), WATER_DIST_MAX_M everywhere on a
 ## document with no water. The grid is built on the first call, so a job whose rules have no
@@ -207,12 +245,18 @@ static func water_dist_sampler(doc: MapDocument) -> Callable:
 		var cr: Rect2i = crop["rect"]
 		var cw := cr.size.x
 		var ch := cr.size.y
-		var grid: PackedFloat32Array = crop.get("water_dist", PackedFloat32Array())
-		if grid.size() != cw * ch:
-			return func(_p: Vector2) -> float: return WATER_DIST_MAX_M
 		var ox := cr.position.x
 		var oz := cr.position.y
+		var pre: PackedFloat32Array = crop.get("water_dist", PackedFloat32Array())
+		var w_input: Dictionary = crop.get("water_dist_input", {})
+		var held := {"grid": pre, "built": not pre.is_empty()}
 		return func(p: Vector2) -> float:
+			if not held.built:
+				held.grid = water_distance_crop_from_input(w_input, cr, step)
+				held.built = true
+			var grid: PackedFloat32Array = held.grid
+			if grid.size() != cw * ch:
+				return WATER_DIST_MAX_M
 			return sample_grid_crop(
 				grid, cw, ch, full_cols, full_rows, ox, oz, (p + half) / step
 			)

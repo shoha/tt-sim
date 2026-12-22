@@ -361,6 +361,7 @@ func _bind() -> void:
 	if _terrain != null:
 		_terrain.child_entered_tree.connect(_on_terrain_child)
 		_terrain.ground_edited.connect(_on_ground_edited)
+		_terrain.held_surfaces_written.connect(_on_held_surfaces_written)
 		for child in _terrain.get_children():
 			_dress(child)
 	for child in _map.get_children():
@@ -810,9 +811,7 @@ func _rebuild_zone() -> void:
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
 	elif _zone_dirty.has_area() and _terrain.held_surfaces.is_valid():
 		# A held paint stroke on the terrain core: the rect reads the derive's planes; its settled
-		# write (held_surfaces_written) leaves the maps for the path slots' rebuild.
-		if not _terrain.held_surfaces_written.is_connected(_on_held_surfaces_written):
-			_terrain.held_surfaces_written.connect(_on_held_surfaces_written, CONNECT_ONE_SHOT)
+		# write (held_surfaces_written, bound persistently in _bind) flushes the path slots.
 		if _zones.update_from(doc, _zone_dirty, _terrain.held_surfaces):
 			_zone_dirty = Rect2i()
 			if _zones.building():

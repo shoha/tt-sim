@@ -53,6 +53,10 @@ var _cpu_arr: Array[Image] = []
 var _lut_data := PackedFloat32Array()
 var _arr_base_t := 0.0
 var _cap_warned := false
+var _pending_dirty: Dictionary = {}
+var _pending_cleared_arr: Dictionary = {}
+var _lut_dirty := false
+var _needs_recreate := false
 
 
 ## Whether a follow of a field of `size` may pack only dirty tiles: the pool holds that grid.
@@ -123,6 +127,21 @@ func clear() -> void:
 	last_uploaded_tiles = 0
 	reclaimed_slices = 0
 	_cap_warned = false
+	_pending_dirty.clear()
+	_pending_cleared_arr.clear()
+	_lut_dirty = false
+	_needs_recreate = false
+
+
+## Clears this pack's LUT bindings on `material` so a detached or rebuilt field leaves no stale
+## `fld_lut` slices behind for live `wg_on` water or another map.
+func unbind(material: Material) -> void:
+	if material == null or not (material is ShaderMaterial):
+		return
+	var sm := material as ShaderMaterial
+	if tex_lut == null or sm.get_shader_parameter(&"fld_lut") == tex_lut:
+		sm.set_shader_parameter(&"fld_lut", null)
+		sm.set_shader_parameter(&"fld_tiles", Vector2i.ZERO)
 
 
 ## Dimensions of the tile grid covering sample grid `size`.
@@ -193,15 +212,19 @@ static func pack(f: WaterField, depth_floor: float, rect := Rect2i()) -> Diction
 
 
 ## Packs `arr`'s arrival data into RGBA16F tiles (any thread) relative to `base_t`.
+## When `target_tiles` is an Array (including empty `[]`), only those tiles are packed; when null,
+## all tiles (empty `rect`) or dirty tiles overlapping `rect` are packed.
 static func pack_arrival(
 	arr: PainterWaterArrival,
 	rect: Rect2i,
 	base_t: float,
-	target_tiles: Array[Vector2i] = []
+	target_tiles: Variant = null
 ) -> Dictionary:
 	var is_whole := not rect.has_area()
-	var tiles: Array[Vector2i] = target_tiles
-	if tiles.is_empty():
+	var tiles: Array[Vector2i] = []
+	if target_tiles is Array:
+		tiles.assign(target_tiles)
+	else:
 		var dims := tile_grid_size(arr.size)
 		tiles = all_tiles(dims) if is_whole else dirty_tiles_of(arr.size, rect)
 	var out_tiles := {}
@@ -228,7 +251,9 @@ static func pack_arrival(
 
 
 ## Takes `packed` (pack() of `f`) into the sparse tile pool, updating ONLY dirty wet tiles via
-## Texture2DArray.update_layer() and reclaiming dry tile slices.
+## Texture2DArray.update_layer() and reclaiming dry tile slices. When `upload` is false, pending
+## dirty slices and pool-growth state persist until the next `upload = true`, while any LUT
+## reclamation to dry is still pushed to `tex_lut` so live `wg_on` water never sees stale slices.
 func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -> void:
 	last_upload_bytes = 0
 	last_uploaded_tiles = 0
@@ -240,7 +265,6 @@ func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -
 	elif not can_band(f.size):
 		return
 
-	var lut_dirty := false
 	# Pass 1: reclaim slices for tiles that are now dry (before allocating new slices).
 	if is_whole:
 		var to_free: Array[Vector2i] = []
@@ -250,13 +274,13 @@ func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -
 				to_free.append(tile)
 		for tile in to_free:
 			_reclaim_tile(tile)
-			lut_dirty = true
+			_lut_dirty = true
 	else:
 		for tile: Vector2i in packed_tiles:
 			var item: Dictionary = packed_tiles[tile]
 			if not bool(item.get("active", false)) and _tile_to_slice.has(tile):
 				_reclaim_tile(tile)
-				lut_dirty = true
+				_lut_dirty = true
 
 	# Pass 2: count how many brand-new slices are required and ensure pool capacity.
 	var new_needed := 0
@@ -265,11 +289,10 @@ func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -
 		if bool(item.get("active", false)) and not _tile_to_slice.has(tile):
 			new_needed += 1
 	var target_total := _tile_to_slice.size() + new_needed
-	var recreated := _ensure_capacity(target_total)
+	if _ensure_capacity(target_total):
+		_needs_recreate = true
 
-	# Pass 3: stage tile images and record dirty slices for layer uploads.
-	var dirty_slices := PackedInt32Array()
-	var cleared_arr_slices := PackedInt32Array()
+	# Pass 3: stage tile images and accumulate dirty slices for layer uploads.
 	for tile: Vector2i in packed_tiles:
 		var item: Dictionary = packed_tiles[tile]
 		if not bool(item.get("active", false)):
@@ -289,10 +312,10 @@ func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -
 			_tile_to_slice[tile] = sl
 			_tile_u_base[tile] = float(item.get("u_base", 0.0))
 			_set_lut_entry(tile, sl + 1, float(item.get("u_base", 0.0)))
-			lut_dirty = true
+			_lut_dirty = true
 			if tex_arr != null:
 				_cpu_arr[sl] = _blank_arr_image()
-				cleared_arr_slices.append(sl)
+				_pending_cleared_arr[sl] = true
 		else:
 			sl = int(_tile_to_slice[tile])
 			var new_u := float(item.get("u_base", 0.0))
@@ -300,16 +323,18 @@ func take(packed: Dictionary, f: WaterField, material: Material, upload: bool) -
 			if not is_equal_approx(new_u, old_u):
 				_tile_u_base[tile] = new_u
 				_set_lut_entry(tile, sl + 1, new_u)
-				lut_dirty = true
+				_lut_dirty = true
 		_cpu_a[sl] = item["a"]
 		_cpu_b[sl] = item["b"]
-		dirty_slices.append(sl)
+		_pending_dirty[sl] = true
 
 	if packed.has("verify_whole"):
 		_check(packed["verify_whole"])
 
 	if upload:
-		_upload(f, material, recreated, dirty_slices, cleared_arr_slices, lut_dirty)
+		_upload(f, material)
+	elif _lut_dirty and tex_lut != null and material is ShaderMaterial:
+		_upload_lut(material as ShaderMaterial)
 
 
 ## Uploads dirty arrival tiles into the lazy sparse `fld_arr` Texture2DArray pool and sets arrival
@@ -356,13 +381,15 @@ func take_arrival(
 		_cpu_arr[sl] = img
 		updated_slices.append(sl)
 
-	if created_arr:
+	if created_arr or tex_arr.get_layers() != _capacity:
 		tex_arr = Texture2DArray.new()
 		tex_arr.create_from_images(_cpu_arr)
 		last_upload_bytes += _capacity * LAYER_BYTES
+		_pending_cleared_arr.clear()
 	else:
 		for sl in updated_slices:
 			tex_arr.update_layer(_cpu_arr[sl], sl)
+			_pending_cleared_arr.erase(sl)
 			last_upload_bytes += LAYER_BYTES
 
 	sm.set_shader_parameter(&"fld_arr", tex_arr)
@@ -389,6 +416,10 @@ func _reset_grid(size: Vector2i) -> void:
 	_lut_data = PackedFloat32Array()
 	_lut_data.resize(maxi(_tiles_dim.x * _tiles_dim.y * 2, 2))
 	_cap_warned = false
+	_pending_dirty.clear()
+	_pending_cleared_arr.clear()
+	_lut_dirty = false
+	_needs_recreate = true
 
 
 func _ensure_capacity(needed: int) -> bool:
@@ -440,48 +471,51 @@ func _set_lut_entry(tile: Vector2i, slice_plus_one: int, u_base: float) -> void:
 	_lut_data[idx + 1] = u_base
 
 
-func _upload(
-	f: WaterField,
-	material: Material,
-	recreated: bool,
-	dirty_slices: PackedInt32Array,
-	cleared_arr_slices: PackedInt32Array,
-	lut_dirty: bool
-) -> void:
+func _upload(f: WaterField, material: Material) -> void:
 	if material == null or not (material is ShaderMaterial):
 		return
 	var sm := material as ShaderMaterial
-	if recreated or tex_a == null or tex_b == null:
+	var must_recreate := (
+		_needs_recreate
+		or tex_a == null
+		or tex_b == null
+		or tex_a.get_layers() != _capacity
+		or tex_b.get_layers() != _capacity
+	)
+	if must_recreate:
 		tex_a = Texture2DArray.new()
 		tex_a.create_from_images(_cpu_a)
 		tex_b = Texture2DArray.new()
 		tex_b.create_from_images(_cpu_b)
 		last_upload_bytes += _capacity * LAYER_BYTES * 2
-		last_uploaded_tiles = dirty_slices.size()
+		last_uploaded_tiles = _pending_dirty.size()
 		if tex_arr != null:
 			tex_arr = Texture2DArray.new()
 			tex_arr.create_from_images(_cpu_arr)
 			last_upload_bytes += _capacity * LAYER_BYTES
 			sm.set_shader_parameter(&"fld_arr", tex_arr)
 	else:
-		for sl in dirty_slices:
+		for sl: int in _pending_dirty:
 			tex_a.update_layer(_cpu_a[sl], sl)
 			tex_b.update_layer(_cpu_b[sl], sl)
-		last_uploaded_tiles = dirty_slices.size()
-		last_upload_bytes += dirty_slices.size() * LAYER_BYTES * 2
+		last_uploaded_tiles = _pending_dirty.size()
+		last_upload_bytes += _pending_dirty.size() * LAYER_BYTES * 2
 		if tex_arr != null:
-			for sl in cleared_arr_slices:
-				tex_arr.update_layer(_cpu_arr[sl], sl)
-				last_upload_bytes += LAYER_BYTES
+			if tex_arr.get_layers() != _capacity:
+				tex_arr = Texture2DArray.new()
+				tex_arr.create_from_images(_cpu_arr)
+				last_upload_bytes += _capacity * LAYER_BYTES
+				sm.set_shader_parameter(&"fld_arr", tex_arr)
+			else:
+				for sl: int in _pending_cleared_arr:
+					tex_arr.update_layer(_cpu_arr[sl], sl)
+					last_upload_bytes += LAYER_BYTES
+	_needs_recreate = false
+	_pending_dirty.clear()
+	_pending_cleared_arr.clear()
 
-	if tex_lut == null or lut_dirty:
-		var lw := maxi(_tiles_dim.x, 1)
-		var lh := maxi(_tiles_dim.y, 1)
-		var lut_img := Image.create_from_data(
-			lw, lh, false, Image.FORMAT_RGF, _lut_data.to_byte_array()
-		)
-		tex_lut = fill(tex_lut, lut_img)
-		last_upload_bytes += lw * lh * 8
+	if tex_lut == null or _lut_dirty:
+		_upload_lut(sm)
 
 	sm.set_shader_parameter(&"fld_a", tex_a)
 	sm.set_shader_parameter(&"fld_b", tex_b)
@@ -490,6 +524,21 @@ func _upload(
 	sm.set_shader_parameter(&"fld_origin", f.origin)
 	sm.set_shader_parameter(&"fld_inv_step", Vector2.ONE / f.step)
 	sm.set_shader_parameter(&"fld_dim", Vector2(f.size.x, f.size.y))
+
+
+func _upload_lut(sm: ShaderMaterial) -> void:
+	var lw := maxi(_tiles_dim.x, 1)
+	var lh := maxi(_tiles_dim.y, 1)
+	var lut_img := Image.create_from_data(
+		lw, lh, false, Image.FORMAT_RGF, _lut_data.to_byte_array()
+	)
+	# LUT is tiny (<= 8.7 KB at 512 m) and only uploads when slice assignments or u_base change;
+	# recreating keeps both GPU and headless get_image() in sync.
+	tex_lut = ImageTexture.create_from_image(lut_img)
+	last_upload_bytes += lw * lh * 8
+	_lut_dirty = false
+	sm.set_shader_parameter(&"fld_lut", tex_lut)
+	sm.set_shader_parameter(&"fld_tiles", _tiles_dim)
 
 
 ## Compares the incremental pool state tile-for-tile against a whole pack of the same field.

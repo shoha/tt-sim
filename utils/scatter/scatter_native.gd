@@ -36,6 +36,8 @@ const CAPABILITY_FIELDS := "fields"
 ## the foot seam pass and the marks' CUSTOM2 in the mesh call (water_foot_seams, water_mesh's
 ## c2): a library of the first passes only (`wfield`) runs the whole field in GDScript.
 const CAPABILITY_WFIELD := "wfield2"
+## ... and window-cropped snapshots (crop_origin, full_columns, full_rows in source).
+const CAPABILITY_CROP := "crop"
 
 ## Fallback switch: the game runs every job in GDScript when the library is missing; tests and
 ## benches force it (the GDScript path's tests, native-against-GDScript timings).
@@ -102,7 +104,8 @@ static func run_biome(
 ) -> Variant:
 	var species: Array[Dictionary] = []
 	species.assign(entry.species)
-	var reason := _refusal(species)
+	var cropped := snapshot.has_meta(ScatterRegen.SCATTER_CROP_META)
+	var reason := _refusal(species, cropped)
 	if reason != "":
 		_count(reason)
 		return null
@@ -133,16 +136,21 @@ static func run_biome(
 ## response curves) runs in GDScript unless the loaded library reports the "curves"
 ## capability in version(), and a water_dist curve unless it reports "water"; a
 ## stale library, which would ignore those plan keys, is thereby kept from placing different rows.
-static func _refusal(species: Array[Dictionary] = []) -> String:
+static func _refusal(
+	species: Array[Dictionary] = [], cropped: bool = false, version_override: String = ""
+) -> String:
 	if force_gdscript:
 		return "forced"
 	if _instance() == null:
 		return "missing"
 	if WaterDressing.CHANNELS != 4:
 		return "water channels"
-	if species.any(ScatterPlan.has_terrain_response) and not version().contains(CAPABILITY_CURVES):
+	var ver := version_override if not version_override.is_empty() else version()
+	if cropped and not ver.contains(CAPABILITY_CROP):
+		return "crop"
+	if species.any(ScatterPlan.has_terrain_response) and not ver.contains(CAPABILITY_CURVES):
 		return "curves"
-	if species.any(ScatterPlan.has_water_dist) and not version().contains(CAPABILITY_WATER):
+	if species.any(ScatterPlan.has_water_dist) and not ver.contains(CAPABILITY_WATER):
 		return "water"
 	return ""
 
@@ -166,7 +174,13 @@ static func pack(
 	if species.any(ScatterPlan.has_water_dist):  # the grid only for a job that reads it
 		var crop: Dictionary = doc.get_meta(&"scatter_crop", {})
 		if not crop.is_empty():
-			source["water_dist"] = crop.get("water_dist", PackedFloat32Array())
+			var pre: PackedFloat32Array = crop.get("water_dist", PackedFloat32Array())
+			if not pre.is_empty():
+				source["water_dist"] = pre
+			else:
+				source["water_dist"] = ScatterTerrain.water_distance_crop_from_input(
+					crop.get("water_dist_input", {}), crop["rect"], doc.sample_step()
+				)
 		else:
 			source["water_dist"] = ScatterTerrain.water_distance_grid(doc)
 	var fields: Array[Dictionary] = []

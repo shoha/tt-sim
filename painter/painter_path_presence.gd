@@ -62,7 +62,7 @@ func update(doc: MapDocument, dirty_rect := Rect2i()) -> PackedInt32Array:
 	if not same_doc:
 		_reset(doc, sx, sz, weights.size())
 	var n4 := sx * sz * MapDocument.SURFACE_CHANNELS
-	if same_doc and dirty_rect.has_area():
+	if same_doc and dirty_rect.has_area() and dirty_rect.get_area() * 4 < sx * sz * 3:
 		var spans := row_spans_rect(weights, _copy, sx, sz, dirty_rect)
 		if spans.is_empty():
 			return spans

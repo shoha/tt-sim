@@ -24,6 +24,8 @@ const METAL_BUILTIN_VARYINGS := 15
 
 func after_each() -> void:
 	WaterBodiesNative.force_gdscript = false
+	WaterBodiesNative.expected_version = WaterBodiesNative.EXPECTED_VERSION
+	WaterBodiesNative.reset_cache()
 	ScatterNative.force_gdscript = false
 	PainterWaterPack.verify = false
 
@@ -535,3 +537,338 @@ func test_dirty_rect_path_presence_parity_and_no_whole_sw_copy_in_painter_surfac
 	var ps := PainterSurfaces.new()
 	assert_eq(ps.get("_path_key"), null, "legacy _path_key holding whole surface_weights removed")
 	assert_true(ps.get("_path_meta_key") is Array, "_path_meta_key metadata tracker exists")
+
+
+func test_water_pack_upload_false_growth_all_dry_lut_clear_and_detach_unbind() -> void:
+	# (a) Pool growth during upload=false persists pending state so next upload=true recreates
+	# Texture2DArray safely without out-of-bounds update_layer().
+	var f := _make_large_water_field(513, 0.25, false)
+	var pack := PainterWaterPack.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = load(WATER_SHADER) as Shader
+	# Start with 1 wet tile -> capacity = 16 slices.
+	f.w[10 * 513 + 10] = 1.0
+	f.ew[10 * 513 + 10] = 1.0
+	f.depth[10 * 513 + 10] = 0.5
+	f.shore[10 * 513 + 10] = 0.5
+	pack.take(PainterWaterPack.pack(f, PainterWaterField.DEPTH_FLOOR), f, mat, true)
+	assert_eq(pack.allocated_slices(), 16, "starts at 16 slices")
+	assert_eq(pack.tex_a.get_layers(), 16, "GPU tex_a has 16 layers")
+
+	# Wet 20 distinct tiles (exceeding 16 -> grows _capacity to 32) with upload=false!
+	for tz in 5:
+		for tx in 4:
+			var gx := tx * PainterWaterPack.TILE + 10
+			var gz := tz * PainterWaterPack.TILE + 10
+			var idx := gz * 513 + gx
+			f.w[idx] = 1.0
+			f.ew[idx] = 1.0
+			f.depth[idx] = 0.5
+			f.shore[idx] = 0.5
+	pack.take(PainterWaterPack.pack(f, PainterWaterField.DEPTH_FLOOR), f, mat, false)
+	assert_eq(pack.allocated_slices(), 32, "CPU capacity grew to 32 while upload=false")
+	assert_eq(pack.tex_a.get_layers(), 16, "GPU tex_a still at old 16 layers before upload=true")
+
+	# Next incremental update with upload=true must recreate GPU arrays to 32 layers cleanly.
+	var inc := PainterWaterPack.pack(f, PainterWaterField.DEPTH_FLOOR, Rect2i(8, 8, 5, 5))
+	pack.take(inc, f, mat, true)
+	assert_eq(pack.tex_a.get_layers(), 32, "GPU tex_a recreated to 32 layers on upload=true")
+	assert_eq(pack.tex_b.get_layers(), 32, "GPU tex_b recreated to 32 layers on upload=true")
+
+	# (b) Erase all water with upload=false (mirrors PainterWaterField when last pond is removed):
+	# tex_lut MUST still be uploaded to GPU with all zeros so live wg_on never sees stale slices.
+	var dry := _make_large_water_field(513, 0.25, false)
+	pack.take(PainterWaterPack.pack(dry, PainterWaterField.DEPTH_FLOOR), dry, mat, false)
+	assert_eq(pack.active_slices(), 0, "all slices reclaimed to dry")
+	var expected_lut_bytes := pack.lut_size().x * pack.lut_size().y * 8
+	assert_eq(
+		pack.last_upload_bytes,
+		expected_lut_bytes,
+		"all-dry upload=false still uploads tiny cleared LUT"
+	)
+	var lut_tex := mat.get_shader_parameter(&"fld_lut") as ImageTexture
+	assert_not_null(lut_tex, "cleared LUT bound on material")
+	var lut_img := lut_tex.get_image()
+	for ty in lut_img.get_height():
+		for tx in lut_img.get_width():
+			assert_eq(lut_img.get_pixel(tx, ty).r, 0.0, "LUT (%d,%d) cleared to dry" % [tx, ty])
+
+	# (c) PainterWaterField.detach() clears fld_lut and resets fld_tiles to Vector2i.ZERO.
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass", "detach_lut", 1)
+	var line := PackedVector2Array([Vector2(-6.0, 0.0), Vector2(6.0, 0.0)])
+	doc.water_bodies = [
+		WaterBody.river(1, line, PackedFloat32Array([1.5, 1.5]), WaterBody.Depth.WAIST, 0.5)
+	]
+	var map_root := Node3D.new()
+	add_child_autofree(map_root)
+	var terrain := AuthoredTerrain.new()
+	terrain.name = "AuthoredTerrain"
+	terrain.document = doc
+	map_root.add_child(terrain)
+	var wf := PainterWaterField.new()
+	var wf_mat := ShaderMaterial.new()
+	wf_mat.shader = load(WATER_SHADER) as Shader
+	assert_true(wf.attach(map_root, wf_mat), "PainterWaterField attaches")
+	assert_not_null(wf_mat.get_shader_parameter(&"fld_lut"), "attached field binds fld_lut")
+	wf.detach()
+	assert_null(wf_mat.get_shader_parameter(&"fld_lut"), "detach clears fld_lut")
+	assert_eq(
+		wf_mat.get_shader_parameter(&"fld_tiles"),
+		Vector2i.ZERO,
+		"detach resets fld_tiles to zero"
+	)
+
+
+func test_painter_surfaces_receives_held_surfaces_written_while_zones_building() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "held_surf", 3)
+	doc.surface_ids = PackedStringArray(["grass_meadow", "cobblestone", "flagstone"])
+	doc.surface_weights.resize(doc.sample_count() * MapDocument.SURFACE_BYTES)
+	var map_root := Node3D.new()
+	add_child_autofree(map_root)
+	var terrain := AuthoredTerrain.new()
+	terrain.name = "AuthoredTerrain"
+	terrain.document = doc
+	map_root.add_child(terrain)
+	var ps := PainterSurfaces.new()
+	assert_true(
+		ps.paint(map_root, {"sheet": "core", "mood": "summer", "elevation": 50.0}),
+		"PainterSurfaces paints map"
+	)
+	assert_true(
+		terrain.held_surfaces_written.is_connected(ps._on_held_surfaces_written),
+		"held_surfaces_written is connected persistently in _bind()"
+	)
+	# Simulate an active zone worker build + held surface stroke finishing while _zones.building().
+	ps._zones.build_async(doc)
+	assert_true(ps._zones.building(), "zone worker build is in flight")
+	terrain.held_surfaces = func(_r: Rect2i) -> PackedByteArray: return PackedByteArray()
+	var dab_rect := Rect2i(4, 4, 6, 6)
+	terrain.ground_edited.emit(dab_rect)
+	ps._rebuild_zone()
+	# Paint two path surfaces into doc.surface_weights and emit held_surfaces_written while busy!
+	var sx := doc.samples_x()
+	var n4 := doc.sample_count() * MapDocument.SURFACE_CHANNELS
+	var w := doc.surface_weights
+	for z in range(4, 7):
+		for x in range(4, 7):
+			var at := (z * sx + x) * 4
+			w[at] = 1
+			w[n4 + at] = 240
+	for z in range(7, 10):
+		for x in range(7, 10):
+			var at := (z * sx + x) * 4
+			w[at] = 2
+			w[n4 + at] = 240
+	doc.surface_weights = w
+	terrain.held_surfaces = Callable()
+	terrain.held_surfaces_written.emit()
+	assert_true(
+		(ps.get("_path_dirty") as Rect2i).encloses(dab_rect),
+		"held_surfaces_written captured _path_held_dirty even while _zones.building() == true"
+	)
+	ps.finish_zones()
+	var mat := ps.ground_material()
+	assert_true(
+		bool(mat.get_shader_parameter(&"path_map_present")),
+		"settled rebuild bound path_map after held_surfaces_written during zone build"
+	)
+	# Also verify PainterPathSlotMap._apply() clears cached _tex when follow() mutates _bytes.
+	var presence := PainterPathPresence.new()
+	var m_check := ShaderMaterial.new()
+	PainterGroundPaths.bind([m_check], doc, true, presence)
+	var before_tex: ImageTexture = presence.slot_map._tex
+	assert_not_null(before_tex, "cached _tex populated with 2 painted paths")
+	var w2 := doc.surface_weights
+	for z in range(4, 7):
+		for x in range(4, 7):
+			w2[n4 + (z * sx + x) * 4] = 0
+	doc.surface_weights = w2
+	# Drops to 1 path -> PainterGroundPaths calls slot_map.follow() -> _apply() invalidates _tex!
+	PainterGroundPaths.bind([m_check], doc, true, presence, Rect2i(4, 4, 3, 3))
+	assert_null(
+		presence.slot_map._tex,
+		"PainterPathSlotMap._apply() invalidates cached _tex during follow()"
+	)
+	ps.release()
+
+
+func test_water_bodies_native_version_mismatch_and_scatter_crop_capability_refusal() -> void:
+	# MUST-FIX #3: WaterBodiesNative validates version() against expected_version and falls back.
+	if WaterBodiesNative.available():
+		WaterBodiesNative.expected_version = "ttwater 999 mismatched"
+		WaterBodiesNative.reset_cache()
+		assert_false(WaterBodiesNative.available(), "mismatched version makes available() false")
+		assert_false(WaterBodiesNative.active(), "mismatched version makes active() false")
+		var gw := 33
+		var h := PackedFloat32Array()
+		h.resize(gw * gw)
+		var wl := PackedFloat32Array()
+		wl.resize(gw * gw)
+		wl.fill(-1.0)
+		for z in range(2, 6):
+			for x in range(2, 6):
+				wl[z * gw + x] = 1.0
+		var cut_fb := TerraWaterBodies.cut(
+			h, wl, Vector2i(gw, gw), Vector2.ZERO, Vector2(0.25, 0.25), Vector2i.ZERO
+		)
+		var cut_gd := TerraWaterBodies.cut_gdscript(
+			h, wl, Vector2i(gw, gw), Vector2.ZERO, Vector2(0.25, 0.25), Vector2i.ZERO
+		)
+		assert_eq(cut_fb["faces"], cut_gd["faces"], "version mismatch cleanly falls back to GD")
+		assert_eq(cut_fb["zones"], cut_gd["zones"], "version mismatch zones match GD")
+		WaterBodiesNative.expected_version = WaterBodiesNative.EXPECTED_VERSION
+		WaterBodiesNative.reset_cache()
+		assert_true(WaterBodiesNative.available(), "restored expected_version re-enables native")
+
+	# MUST-FIX #4: ScatterNative refuses cropped snapshots when library lacks `crop` capability.
+	if ScatterNative.available():
+		assert_string_contains(
+			ScatterNative.version(), ScatterNative.CAPABILITY_CROP, "built library advertises crop"
+		)
+		assert_eq(ScatterNative._refusal([], true), "", "cropped job accepted with crop capability")
+		assert_eq(
+			ScatterNative._refusal([], true, "ttscatter 11 curves water chunk fields wfield2 terra"),
+			"crop",
+			"cropped job refused on stale library missing crop capability"
+		)
+		assert_eq(
+			ScatterNative._refusal([], false, "ttscatter 11 curves water chunk fields wfield2 terra"),
+			"",
+			"uncropped job still accepted without crop capability"
+		)
+
+
+func test_arrival_does_not_rebase_after_idle_and_empty_target_tiles_skips_all_dry() -> void:
+	# MUST-FIX #5: settled edit 2 s after idle keeps arr.base_t stable so take_arrival uploads only
+	# the dirty tile(s) (~34 KB), NOT all active tiles (~1.4+ MB).
+	var f := _make_large_water_field(2049, 0.25, true)
+	var pack := PainterWaterPack.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = load(WATER_SHADER) as Shader
+	pack.take(PainterWaterPack.pack(f, PainterWaterField.DEPTH_FLOOR), f, mat, true)
+	assert_gt(pack.active_slices(), 30, "512m river has > 30 active tiles")
+
+	var arr := PainterWaterArrival.new()
+	arr.size = f.size
+	arr.data.resize(f.size.x * f.size.y * 2)
+	arr.data.fill(PainterWaterArrival.NONE_T)
+	for i in range(0, arr.data.size(), 2):
+		arr.data[i] = 0.0
+	# First settled arrival at t = 100.0 (end_t was NONE_T -> initializes base_t = 100.0).
+	var t_first := 100.0
+	if arr.end_t == PainterWaterArrival.NONE_T or absf(t_first - arr.base_t) > 512.0:
+		arr.base_t = floorf(t_first)
+	var x0 := 1024
+	var z0 := int(2049 * 0.5 + 32.0 * sin(float(x0) * 0.02))
+	arr.data[(z0 * 2049 + x0) * 2] = 0.5
+	arr.data[(z0 * 2049 + x0) * 2 + 1] = 100.05
+	arr.end_t = 100.35
+	var p1 := PainterWaterPack.pack_arrival(arr, Rect2i(x0 - 2, z0 - 2, 5, 5), arr.base_t)
+	pack.take_arrival(p1, arr.end_t, mat, arr)
+
+	# 2.5 seconds later (idle: not arr.playing(102.5)!): MUST NOT rebase arr.base_t!
+	var t_later := 102.5
+	assert_false(arr.playing(t_later), "arrival is idle 2.5 s later")
+	if arr.end_t == PainterWaterArrival.NONE_T or absf(t_later - arr.base_t) > 512.0:
+		arr.base_t = floorf(t_later)
+	assert_almost_eq(arr.base_t, 100.0, 1e-4, "arr.base_t stays stable after idle (no rebase)")
+	arr.data[(z0 * 2049 + x0) * 2 + 1] = 102.55
+	arr.end_t = 102.85
+	var p2 := PainterWaterPack.pack_arrival(arr, Rect2i(x0 - 1, z0 - 1, 3, 3), arr.base_t)
+	pack.last_upload_bytes = 0
+	pack.take_arrival(p2, arr.end_t, mat, arr)
+	assert_lt(
+		pack.last_upload_bytes,
+		150 * 1024,
+		"idle-settled 1-tile arrival uploads only dirty tile(s) (%d bytes)" % pack.last_upload_bytes
+	)
+
+	# Nit #3: explicit empty target_tiles on whole pack packs 0 tiles (never all 1,089 tiles!).
+	var empty_arr := PainterWaterPack.pack_arrival(arr, Rect2i(), arr.base_t, [] as Array[Vector2i])
+	assert_true((empty_arr["tiles"] as Dictionary).is_empty(), "all-dry whole pack packs 0 tiles")
+
+	# End-to-end check through PainterWaterField._run_source_job on a multi-tile TerraSession map:
+	# first settled edit at t=100.0 establishes base_t=100.0; second settled edit at t=102.5 (idle)
+	# keeps base_t=100.0 and uploads only the dirty tile(s), never repacking all active tiles.
+	if not TerraCore.native_available():
+		return
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([1.0, -0.005, 0.0]))
+	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "idle_rebase", 1)
+	doc.terra = terra
+	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
+	add_child(root)
+	var s := root.get_node("TerraSession") as TerraSession
+	var wf := PainterWaterField.new()
+	var wf_mat := ShaderMaterial.new()
+	wf_mat.shader = load(WATER_SHADER) as Shader
+	wf_mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, 100.0)
+	assert_true(wf.attach(root, wf_mat), "PainterWaterField attaches for rebase check")
+	var r_data := PackedFloat32Array([1.8, 0.5, 1.0])
+	for k in 30:
+		r_data.append_array([-24.0 + k * 1.6, -10.0])
+	s.apply({"op": "add", "kind": TerraCore.RIVER_DRAWN, "data": r_data})
+	for _i in 600:
+		if s.is_ready() and not wf.updating():
+			break
+		await get_tree().process_frame
+	wf.finish_update()
+	assert_almost_eq(wf.arrival.base_t, 100.0, 1e-4, "first arrival sets base_t=100.0")
+	assert_gt(wf._pack.active_slices(), 2, "river spans multiple tiles")
+	# Advance clock 2.5 s so arrival is completely idle, then add a small 1-tile pond.
+	wf_mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, 102.5)
+	assert_false(wf.arrival.playing(102.5), "arrival is idle before second settled edit")
+	s.apply(
+		{
+			"op": "add",
+			"kind": TerraCore.POND_DABS,
+			"data": PackedFloat32Array([0.6, 18.0, 18.0, 18.5, 18.5, 2.0]),
+		}
+	)
+	for _i in 600:
+		if s.is_ready() and not wf.updating():
+			break
+		await get_tree().process_frame
+	wf.finish_update()
+	assert_almost_eq(
+		wf.arrival.base_t, 100.0, 1e-4, "PainterWaterField keeps base_t=100.0 after idle"
+	)
+	assert_almost_eq(
+		wf._pack.arr_base_t(), 100.0, 1e-4, "PainterWaterPack keeps arr_base_t=100.0 after idle"
+	)
+	wf.detach()
+	root.free()
+
+
+func test_water_dist_crop_defers_edt_to_worker_and_matches_full_grid() -> void:
+	# Nit #1: snapshot() stores only water_dist_input bytes on main thread (zero DistanceField EDT
+	# on main thread), and worker water_distance_crop_from_input matches full water_distance_grid.
+	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass_meadow", "wdist_worker", 9)
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	doc.water_dressing.resize(sx * sz * WaterDressing.CHANNELS)
+	for z in range(10, 22):
+		for x in range(10, 22):
+			var at := (z * sx + x) * WaterDressing.CHANNELS
+			doc.water_dressing[at] = 255
+			doc.water_dressing[at + 3] = ScatterTerrain.WATER_BYTE
+	var win := Rect2(Vector2(-4.0, -4.0), Vector2(10.0, 10.0))
+	var snap := ScatterRegen.snapshot(doc, win, true)
+	var crop: Dictionary = snap.get_meta(ScatterRegen.SCATTER_CROP_META)
+	assert_false(crop.has("water_dist"), "snapshot defers EDT off main thread")
+	assert_true(crop.has("water_dist_input"), "snapshot stores compact search-padded wet slice")
+	var cr: Rect2i = crop["rect"]
+	var full_grid := ScatterTerrain.water_distance_grid(doc)
+	var crop_grid := ScatterTerrain.water_distance_crop_from_input(
+		crop["water_dist_input"], cr, doc.sample_step()
+	)
+	assert_eq(crop_grid.size(), cr.get_area(), "crop water_dist matches crop rect area")
+	var mismatches := 0
+	for z in cr.size.y:
+		for x in cr.size.x:
+			var want := full_grid[(cr.position.y + z) * sx + (cr.position.x + x)]
+			var got := crop_grid[z * cr.size.x + x]
+			if absf(want - got) > 1e-5:
+				mismatches += 1
+	assert_eq(mismatches, 0, "worker-computed cropped water_dist matches full grid bit-for-bit")
+

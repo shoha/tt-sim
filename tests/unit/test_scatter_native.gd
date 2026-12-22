@@ -153,9 +153,10 @@ func test_the_library_reports_the_water_capability() -> void:
 	# passes (test_water_field_native checks them); the foot seam pass and the marks' CUSTOM2 in
 	# the mesh call (test_water_field_native and test_water_field_marks check them); TerraDerive
 	# (the terra tests check it); water_derive reads the hang share's "hang" key.
+	assert_string_contains(ScatterNative.version(), ScatterNative.CAPABILITY_CROP)
 	assert_eq(
 		ScatterNative.version(),
-		"ttscatter 11 curves water chunk fields wfield2 terra",
+		"ttscatter 12 curves water chunk fields wfield2 terra crop",
 		"rebuild native/ (AGENTS.md)"
 	)
 	var wet_rule: Array[Dictionary] = [

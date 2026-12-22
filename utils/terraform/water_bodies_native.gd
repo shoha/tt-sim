@@ -11,14 +11,25 @@ const EXPECTED_VERSION := "ttwater 1 cut bodies rgba16f_tiles"
 
 ## Test/benchmark seam: forces GDScript fallback even when the native library is loaded.
 static var force_gdscript := false
+## Expected version string checked once in _instance() (test seam for mismatch fallback tests).
+static var expected_version := EXPECTED_VERSION
 
 static var _mutex := Mutex.new()
 static var _native: Object = null
+static var _checked := false
 
 
-## Whether the native class is registered by the loaded GDExtension.
+## Whether the native class is registered and matches the expected version stamp.
 static func available() -> bool:
-	return ClassDB.class_exists(CLASS_NAME)
+	return _instance() != null
+
+
+## Resets the cached native probe (used by version-mismatch fallback tests).
+static func reset_cache() -> void:
+	_mutex.lock()
+	_native = null
+	_checked = false
+	_mutex.unlock()
 
 
 ## Whether native water-body cuts and RGBA16F tile packing are active.
@@ -98,8 +109,15 @@ static func pack_arrival_tiles(
 
 static func _instance() -> Object:
 	_mutex.lock()
-	if _native == null and ClassDB.class_exists(CLASS_NAME):
-		_native = ClassDB.instantiate(CLASS_NAME)
+	if _checked:
+		var cached := _native
+		_mutex.unlock()
+		return cached
+	_checked = true
+	if ClassDB.class_exists(CLASS_NAME):
+		var obj: Object = ClassDB.instantiate(CLASS_NAME)
+		if obj != null and String(obj.call(&"version")) == expected_version:
+			_native = obj
 	var native := _native
 	_mutex.unlock()
 	return native

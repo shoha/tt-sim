@@ -480,6 +480,7 @@ func _apply(weights: PackedByteArray, spans: PackedInt32Array) -> void:
 	# No slot: no planes, and every byte stays NONE.
 	if spans.is_empty() or _slots == 0:
 		return
+	_tex = null
 	var n4 := _n * MapDocument.SURFACE_CHANNELS
 	_dirty.fill(0)
 	# The planes over the spans; the rows' grown column ranges for the blur.

@@ -576,12 +576,8 @@ static func snapshot(
 				"surface_weights": _crop_surface_weights(doc.surface_weights, sx, sz, cr),
 				"water_dressing":
 				_crop_bytes(doc.water_dressing, sx, sz, cr, WaterDressing.CHANNELS),
-				"water_dist":
-				(
-					ScatterTerrain.water_distance_crop(doc, cr)
-					if need_water_dist
-					else PackedFloat32Array()
-				),
+				"water_dist_input":
+				ScatterTerrain.water_distance_crop_input(doc, cr) if need_water_dist else {},
 			}
 			copy.set_meta(SCATTER_CROP_META, crop)
 			return copy
@@ -620,6 +616,8 @@ static func work_needs_water_dist(work: Dictionary) -> bool:
 static func snapshot_bytes(snap: MapDocument) -> int:
 	var crop: Dictionary = snap.get_meta(SCATTER_CROP_META, {})
 	if not crop.is_empty():
+		var wd_in: Dictionary = crop.get("water_dist_input", {})
+		var wd_in_bytes: int = (wd_in.get("bytes", PackedByteArray()) as PackedByteArray).size()
 		return (
 			(crop["heights"] as PackedFloat32Array).size() * 4
 			+ (crop["biome_slots"] as PackedByteArray).size()
@@ -627,6 +625,7 @@ static func snapshot_bytes(snap: MapDocument) -> int:
 			+ (crop["surface_weights"] as PackedByteArray).size()
 			+ (crop["water_dressing"] as PackedByteArray).size()
 			+ (crop.get("water_dist", PackedFloat32Array()) as PackedFloat32Array).size() * 4
+			+ wd_in_bytes
 		)
 	return (
 		snap.heights.size() * 4
