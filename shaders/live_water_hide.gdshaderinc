@@ -36,7 +36,7 @@ const float LIVE_WATER_GIVE_DEPTH = 0.08;
 // shore weight clears tall cover over TALL_SHORE (the strongest bank rule short of trees).
 const vec2 LIVE_WET_CLEAR = vec2(0.15, 0.5);
 const vec2 LIVE_SHORE_CLEAR = vec2(0.2, 0.7);
-const int LIVE_WET_TILE = 32;
+const int LIVE_WET_TILE = 64;
 
 // The held wet dressing's (bed, shore) at world `p`, bilinear on the document grid; 0 outside.
 vec2 live_wet_at(vec3 p) {
@@ -108,7 +108,7 @@ float live_wet_keep(vec3 p) {
 	}
 	return mix(1.0, live_wet_held(p), s);
 }
-const int LIVE_WATER_TILE = 64;
+const int LIVE_WATER_TILE = 128;
 
 // True where a plant at world `origin` stands in the live stroke's water (its origin's nearest
 // derive sample at least LIVE_WATER_HIDE_DEPTH deep) while the give-way has any strength.

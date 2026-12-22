@@ -67,6 +67,8 @@ func test_painted_clipmap_shaders_compile_and_expose_expected_uniforms() -> void
 	for need: String in [
 		"clip_a0",
 		"clip_b4",
+		"clip_a6",
+		"clip_b6",
 		"clip_valid",
 		"clip_info",
 		"clip_hole",
@@ -80,6 +82,8 @@ func test_painted_clipmap_shaders_compile_and_expose_expected_uniforms() -> void
 	for need: String in [
 		"clip_a0",
 		"clip_b4",
+		"clip_a6",
+		"clip_b6",
 		"clip_valid",
 		"clip_info",
 		"tok_grid",
@@ -236,11 +240,15 @@ func test_painted_fast_material_mirrors_dynamic_and_token_grid_uniforms() -> voi
 			"clip_a2",
 			"clip_a3",
 			"clip_a4",
+			"clip_a5",
+			"clip_a6",
 			"clip_b0",
 			"clip_b1",
 			"clip_b2",
 			"clip_b3",
 			"clip_b4",
+			"clip_b5",
+			"clip_b6",
 			"clip_valid",
 			"clip_info",
 			"clip_hole",
@@ -490,7 +498,7 @@ func test_per_chunk_lean_routing_works_on_displaced_ground_grid_tiles() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var doc := NewMap.create(
-		100, "temperate_forest_summer_s1", 7, PaletteLibrary.DEFAULT_ROOT, StartingLandform.GORGE
+		200, "temperate_forest_summer_s1", 7, PaletteLibrary.DEFAULT_ROOT, StartingLandform.GORGE
 	)
 	var loader := MapSourceLoader.new(get_tree())
 	var root := await loader.build_async("", doc)

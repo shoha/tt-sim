@@ -646,10 +646,15 @@ static void test_visibility_core() {
 }
 
 static void test_terra_tile_hash() {
-	// Non-multiple-of-64 grid exercises partial edge tiles along both X and Y.
+	// Non-multiple-of-128 grid exercises partial edge tiles along both X and Y.
 	terra::Grid g;
-	g.init(135, 131, 16.75, 16.25);
-	check(g.tx == 3 && g.ty == 3 && g.ntiles() == 9, "3x3 tile grid for 135x131");
+	g.init(263, 259, 32.75, 32.25);
+	check(terra::TILE == 128 && terra::MAX_GRID_SIDE == 8193, "TILE == 128 and MAX_GRID_SIDE == 8193");
+	check(g.tx == 3 && g.ty == 3 && g.ntiles() == 9, "3x3 tile grid for 263x259");
+	// Verify 512 m @ 0.25 m (doc=2049, derive=4097) stays at 33x33 = 1,089 layers (<= 2,048 cap).
+	terra::Grid g512;
+	g512.init(4097, 4097, 512.0, 512.0);
+	check(g512.tx == 33 && g512.ty == 33 && g512.ntiles() == 1089, "512m derive grid is 33x33 = 1089 tiles");
 	std::vector<float> arr(size_t(g.w) * size_t(g.h), 0.0f);
 	for (int j = 0; j < g.h; j++) {
 		for (int i = 0; i < g.w; i++) {

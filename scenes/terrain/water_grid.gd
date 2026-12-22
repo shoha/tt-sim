@@ -31,7 +31,7 @@ extends Node3D
 
 const NAME := "WaterGrid"
 const TILE_PREFIX := "WaterTile"
-const TILE := 64
+const TILE := 128
 const APRON := TILE + 2
 const KIND_WATER := 7
 ## The painted water material's per-instance switch and its uniforms (painter_water.gdshader).

@@ -68,13 +68,17 @@ uniform sampler2D clip_a1 : hint_default_black, filter_linear_mipmap_anisotropic
 uniform sampler2D clip_a2 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_a3 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_a4 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a5 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a6 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_b0 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_b1 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_b2 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_b3 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D clip_b4 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 clip_valid[5];
-uniform vec4 clip_info[5];
+uniform sampler2D clip_b5 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b6 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 clip_valid[7];
+uniform vec4 clip_info[7];
 uniform vec4 clip_hole = vec4(1.0e9, 1.0e9, -1.0e9, -1.0e9);
 uniform float clip_d0 = 200.0;
 uniform float clip_lod_bias = 0.0;
@@ -448,30 +452,62 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
-// Live water (card water-tiles-build): the wet dressing per derive tile (GroundGrid.upload_wet,
-// TerraDerive.tile_bytes kind 6: 34 x 34 RGBA8 on the document grid with a one-sample apron), read
-// in place of water_weights while grid_wd_on, so a held landing's bed and shore draw in its own frame.
+// Live water & tiled document layers on GroundGrid (66 x 66 per 128-derive-sample tile, 1-sample
+// apron): dirty-tile Texture2DArray.update_layer() replaces whole-map ImageTexture.update() for
+// WD (wet dressing), ZN (zone map), ZC (char map) and Z2 (biome zone map), with zero new varyings.
 uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
 uniform bool grid_wd_on = false;
+uniform sampler2DArray grid_zn : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_zn_on = false;
+uniform sampler2DArray grid_zc : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_zc_on = false;
+uniform sampler2DArray grid_z2 : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_z2_on = false;
 // The held bank's debug switch (card bank-lime; 0 in play): 1 drops the wet dressing's held term from
 // the shore role (zone_shore reads the zone map alone), 3 paints that held term red over the ground,
 // so a capture shows where the held sand lands against what the eye reads as sand.
 uniform int debug_bank = 0;
 
-// The wet dressing at document sample `s` (continuous, sample centers at integers) from grid_wd.
-vec4 grid_wd_at(vec2 s) {
-	ivec3 size = textureSize(grid_wd, 0);
-	int tx = max(grid_tiles_x, 1);
-	int ty = max(size.z / tx, 1);
-	ivec2 t = clamp(ivec2(floor(s / 32.0)), ivec2(0), ivec2(tx - 1, ty - 1));
-	vec2 local = s - vec2(t) * 32.0 + 1.0;
-	return textureLod(grid_wd, vec3((local + 0.5) / vec2(size.xy), float(t.y * tx + t.x)), 0.0);
-}
 // The shore's value steps (card terraform-p3-shore-and-rock, its bold probe): 1 paints the shore as
 // a few values (a washed pale band by the water, then broad lobes of bleached and of warm sand), 0
 // as the one tone of its role; between and past, a weaker or a stronger step (the look rounds' A/B).
 // Round 3 judged 1 too timid to read at zoom 9 and 2 the warm lobes reading as dirt: 1.5.
 uniform float shore_steps = 1.5;
+#endif
+// Maps continuous document sample `s` (sample centers at integers, clamped to the document grid)
+// into a GroundGrid document-rate Texture2DArray layer (GRID_DOC_TILE + 2 apron).
+vec2 grid_doc_uv(vec2 s, ivec3 size, out int layer) {
+	int tx = max(grid_tiles_x, 1);
+	int ty = max(size.z / tx, 1);
+	vec2 doc_max = max(vec2((grid_size - 1) / 2), vec2(0.0));
+	vec2 cs = clamp(s, vec2(0.0), doc_max);
+	ivec2 t = clamp(ivec2(floor(cs / float(GRID_DOC_TILE))), ivec2(0), ivec2(tx - 1, ty - 1));
+	vec2 local = cs - vec2(t) * float(GRID_DOC_TILE) + 1.0;
+	layer = clamp(t.y * tx + t.x, 0, max(size.z - 1, 0));
+	return (local + 0.5) / vec2(size.xy);
+}
+#ifndef PAINTER_CLIP_ONLY
+// The wet dressing at document sample `s` (continuous, sample centers at integers) from grid_wd.
+vec4 grid_wd_at(vec2 s) {
+	int layer;
+	vec2 uv = grid_doc_uv(s, textureSize(grid_wd, 0), layer);
+	return textureLod(grid_wd, vec3(uv, float(layer)), 0.0);
+}
+vec4 grid_zn_at(vec2 s) {
+	int layer;
+	vec2 uv = grid_doc_uv(s, textureSize(grid_zn, 0), layer);
+	return textureLod(grid_zn, vec3(uv, float(layer)), 0.0);
+}
+float grid_zc_at(vec2 s) {
+	int layer;
+	vec2 uv = grid_doc_uv(s, textureSize(grid_zc, 0), layer);
+	return textureLod(grid_zc, vec3(uv, float(layer)), 0.0).r;
+}
+vec3 grid_z2_at(vec2 s) {
+	int layer;
+	vec2 uv = grid_doc_uv(s, textureSize(grid_z2, 0), layer);
+	return textureLod(grid_z2, vec3(uv, float(layer)), 0.0).rgb;
+}
 #endif
 // The form's light by its aspect (card look-relief; light()): 1 on, 0 off, and the steps' strength
 // between and past. On by default since look-relief read it from the landform map (form_map) in
@@ -509,6 +545,8 @@ float grid_wd_reveal(vec2 xz) {
 // keeps the mesh's normal.
 uniform sampler2D shade_map : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D shade_pre : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray grid_shd : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_shd_on = false;
 uniform bool shade_present = false;
 // Where a graded path moved the ground (PainterBankMap, on the zone map's grid): read only by ground
 // that would be rock, which is earth where it reads past a half (the earth bank, fragment()). Absent
@@ -732,6 +770,9 @@ vec4 zone(vec2 xz) {
 	if (glb_zone) {
 		return glb_classify(textureLod(glb_albedo, mat2(glb_uv.xy, glb_uv.zw) * xz + glb_uv_b, f_glb_lod).rgb * glb_tint);
 	}
+	if (grid_zn_on) {
+		return grid_zn_at((xz - layer_grid_origin) / layer_grid_step);
+	}
 	if (!zone_present) {
 		return vec4(base_meadow, 0.0, 0.0, 0.0);
 	}
@@ -761,18 +802,26 @@ float zone_shore(vec2 xz, float zone_a) {
 }
 #endif
 
-// The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
-// of the band-limited heights, z the convexity, w the nearest steep face. One bilinear fetch: the
-// field is band-limited when it is baked, so its contours carry no texel kink.
+// The shading field at a map-frame point (GroundShadeField or tiled GroundGrid grid_shd): xy the
+// gradient of the band-limited heights, z the convexity, w the nearest steep face. One bilinear
+// fetch: the field is band-limited when it is baked, so its contours carry no texel kink.
 // Card river-snap3: while a snapped fall pours (gr_on), the ground its reveal has not reached is lit
 // from shade_pre, the field before the carve (PainterGroundField._on_pour), so no rim or notch of
 // the carve shows in the light ahead of the water.
 vec4 shade_field(vec2 xz) {
-	vec2 size = vec2(textureSize(shade_map, 0));
-	vec2 uv = ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size;
-	vec4 v = textureLod(shade_map, uv, 0.0);
+	vec2 s = (xz - layer_grid_origin) / layer_grid_step;
+	vec4 v;
+	if (grid_shd_on) {
+		int layer;
+		vec2 guv = grid_doc_uv(s, textureSize(grid_shd, 0), layer);
+		v = textureLod(grid_shd, vec3(guv, float(layer)), 0.0);
+	} else {
+		vec2 size = vec2(textureSize(shade_map, 0));
+		v = textureLod(shade_map, (s + 0.5) / size, 0.0);
+	}
 	if (gr_on) {
-		v = mix(textureLod(shade_pre, uv, 0.0), v, grid_wd_reveal(xz));
+		vec2 psize = vec2(textureSize(shade_pre, 0));
+		v = mix(textureLod(shade_pre, (s + 0.5) / psize, 0.0), v, grid_wd_reveal(xz));
 	}
 	return v;
 }
@@ -780,7 +829,7 @@ vec4 shade_field(vec2 xz) {
 // The landform's slope at a map-frame point (GroundFormMap: rg the fine landform's dh/dx and dh/dz,
 // ba the coarse one's, over the same square of the map as the shading field).
 vec4 form_at(vec2 xz) {
-	vec2 size = vec2(textureSize(shade_map, 0));
+	vec2 size = grid_shd_on ? vec2((grid_size - 1) / 2 + 1) : vec2(textureSize(shade_map, 0));
 	return textureLod(form_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
 }
 
@@ -805,8 +854,12 @@ vec4 pclip_tex_a(int l, vec2 uv, vec2 gx, vec2 gy) {
 		return textureGrad(clip_a2, uv, gx, gy);
 	} else if (l == 3) {
 		return textureGrad(clip_a3, uv, gx, gy);
+	} else if (l == 4) {
+		return textureGrad(clip_a4, uv, gx, gy);
+	} else if (l == 5) {
+		return textureGrad(clip_a5, uv, gx, gy);
 	}
-	return textureGrad(clip_a4, uv, gx, gy);
+	return textureGrad(clip_a6, uv, gx, gy);
 }
 
 vec4 pclip_tex_b(int l, vec2 uv, vec2 gx, vec2 gy) {
@@ -818,8 +871,12 @@ vec4 pclip_tex_b(int l, vec2 uv, vec2 gx, vec2 gy) {
 		return textureGrad(clip_b2, uv, gx, gy);
 	} else if (l == 3) {
 		return textureGrad(clip_b3, uv, gx, gy);
+	} else if (l == 4) {
+		return textureGrad(clip_b4, uv, gx, gy);
+	} else if (l == 5) {
+		return textureGrad(clip_b5, uv, gx, gy);
 	}
-	return textureGrad(clip_b4, uv, gx, gy);
+	return textureGrad(clip_b6, uv, gx, gy);
 }
 
 vec3 pclip_to_linear(vec3 c) {
@@ -874,6 +931,19 @@ float pclip_fetch(vec2 xz, vec2 dx, vec2 dy, float slope_cos, out vec4 a, out ve
 		}
 		if (rem < 0.01) {
 			break;
+		}
+	}
+	if (rem > 0.01 && last < clip_top) {
+		vec4 valid = clip_valid[clip_top];
+		vec4 info = clip_info[clip_top];
+		vec2 inside = min(xz - valid.xy, valid.zw - xz) - info.z;
+		float c = clamp(min(inside.x, inside.y) / max(info.y, 1e-4), 0.0, 1.0) * far_keep;
+		float w = rem * c;
+		if (w > 0.0) {
+			vec2 uv = xz * info.x;
+			a += w * pclip_tex_a(clip_top, uv, dx * info.x, dy * info.x);
+			b += w * pclip_tex_b(clip_top, uv, dx * info.x, dy * info.x);
+			rem -= w;
 		}
 	}
 #ifdef PAINTER_CLIP_ONLY
@@ -1239,9 +1309,14 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	}
 	float pv = zp.g + (p_noise(p * 1.4 + 33.0) - 0.5) * 0.35 + j * 0.3 + (pat.z - 0.5) * 0.25;
 	int role = meadow > 0.5 ? 0 : 1;
-	if (zone2_present) {
-		vec2 size2 = vec2(textureSize(zone2_map, 0));
-		vec3 z2 = textureLod(zone2_map, ((q + w - layer_grid_origin) / layer_grid_step + 0.5) / size2, 0.0).rgb;
+	if (grid_z2_on || zone2_present) {
+		vec3 z2;
+		if (grid_z2_on) {
+			z2 = grid_z2_at((q + w - layer_grid_origin) / layer_grid_step);
+		} else {
+			vec2 size2 = vec2(textureSize(zone2_map, 0));
+			z2 = textureLod(zone2_map, ((q + w - layer_grid_origin) / layer_grid_step + 0.5) / size2, 0.0).rgb;
+		}
 		z2 += (p_noise(p * 0.7 + 71.0) - 0.5) * 0.3 + j * 0.25;
 		float top = max(z2.r, max(z2.g, z2.b));
 		if (top > 0.5) {
@@ -1252,11 +1327,16 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		role = 4;
 	}
 	float scorch_rim = 0.0;
-	if (char_present) {
+	if (grid_zc_on || char_present) {
 		// Scorched ground over the meadow, the floor, the dry ground and the shore (a road through
 		// it stays a road).
-		vec2 csize = vec2(textureSize(char_map, 0));
-		float cw = textureLod(char_map, ((q + w * 0.5 - layer_grid_origin) / layer_grid_step + 0.5) / csize, 0.0).r;
+		float cw;
+		if (grid_zc_on) {
+			cw = grid_zc_at((q + w * 0.5 - layer_grid_origin) / layer_grid_step);
+		} else {
+			vec2 csize = vec2(textureSize(char_map, 0));
+			cw = textureLod(char_map, ((q + w * 0.5 - layer_grid_origin) / layer_grid_step + 0.5) / csize, 0.0).r;
+		}
 		// A brush edge: two scales of noise break the texel-straight border into dabs.
 		float brushed = cw + (p_noise(p * 2.6 + 77.0) - 0.5) * 0.55 + (p_noise(p * 7.0 + 13.0) - 0.5) * 0.22;
 		if (brushed > 0.5) {

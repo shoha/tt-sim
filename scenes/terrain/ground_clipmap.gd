@@ -665,24 +665,61 @@ func _hold_levels(delta: float) -> void:
 	_top = GroundClipmapPlan.top_level(_map_extent)
 	_finest = GroundClipmapPlan.finest_level(_px_per_m, _top)
 	var cap := GroundClipmapSetting.current
-	if cap > 0:
-		_finest = maxi(_finest, _top - cap + 1)  # the setting's level cap: the sharpest go first
+	var max_resident := (
+		mini(cap, GroundClipmapPlan.MAX_RESIDENT_LEVELS)
+		if cap > 0
+		else GroundClipmapPlan.MAX_RESIDENT_LEVELS
+	)
+	var wanted := GroundClipmapPlan.resident_levels(_finest, _top, max_resident)
+	# First age and expire non-wanted levels past RELEASE_S.
 	for l in GroundClipmapPlan.CLIP_LEVELS:
-		var wanted := l >= _finest and l <= _top
 		var lv: Level = _levels[l]
-		if wanted:
-			if lv == null:
-				_levels[l] = _make_level(l)
-				_bind_dirty = true
-				if measure:
-					_measure_all()
-			else:
-				lv.unused_s = 0.0
-		elif lv != null:
+		if lv == null:
+			continue
+		if wanted.has(l):
+			lv.unused_s = 0.0
+		else:
 			lv.unused_s += delta
 			if lv.unused_s >= RELEASE_S:
 				_free_level(l)
 				_bind_dirty = true
+	# Allocate newly wanted levels while strictly enforcing <= max_resident (<= 96 MB VRAM flat)
+	# by evicting the least-recently-used non-wanted level before allocating a replacement.
+	for l in wanted:
+		if _levels[l] != null:
+			continue
+		while held_levels().size() >= max_resident:
+			var evict := _pick_eviction(wanted)
+			if evict < 0:
+				break
+			_free_level(evict)
+			_bind_dirty = true
+		_levels[l] = _make_level(l)
+		_bind_dirty = true
+		if measure:
+			_measure_all()
+
+
+## Picks the non-wanted held level to evict immediately so resident VRAM never exceeds the cap:
+## highest unused_s first, tie-broken by farthest from _finest (never evicting wanted levels).
+func _pick_eviction(wanted: PackedInt32Array) -> int:
+	var best := -1
+	var best_unused := -1.0
+	var best_dist := -1
+	for l in GroundClipmapPlan.CLIP_LEVELS:
+		var lv: Level = _levels[l]
+		if lv == null or wanted.has(l):
+			continue
+		var dist := absi(l - _finest)
+		if (
+			best < 0
+			or lv.unused_s > best_unused
+			or (is_equal_approx(lv.unused_s, best_unused) and dist > best_dist)
+		):
+			best = l
+			best_unused = lv.unused_s
+			best_dist = dist
+	return best
 
 
 func _retarget() -> void:
@@ -1003,7 +1040,9 @@ func _unbind() -> void:
 	if mats.is_empty():
 		return
 	var empty := GroundClipmapPlan.valid_rect_m(0, Rect2i(), Rect2())
-	var empty_arr := PackedVector4Array([empty, empty, empty, empty, empty])
+	var empty_arr := PackedVector4Array()
+	for _l in GroundClipmapPlan.CLIP_LEVELS:
+		empty_arr.append(empty)
 	for mat: ShaderMaterial in mats:
 		mat.set_shader_parameter("clip_valid", empty_arr)
 		mat.set_shader_parameter("clip_hole", empty)
@@ -1062,8 +1101,10 @@ func _chunk_covered(rect: Rect2, bounds: Rect2) -> bool:
 		return true
 	var want_lv: Level = _levels[want] if want < _levels.size() else null
 	var fade_to_next := want == _finest or (want_lv != null and want_lv.valid == want_lv.target)
-	if fade_to_next and want + 1 <= _top and _level_covers_rect(want + 1, rect, bounds):
-		return true
+	if fade_to_next:
+		for next_l in range(want + 1, _top + 1):
+			if _levels[next_l] != null and _level_covers_rect(next_l, rect, bounds):
+				return true
 	return false
 
 

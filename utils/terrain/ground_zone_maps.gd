@@ -67,6 +67,10 @@ const MAX_BANDS := 8
 ## The group tasks let go of before they completed (cancel(), finish(), the predelete), waited for
 ## once each has (_reap()); process wide, since a maps object may be gone by then.
 static var _abandoned := PackedInt64Array()
+## Per-MapDocument tiled upload sinks (GroundGrid registers itself while attached so dirty-tile
+## Texture2DArray.update_layer() replaces whole-map ImageTexture.update() without coupling utils/
+## to scenes/terrain/ground_grid.gd).
+static var _tiled_sinks: Dictionary = {}
 
 ## The images now (null for a map the plan has none of; zone is null before the first build).
 var zone: Image = null
@@ -81,6 +85,12 @@ var last_whole := false
 var builds := 0
 ## How many worker builds were started (probes: the frames between a start and its landing).
 var async_starts := 0
+## Optional direct tiled upload sink (overrides static registry; useful in isolated unit tests).
+var tiled_sink := Callable()
+## Upload telemetry: whole-map ImageTexture.update() counts/bytes vs dirty-tile sink delegations.
+var whole_uploads := 0
+var whole_upload_bytes := 0
+var tile_uploads := 0
 ## True leaves the water dressing's shore out of the zone map's shore channel: set while the
 ## ground reads the dressing live from the derive's wet tiles (GroundGrid.wet_tiles), whose
 ## zone_shore takes max(zone a, the tiles' blurred shore) in the frame the water lands. With the
@@ -92,6 +102,7 @@ var async_starts := 0
 var wet_live := false
 
 var _plan: Dictionary = {}
+var _doc_id := 0
 var _zone_texture: ImageTexture = null
 var _char_texture: ImageTexture = null
 var _biome_texture: ImageTexture = null
@@ -102,10 +113,27 @@ var _task := -1
 var _job: Dictionary = {}
 
 
+## Registers a tiled upload sink `sink(zone, char_map, biome, dirty_rect)` for `doc` (GroundGrid).
+static func register_tiled_sink(doc: MapDocument, sink: Callable) -> void:
+	if doc != null and sink.is_valid():
+		_tiled_sinks[doc.get_instance_id()] = sink
+
+
+## Unregisters a tiled upload sink for `doc_id` if owned by `owner` (or unconditionally if null).
+static func unregister_tiled_sink(doc_id: int, owner: Object = null) -> void:
+	if not _tiled_sinks.has(doc_id):
+		return
+	var cur: Callable = _tiled_sinks[doc_id]
+	if owner == null or cur.get_object() == owner:
+		_tiled_sinks.erase(doc_id)
+
+
 ## Rebuilds every map of `doc` whole and uploads them (a worker build in flight is dropped: this
 ## one is newer).
 func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
 	cancel()
+	if plan_now.is_empty():
+		_doc_id = doc.get_instance_id()
 	var p := plan_now if not plan_now.is_empty() else _plan_of(doc)
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
 	zone = _image_of(grid, Image.FORMAT_RGBA8, zone_region(doc, p, grid))
@@ -121,7 +149,7 @@ func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
 	last_rect = grid
 	last_whole = true
 	builds += 1
-	_upload()
+	_upload(grid)
 
 
 ## Brings the maps up to `doc` after an edit of the samples in `rect` (grid coordinates, the
@@ -170,8 +198,10 @@ func update_from(doc: MapDocument, rect: Rect2i, planes: Callable) -> bool:
 ## plan, into the kept images and uploads them; `block`, when given, the planes of the samples
 ## `out` reads (update_from).
 func _write_region(
-	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray(), keep_doc := false
 ) -> void:
+	if not keep_doc:
+		_doc_id = doc.get_instance_id()
 	last_whole = false
 	last_rect = out
 	if not out.has_area():
@@ -181,7 +211,7 @@ func _write_region(
 		_blit(char_map, Image.FORMAT_R8, char_region(doc, p, out, block), out)
 	if biome != null:
 		_blit(biome, Image.FORMAT_RGBA8, biome_region(doc, p, out), out)
-	_upload()
+	_upload(out)
 
 
 ## Whether bringing the maps up to `doc` after an edit of `rect` costs a whole build: nothing is
@@ -238,13 +268,16 @@ func _start(
 	doc: MapDocument, p: Dictionary, out: Rect2i, whole: bool, weights := PackedByteArray()
 ) -> void:
 	cancel()
+	_doc_id = doc.get_instance_id()
 	# Copies (about 0.7 MB on a 200 ft map, well under a millisecond): a packed array is shared by
 	# assignment in GDScript, so a kept reference would see, mid-read, an edit made meanwhile
 	# (test_ground_zone_worker.gd covers it). `weights` is already a fresh array of its own.
 	var snapshot := MapDocument.new()
 	snapshot.biome_slots = doc.biome_slots.duplicate()
 	snapshot.biome_density = doc.biome_density.duplicate()
-	snapshot.surface_weights = weights if not weights.is_empty() else doc.surface_weights.duplicate()
+	snapshot.surface_weights = (
+		weights if not weights.is_empty() else doc.surface_weights.duplicate()
+	)
 	snapshot.water_dressing = doc.water_dressing.duplicate()
 	@warning_ignore("integer_division")
 	var count := clampi(out.size.y / BAND_ROWS, 1, MAX_BANDS)
@@ -286,7 +319,7 @@ func finish() -> bool:
 	if job["whole"]:
 		build(job["doc"], job["plan"])
 	else:
-		_write_region(job["doc"], job["plan"], job["out"])
+		_write_region(job["doc"], job["plan"], job["out"], PackedByteArray(), true)
 	return true
 
 
@@ -363,7 +396,7 @@ func _land() -> bool:
 			_blit(char_map, Image.FORMAT_R8, maps[1], out)
 		if biome != null:
 			_blit(biome, Image.FORMAT_RGBA8, maps[2], out)
-		_upload()
+		_upload(out)
 		return true
 	zone = _image_of(grid, Image.FORMAT_RGBA8, maps[0])
 	char_map = _image_of(grid, Image.FORMAT_R8, maps[1]) if p["char_any"] else null
@@ -372,7 +405,7 @@ func _land() -> bool:
 	last_rect = Rect2i(0, 0, p["sx"], p["sz"])
 	last_whole = true
 	builds += 1
-	_upload()
+	_upload(grid)
 	return true
 
 
@@ -411,10 +444,36 @@ func biome_texture() -> ImageTexture:
 	return _biome_texture
 
 
-func _upload() -> void:
+func _active_sink() -> Callable:
+	if tiled_sink.is_valid():
+		return tiled_sink
+	if _doc_id != 0 and _tiled_sinks.has(_doc_id):
+		var s: Callable = _tiled_sinks[_doc_id]
+		if s.is_valid():
+			return s
+		_tiled_sinks.erase(_doc_id)
+	return Callable()
+
+
+func _upload(dirty_rect := Rect2i()) -> void:
+	var sink := _active_sink()
+	if sink.is_valid():
+		sink.call(zone, char_map, biome, dirty_rect)
+		tile_uploads += 1
+		return
+	var bytes := 0
+	if zone != null:
+		bytes += zone.get_data().size()
+	if char_map != null:
+		bytes += char_map.get_data().size()
+	if biome != null:
+		bytes += biome.get_data().size()
 	_zone_texture = _uploaded(_zone_texture, zone)
 	_char_texture = _uploaded(_char_texture, char_map)
 	_biome_texture = _uploaded(_biome_texture, biome)
+	if bytes > 0:
+		whole_uploads += 1
+		whole_upload_bytes += bytes
 
 
 ## `texture` updated in place with `image`, or a new one when the size or format differs; null
@@ -440,7 +499,9 @@ static func _image_of(rect: Rect2i, format: Image.Format, bytes: PackedByteArray
 static func _blit(
 	target: Image, format: Image.Format, bytes: PackedByteArray, rect: Rect2i
 ) -> void:
-	target.blit_rect(_image_of(rect, format, bytes), Rect2i(Vector2i.ZERO, rect.size), rect.position)
+	target.blit_rect(
+		_image_of(rect, format, bytes), Rect2i(Vector2i.ZERO, rect.size), rect.position
+	)
 
 
 # ---------------------------------------------------------------- the whole-map inputs
@@ -785,12 +846,7 @@ static func _source(p: Dictionary, out: Rect2i) -> Rect2i:
 ## Writes the blurred `plane` (over `src`) into channel `c` of `bytes` (over `out`, `stride` bytes a
 ## texel), each value as a byte.
 static func _write(
-	plane: PackedFloat32Array,
-	src: Rect2i,
-	out: Rect2i,
-	bytes: PackedByteArray,
-	stride: int,
-	c: int
+	plane: PackedFloat32Array, src: Rect2i, out: Rect2i, bytes: PackedByteArray, stride: int, c: int
 ) -> void:
 	var w := src.size.x
 	var k := c

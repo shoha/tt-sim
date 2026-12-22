@@ -73,11 +73,11 @@ func test_hole_kind_cut_and_restore_and_1bit_packing() -> void:
 	var tx := d.tiles_x()
 	var ci := int(roundi((0.0 - float(g.origin.x)) / float(g.step.x)))
 	var cj := int(roundi((0.0 - float(g.origin.y)) / float(g.step.y)))
-	var tile := (cj / 64) * tx + (ci / 64)
-	var lx := ci % 64 + 1
-	var ly := cj % 64 + 1
+	var tile := (cj / GroundGrid.TILE) * tx + (ci / GroundGrid.TILE)
+	var lx := ci % GroundGrid.TILE + 1
+	var ly := cj % GroundGrid.TILE + 1
 	var tb := d.tile_bytes(tile, 4)
-	var alpha := tb.decode_float((ly * 66 + lx) * 16 + 12)
+	var alpha := tb.decode_float((ly * GroundGrid.APRON + lx) * 16 + 12)
 	assert_eq(alpha, 1.0, "grid_h2.a == 1.0 at hole center")
 
 	# Restore a 2x2 m island in the center (erase_flag = 1.0) in document order.

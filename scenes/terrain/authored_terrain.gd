@@ -729,3 +729,15 @@ func flush_collision() -> int:
 func update_collision_region(sample_rect: Rect2i) -> int:
 	mark_collision(sample_rect)
 	return flush_collision()
+
+
+## Playing-mode RAM diet: releases TerraDerive's sculpting-only intermediates once GroundGrid has
+## uploaded its tile layers and TerrainCollision is built. Returns bytes reclaimed (0 if no
+## session or not ready). Subsequent edits lazily re-allocate and re-derive.
+func release_play_intermediates(session: TerraSession = null) -> int:
+	var target := session
+	if target == null and get_parent() != null:
+		target = get_parent().get_node_or_null(NodePath(TerraSession.NODE_NAME)) as TerraSession
+	if target == null or ground_grid == null or _collision == null:
+		return 0
+	return target.release_intermediates()

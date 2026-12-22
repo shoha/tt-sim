@@ -20,7 +20,7 @@ const MIN_ITEMS := 1
 const LABEL := "Folded sculpt"
 const DEFAULTS := {}
 ## The largest raster edge: one derive tile.
-const MAX_EDGE := 64
+const MAX_EDGE := 128
 
 
 ## True when the header's positive steps, whole sizes of 1..MAX_EDGE and 1 or 2 layers describe

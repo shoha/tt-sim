@@ -360,6 +360,9 @@ bool TerraDerive::set_painted_plan(const Dictionary &plan) {
 	for (int k = 0; k <= SKIRT_RINGS; k++) {
 		p.ring_d[k] = k < rings.size() ? rings[k] : 0.0;
 	}
+	if (intermediates_released) {
+		ensure_intermediates();
+	}
 	pplan = p;
 	// Kept when the grid is the same, so the next derive's diff is the real change; the maps a plan
 	// leaves out are zero.
@@ -397,6 +400,10 @@ PackedByteArray TerraDerive::painted_bytes(const String &name, const Rect2i &rec
 	if (a < 0 || !pplan.on) {
 		return out;
 	}
+	const int bytes = ARRAYS[a].bytes;
+	if (array_bytes_size(a) < size_t(pplan.w) * size_t(pplan.h) * size_t(bytes)) {
+		return out;
+	}
 	Rect r{ 0, 0, pplan.w, pplan.h };
 	if (rect.size.x > 0 && rect.size.y > 0) {
 		r = Rect{ rect.position.x, rect.position.y, rect.position.x + rect.size.x, rect.position.y + rect.size.y }.clip(
@@ -405,7 +412,6 @@ PackedByteArray TerraDerive::painted_bytes(const String &name, const Rect2i &rec
 	if (r.empty()) {
 		return out;
 	}
-	const int bytes = ARRAYS[a].bytes;
 	const size_t rw = size_t(r.x1 - r.x0) * bytes;
 	out.resize(int64_t(r.area()) * bytes);
 	const uint8_t *src = array_data_c(a);

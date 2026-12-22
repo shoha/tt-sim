@@ -33,10 +33,14 @@ extends Node3D
 ## tiles at once (flush(), build(), finish()) lands a job in flight first, never waiting for a task
 ## that has not run (finish() then cuts on this thread, the same bytes).
 
-## Tile side in quads (8 m at the 0.25 m sample step). Measured per update: 32 quads 0.10 ms, 64
-## 0.35 ms, 128 1.34 ms; a sculpt stroke's rectangle touches about as many samples either way, so
-## the smallest tile wastes least past the rectangle's edge (169 bodies at 320 ft).
+## Tile side in quads (8 m at the 0.25 m sample step on maps < 200 m). Measured per update:
+## 32 quads 0.10 ms, 64 quads 0.35 ms; on maps >= 200 m (LARGE_MAP_EXTENT_M) scaling to 64 quads
+## cuts Jolt broadphase static bodies 4x (4,096 -> 1,024 at 512 m).
 const TILE_QUADS := 32
+const LARGE_TILE_QUADS := 64
+const LARGE_MAP_EXTENT_M := 200.0
+## Fallback quad threshold when extent_m is omitted (200 m @ 0.25 m = 800 quads).
+const LARGE_MAP_QUADS := 800
 const TILE_PREFIX := "CollisionTile"
 ## Main-thread microseconds a frame of the worker build's landing may spend setting tiles (at least
 ## one tile a frame).
@@ -77,9 +81,17 @@ func _notification(what: int) -> void:
 		TerraSession.park_task(int(_job.task))
 
 
-## The tile side in quads for a grid of `columns` x `rows` samples.
-static func tile_size(columns: int, rows: int) -> int:
-	return maxi(mini(TILE_QUADS, mini(columns, rows) - 1), 1)
+## The tile side in quads for a grid of `columns` x `rows` samples (scaling 32 -> 64 on maps
+## with side >= LARGE_MAP_EXTENT_M, cutting 512 m Jolt bodies 4x from 4,096 to 1,024).
+static func tile_size(columns: int, rows: int, extent_m: Vector2 = Vector2.ZERO) -> int:
+	var max_side_m := maxf(extent_m.x, extent_m.y)
+	var large := (
+		max_side_m >= LARGE_MAP_EXTENT_M
+		if max_side_m > 0.0
+		else maxi(columns, rows) - 1 >= LARGE_MAP_QUADS
+	)
+	var base := LARGE_TILE_QUADS if large else TILE_QUADS
+	return maxi(mini(base, mini(columns, rows) - 1), 1)
 
 
 ## The first sample of each tile along an axis of `quads` quads, tiles of `size` quads: every
@@ -144,8 +156,9 @@ static func cut(
 func build(doc: MapDocument) -> void:
 	_drop()  # Every tile is refilled from the newer heights.
 	var grid := Vector2i(doc.samples_x(), doc.samples_z())
-	if grid != _grid:
-		_layout(grid)
+	var want_size := tile_size(grid.x, grid.y, doc.extent_m())
+	if grid != _grid or want_size != _size:
+		_layout(grid, doc.extent_m())
 	transform = TerrainMeshBuilder.collision_transform(doc)
 	var heights := TerrainMeshBuilder.collision_heights(doc)
 	var holes := doc.hole_mask if doc.has_holes() else PackedByteArray()
@@ -300,7 +313,7 @@ func height_at_sample(x: int, z: int) -> float:
 	return data[(z - _starts_z[j]) * (_size + 1) + (x - _starts_x[i])]
 
 
-func _layout(grid: Vector2i) -> void:
+func _layout(grid: Vector2i, extent_m: Vector2 = Vector2.ZERO) -> void:
 	for body in _bodies:
 		remove_child(body)
 		body.queue_free()
@@ -308,7 +321,7 @@ func _layout(grid: Vector2i) -> void:
 	_shapes.clear()
 	_dirty.clear()
 	_grid = grid
-	_size = tile_size(grid.x, grid.y)
+	_size = tile_size(grid.x, grid.y, extent_m)
 	_starts_x = tile_starts(grid.x - 1, _size)
 	_starts_z = tile_starts(grid.y - 1, _size)
 	var half := Vector2(grid - Vector2i.ONE) * 0.5

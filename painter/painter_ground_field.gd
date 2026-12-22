@@ -101,6 +101,7 @@ func _feed(grid: GroundGrid) -> void:
 		_grid.shade_changed.disconnect(_on_shade)
 		_grid.pour_changed.disconnect(_on_pour)
 	_grid = grid
+	_field.tiled_only = fed() and _grid.has_shade()
 	if grid != null:
 		grid.shade_changed.connect(_on_shade)
 		grid.pour_changed.connect(_on_pour)
@@ -137,7 +138,8 @@ func _on_shade(rect: Rect2i, derive: TerraDeriveFace) -> void:
 	if _task >= 0 or _whole or not is_instance_valid(_terrain):
 		return  # The landing or the whole update brings the field up from the document instead.
 	if _field.matches(_terrain.document) and _field.copy_texels(derive, rect).has_area():
-		_field.upload()
+		if not (fed() and _grid.has_shade()):
+			_field.upload()
 		last_copied += 1
 		_form_dirty = true
 		_bring_up_form()
@@ -210,11 +212,25 @@ func _notification(what: int) -> void:
 ## Follows what is dirty (the whole grid, or the dirty rect: on a worker when it is large and
 ## `worker` allows).
 func _bring_up(doc: MapDocument, worker: bool = true) -> void:
+	var tiled_shd := fed() and _grid.has_shade()
+	_field.tiled_only = tiled_shd
 	if not _field.matches(doc):
-		_field.bake(doc)
+		if (
+			tiled_shd
+			and _field.init_bytes(doc, _grid.copy_shade_bytes(doc.samples_x(), doc.samples_z()))
+		):
+			pass
+		else:
+			_field.bake(doc)
 	elif _whole:
-		_field.update(doc, Rect2i(0, 0, _field.width, _field.depth))
-		whole_updates += 1
+		if (
+			tiled_shd
+			and _field.init_bytes(doc, _grid.copy_shade_bytes(doc.samples_x(), doc.samples_z()))
+		):
+			pass
+		else:
+			_field.update(doc, Rect2i(0, 0, _field.width, _field.depth))
+			whole_updates += 1
 	elif fed():
 		pass  # Fed: the derive's texels came in by region (_on_shade); the marks are not needed.
 	elif worker and _dirty.get_area() >= ASYNC_SAMPLES:
@@ -228,9 +244,11 @@ func _bring_up(doc: MapDocument, worker: bool = true) -> void:
 func _bind() -> void:
 	_bring_up_form()
 	var form := _form.texture()
+	var tiled_shd := fed() and _grid.has_shade()
+	var shade_tex: ImageTexture = null if tiled_shd else _field.texture()
 	for material: ShaderMaterial in _materials:
 		# Not `field_map`: that name is the village fields' (painter_field.gdshaderinc).
-		material.set_shader_parameter(&"shade_map", _field.texture())
+		material.set_shader_parameter(&"shade_map", shade_tex)
 		material.set_shader_parameter(&"shade_present", true)
 		material.set_shader_parameter(&"form_map", form)
 		material.set_shader_parameter(&"form_present", form != null)
@@ -389,7 +407,11 @@ static func _reap() -> void:
 			left.append(task)
 	_abandoned = left
 	var tree := Engine.get_main_loop() as SceneTree
-	if left.is_empty() and tree != null and tree.process_frame.is_connected(PainterGroundField._reap):
+	if (
+		left.is_empty()
+		and tree != null
+		and tree.process_frame.is_connected(PainterGroundField._reap)
+	):
 		tree.process_frame.disconnect(PainterGroundField._reap)
 
 

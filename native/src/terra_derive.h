@@ -110,6 +110,10 @@ class TerraDerive : public RefCounted {
 	std::atomic<bool> hash_done{ true };
 	mutable std::atomic<int64_t> n_full{ 0 };
 	std::atomic<int64_t> n_worker{ 0 }, n_caller{ 0 }, n_waited{ 0 };
+	// True after release_intermediates() freed sculpting-only arrays in Play mode; lazily
+	// re-allocated and re-seeded on the next derive/edit.
+	bool intermediates_released = false;
+	void ensure_intermediates();
 	// derive() without starting the hash thread (the async derive hashes on its own thread).
 	Dictionary derive_now();
 	// The checked digests of the arrays as they are, three FNV chains on their own threads; false,
@@ -138,6 +142,7 @@ class TerraDerive : public RefCounted {
 	terra::FieldInputs field_inputs() const;
 	uint8_t *array_data(int a);
 	const uint8_t *array_data_c(int a) const { return const_cast<TerraDerive *>(this)->array_data(a); }
+	size_t array_bytes_size(int a) const;
 
 protected:
 	static void _bind_methods();
@@ -201,17 +206,19 @@ public:
 	Dictionary grid() const;
 	int64_t tiles_x() const;
 	int64_t tiles_y() const;
-	/// One tile layer, (64 + 2) squared with a one-sample apron: kind 0 RGF heights (ground,
+	/// One tile layer, (TILE + 2) squared with a one-sample apron: kind 0 RGF heights (ground,
 	/// water), 1 RGBA8 control, 2 RGBA8 fields (water, path, foot distances, slope), 3 RGF look
 	/// (band-limited height, convexity), 4 RGBAF ground (the displaced grid's: H2, the water's carve
 	/// level LN where the water cut the sample (H1 under H0) and a reach holds one, else NO_LEVEL, the
-	/// ground before the carve H0, and 0; card river-walls: the painted ground's gorge walls).
-	/// Kind 5 is on the document grid: the tile's rule fields (RGF curvature, steep) over document
-	/// samples [32 tx - 1, 32 tx + 33) per axis, (32 + 2) squared, clamped at the map (zero before a
-	/// Painted plan). Kind 6 is the wet dressing WD on the document grid as kind 5 (RGBA8, the held
-	/// bed GroundGrid draws), kind 7 the water layer on the derive grid (RGF: the level, LN where a
-	/// reach holds one, else WL above the ground, else the ground; and the depth WL - H2, 0 where
-	/// dry), what WaterGrid draws (card water-tiles-build; derive()'s "wl_rect" says which moved).
+	/// ground before the carve H0, and the 1-bit hole mask in .a; card river-walls: the painted
+	/// ground's gorge walls).
+	/// Document-grid layers are (TILE / 2 + 2) squared with a one-sample apron over document samples
+	/// [TILE / 2 * tx - 1, TILE / 2 * tx + TILE / 2 + 1) per axis, clamped at the map (zero before a
+	/// Painted plan): kind 5 rule fields RF (RGF curvature, steep), kind 6 wet dressing WD (RGBA8),
+	/// kind 8 shade texels SHD (RGBA16F, 8 bytes/sample), kind 9 zone map ZN (RGBA8, 4 bytes/sample),
+	/// kind 10 char map ZC (R8, 1 byte/sample).
+	/// Kind 7 is the water layer on the derive grid (RGF: the level, LN where a reach holds one, else
+	/// WL above the ground, else the ground; and the depth WL - H2, 0 where dry), what WaterGrid draws.
 	PackedByteArray tile_bytes(int64_t tile, int64_t kind) const;
 	bool tile_has_water(int64_t tile) const;
 	double height_at(double x, double z) const;
@@ -243,6 +250,14 @@ public:
 	/// checked_digests() reads that waited for the hash thread to finish}.
 	Dictionary hash_stats() const;
 	int64_t memory_bytes() const;
+	/// Playing-mode RAM diet: frees sculpting-only and already-uploaded GPU intermediate arrays
+	/// while keeping H2, WL, HM, WM, primitives, records, skirt, and cached checked_digests.
+	/// Returns bytes reclaimed; subsequent derive() calls lazily re-allocate and re-seed all stages.
+	int64_t release_intermediates();
+	/// True while sculpting/intermediate arrays are resident (false after release_intermediates()).
+	bool has_intermediates() const;
+	/// Lazily re-allocates and re-derives all intermediate arrays if released; true when resident.
+	bool restore_intermediates();
 	/// The stage table in run order: per stage {"name", "shape" ("rect", "graph", "line_rect"),
 	/// "reads", "writes" (array names), "halo" (samples; -1 for a graph stage's exact read points),
 	/// "reach_m" (meters a solved line's change reaches past its half width)}.
