@@ -42,19 +42,64 @@ func test_painter_water_wave_speed_uniform_and_usage() -> void:
 	for u: Dictionary in sh.get_shader_uniform_list():
 		names.append(str(u["name"]))
 	assert_true(names.has("wave_speed"), "wave_speed uniform is declared")
+	assert_true(names.has("p_wave_clock"), "p_wave_clock uniform is declared")
 	var src := FileAccess.get_file_as_string(WATER_SHADER)
 	var wt_at := src.find("float wt()")
 	assert_gt(wt_at, -1, "wt() exists")
 	var wt_end := src.find("}", wt_at)
 	var wt_body := src.substr(wt_at, wt_end - wt_at)
-	assert_true(wt_body.contains("wave_speed"), "wt() scales animation clock by wave_speed")
-	assert_true(wt_body.contains("p_clock"), "wt() derives from p_clock")
+	assert_true(wt_body.contains("p_wave_clock"), "wt() reads continuous p_wave_clock when set")
+	assert_true(wt_body.contains("wave_speed"), "wt() falls back to wave_speed-scaled p_clock")
+	assert_true(wt_body.contains("p_clock"), "wt() references p_clock fallback")
+	assert_true(
+		src.contains(
+			"room_water(world_pos, sd, frame, framed, lp, INV_VIEW_MATRIX[3].xyz, to_cam, wt(),"
+		),
+		"room_water sway uses wt()"
+	)
 	# Arrival must keep reading raw p_clock so rise timings stay independent of Speed slider.
 	var arr_at := src.find("float arr_left(")
 	var arr_end := src.find("}", arr_at)
 	var arr_body := src.substr(arr_at, arr_end - arr_at)
 	assert_true(arr_body.contains("p_clock"), "arr_left() uses raw p_clock")
 	assert_false(arr_body.contains("wt()"), "arr_left() does not scale arrival by wave_speed")
+
+
+func test_painter_water_wave_clock_is_continuous_and_pauses_in_place() -> void:
+	var host := PainterWater.new()
+	assert_true(host.paint(null, {"sheet": "core", "mood": "summer", "elevation": 60.0}))
+	var water := host.water_material()
+	water.set_shader_parameter(PainterWater.WAVE_SPEED_UNIFORM, PainterWater.WAVE_SPEED_DEFAULT)
+	# Setting clock_t pins both raw clock_t and wave_clock_t (render-job probe contract).
+	host.clock_t = 10.0
+	assert_almost_eq(host.clock_t, 10.0, 1e-6)
+	assert_almost_eq(host.wave_clock_t, 10.0, 1e-6)
+	# Default speed (0.6): 1:1 advance.
+	host.advance_clock(0.5)
+	assert_almost_eq(host.clock_t, 10.5, 1e-5)
+	assert_almost_eq(host.wave_clock_t, 10.5, 1e-5)
+	assert_almost_eq(float(water.get_shader_parameter(PainterWater.WAVE_CLOCK_UNIFORM)), 10.5, 1e-5)
+	# Speed raised to 1.8 (3x) at clock_t > 0: advances continuously from 10.5 with zero phase jump.
+	water.set_shader_parameter(PainterWater.WAVE_SPEED_UNIFORM, 1.8)
+	host.advance_clock(0.2)
+	assert_almost_eq(host.clock_t, 10.7, 1e-5)
+	assert_almost_eq(host.wave_clock_t, 11.1, 1e-5)
+	assert_almost_eq(float(water.get_shader_parameter(PainterWater.WAVE_CLOCK_UNIFORM)), 11.1, 1e-5)
+	# Speed lowered to 0.0: pauses in place at 11.1 (never jumps to 0.0 or scrubs backwards).
+	water.set_shader_parameter(PainterWater.WAVE_SPEED_UNIFORM, 0.0)
+	host.advance_clock(0.5)
+	assert_almost_eq(host.clock_t, 11.2, 1e-5, "raw arrival clock still advances")
+	assert_almost_eq(host.wave_clock_t, 11.1, 1e-5, "wave_clock_t pauses in place at Speed = 0")
+	# Speed raised to 0.3 (0.5x): resumes smoothly forward from 11.1.
+	water.set_shader_parameter(PainterWater.WAVE_SPEED_UNIFORM, 0.3)
+	host.advance_clock(0.4)
+	assert_almost_eq(host.wave_clock_t, 11.3, 1e-5, "wave_clock_t resumes continuously")
+	host.release()
+	assert_null(
+		water.get_shader_parameter(PainterWater.WAVE_CLOCK_UNIFORM),
+		"p_wave_clock cleared on release"
+	)
+	water.set_shader_parameter(PainterWater.WAVE_SPEED_UNIFORM, null)
 
 
 func test_painter_water_metal_varyings_and_hot_path_guards() -> void:
@@ -131,6 +176,18 @@ func test_moved_stretch_incremental_prefix_dirties_only_growing_tip() -> void:
 	rec_wide["hw"] = 3.0
 	var wide_rect := TerraWaterField._moved_stretch(rec_wide, rec_a, f)
 	assert_eq(wide_rect.size.x, whole.size.x + 8, "hw change dirties the full river")
+	# _moved_own_falls catches fall_w change on an unchanged fall even when a second fall is added.
+	var f0 := PackedFloat32Array([-60.0, 0.0, 1.0, 0.0, 2.0, 0.5, 2.0])
+	var f1 := PackedFloat32Array([40.0, 0.0, 1.0, 0.0, 1.5, 0.0, 2.0])
+	var ra_f := {"own_falls": f0, "fall_w": PackedFloat32Array([0.4])}
+	var rb_f := {"own_falls": f0 + f1, "fall_w": PackedFloat32Array([0.9, 0.2])}
+	var own_rect := TerraWaterField._moved_own_falls(
+		ra_f, rb_f, PackedFloat32Array([2.0]), PackedFloat32Array([3.0]), 2.0, f
+	)
+	var c0 := Vector2i((Vector2(-60.0, 0.0) - f.origin) / f.step)
+	var c1 := Vector2i((Vector2(40.0, 0.0) - f.origin) / f.step)
+	assert_true(own_rect.has_point(c0), "unchanged fall with changed fall_w is dirtied")
+	assert_true(own_rect.has_point(c1), "newly added fall is dirtied")
 
 
 func test_terra_water_field_take_dirty_rect_and_incremental_river_parity() -> void:
@@ -257,7 +314,11 @@ func test_live_river_flow_upload_tile_toggle_and_authored_water_skip() -> void:
 		mat.get_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM),
 		"pond-only map uploads no water_flow_map"
 	)
-	# AuthoredWater.refresh_map skips WaterMeshBuilder + WaterFlowBaker when drawn == false.
+	# AuthoredWater.refresh_map skips WaterMeshBuilder + WaterFlowBaker when drawn == false and
+	# clears stale doc.water_flow when no rivers exist so saves do not keep stale water_flow.png.
+	doc.water_flow = PackedByteArray([128, 128, 128, 128, 128, 128, 128, 128])
+	doc.water_flow_size = Vector2i(2, 2)
+	doc.water_flow_stamp = "0123456789abcdef"
 	AuthoredWater.refresh_map(root, doc, true)
 	water.finish_refresh()
 	assert_eq(water.last_bake_usec, 0, "AuthoredWater skips WaterFlowBaker when drawn == false")
@@ -266,6 +327,9 @@ func test_live_river_flow_upload_tile_toggle_and_authored_water_skip() -> void:
 	assert_eq(
 		water.levels.size(), doc.sample_count(), "levels still populated for GroundHeightField"
 	)
+	assert_true(doc.water_flow.is_empty(), "stale water_flow cleared when no rivers remain")
+	assert_eq(doc.water_flow_size, Vector2i.ZERO, "stale water_flow_size cleared")
+	assert_eq(doc.water_flow_stamp, "", "stale water_flow_stamp cleared")
 	# Add a live river (doc.water_flow remains empty; live flow comes straight from TerraWaterField).
 	doc.water_flow = PackedByteArray()
 	doc.water_flow_size = Vector2i.ZERO

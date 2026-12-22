@@ -473,6 +473,10 @@ func _finish_task() -> void:
 			WaterFlowBaker.store(_document, work["flow"])
 	else:
 		last_bake_usec = 0
+		if _document != null and not drawn and not WaterFlowBaker.has_river(_document):
+			_document.water_flow = PackedByteArray()
+			_document.water_flow_size = Vector2i.ZERO
+			_document.water_flow_stamp = ""
 	var flow := _document.water_flow if _document != null else PackedByteArray()
 	var flow_size := _document.water_flow_size if _document != null else Vector2i.ZERO
 	apply(work["built"], flow, flow_size)

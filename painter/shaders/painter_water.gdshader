@@ -139,6 +139,9 @@ const float BODY_EDGE_M = 0.035;
 
 // ---- Field surface textures and shared water clock -----------------------------------------------
 uniform float p_clock = 0.0;
+// Continuous wave-speed-integrated animation clock driven by PainterWater._tick(); negative when
+// unset so standalone materials fall back to p_clock * (wave_speed / WAVE_SPEED_DEFAULT).
+uniform float p_wave_clock = -1.0;
 uniform sampler2D fld_a : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 fld_origin = vec2(0.0);
@@ -174,10 +177,12 @@ const float ARR_EDGE_M = 0.03;
 const float ARR_SOFT_M = 0.08;
 // Default wave_speed (WaterSettings.default / Gentle motion preset) maps to 1.0x animation rate.
 const float WAVE_SPEED_DEFAULT = 0.6;
-// The water's animation clock (integrated by PainterWater, scaled by wave_speed so Speed = 0 pauses
-// surface motion while default 0.6 keeps exact baseline timing; arrival uses raw p_clock).
+// The water's animation clock: uses continuous speed-integrated p_wave_clock when PainterWater
+// drives it (so Speed slider drags never jump phase or scrub backwards and Speed = 0 pauses in
+// place), falling back to p_clock * (wave_speed / WAVE_SPEED_DEFAULT) when unset. Arrival uses
+// raw p_clock.
 float wt() {
-	return p_clock * (wave_speed / WAVE_SPEED_DEFAULT);
+	return p_wave_clock >= 0.0 ? p_wave_clock : p_clock * (wave_speed / WAVE_SPEED_DEFAULT);
 }
 
 // The rise still to come at one arrival texel (PainterWaterArrival.left_of, the same formula).

@@ -321,7 +321,7 @@ static func _moved_pair(a: Dictionary, b: Dictionary, f: WaterField) -> Rect2i:
 		kb0 = mini(kb0, nb - 1)
 		kb1 = maxi(kb1, nb - 1)
 	var hw := float(a.get("hw", 1.0))
-	var out := _moved_own_falls(a, b, wa, hw, f)
+	var out := _moved_own_falls(a, b, wa, wb, hw, f)
 	if ka1 >= 0:
 		out = MaskBrush.merge_rect(
 			out, _span_cells(pa, wa, hw, maxi(ka0 - 1, 0), mini(ka1 + 1, na - 1), f)
@@ -365,7 +365,8 @@ static func _moved_falls(
 	return out
 
 
-static func _has_fall_record(list: PackedFloat32Array, src: PackedFloat32Array, at: int) -> bool:
+static func _find_fall_record(list: PackedFloat32Array, src: PackedFloat32Array, at: int) -> int:
+	var idx := 0
 	for j in range(0, list.size() - 6, 7):
 		var same := true
 		for k in 7:
@@ -373,8 +374,13 @@ static func _has_fall_record(list: PackedFloat32Array, src: PackedFloat32Array, 
 				same = false
 				break
 		if same:
-			return true
-	return false
+			return idx
+		idx += 1
+	return -1
+
+
+static func _has_fall_record(list: PackedFloat32Array, src: PackedFloat32Array, at: int) -> bool:
+	return _find_fall_record(list, src, at) >= 0
 
 
 static func _at_diff(a: PackedFloat32Array, b: PackedFloat32Array, k: int) -> bool:
@@ -436,7 +442,7 @@ static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> R
 		if r.get("tip_held") != other.get("tip_held"):
 			k0 = mini(k0, n - 1)
 			k1 = maxi(k1, n - 1)
-		out = _moved_own_falls(r, other, widths, wide, f)
+		out = _moved_own_falls(r, other, widths, o_widths, wide, f)
 		if k1 < 0:
 			return out
 		k0 = maxi(k0 - 1, 0)
@@ -454,7 +460,12 @@ static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> R
 
 
 static func _moved_own_falls(
-	r: Dictionary, other: Dictionary, widths: PackedFloat32Array, wide: float, f: WaterField
+	r: Dictionary,
+	other: Dictionary,
+	widths: PackedFloat32Array,
+	other_widths: PackedFloat32Array,
+	wide: float,
+	f: WaterField
 ) -> Rect2i:
 	var own_falls: PackedFloat32Array = r.get("own_falls", PackedFloat32Array())
 	var o_own_falls: PackedFloat32Array = other.get("own_falls", PackedFloat32Array())
@@ -464,15 +475,21 @@ static func _moved_own_falls(
 		return Rect2i()
 	for w in widths:
 		wide = maxf(wide, w)
+	for w in other_widths:
+		wide = maxf(wide, w)
 	var reach := wide + WaterGeometry.RIVER_BANK_M + TAIL_M
-	if own_falls != o_own_falls:
-		return _moved_falls(own_falls, o_own_falls, reach, f)
 	var out := Rect2i()
+	if own_falls != o_own_falls:
+		out = MaskBrush.merge_rect(out, _moved_falls(own_falls, o_own_falls, reach, f))
 	var idx := 0
 	for j in range(0, own_falls.size() - 6, 7):
-		if _at_diff(fall_w, o_fall_w, idx):
-			var at := Vector2(own_falls[j], own_falls[j + 1])
-			out = MaskBrush.merge_rect(out, _cells_of(at, at, reach, f))
+		var o_idx := _find_fall_record(o_own_falls, own_falls, j)
+		if o_idx >= 0:
+			var in_a := idx < fall_w.size()
+			var in_b := o_idx < o_fall_w.size()
+			if in_a != in_b or (in_a and fall_w[idx] != o_fall_w[o_idx]):
+				var at := Vector2(own_falls[j], own_falls[j + 1])
+				out = MaskBrush.merge_rect(out, _cells_of(at, at, reach, f))
 		idx += 1
 	return out
 
@@ -545,7 +562,9 @@ static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: Wat
 			or r.get("lips") != o.get("lips")
 		):
 			out = MaskBrush.merge_rect(out, _steps_moved(r, o, reach, f))
-		if r.get("tip_held") != o.get("tip_held"):
+		var r_drape: bool = r.has("lips") and (r["lips"] as PackedFloat32Array).is_empty()
+		var o_drape: bool = o.has("lips") and (o["lips"] as PackedFloat32Array).is_empty()
+		if r.get("tip_held") != o.get("tip_held") or r_drape != o_drape:
 			out = MaskBrush.merge_rect(
 				out, _arc_cells(pts, arc, maxf(arc[-1] - TAIL_M, 0.0), INF, reach, f)
 			)
