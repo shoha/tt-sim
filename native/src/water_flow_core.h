@@ -57,10 +57,12 @@ struct RiverCourse {
 	int32_t point_count = 0;
 	float speed = 1.0f;
 	float bank_m = FLOW_DEFAULT_BANK_M;
-	// Optional water surface elevation (m) & fed pond id for native doc_levels derivation when
-	// doc_levels is omitted (replaces slow GDScript WaterGeometry.levels()).
+	// Optional water surface elevation (m), fed pond id & flush end flags for native doc_levels
+	// derivation when doc_levels is omitted (replaces slow GDScript WaterGeometry.levels()).
 	float level_m = -1.0e9f;
 	uint8_t fed_pond_id = 0;
+	bool flush_start = false;
+	bool flush_end = false;
 };
 
 struct WaterFlowBakeInput {

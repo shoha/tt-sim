@@ -19,6 +19,41 @@ inline int32_t clampi_val(int32_t v, int32_t lo, int32_t hi) {
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
+// Safely converts floating-point grid index range [fmin, fmax] to clamped inclusive integer bounds
+// [out_lo, out_hi] within [0, max_exclusive - 1]. Returns false when non-finite or completely off
+// the grid, eliminating UBSan float-cast-overflow on extreme OOB obstacles or river coordinates.
+inline bool clamp_grid_range(
+		float fmin, float fmax, int32_t max_exclusive, int32_t &out_lo, int32_t &out_hi) {
+	if (!std::isfinite(fmin) || !std::isfinite(fmax) || max_exclusive <= 0) {
+		return false;
+	}
+	const float hi_limit = static_cast<float>(max_exclusive - 1);
+	if (fmax < 0.0f || fmin > hi_limit) {
+		return false;
+	}
+	const float lo_c = clampf_val(std::floor(fmin), 0.0f, hi_limit);
+	const float hi_c = clampf_val(std::ceil(fmax), 0.0f, hi_limit);
+	out_lo = static_cast<int32_t>(lo_c);
+	out_hi = static_cast<int32_t>(hi_c);
+	return out_lo <= out_hi;
+}
+
+// Half-open [out_lo, out_hi) version clamped to [min_bound, max_bound] for river segment AABBs.
+inline bool clamp_grid_half_open(
+		float fmin, float fmax, int32_t min_bound, int32_t max_bound, int32_t &out_lo, int32_t &out_hi) {
+	if (!std::isfinite(fmin) || !std::isfinite(fmax) || min_bound >= max_bound) {
+		return false;
+	}
+	const float lo_limit = static_cast<float>(min_bound);
+	const float hi_limit = static_cast<float>(max_bound);
+	if (fmax + 1.0f <= lo_limit || fmin >= hi_limit) {
+		return false;
+	}
+	out_lo = static_cast<int32_t>(clampf_val(std::floor(fmin), lo_limit, hi_limit));
+	out_hi = static_cast<int32_t>(clampf_val(std::ceil(fmax) + 1.0f, lo_limit, hi_limit));
+	return out_lo < out_hi;
+}
+
 inline float smoothstep_val(float edge0, float edge1, float x) {
 	if (edge1 <= edge0) {
 		return x >= edge1 ? 1.0f : 0.0f;
@@ -494,12 +529,19 @@ std::vector<float> compute_bank_obstacle_sdf(
 	const float inv_sz = step_z > 1.0e-6f ? 1.0f / step_z : 0.0f;
 	for (int32_t m = 0; m < obstacle_count; ++m) {
 		const FlowObstacle &obs = obstacles[m];
+		if (!std::isfinite(obs.cx) || !std::isfinite(obs.cz) || !std::isfinite(obs.rx) || !std::isfinite(obs.rz)) {
+			continue;
+		}
 		const float r_max = obstacle_circumradius(obs);
 		const float reach = r_max + std::max(r_max * 2.0f, 3.0f);
-		const int32_t x0 = clampi_val(static_cast<int32_t>(std::floor((obs.cx - reach - origin_x) * inv_sx)), 0, nx - 1);
-		const int32_t x1 = clampi_val(static_cast<int32_t>(std::ceil((obs.cx + reach - origin_x) * inv_sx)), 0, nx - 1);
-		const int32_t z0 = clampi_val(static_cast<int32_t>(std::floor((obs.cz - reach - origin_z) * inv_sz)), 0, nz - 1);
-		const int32_t z1 = clampi_val(static_cast<int32_t>(std::ceil((obs.cz + reach - origin_z) * inv_sz)), 0, nz - 1);
+		int32_t x0 = 0;
+		int32_t x1 = -1;
+		int32_t z0 = 0;
+		int32_t z1 = -1;
+		if (!clamp_grid_range((obs.cx - reach - origin_x) * inv_sx, (obs.cx + reach - origin_x) * inv_sx, nx, x0, x1)
+				|| !clamp_grid_range((obs.cz - reach - origin_z) * inv_sz, (obs.cz + reach - origin_z) * inv_sz, nz, z0, z1)) {
+			continue;
+		}
 		for (int32_t j = z0; j <= z1; ++j) {
 			const float wz = origin_z + static_cast<float>(j) * step_z;
 			const size_t row = static_cast<size_t>(j) * static_cast<size_t>(nx);
@@ -558,9 +600,24 @@ void apply_bridson_obstacle_wrap(
 
 	for (int32_t m = 0; m < obstacle_count; ++m) {
 		const FlowObstacle &obs = obstacles[m];
+		if (!std::isfinite(obs.cx) || !std::isfinite(obs.cz) || !std::isfinite(obs.rx) || !std::isfinite(obs.rz)
+				|| !std::isfinite(obs.cos_yaw) || !std::isfinite(obs.sin_yaw) || obs.rx <= 0.0f || obs.rz <= 0.0f) {
+			continue;
+		}
 		const float r_eff = clampf_val(obstacle_effective_radius(obs), 0.25f, 4.0f);
 		const float r_max = obstacle_circumradius(obs);
 		const float w_wrap = clampf_val(r_eff * 1.45f, 0.75f, 3.0f);
+
+		// Reject obstacles completely outside the grid before sampling ambient velocity.
+		const float max_reach = r_max + std::max(w_wrap, 8.5f) + 2.0f * std::max(step_x, step_z);
+		int32_t pre_x0 = 0;
+		int32_t pre_x1 = -1;
+		int32_t pre_z0 = 0;
+		int32_t pre_z1 = -1;
+		if (!clamp_grid_range((obs.cx - max_reach - origin_x) * inv_sx, (obs.cx + max_reach - origin_x) * inv_sx, nx, pre_x0, pre_x1)
+				|| !clamp_grid_range((obs.cz - max_reach - origin_z) * inv_sz, (obs.cz + max_reach - origin_z) * inv_sz, nz, pre_z0, pre_z1)) {
+			continue;
+		}
 
 		// Sample ambient river velocity on a ring around the obstacle perimeter (plus center).
 		float sum_u = 0.0f;
@@ -622,11 +679,12 @@ void apply_bridson_obstacle_wrap(
 		min_z = std::min(min_z, std::min(obs.cz, tip_z) - wake_lateral);
 		max_z = std::max(max_z, std::max(obs.cz, tip_z) + wake_lateral);
 
-		const int32_t x0 = clampi_val(static_cast<int32_t>(std::floor((min_x - origin_x) * inv_sx)), 0, nx - 1);
-		const int32_t x1 = clampi_val(static_cast<int32_t>(std::ceil((max_x - origin_x) * inv_sx)), 0, nx - 1);
-		const int32_t z0 = clampi_val(static_cast<int32_t>(std::floor((min_z - origin_z) * inv_sz)), 0, nz - 1);
-		const int32_t z1 = clampi_val(static_cast<int32_t>(std::ceil((max_z - origin_z) * inv_sz)), 0, nz - 1);
-		if (x0 > x1 || z0 > z1) {
+		int32_t x0 = 0;
+		int32_t x1 = -1;
+		int32_t z0 = 0;
+		int32_t z1 = -1;
+		if (!clamp_grid_range((min_x - origin_x) * inv_sx, (max_x - origin_x) * inv_sx, nx, x0, x1)
+				|| !clamp_grid_range((min_z - origin_z) * inv_sz, (max_z - origin_z) * inv_sz, nz, z0, z1)) {
 			continue;
 		}
 		dirty_x0 = std::min(dirty_x0, x0);
@@ -819,15 +877,37 @@ WaterFlowOutput bake_water_flow(const WaterFlowBakeInput &in) {
 					widest = std::max(widest, rc.half_widths[p]);
 				}
 				const float reach = widest + rc.bank_m;
-				const int32_t rx0 = clampi_val(static_cast<int32_t>(std::floor((min_x - reach - in.doc_origin_x) * inv_dsx)), 0, dnx);
-				const int32_t rx1 = clampi_val(static_cast<int32_t>(std::ceil((max_x + reach - in.doc_origin_x) * inv_dsx)) + 1, 0, dnx);
-				const int32_t rz0 = clampi_val(static_cast<int32_t>(std::floor((min_z - reach - in.doc_origin_z) * inv_dsz)), 0, dnz);
-				const int32_t rz1 = clampi_val(static_cast<int32_t>(std::ceil((max_z + reach - in.doc_origin_z) * inv_dsz)) + 1, 0, dnz);
-				const int32_t rw = rx1 - rx0;
-				const int32_t rh = rz1 - rz0;
-				if (rw <= 0 || rh <= 0) {
+				int32_t rx0 = 0;
+				int32_t rx1 = 0;
+				int32_t rz0 = 0;
+				int32_t rz1 = 0;
+				if (!clamp_grid_half_open((min_x - reach - in.doc_origin_x) * inv_dsx, (max_x + reach - in.doc_origin_x) * inv_dsx, 0, dnx, rx0, rx1)
+						|| !clamp_grid_half_open((min_z - reach - in.doc_origin_z) * inv_dsz, (max_z + reach - in.doc_origin_z) * inv_dsz, 0, dnz, rz0, rz1)) {
 					continue;
 				}
+				const int32_t rw = rx1 - rx0;
+				const int32_t rh = rz1 - rz0;
+				const bool cut_start = rc.flush_start;
+				const bool cut_end = rc.flush_end;
+				const float start_x = rc.points_xz[0];
+				const float start_z = rc.points_xz[1];
+				const float end_x = rc.points_xz[(rc.point_count - 1) * 2];
+				const float end_z = rc.points_xz[(rc.point_count - 1) * 2 + 1];
+				float start_dx = rc.points_xz[2] - start_x;
+				float start_dz = rc.points_xz[3] - start_z;
+				const float start_len = std::sqrt(start_dx * start_dx + start_dz * start_dz);
+				if (start_len > 1.0e-6f) {
+					start_dx /= start_len;
+					start_dz /= start_len;
+				}
+				float end_dx = end_x - rc.points_xz[(rc.point_count - 2) * 2];
+				float end_dz = end_z - rc.points_xz[(rc.point_count - 2) * 2 + 1];
+				const float end_len = std::sqrt(end_dx * end_dx + end_dz * end_dz);
+				if (end_len > 1.0e-6f) {
+					end_dx /= end_len;
+					end_dz /= end_len;
+				}
+				const float cut_sq = 4.0f * reach * reach;
 				const size_t rcount = static_cast<size_t>(rw) * static_cast<size_t>(rh);
 				r_d2.assign(rcount, std::numeric_limits<float>::infinity());
 				r_hw.assign(rcount, 0.0f);
@@ -846,16 +926,34 @@ WaterFlowOutput bake_water_flow(const WaterFlowBakeInput &in) {
 					const float w0 = rc.half_widths[s];
 					const float w1 = rc.half_widths[s + 1];
 					const float seg_reach = std::max(w0, w1) + rc.bank_m;
-					const int32_t sx0 = clampi_val(static_cast<int32_t>(std::floor((std::min(ax, bx) - seg_reach - in.doc_origin_x) * inv_dsx)), rx0, rx1);
-					const int32_t sx1 = clampi_val(static_cast<int32_t>(std::ceil((std::max(ax, bx) + seg_reach - in.doc_origin_x) * inv_dsx)) + 1, rx0, rx1);
-					const int32_t sz0 = clampi_val(static_cast<int32_t>(std::floor((std::min(az, bz) - seg_reach - in.doc_origin_z) * inv_dsz)), rz0, rz1);
-					const int32_t sz1 = clampi_val(static_cast<int32_t>(std::ceil((std::max(az, bz) + seg_reach - in.doc_origin_z) * inv_dsz)) + 1, rz0, rz1);
+					int32_t sx0 = 0;
+					int32_t sx1 = 0;
+					int32_t sz0 = 0;
+					int32_t sz1 = 0;
+					if (!clamp_grid_half_open((std::min(ax, bx) - seg_reach - in.doc_origin_x) * inv_dsx, (std::max(ax, bx) + seg_reach - in.doc_origin_x) * inv_dsx, rx0, rx1, sx0, sx1)
+							|| !clamp_grid_half_open((std::min(az, bz) - seg_reach - in.doc_origin_z) * inv_dsz, (std::max(az, bz) + seg_reach - in.doc_origin_z) * inv_dsz, rz0, rz1, sz0, sz1)) {
+						continue;
+					}
 					for (int32_t j = sz0; j < sz1; ++j) {
 						const float pz = in.doc_origin_z + static_cast<float>(j) * in.doc_step_z;
 						const float rel_z = pz - az;
 						const size_t row = static_cast<size_t>(j - rz0) * static_cast<size_t>(rw);
 						for (int32_t i = sx0; i < sx1; ++i) {
 							const float px = in.doc_origin_x + static_cast<float>(i) * in.doc_step_x;
+							if (cut_end) {
+								const float ex = px - end_x;
+								const float ez = pz - end_z;
+								if (ex * end_dx + ez * end_dz > 0.0f && ex * ex + ez * ez < cut_sq) {
+									continue;
+								}
+							}
+							if (cut_start) {
+								const float stx = px - start_x;
+								const float stz = pz - start_z;
+								if (stx * start_dx + stz * start_dz < 0.0f && stx * stx + stz * stz < cut_sq) {
+									continue;
+								}
+							}
 							const float rel_x = px - ax;
 							const float t = clampf_val((rel_x * seg_x + rel_z * seg_z) * inv_len_sq, 0.0f, 1.0f);
 							const float dx = rel_x - seg_x * t;
@@ -1034,15 +1132,16 @@ WaterFlowOutput bake_water_flow(const WaterFlowBakeInput &in) {
 				widest = std::max(widest, rc.half_widths[p]);
 			}
 			const float reach = widest + rc.bank_m;
-			const int32_t rx0 = clampi_val(static_cast<int32_t>(std::floor((min_x - reach - in.origin_x) * inv_sx)), 0, nx);
-			const int32_t rx1 = clampi_val(static_cast<int32_t>(std::ceil((max_x + reach - in.origin_x) * inv_sx)) + 1, 0, nx);
-			const int32_t rz0 = clampi_val(static_cast<int32_t>(std::floor((min_z - reach - in.origin_z) * inv_sz)), 0, nz);
-			const int32_t rz1 = clampi_val(static_cast<int32_t>(std::ceil((max_z + reach - in.origin_z) * inv_sz)) + 1, 0, nz);
-			const int32_t rw = rx1 - rx0;
-			const int32_t rh = rz1 - rz0;
-			if (rw <= 0 || rh <= 0) {
+			int32_t rx0 = 0;
+			int32_t rx1 = 0;
+			int32_t rz0 = 0;
+			int32_t rz1 = 0;
+			if (!clamp_grid_half_open((min_x - reach - in.origin_x) * inv_sx, (max_x + reach - in.origin_x) * inv_sx, 0, nx, rx0, rx1)
+					|| !clamp_grid_half_open((min_z - reach - in.origin_z) * inv_sz, (max_z + reach - in.origin_z) * inv_sz, 0, nz, rz0, rz1)) {
 				continue;
 			}
+			const int32_t rw = rx1 - rx0;
+			const int32_t rh = rz1 - rz0;
 			flow_z0 = std::min(flow_z0, rz0);
 			flow_z1 = std::max(flow_z1, rz1 - 1);
 			const size_t rcount = static_cast<size_t>(rw) * static_cast<size_t>(rh);
@@ -1070,22 +1169,14 @@ WaterFlowOutput bake_water_flow(const WaterFlowBakeInput &in) {
 				const float w1 = rc.half_widths[s + 1];
 				const float seg_reach = std::max(w0, w1) + rc.bank_m;
 
-				const int32_t sx0 = clampi_val(
-						static_cast<int32_t>(std::floor((std::min(ax, bx) - seg_reach - in.origin_x) * inv_sx)),
-						rx0,
-						rx1);
-				const int32_t sx1 = clampi_val(
-						static_cast<int32_t>(std::ceil((std::max(ax, bx) + seg_reach - in.origin_x) * inv_sx)) + 1,
-						rx0,
-						rx1);
-				const int32_t sz0 = clampi_val(
-						static_cast<int32_t>(std::floor((std::min(az, bz) - seg_reach - in.origin_z) * inv_sz)),
-						rz0,
-						rz1);
-				const int32_t sz1 = clampi_val(
-						static_cast<int32_t>(std::ceil((std::max(az, bz) + seg_reach - in.origin_z) * inv_sz)) + 1,
-						rz0,
-						rz1);
+				int32_t sx0 = 0;
+				int32_t sx1 = 0;
+				int32_t sz0 = 0;
+				int32_t sz1 = 0;
+				if (!clamp_grid_half_open((std::min(ax, bx) - seg_reach - in.origin_x) * inv_sx, (std::max(ax, bx) + seg_reach - in.origin_x) * inv_sx, rx0, rx1, sx0, sx1)
+						|| !clamp_grid_half_open((std::min(az, bz) - seg_reach - in.origin_z) * inv_sz, (std::max(az, bz) + seg_reach - in.origin_z) * inv_sz, rz0, rz1, sz0, sz1)) {
+					continue;
+				}
 
 				for (int32_t j = sz0; j < sz1; ++j) {
 					const float pz = in.origin_z + static_cast<float>(j) * in.step_z;
@@ -1278,16 +1369,45 @@ void DebrisSim::sync(
 		buf.clear();
 		return;
 	}
-	nx = field_nx;
-	nz = field_nz;
+	// Downsample field copies to <= 512 per axis so 512 m maps stay under ~3 MB instead of 50 MB
+	// while maps <= 512 samples keep exact 1:1 resolution.
+	constexpr int32_t MAX_DEBRIS_GRID = 512;
+	const int32_t stride = std::max(1, (std::max(field_nx, field_nz) + MAX_DEBRIS_GRID - 1) / MAX_DEBRIS_GRID);
+	nx = (field_nx + stride - 1) / stride;
+	nz = (field_nz + stride - 1) / stride;
+	if (nx < 3 || nz < 3) {
+		buf.clear();
+		return;
+	}
 	origin_x = field_origin_x;
 	origin_z = field_origin_z;
-	step_x = field_step_x > 1.0e-5f ? field_step_x : 0.25f;
-	step_z = field_step_z > 1.0e-5f ? field_step_z : 0.25f;
+	const float base_sx = field_step_x > 1.0e-5f ? field_step_x : 0.25f;
+	const float base_sz = field_step_z > 1.0e-5f ? field_step_z : 0.25f;
+	step_x = base_sx * static_cast<float>(stride);
+	step_z = base_sz * static_cast<float>(stride);
 	const size_t ncells = static_cast<size_t>(nx) * static_cast<size_t>(nz);
-	w.assign(field_w, field_w + ncells);
-	ew.assign(field_ew, field_ew + ncells);
-	shore.assign(field_shore, field_shore + ncells);
+	if (stride == 1) {
+		w.assign(field_w, field_w + ncells);
+		ew.assign(field_ew, field_ew + ncells);
+		shore.assign(field_shore, field_shore + ncells);
+	} else {
+		w.resize(ncells);
+		ew.resize(ncells);
+		shore.resize(ncells);
+		for (int32_t j = 0; j < nz; ++j) {
+			const int32_t src_z = std::min(j * stride, field_nz - 1);
+			const size_t src_row = static_cast<size_t>(src_z) * static_cast<size_t>(field_nx);
+			const size_t dst_row = static_cast<size_t>(j) * static_cast<size_t>(nx);
+			for (int32_t i = 0; i < nx; ++i) {
+				const int32_t src_x = std::min(i * stride, field_nx - 1);
+				const size_t sidx = src_row + static_cast<size_t>(src_x);
+				const size_t didx = dst_row + static_cast<size_t>(i);
+				w[didx] = field_w[sidx];
+				ew[didx] = field_ew[sidx];
+				shore[didx] = field_shore[sidx];
+			}
+		}
+	}
 
 	flow_w = in_flow_w;
 	flow_h = in_flow_h;

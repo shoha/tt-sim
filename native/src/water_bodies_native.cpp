@@ -390,6 +390,8 @@ PackedByteArray TTWaterBodiesNative::bake_water_flow(const Dictionary &args) con
 		rc.bank_m = static_cast<float>(static_cast<double>(rd.get(String("bank_m"), ttwater::FLOW_DEFAULT_BANK_M)));
 		rc.level_m = static_cast<float>(static_cast<double>(rd.get(String("level_m"), -1.0e9)));
 		rc.fed_pond_id = static_cast<uint8_t>(static_cast<int64_t>(rd.get(String("fed_pond_id"), 0)) & 0xFF);
+		rc.flush_start = static_cast<bool>(rd.get(String("flush_start"), false));
+		rc.flush_end = static_cast<bool>(rd.get(String("flush_end"), false));
 		courses.push_back(rc);
 	}
 	in.rivers = courses.empty() ? nullptr : courses.data();

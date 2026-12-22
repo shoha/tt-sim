@@ -41,8 +41,11 @@ var _flow_stride := 2
 var _spawns := PackedVector2Array()
 var _palette := PackedColorArray()
 var _mood := "summer"
+var _last_state: Dictionary = {}
 var _phase := 0.0
 var _enabled := false
+var _paused_low_quality := false
+var _enclosed := false
 
 # Flat per-instance state arrays for cache-local advection with zero per-frame allocations.
 var _px := PackedFloat32Array()
@@ -105,7 +108,8 @@ func is_active() -> bool:
 
 
 ## Attaches or updates debris for `map`, `field`, active `flow_bytes` (`flow_size`), and sheet
-## look `state` (`{"sheet", "mood", "elevation"}`). Disables cleanly on dry maps or Low quality.
+## look `state` (`{"sheet", "mood", "elevation"}`). Disables cleanly on dry maps, enclosed rooms,
+## or Low quality, while retaining context so toggling Low -> Medium/High resumes without reload.
 func sync(
 	map: Node3D,
 	field: WaterField,
@@ -117,6 +121,7 @@ func sync(
 	_field = field
 	_flow_bytes = flow_bytes
 	_flow_size = flow_size
+	_last_state = state.duplicate()
 	if flow_size.x > 0 and flow_size.y > 0 and flow_bytes.size() == flow_size.x * flow_size.y * 4:
 		_flow_stride = 4
 	else:
@@ -125,11 +130,18 @@ func sync(
 	_mood = str(state.get("mood", "summer"))
 	var elevation := float(state.get("elevation", 45.0))
 	var sheet := PainterSheet.load_sheet(sheet_id)
+	_enclosed = PainterSheet.is_enclosed(sheet, _mood)
 	_palette = season_palette(sheet, _mood, elevation)
 
-	if map == null or not is_instance_valid(map) or field == null or is_low_quality():
+	if map == null or not is_instance_valid(map) or field == null or _enclosed:
+		_paused_low_quality = false
 		_disable()
 		return
+	if is_low_quality():
+		_paused_low_quality = true
+		_disable()
+		return
+	_paused_low_quality = false
 
 	_collect_spawns(field)
 	if _spawns.is_empty():
@@ -137,6 +149,7 @@ func sync(
 		return
 
 	var target_count := clampi(int(_spawns.size() / 3), MIN_INSTANCES, MAX_INSTANCES)
+	var lin_palette := _linear_palette(_palette)
 	_ensure_node(map, target_count)
 	if WaterBodiesNative.debris_active():
 		var res := (
@@ -155,7 +168,7 @@ func sync(
 					"flow_size": _flow_size,
 					"flow_stride": _flow_stride,
 					"spawns": _spawns,
-					"palette": _palette,
+					"palette": lin_palette,
 					"is_winter": _mood.to_lower().contains("winter"),
 				}
 			)
@@ -179,17 +192,32 @@ func sync(
 
 
 ## Updates season tints without respawning particle positions when sun elevation or mood changes.
+## Also resumes debris cleanly when leaving an enclosed mood or toggling Low -> Medium/High quality.
 func retone(state: Dictionary) -> void:
+	_last_state = state.duplicate()
 	var sheet_id := str(state.get("sheet", "core"))
 	_mood = str(state.get("mood", "summer"))
 	var elevation := float(state.get("elevation", 45.0))
 	var sheet := PainterSheet.load_sheet(sheet_id)
+	var was_enclosed := _enclosed
+	_enclosed = PainterSheet.is_enclosed(sheet, _mood)
 	_palette = season_palette(sheet, _mood, elevation)
-	if is_low_quality():
+	if _enclosed:
+		_paused_low_quality = false
 		_disable()
 		return
+	if is_low_quality():
+		_paused_low_quality = true
+		_disable()
+		return
+	if _paused_low_quality or was_enclosed:
+		_paused_low_quality = false
+		if _map != null and is_instance_valid(_map) and _field != null:
+			sync(_map, _field, _flow_bytes, _flow_size, _last_state)
+		return
+	var lin_palette := _linear_palette(_palette)
 	if _native_handle > 0 and WaterBodiesNative.debris_active():
-		var nbuf := WaterBodiesNative.debris_retone(_native_handle, _palette)
+		var nbuf := WaterBodiesNative.debris_retone(_native_handle, lin_palette)
 		if nbuf.size() == instance_count * BUF_STRIDE:
 			_buf = nbuf
 			if _mm != null:
@@ -205,11 +233,21 @@ func retone(state: Dictionary) -> void:
 ## gently off banks where shore < BANK_BOUNCE_M, and uploads one contiguous MultiMesh buffer.
 func step(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	if is_low_quality():
+	if _enclosed:
 		if _enabled:
 			_disable()
 		last_step_usec = Time.get_ticks_usec() - t0
 		return
+	if is_low_quality():
+		_paused_low_quality = true
+		if _enabled:
+			_disable()
+		last_step_usec = Time.get_ticks_usec() - t0
+		return
+	if _paused_low_quality:
+		_paused_low_quality = false
+		if _map != null and is_instance_valid(_map) and _field != null:
+			sync(_map, _field, _flow_bytes, _flow_size, _last_state)
 	if not _enabled or instance_count <= 0 or _field == null or _mm == null:
 		last_step_usec = Time.get_ticks_usec() - t0
 		return
@@ -416,6 +454,8 @@ func set_particle(index: int, pos: Vector2, vel: Vector2) -> void:
 ## Frees the MultiMeshInstance3D and releases all references.
 func release() -> void:
 	_enabled = false
+	_paused_low_quality = false
+	_enclosed = false
 	instance_count = 0
 	if _native_handle > 0:
 		WaterBodiesNative.debris_destroy(_native_handle)
@@ -431,6 +471,7 @@ func release() -> void:
 	_flow_bytes = PackedByteArray()
 	_flow_size = Vector2i.ZERO
 	_spawns = PackedVector2Array()
+	_last_state = {}
 
 
 # --- internals ------------------------------------------------------------------------
@@ -513,12 +554,21 @@ func _seed_instances(count: int) -> void:
 	_apply_palette_to_buffer()
 
 
+static func _linear_palette(srgb_palette: PackedColorArray) -> PackedColorArray:
+	var out := PackedColorArray()
+	out.resize(srgb_palette.size())
+	for i in srgb_palette.size():
+		out[i] = srgb_palette[i].srgb_to_linear()
+	return out
+
+
 func _apply_palette_to_buffer() -> void:
-	var n_col := _palette.size()
+	var lin := _linear_palette(_palette)
+	var n_col := lin.size()
 	if n_col == 0:
 		return
 	for i in instance_count:
-		var col := _palette[i % n_col]
+		var col := lin[i % n_col]
 		var boff := i * BUF_STRIDE
 		_buf[boff + 12] = col.r
 		_buf[boff + 13] = col.g

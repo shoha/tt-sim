@@ -329,6 +329,7 @@ static func _bake_native(
 			pond_levels[body.id] = body.level_m
 			continue
 		var course := WaterGeometry.river_course(body)
+		var flush := WaterGeometry.flush_ends(doc.water_bodies, body)
 		(
 			rivers
 			. append(
@@ -339,6 +340,8 @@ static func _bake_native(
 					"bank_m": WaterGeometry.RIVER_BANK_M,
 					"level_m": body.level_m,
 					"fed_pond_id": int(fed.get(body.id, 0)),
+					"flush_start": flush.x != 0,
+					"flush_end": flush.y != 0,
 				}
 			)
 		)

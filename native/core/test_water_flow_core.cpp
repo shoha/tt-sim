@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -445,6 +446,32 @@ void test_debris_sim_advection_bounce_and_speed() {
 	check(best_ms < 0.04, "DebrisSim 256-instance step < 0.04 ms");
 #endif
 #endif
+
+	// Extreme OOB / non-finite obstacles must be safely rejected with zero UBSan float-cast-overflow.
+	std::vector<float> oob_vx(32 * 32, 0.5f);
+	std::vector<float> oob_vz(32 * 32, 0.0f);
+	std::vector<float> oob_fade(32 * 32, 1.0f);
+	std::vector<float> oob_bow;
+	std::vector<float> oob_wake;
+	std::vector<ttwater::FlowObstacle> bad_obs(4);
+	bad_obs[0] = {ttwater::ObstacleKind::Circle, 1.0e20f, 1.0e20f, 1.0f, 1.0f, 1.0f, 0.0f};
+	bad_obs[1] = {ttwater::ObstacleKind::Circle, -1.0e20f, -1.0e20f, 1.0e15f, 1.0e15f, 1.0f, 0.0f};
+	bad_obs[2] = {ttwater::ObstacleKind::Obb, std::numeric_limits<float>::quiet_NaN(), 0.0f, 1.0f, 1.0f, 1.0f, 0.0f};
+	bad_obs[3] = {ttwater::ObstacleKind::Circle, 0.0f, std::numeric_limits<float>::infinity(), 1.0f, 1.0f, 1.0f, 0.0f};
+	ttwater::apply_bridson_obstacle_wrap(
+			oob_vx.data(), oob_vz.data(), oob_fade.data(), 32, 32, -4.0f, -4.0f, 0.25f, 0.25f,
+			bad_obs.data(), static_cast<int32_t>(bad_obs.size()), oob_bow, oob_wake);
+	check(std::fabs(oob_vx[16 * 32 + 16] - 0.5f) < 1.0e-6f && oob_bow[16 * 32 + 16] == 0.0f,
+			"extreme OOB and NaN/Inf obstacles safely ignored with zero overflow");
+
+	// DebrisSim downsamples grids > 512 per axis to avoid 50 MB full-map copies on 512 m maps.
+	constexpr int32_t BIG = 1025;
+	std::vector<float> big_w(static_cast<size_t>(BIG) * BIG, 0.0f);
+	std::vector<float> big_sh(static_cast<size_t>(BIG) * BIG, 2.0f);
+	ttwater::DebrisSim big_sim;
+	big_sim.sync(64, BIG, BIG, -128.0f, -128.0f, 0.25f, 0.25f, big_w.data(), big_w.data(), big_sh.data(),
+			nullptr, 0, 0, 2, spawns.data(), static_cast<int32_t>(spawns.size() / 2), pal, 2, false);
+	check(big_sim.nx <= 512 && big_sim.nz <= 512, "DebrisSim downsamples >512 grids to cap RAM");
 }
 
 } // namespace

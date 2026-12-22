@@ -152,6 +152,8 @@ var _path_presence := PainterPathPresence.new()
 var _paint_version := 0
 ## Compact RF waterline height texture shared with structures & props for 0.35 m wet-bank darkening.
 var _water_level_tex: ImageTexture = null
+## PainterWaterField currently connected for live TerraSession water_level_map refreshes.
+var _water_field_bound: PainterWaterField = null
 
 
 ## Follows `manager`'s painted_look_changed for the map under `map_container`; called again with
@@ -204,6 +206,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	if _water == null:
 		_water = PainterWater.new()
 	_water.paint(_map, applied)
+	_connect_water_field()
 	# Propagate wet-bank bindings after buildings, village props, and water field are active.
 	_bind_wet()
 	# An enclosed place ends at the board's edge, in the void: no ground runs on past it, so the
@@ -253,9 +256,12 @@ func release() -> void:
 		_village.release()
 	if _water != null:
 		_water.release()
+	_disconnect_water_field()
 	if _glb != null:
 		_glb.release()
+	_clear_wet_bindings()
 	_glb_ground.clear()
+	_grid_bound = -1
 	_marks.release()
 	_unwatch_zone_build()
 	_zones.cancel()
@@ -881,24 +887,29 @@ func _rebuild_zone() -> void:
 
 ## Gives the ground, structures, and village props the terrain's wet dressing (its wet line
 ## darkens the bank in a brush-edged band, and darkens stone piers, boulders, walls, and docks
-## within 0.35 m above waterline when water_present is true).
+## within 0.35 m above waterline when water_present and water_level_map_present are true).
+## Explicitly clears stale wet uniforms when switching onto a dry authored or dry GLB map.
 func _bind_wet() -> void:
-	if _ground == null or not is_instance_valid(_terrain):
+	if not is_instance_valid(_terrain) or _terrain.document == null:
+		_clear_wet_bindings()
 		return
 	var wet := _terrain.get_water_texture()
-	for material: ShaderMaterial in _authored_grounds():
+	if _ground != null:
+		for material: ShaderMaterial in _authored_grounds():
+			material.set_shader_parameter(&"water_weights", wet)
+			material.set_shader_parameter(&"water_present", wet != null)
+	for material: ShaderMaterial in _glb_ground:
 		material.set_shader_parameter(&"water_weights", wet)
 		material.set_shader_parameter(&"water_present", wet != null)
 	var doc := _terrain.document
-	if doc == null:
-		return
 	var extent := doc.extent_m()
 	var wl_tex := _build_water_level_texture(doc, wet != null)
+	var has_wet := wet != null and wl_tex != null
 	var wet_params: Dictionary = {
-		&"water_weights": wet,
-		&"water_present": wet != null,
-		&"water_level_map": wl_tex,
-		&"water_level_map_present": wl_tex != null,
+		&"water_weights": wet if has_wet else null,
+		&"water_present": has_wet,
+		&"water_level_map": wl_tex if has_wet else null,
+		&"water_level_map_present": has_wet,
 		&"layer_grid_origin": -extent * 0.5,
 		&"layer_grid_step": doc.sample_step(),
 	}
@@ -908,8 +919,57 @@ func _bind_wet() -> void:
 		_village.set_wet_binding(wet_params)
 
 
-## Builds a compact (<= 256 px) FORMAT_RF texture storing local waterline Y meters (dilated 3
-## texels onto adjacent banks so vertical piers/walls read exact waterline height; -1000 where dry).
+## Explicitly clears all wet-bank and live-water grid uniforms across ground, structures, and props
+## so switching from a wet map to a dry authored or dry GLB map never leaks stale wet textures.
+func _clear_wet_bindings() -> void:
+	_water_level_tex = null
+	if _ground != null:
+		for material: ShaderMaterial in _authored_grounds():
+			material.set_shader_parameter(&"water_weights", null)
+			material.set_shader_parameter(&"water_present", false)
+			material.set_shader_parameter(&"grid_wd", null)
+			material.set_shader_parameter(&"grid_wd_on", false)
+	for material: ShaderMaterial in _glb_ground:
+		material.set_shader_parameter(&"water_weights", null)
+		material.set_shader_parameter(&"water_present", false)
+		material.set_shader_parameter(&"grid_wd", null)
+		material.set_shader_parameter(&"grid_wd_on", false)
+	var dry_params: Dictionary = {
+		&"water_weights": null,
+		&"water_present": false,
+		&"water_level_map": null,
+		&"water_level_map_present": false,
+	}
+	if _buildings != null:
+		_buildings.set_wet_binding(dry_params)
+	if _village != null:
+		_village.set_wet_binding(dry_params)
+
+
+func _connect_water_field() -> void:
+	var wf: PainterWaterField = _water.field() if _water != null else null
+	if wf == _water_field_bound:
+		return
+	_disconnect_water_field()
+	if wf != null and not wf.field_updated.is_connected(_on_water_field_updated):
+		wf.field_updated.connect(_on_water_field_updated)
+		_water_field_bound = wf
+
+
+func _disconnect_water_field() -> void:
+	if _water_field_bound != null and is_instance_valid(_water_field_bound):
+		if _water_field_bound.field_updated.is_connected(_on_water_field_updated):
+			_water_field_bound.field_updated.disconnect(_on_water_field_updated)
+	_water_field_bound = null
+
+
+func _on_water_field_updated() -> void:
+	if not applied.is_empty():
+		_bind_wet()
+
+
+## Builds a compact (<= 256 px) nearest-filtered FORMAT_RF texture storing local waterline Y meters
+## (dilated over the bank apron so piers/walls beside water read exact waterline height; -1000 dry).
 @warning_ignore("integer_division")
 func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture:
 	if not has_wet:
@@ -921,10 +981,12 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 		_water_level_tex = null
 		return null
 	var levels := PackedFloat32Array()
+	var wf_w := PackedFloat32Array()
 	if _water != null and _water.field() != null and _water.field().field != null:
 		var wf: WaterField = _water.field().field
 		if wf.ew.size() == sx * sz and wf.w.size() == sx * sz:
-			levels = wf.w
+			levels = wf.ew
+			wf_w = wf.w
 	if levels.size() != sx * sz and is_instance_valid(_map):
 		var aw := _map.get_node_or_null(NodePath(AuthoredWater.NODE_NAME)) as AuthoredWater
 		if aw != null and aw.levels.size() == sx * sz:
@@ -946,6 +1008,7 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 	grid.fill(dry_val)
 	var heights := doc.heights
 	var has_h := heights.size() == sx * sz
+	var has_wf_w := wf_w.size() == sx * sz
 	var any := false
 	for j in nz:
 		var src_z := mini(j * stride, sz - 1)
@@ -954,17 +1017,26 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 		for i in nx:
 			var src_x := mini(i * stride, sx - 1)
 			var at := src_row + src_x
-			var lv := levels[at]
-			if lv > WaterGeometry.DRY * 0.5 and (not has_h or lv > heights[at] - 0.05):
-				grid[dst_row + i] = lv
-				any = true
+			var wet_here := (
+				wf_w[at] > WaterGeometry.DRY * 0.5
+				if has_wf_w
+				else levels[at] > WaterGeometry.DRY * 0.5
+			)
+			if wet_here:
+				var lv := levels[at]
+				if not has_h or lv > heights[at] - 0.05:
+					grid[dst_row + i] = lv
+					any = true
 	if not any:
 		_water_level_tex = null
 		return null
-	# Dilate waterline height 3 texels onto neighboring bank pixels so vertical piers/walls beside
-	# water sample the nearest waterline elevation cleanly.
+	# Dilate waterline height across the full 1.5 m bank apron so nearest-filtered samples on any
+	# structure/prop texel with water_weights.a > 0.15 always read a valid waterline Y.
+	var step := doc.sample_step()
+	var texel_m := maxf(minf(step.x, step.y) * float(stride), 0.25)
+	var dilate_passes := maxi(4, ceili(1.5 / texel_m))
 	var tmp := grid.duplicate()
-	for _pass in 3:
+	for _pass in dilate_passes:
 		for j in nz:
 			var row := j * nx
 			for i in nx:
@@ -986,10 +1058,7 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 						best = tmp[(j + 1) * nx + i]
 				grid[row + i] = best
 	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, grid.to_byte_array())
-	if _water_level_tex != null and Vector2i(_water_level_tex.get_size()) == Vector2i(nx, nz):
-		_water_level_tex.update(img)
-	else:
-		_water_level_tex = ImageTexture.create_from_image(img)
+	_water_level_tex = ImageTexture.create_from_image(img)
 	return _water_level_tex
 
 

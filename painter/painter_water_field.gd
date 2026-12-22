@@ -86,6 +86,10 @@ extends TerraWaterView
 ## from its level. waiting() tells the stroke's preview and the wet hide when the first new water
 ## shows.
 
+## Emitted whenever the water surface or live flow finishes installing (lets PainterSurfaces
+## refresh water_level_map after live TerraSession worker updates land with zero race).
+signal field_updated
+
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
 ## A ground edit within this many samples of water redoes the field there (the bank hold and the
@@ -456,11 +460,13 @@ func _build_mesh() -> void:
 	if not _install_mesh(built, t0):
 		_clear_flow()
 		flow_revision += 1
+		field_updated.emit()
 		return
 	var t1 := Time.get_ticks_usec()
 	_pack.take(PainterWaterPack.pack(field, DEPTH_FLOOR), field, _material, true)
 	_sync_document_flow(_terrain.document)
 	flow_revision += 1
+	field_updated.emit()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 
 
@@ -809,6 +815,7 @@ func _install_job(job: Dictionary) -> void:
 	else:
 		_clear_flow()
 	flow_revision += 1
+	field_updated.emit()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 
@@ -1007,6 +1014,7 @@ func _install_source_job(job: Dictionary) -> void:
 		else:
 			_clear_flow()
 		flow_revision += 1
+		field_updated.emit()
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 	TerraBridge.note("water", int(job.get("sample", -1)))
@@ -1030,6 +1038,7 @@ func _upload_flow(img: Image, has_obstacles: bool = false) -> void:
 		return
 	var sm := _material as ShaderMaterial
 	_tex_flow = PainterWaterPack.fill(_tex_flow, img)
+	_tex_flow.set_meta(WaterGlbUtils.FLOW_OBSTACLES_META, has_obstacles)
 	sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, _tex_flow)
 	sm.set_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM, has_obstacles)
 

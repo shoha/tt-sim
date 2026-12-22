@@ -317,7 +317,33 @@ func test_w1_shaders_compile_features_and_preserve_zero_new_metal_varyings() -> 
 	assert_true(
 		water_src.contains("float ph_off = be_n2(p * 0.15);"), "ph_off jitter in flow_blobs_t"
 	)
+	# MUST-FIX #2: flow_blobs_t fades both phases strictly to 0 at wrap boundaries (no 0.65 seam).
+	assert_true(
+		water_src.contains("float ea = smoothstep(0.0, 0.35, wa);"),
+		"flow_blobs_t phase A fades strictly to 0 at wrap boundary"
+	)
+	assert_true(
+		water_src.contains("float eb = smoothstep(0.0, 0.35, wb);"),
+		"flow_blobs_t phase B fades strictly to 0 at wrap boundary"
+	)
+	assert_false(
+		water_src.contains("0.65 + 0.35 * wa"),
+		"no non-zero wrap floor in flow_blobs_t that causes ph_off spatial seams"
+	)
+	# MUST-FIX #3: gentle_lap uses wind_strength01() * wind_motion() (never unit length(wind_dir)).
 	assert_true(water_src.contains("shore_slope_est < 0.5"), "gentle-shore (slope < 0.5) lapping")
+	assert_true(
+		water_src.contains("wind_strength01() * wind_motion()"),
+		"gentle_lap gates on wind_strength01() * wind_motion(), staying quiet on calm ponds"
+	)
+	assert_false(
+		water_src.contains("length(wind_dir.xy)"), "gentle_lap never reads unit-length wind_dir.xy"
+	)
+	# Nit #5: obs_foam respects foam_strength == 0.
+	assert_true(
+		water_src.contains("if (foam_strength > 0.01 && (obs_bow > 0.02 || obs_wake > 0.02))"),
+		"analytical obstacle bow/wake foam gates off when foam_strength == 0"
+	)
 	assert_true(
 		water_src.contains("uniform bool water_flow_has_obstacles"),
 		"water_flow_has_obstacles guards RG8 vs RGBA8 bow/wake reads"
@@ -344,7 +370,8 @@ func test_w1_shaders_compile_features_and_preserve_zero_new_metal_varyings() -> 
 		assert_not_null(sh, "%s loads" % path)
 		assert_true(sh.get_rid().is_valid(), "%s compiles" % path)
 
-	# Structure & prop shaders: 0.35 m wet-bank darkening, 0 new varyings.
+	# Structure & prop shaders: 0.35 m wet-bank darkening, filter_nearest water_level_map
+	# (MUST-FIX #5: no -1000.0 bilinear bleed, no vert_k=1.0 fallback), 0 new varyings.
 	var common_src := FileAccess.get_file_as_string(STRUCTURE_COMMON)
 	var prop_src := FileAccess.get_file_as_string(PROP_SHADER)
 	assert_true(
@@ -354,7 +381,33 @@ func test_w1_shaders_compile_features_and_preserve_zero_new_metal_varyings() -> 
 		common_src.contains("void wet_bank_apply("), "shared wet_bank_apply in structure common"
 	)
 	assert_true(
+		(
+			common_src
+			. contains(
+				"uniform sampler2D water_level_map : hint_default_black, filter_nearest, repeat_disable;"
+			)
+		),
+		"structure water_level_map uses filter_nearest to prevent -1000 dry sentinel bleed"
+	)
+	assert_true(
+		common_src.contains("if (!water_present || !water_level_map_present)"),
+		"structure wet_bank_apply short-circuits when water_level_map_present == false"
+	)
+	assert_true(
 		prop_src.contains("const float WET_BANK_HEIGHT_M = 0.35;"), "0.35m wet-bank in prop"
+	)
+	assert_true(
+		(
+			prop_src
+			. contains(
+				"uniform sampler2D water_level_map : hint_default_black, filter_nearest, repeat_disable;"
+			)
+		),
+		"prop water_level_map uses filter_nearest to prevent -1000 dry sentinel bleed"
+	)
+	assert_true(
+		prop_src.contains("if (water_present && water_level_map_present)"),
+		"prop wet-bank darkening requires water_level_map_present (no vert_k=1.0 fallback)"
 	)
 	assert_lte(_count_varyings(STRUCTURE_SHADER), 14, "painter_structure <= 14 user (29/31 Metal)")
 	assert_lte(
@@ -484,14 +537,50 @@ func test_water_debris_advection_bank_bounce_season_tinting_and_low_quality_gate
 		"PainterWaterDebris CPU step < 0.04 ms (got %.4f ms)" % median_ms
 	)
 
-	# Low water quality disables debris cleanly.
+	# Low water quality disables debris cleanly, and Low -> High -> Low toggles resume without reload.
 	RenderingServer.global_shader_parameter_set(&"water_quality_skip_fine_detail", true)
 	Engine.set_meta(&"water_quality_skip_fine_detail", true)
 	debris.step(0.016)
 	assert_false(debris.is_active(), "debris disables on Low quality")
 	assert_false(debris.node.visible, "debris MultiMesh hidden on Low quality")
+	# MUST-FIX #6: toggling Low -> High resumes debris cleanly without reloading the map.
 	RenderingServer.global_shader_parameter_set(&"water_quality_skip_fine_detail", false)
 	Engine.set_meta(&"water_quality_skip_fine_detail", false)
+	debris.step(0.016)
+	assert_true(debris.is_active(), "debris resumes cleanly when toggling Low -> High")
+	assert_true(debris.node.visible, "debris MultiMesh visible again after Low -> High")
+	assert_gte(debris.instance_count, PainterWaterDebris.MIN_INSTANCES, "instances restored >= 64")
+	# Toggle High -> Low again.
+	RenderingServer.global_shader_parameter_set(&"water_quality_skip_fine_detail", true)
+	Engine.set_meta(&"water_quality_skip_fine_detail", true)
+	debris.step(0.016)
+	assert_false(debris.is_active(), "debris disables again on High -> Low")
+	RenderingServer.global_shader_parameter_set(&"water_quality_skip_fine_detail", false)
+	Engine.set_meta(&"water_quality_skip_fine_detail", false)
+	debris.step(0.016)
+	assert_true(debris.is_active(), "debris active again after second Low -> High")
+
+	# Nit #2: MultiMesh buffer colors are linear RGB (converted from core.sheet sRGB).
+	var lin_col0 := pal_summer[0].srgb_to_linear()
+	assert_almost_eq(debris._buf[12], lin_col0.r, 1e-4, "MultiMesh color R is linear RGB")
+	assert_almost_eq(debris._buf[13], lin_col0.g, 1e-4, "MultiMesh color G is linear RGB")
+	assert_almost_eq(debris._buf[14], lin_col0.b, 1e-4, "MultiMesh color B is linear RGB")
+
+	# Nit #3: enclosed moods (indoor rooms) suppress outdoor floating leaves and restore on exit.
+	debris.retone({"sheet": "core", "mood": "enclosed_provisional", "elevation": 50.0})
+	assert_false(debris.is_active(), "debris suppressed in enclosed indoor rooms")
+	debris.retone(state)
+	assert_true(debris.is_active(), "debris restored when leaving enclosed mood")
+
+	# Cold-start on Low quality -> toggle to High also activates cleanly.
+	var cold := PainterWaterDebris.new()
+	Engine.set_meta(&"water_quality_skip_fine_detail", true)
+	cold.sync(map, f, rg, Vector2i(nx, nz), state)
+	assert_false(cold.is_active(), "cold start on Low quality keeps debris inactive")
+	Engine.set_meta(&"water_quality_skip_fine_detail", false)
+	cold.step(0.016)
+	assert_true(cold.is_active(), "cold start Low -> High brings debris online without reload")
+	cold.release()
 
 	# Dry map disables debris cleanly.
 	var dry := WaterField.new()
@@ -511,3 +600,166 @@ func test_water_debris_advection_bank_bounce_season_tinting_and_low_quality_gate
 
 	debris.release()
 	assert_null(debris.node, "release() frees MultiMeshInstance3D")
+
+
+# --- MUST-FIX #1, #4, #5 regression tests --------------------------------------------
+
+
+func test_legacy_opaque_rgba8_flow_map_keeps_water_flow_has_obstacles_false() -> void:
+	# MUST-FIX #1: legacy/Blender opaque (128,128,0,255) RGBA8 emission textures must NEVER set
+	# water_flow_has_obstacles = true (which turns A=255 into solid wake foam across the plane).
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var quad := QuadMesh.new()
+	var imported := StandardMaterial3D.new()
+	var legacy_img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	legacy_img.fill(Color8(128, 128, 0, 255))
+	var legacy_tex := ImageTexture.create_from_image(legacy_img)
+	imported.emission_texture = legacy_tex
+	quad.surface_set_material(0, imported)
+	var mi := MeshInstance3D.new()
+	mi.name = "River-water"
+	mi.mesh = quad
+	root.add_child(mi)
+	WaterGlbUtils.process_water_meshes(root)
+	var shared := WaterGlbUtils.water_material()
+	assert_eq(
+		shared.get_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM),
+		legacy_tex,
+		"legacy emission texture bound onto water_flow_map"
+	)
+	assert_false(
+		bool(shared.get_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM)),
+		"untagged legacy opaque RGBA8 flow map keeps water_flow_has_obstacles == false"
+	)
+	# Explicitly tagged W1 obstacle flow texture enables water_flow_has_obstacles == true.
+	var w1_img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	w1_img.fill(Color8(128, 128, 64, 32))
+	var w1_tex := ImageTexture.create_from_image(w1_img)
+	w1_tex.set_meta(WaterGlbUtils.FLOW_OBSTACLES_META, true)
+	imported.emission_texture = w1_tex
+	WaterGlbUtils.process_water_meshes(root)
+	assert_true(
+		bool(shared.get_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM)),
+		"explicitly tagged W1 RGBA8 obstacle texture enables water_flow_has_obstacles"
+	)
+	shared.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, null)
+	shared.set_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM, false)
+
+
+func test_wet_to_dry_map_switch_and_ground_grid_clear_all_wet_uniforms() -> void:
+	# MUST-FIX #4: switching wet map -> dry authored map -> dry GLB map must leave zero stale
+	# water_weights, water_level_map, or grid_wd/grid_wd_on bindings on shared materials.
+	var wet_doc := _make_river_doc(20)
+	var wet_map := Node3D.new()
+	add_child_autofree(wet_map)
+	var wet_terrain := AuthoredTerrain.create(wet_doc)
+	wet_map.add_child(wet_terrain)
+	wet_terrain.refresh_water_dressing()
+	var surfaces := PainterSurfaces.new()
+	var state := {"sheet": "core", "mood": "summer", "elevation": 50.0}
+	assert_true(surfaces.paint(wet_map, state))
+	var ground_mat := surfaces.ground_material()
+	var wall_mat: ShaderMaterial = surfaces.buildings()._material("wall_stone")
+	var prop_mat: ShaderMaterial = surfaces._village._prop_material("stone")
+	assert_true(bool(ground_mat.get_shader_parameter(&"water_present")), "wet map binds ground")
+	assert_true(bool(wall_mat.get_shader_parameter(&"water_present")), "wet map binds structure")
+	assert_true(bool(prop_mat.get_shader_parameter(&"water_present")), "wet map binds prop")
+
+	# Simulate stale live GroundGrid wet tiles on ground_mat, then verify GroundGrid.bind(mat, null)
+	# explicitly clears grid_wd_on and grid_wd.
+	ground_mat.set_shader_parameter(&"grid_wd_on", true)
+	GroundGrid.bind(ground_mat, null)
+	assert_false(
+		bool(ground_mat.get_shader_parameter(&"grid_wd_on")),
+		"GroundGrid.bind(mat, null) clears grid_wd_on"
+	)
+	assert_null(
+		ground_mat.get_shader_parameter(&"grid_wd"), "GroundGrid.bind(mat, null) clears grid_wd"
+	)
+
+	# Switch to a dry authored map.
+	var dry_doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "dry_test", 5)
+	var dry_map := Node3D.new()
+	add_child_autofree(dry_map)
+	var dry_terrain := AuthoredTerrain.create(dry_doc)
+	dry_map.add_child(dry_terrain)
+	assert_true(surfaces.paint(dry_map, state))
+	await get_tree().process_frame
+	for label: String in ["ground", "structure", "prop"]:
+		var m: ShaderMaterial = (
+			ground_mat if label == "ground" else (wall_mat if label == "structure" else prop_mat)
+		)
+		assert_false(
+			bool(m.get_shader_parameter(&"water_present")),
+			"dry authored map clears water_present on %s" % label
+		)
+		assert_null(
+			m.get_shader_parameter(&"water_weights"),
+			"dry authored map clears water_weights on %s" % label
+		)
+	assert_false(
+		bool(wall_mat.get_shader_parameter(&"water_level_map_present")),
+		"dry authored map clears structure water_level_map_present"
+	)
+	assert_false(
+		bool(prop_mat.get_shader_parameter(&"water_level_map_present")),
+		"dry authored map clears prop water_level_map_present"
+	)
+
+	# Switch from wet map directly to a dry GLB-style map (no AuthoredTerrain child).
+	assert_true(surfaces.paint(wet_map, state))
+	assert_true(bool(ground_mat.get_shader_parameter(&"water_present")), "re-bound wet map")
+	var glb_map := Node3D.new()
+	add_child_autofree(glb_map)
+	assert_true(surfaces.paint(glb_map, state))
+	await get_tree().process_frame
+	assert_false(
+		bool(ground_mat.get_shader_parameter(&"water_present")),
+		"dry GLB map clears ground water_present"
+	)
+	assert_null(
+		ground_mat.get_shader_parameter(&"water_weights"), "dry GLB map clears ground water_weights"
+	)
+	assert_false(
+		bool(ground_mat.get_shader_parameter(&"grid_wd_on")), "dry GLB map clears ground grid_wd_on"
+	)
+	assert_false(
+		bool(wall_mat.get_shader_parameter(&"water_present")),
+		"dry GLB map clears structure water_present"
+	)
+	assert_false(
+		bool(prop_mat.get_shader_parameter(&"water_present")),
+		"dry GLB map clears prop water_present"
+	)
+	surfaces.release()
+	await get_tree().process_frame
+
+
+func test_water_field_updated_signal_refreshes_water_level_map() -> void:
+	# MUST-FIX #5c: PainterWaterField.field_updated refreshes PainterSurfaces' water_level_map
+	# whenever live water updates land (eliminating the TerraSession worker race).
+	var doc := _make_river_doc(20)
+	var map := Node3D.new()
+	add_child_autofree(map)
+	var terrain := AuthoredTerrain.create(doc)
+	map.add_child(terrain)
+	terrain.refresh_water_dressing()
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, {"sheet": "core", "mood": "summer", "elevation": 50.0}))
+	var wall_mat: ShaderMaterial = surfaces.buildings()._material("wall_stone")
+	var wf := surfaces.water().field()
+	assert_not_null(wf, "PainterWaterField attached")
+	# Simulate a live elevation change landing in PainterWaterField.field.ew and firing field_updated.
+	var ew := wf.field.ew.duplicate()
+	ew.fill(1.25)
+	wf.field.ew = ew
+	wf.field_updated.emit()
+	var wl_tex := wall_mat.get_shader_parameter(&"water_level_map") as ImageTexture
+	assert_not_null(wl_tex, "water_level_map bound after field_updated")
+	var center_lv := (
+		wl_tex.get_image().get_pixel(int(wl_tex.get_width() / 2), int(wl_tex.get_height() / 2)).r
+	)
+	assert_almost_eq(center_lv, 1.25, 1e-3, "water_level_map refreshed from updated field.ew")
+	surfaces.release()
+	await get_tree().process_frame

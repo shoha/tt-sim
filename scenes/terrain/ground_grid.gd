@@ -166,6 +166,8 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 	var on := grid != null and grid._heights != null
 	material.set_shader_parameter(&"ground_grid", on)
 	if not on:
+		material.set_shader_parameter(&"grid_wd_on", false)
+		material.set_shader_parameter(&"grid_wd", null)
 		material.set_shader_parameter(&"grid_shd_on", false)
 		material.set_shader_parameter(&"grid_zn_on", false)
 		material.set_shader_parameter(&"grid_zc_on", false)

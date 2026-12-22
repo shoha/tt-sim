@@ -197,7 +197,9 @@ vec3 paint_turned(vec3 col, vec4 t) {
 // PainterSurfaces._bind_wet(), 0 new Metal varyings).
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
-uniform sampler2D water_level_map : hint_default_black, filter_linear, repeat_disable;
+// Nearest-filtered RF waterline height texture (-1000 where dry) so dry sentinels never bleed via
+// bilinear interpolation into adjacent wet bank pixels.
+uniform sampler2D water_level_map : hint_default_black, filter_nearest, repeat_disable;
 uniform bool water_level_map_present = false;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
@@ -206,7 +208,7 @@ const float WET_BANK_HEIGHT_M = 0.35;
 const vec3 WET_BANK_TINT = vec3(0.60, 0.54, 0.45);
 
 void wet_bank_apply(vec3 wp, vec3 n, inout vec3 shd, inout vec3 mid, inout vec3 lit) {
-	if (!water_present) {
+	if (!water_present || !water_level_map_present) {
 		return;
 	}
 	vec2 wsize = vec2(textureSize(water_weights, 0));
@@ -218,18 +220,14 @@ void wet_bank_apply(vec3 wp, vec3 n, inout vec3 shd, inout vec3 mid, inout vec3 
 	if (wet <= 0.15) {
 		return;
 	}
+	float wl = textureLod(water_level_map, muv, 0.0).r;
+	if (wl <= -900.0) {
+		return;
+	}
 	float wet_n = (p_noise(wp * 3.1 + vec3(17.0, 5.0, 29.0)) - 0.5) * 0.10;
 	float horiz_k = smoothstep(0.28, 0.52, wet + wet_n * 1.4);
-	float vert_k = 1.0;
-	if (water_level_map_present) {
-		float wl = textureLod(water_level_map, muv, 0.0).r;
-		if (wl > -900.0) {
-			float above_m = wp.y - wl;
-			vert_k = 1.0 - smoothstep(WET_BANK_HEIGHT_M * 0.55, WET_BANK_HEIGHT_M, above_m + wet_n);
-		} else {
-			vert_k = 0.0;
-		}
-	}
+	float above_m = wp.y - wl;
+	float vert_k = 1.0 - smoothstep(WET_BANK_HEIGHT_M * 0.55, WET_BANK_HEIGHT_M, above_m + wet_n);
 	float wet_band = clamp(horiz_k * vert_k, 0.0, 1.0);
 	if (wet_band <= 0.001) {
 		return;

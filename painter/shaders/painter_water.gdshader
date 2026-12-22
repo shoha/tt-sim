@@ -829,9 +829,12 @@ float flow_blobs_t(vec2 p, vec2 flow, float scale, float seed, float period, flo
 	float na = p_noise(vec3(qa.x, seed + floor(blob_a) * 3.1, qa.y));
 	float nb = p_noise(vec3(qb.x, seed + 1.7 + floor(blob_a + 0.5) * 3.1, qb.y));
 	float wa = 1.0 - abs(2.0 * ta - 1.0);
-	// The phases hand over by shrinking and growing, the larger of the two (a linear mix of two
-	// fields read as translucent discs wherever the thresholded white crossed the handover).
-	return max(na * (0.65 + 0.35 * wa), nb * (0.65 + 0.35 * (1.0 - wa)));
+	float wb = 1.0 - wa;
+	// Fade each phase strictly to 0.0 at its wrap boundary (ta == 0/1, tb == 0/1) while keeping
+	// full plateau overlap across the middle, eliminating spatial contour seams across ph_off.
+	float ea = smoothstep(0.0, 0.35, wa);
+	float eb = smoothstep(0.0, 0.35, wb);
+	return max(na * ea, nb * eb);
 }
 
 
@@ -1406,11 +1409,12 @@ void fragment() {
 		shore_foam *= fz;
 	}
 	// Gentle-shore (slope < 0.5) directional shoreline lapping along the already-sampled shore SDF
-	// gradient, gated by wind/flow activity and foam_strength (zero extra texture fetches).
+	// gradient, gated by wind strength/motion + flow activity and foam_strength (zero extra taps).
+	float foam_gate = smoothstep(0.0, 0.1, foam_strength);
 	float gentle_lap = 0.0;
 	if (fieldv && fz < 1.0 && fa.z > 0.0 && fa.z < 0.65 && shore_slope_est < 0.5 && foam_strength > 0.01) {
 		float gentle = 1.0 - smoothstep(0.28, 0.5, shore_slope_est);
-		float wind_or_flow = clamp(flow_k + 0.35 * length(wind_dir.xy), 0.0, 1.0);
+		float wind_or_flow = clamp(flow_k + 0.85 * wind_strength01() * wind_motion(), 0.0, 1.0);
 		float dir_align = 0.55 + 0.45 * clamp(dot(-shore_grad, dir), -0.4, 1.0);
 		vec2 shore_tan = vec2(-shore_grad.y, shore_grad.x);
 		float wave_n = wn_xz(p * 1.4, 19.0);
@@ -1419,13 +1423,13 @@ void fragment() {
 			* (1.0 - smoothstep(0.08, 0.52, fa.z))
 			* smoothstep(0.015, 0.06, fa.z);
 		float lap_break = smoothstep(0.32, 0.65, wn_xz(vec2(dot(p, shore_tan) * 1.9, fa.z * 2.5), 27.0));
-		gentle_lap = lap_front * lap_break * gentle * dir_align
+		gentle_lap = lap_front * lap_break * gentle * dir_align * foam_gate
 			* smoothstep(0.1, 0.45, wind_or_flow) * (1.0 - fz) * (1.0 - curtain) * edge_band * 0.72;
 	}
 	// Analytical rock/pier bow-wave (flow.b) + downstream V-wake (flow.a) foam from RGBA8 flow map
-	// without extra depth_tex reads or MSAA depth-edge halos.
+	// without extra depth_tex reads or MSAA depth-edge halos (respects foam_strength == 0).
 	float obs_foam = 0.0;
-	if (obs_bow > 0.02 || obs_wake > 0.02) {
+	if (foam_strength > 0.01 && (obs_bow > 0.02 || obs_wake > 0.02)) {
 		float bow_foam = 0.0;
 		if (obs_bow > 0.02) {
 			float bow_n = wn_live(p * 3.8 - flow_ws * 0.35, 43u, WT_WRAP * 0.7);
@@ -1439,7 +1443,7 @@ void fragment() {
 			obs_wake_foam = smoothstep(0.32, 0.68, obs_wake * (0.55 + 0.85 * wake_n))
 				* smoothstep(0.05, 0.25, obs_wake);
 		}
-		obs_foam = max(bow_foam, obs_wake_foam * 0.85) * edge_band * (1.0 - curtain);
+		obs_foam = max(bow_foam, obs_wake_foam * 0.85) * foam_gate * edge_band * (1.0 - curtain);
 	}
 	// The wrap round rocks and tokens: Classic's depth-slope detector, thresholded to a soft mask.
 	// On Low quality with analytical obstacle foam active, skip the depth_tex + 5-tap fld_a lift.
