@@ -32,6 +32,7 @@ const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
 const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
 const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
 const LIVING_MODIFIER_PATH := "res://utils/mpfb2/living_motion_modifier.gd"
+const EXPRESSION_CONTROLLER_PATH := "res://scenes/board_token/mpfb2_expression_controller.gd"
 
 const TABLETOP_EMOTE_MIN_S := 7.0
 const TABLETOP_EMOTE_MAX_S := 11.0
@@ -66,6 +67,7 @@ static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
 static var _living_mod_script: Variant = null
+static var _expression_ctrl_script: Variant = null
 
 var assembler: CharacterAssembler = null
 var base_mesh_instance: MeshInstance3D = null
@@ -77,6 +79,7 @@ var is_hidden := false
 var ground_modifier: SkeletonModifier3D = null
 var inertia_modifier: SkeletonModifier3D = null
 var living_modifier: SkeletonModifier3D = null
+var expression_controller: RefCounted = null
 
 var _living_idle_enabled := true
 var _is_dragging := false
@@ -122,6 +125,8 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_board_token()
+	_disconnect_animation_tree()
+	_disconnect_inertia_modifier()
 	_disconnect_assembler_signals()
 
 
@@ -175,6 +180,7 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
 	_ensure_modifiers()
+	_ensure_expression_controller()
 	_refresh_motion_profile_and_contacts()
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
@@ -193,6 +199,8 @@ func set_living_idle_enabled(enabled: bool) -> void:
 			ground_modifier.call("request_snap")
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.set("living_enabled", enabled)
+	if expression_controller != null:
+		expression_controller.call("set_living_enabled", enabled)
 	if not enabled and inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("reset_to_rest")
 	elif (
@@ -208,8 +216,12 @@ func set_living_idle_enabled(enabled: bool) -> void:
 
 ## Associates the BoardTokenAnimationTree driving this miniature's AnimationPlayer.
 func bind_animation_tree(anim_tree: Node) -> void:
+	_disconnect_animation_tree()
 	_animation_tree = anim_tree
 	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_signal(&"state_requested"):
+			if not _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
+				_animation_tree.connect(&"state_requested", _on_animation_state_requested)
 		if _animation_tree.has_method(&"set_cadence_scale") and not motion_profile.is_empty():
 			_animation_tree.call(&"set_cadence_scale", float(motion_profile.cadence_scale))
 		if _living_idle_enabled and not _one_shot_stance_id.is_empty() and _emote_timer_s <= 0.0:
@@ -254,6 +266,8 @@ func on_drag_started() -> void:
 		living_modifier.set("is_dragging", true)
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_drag_started")
+	if expression_controller != null:
+		expression_controller.call("on_drag_started")
 	_touch_animation_lod()
 
 
@@ -271,6 +285,8 @@ func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = f
 		living_modifier.set("is_dragging", false)
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_drag_ended", release_velocity, is_cancel)
+	if expression_controller != null:
+		expression_controller.call("on_drag_ended")
 	_touch_animation_lod()
 
 
@@ -282,6 +298,8 @@ func on_yaw_snap_started(_delta_rad: float) -> void:
 func on_token_landed(drop_height: float) -> void:
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_token_landed", drop_height)
+	elif expression_controller != null:
+		expression_controller.call("on_token_landed", drop_height)
 	_touch_animation_lod()
 
 
@@ -344,7 +362,7 @@ func set_hidden(hidden: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	_sync_clip_state_to_modifiers()
+	_sync_clip_state_to_modifiers(delta)
 
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		if bool(inertia_modifier.call("is_settling")):
@@ -358,7 +376,7 @@ func _process(delta: float) -> void:
 			_trigger_ambient_emote()
 
 
-func _sync_clip_state_to_modifiers() -> void:
+func _sync_clip_state_to_modifiers(delta: float = 0.0) -> void:
 	if ground_modifier == null or not is_instance_valid(ground_modifier):
 		return
 	var active_clip := _resolve_active_clip_id()
@@ -379,9 +397,9 @@ func _sync_clip_state_to_modifiers() -> void:
 				inertia_modifier.call("sync_floor_clamp", true)
 		inertia_modifier.call("update_floor_clamp_elevation")
 
-	# Compute normalized clip time [0, 1] for contact-window gating (e.g. run flight frames).
+	# Compute normalized clip time [0, 1] for contact-window gating and expression ramping.
 	var norm_t := 0.0
-	if _animation_tree != null and is_instance_valid(_animation_tree):
+	if _has_active_animation_tree():
 		if _animation_tree.has_method(&"get_playback"):
 			var sm: Variant = _animation_tree.call(&"get_playback")
 			if sm is AnimationNodeStateMachinePlayback:
@@ -392,13 +410,30 @@ func _sync_clip_state_to_modifiers() -> void:
 	elif assembler != null and assembler.animation_player != null:
 		var ap := assembler.animation_player
 		var clen := ap.current_animation_length
+		if clen <= 0.001 and not String(ap.assigned_animation).is_empty():
+			var assigned := ap.get_animation(ap.assigned_animation)
+			if assigned != null:
+				clen = assigned.length
 		if clen > 0.001:
 			norm_t = fposmod(ap.current_animation_position / clen, 1.0)
 	ground_modifier.set("current_clip_norm_t", norm_t)
 
+	if expression_controller != null:
+		if delta > 0.0:
+			expression_controller.call("step", delta, active_clip, norm_t)
+		else:
+			expression_controller.call("sync_now", active_clip, norm_t)
+
+
+func _has_active_animation_tree() -> bool:
+	if _animation_tree == null or not is_instance_valid(_animation_tree):
+		return false
+	var anim_tree_node: Variant = _animation_tree.get("tree")
+	return anim_tree_node is AnimationTree and (anim_tree_node as AnimationTree).active
+
 
 func _resolve_active_clip_id() -> String:
-	if _animation_tree != null and is_instance_valid(_animation_tree):
+	if _has_active_animation_tree():
 		if _animation_tree.has_method(&"get_current_state"):
 			var state := String(_animation_tree.call(&"get_current_state"))
 			if state == "battlewait01":
@@ -410,9 +445,13 @@ func _resolve_active_clip_id() -> String:
 		return _idle_clip_id
 	if assembler != null and is_instance_valid(assembler):
 		if assembler.animation_player != null:
-			var ap_cur := String(assembler.animation_player.current_animation)
+			var ap := assembler.animation_player
+			var ap_cur := String(ap.current_animation)
 			if not ap_cur.is_empty():
 				return ap_cur
+			var ap_assigned := String(ap.assigned_animation)
+			if not ap_assigned.is_empty():
+				return ap_assigned
 		var cur := assembler.get_current_animation()
 		if not cur.is_empty():
 			return cur
@@ -566,6 +605,9 @@ func _ensure_modifiers() -> void:
 		inertia_modifier.name = "TabletopInertiaModifier"
 		inertia_modifier.set("ground_modifier", ground_modifier)
 		skel.add_child(inertia_modifier)
+	if inertia_modifier.has_signal(&"landing_impacted"):
+		if not inertia_modifier.is_connected(&"landing_impacted", _on_inertia_landing_impacted):
+			inertia_modifier.connect(&"landing_impacted", _on_inertia_landing_impacted)
 
 	ground_modifier.call("setup_leg_ik", skel)
 
@@ -576,6 +618,22 @@ func _ensure_modifiers() -> void:
 		living_modifier.set("living_enabled", _living_idle_enabled)
 		skel.add_child(living_modifier)
 		living_modifier.call("setup_look_at", skel)
+
+
+func _ensure_expression_controller() -> void:
+	if _expression_ctrl_script == null:
+		_expression_ctrl_script = load(EXPRESSION_CONTROLLER_PATH)
+	if _expression_ctrl_script == null:
+		return
+	if expression_controller == null:
+		expression_controller = _expression_ctrl_script.new()
+	if assembler != null and assembler.body_material != null:
+		expression_controller.call("bind_material", assembler.body_material)
+	var sliders: Dictionary = recipe.get("sliders", {})
+	expression_controller.call("set_demeanor", float(sliders.get("demeanor", 0.0)))
+	expression_controller.call("set_living_enabled", _living_idle_enabled)
+	if _board_token != null and is_instance_valid(_board_token) and not _board_token.is_alive:
+		expression_controller.call("on_ko")
 
 
 func _refresh_motion_profile_and_contacts() -> void:
@@ -891,7 +949,11 @@ func _connect_board_token() -> void:
 		_board_token.token_landed.connect(on_token_landed)
 	if not _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
 		_board_token.highlight_changed.connect(_on_token_highlight_changed)
+	if not _board_token.health_changed.is_connected(_on_token_health_changed):
+		_board_token.health_changed.connect(_on_token_health_changed)
 	_on_token_highlight_changed(_board_token.is_highlighted)
+	if expression_controller != null and not _board_token.is_alive:
+		expression_controller.call("on_ko")
 
 
 func _disconnect_board_token() -> void:
@@ -900,7 +962,42 @@ func _disconnect_board_token() -> void:
 			_board_token.token_landed.disconnect(on_token_landed)
 		if _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
 			_board_token.highlight_changed.disconnect(_on_token_highlight_changed)
+		if _board_token.health_changed.is_connected(_on_token_health_changed):
+			_board_token.health_changed.disconnect(_on_token_health_changed)
 	_board_token = null
+
+
+func _disconnect_animation_tree() -> void:
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_signal(&"state_requested"):
+			if _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
+				_animation_tree.disconnect(&"state_requested", _on_animation_state_requested)
+
+
+func _disconnect_inertia_modifier() -> void:
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		if inertia_modifier.has_signal(&"landing_impacted"):
+			if inertia_modifier.is_connected(&"landing_impacted", _on_inertia_landing_impacted):
+				inertia_modifier.disconnect(&"landing_impacted", _on_inertia_landing_impacted)
+
+
+func _on_token_health_changed(new_health: int, _max_health: int, previous_health: int) -> void:
+	if expression_controller != null:
+		expression_controller.call("on_health_changed", new_health, previous_health)
+
+
+func _on_animation_state_requested(state_name: StringName) -> void:
+	if expression_controller == null:
+		return
+	var resolved := _idle_clip_id
+	if state_name == &"emote01" and not _one_shot_stance_id.is_empty():
+		resolved = _one_shot_stance_id
+	expression_controller.call("on_state_requested", state_name, resolved)
+
+
+func _on_inertia_landing_impacted(drop_height: float) -> void:
+	if expression_controller != null:
+		expression_controller.call("on_token_landed", drop_height)
 
 
 func _disconnect_assembler_signals() -> void:

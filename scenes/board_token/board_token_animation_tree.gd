@@ -11,6 +11,10 @@ extends Node3D
 ## @warning Do not create with .new() - use BoardTokenAnimationTreeFactory instead.
 ## This class requires its scene structure to function properly.
 
+## Emitted whenever the animation tree travels to a state (`damage01`, `down01`, `battlewait01`,
+## `emote01`) so listeners like `Mpfb2TokenView` can react on the trigger frame without coupling.
+signal state_requested(state_name: StringName)
+
 ## The idle clip the state machine starts in (and the model's clip of that name loops).
 const IDLE := &"battlewait01"
 const PLAYBACK_PARAM := &"parameters/StateMachine/playback"
@@ -111,6 +115,7 @@ func play_emote(hitstop_frames: int = 0, hitstop_norm_t: float = 0.30) -> bool:
 		return false
 	touch_lod()
 	sm.travel(&"emote01")
+	state_requested.emit(&"emote01")
 	if hitstop_frames > 0:
 		var clip := anim_player.get_animation(&"emote01")
 		if clip != null and clip.length > 0.1:
@@ -230,10 +235,14 @@ func _on_health_changed(new_health: int, _max_health: int, previous_health: int)
 	if new_health == 0:
 		if anim_player != null and anim_player.has_animation(&"down01"):
 			sm.travel(&"down01")
+			state_requested.emit(&"down01")
 		elif anim_player != null and anim_player.has_animation(&"damage01"):
 			sm.travel(&"damage01")
+			state_requested.emit(&"damage01")
 	elif previous_health > new_health:
 		if anim_player != null and anim_player.has_animation(&"damage01"):
 			sm.travel(&"damage01")
+			state_requested.emit(&"damage01")
 	else:
 		sm.travel(&"battlewait01")
+		state_requested.emit(&"battlewait01")

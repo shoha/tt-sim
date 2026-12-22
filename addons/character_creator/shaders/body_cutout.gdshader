@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disabled;
 
-// Production Strict Matte Gouache Skin & Garment Cutout Shader for tt-sim.
+// Production Strict Matte Gouache Skin, 2D Painted Face Atlas & Garment Cutout Shader for tt-sim.
 //   - Strict matte gouache (ROUGHNESS = 1.0, SPECULAR = 0.0, METALLIC = 0.0): zero satin/wet glare
-//   - Warm sunlit gouache skin tones + gentle modular face blush/nose/lip warmth (kept clean for
-//     Ticket 37's UV2 2D painted face atlas integration) + coral terminator blush
-//   - Live PainterScene Season/Mood shade & lit coupling + light pools + inline painter_air_apply
-//   - Preserves UV0 garment cutout_mask and GM-hidden Bayer hidden_fade
+//   - Composites the 4x2 2048x1024 RGBA 2D gouache/ink face atlas + R/G/B tint mask on UV2
+//     BEFORE lighting so eyes, brows, and expressions inherit live Season/Mood shade & lit bands,
+//     light pools, inline painter_air_apply, brushwork, and GM-hidden Bayer hidden_fade
+//   - Subtle unlit arcane eye luminescence (mask.b) active ONLY when face_arcane_glow > 0.0
+//   - Preserves UV0 garment cutout_mask and clean fallback for non-UV2 legacy meshes
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
@@ -16,11 +17,23 @@ uniform bool has_albedo_texture = false;
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
 
+group_uniforms face_atlas_2d;
+uniform sampler2D face_atlas_tex : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform sampler2D face_atlas_mask : hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform bool face_atlas_enabled = false;
+uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
+uniform vec2 face_atlas_tile = vec2(0.0, 0.0);
+uniform vec4 face_eye_color : source_color = vec4(0.18, 0.48, 0.88, 1.0);
+uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.0);
+uniform float face_arcane_glow : hint_range(0.0, 1.5) = 0.0;
+uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
+
+group_uniforms skin_detail;
 uniform sampler2D face_detail_texture : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform bool has_face_detail_texture = false;
 uniform sampler2D cavity_ao_texture : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform bool has_cavity_ao_texture = false;
-uniform float cavity_ao_strength : hint_range(0.0, 1.0) = 0.42;
+uniform float cavity_ao_strength : hint_range(0.0, 1.0) = 0.34;
 
 uniform vec3 warm_shadow_tint : source_color = vec3(0.82, 0.48, 0.42);
 uniform vec3 sss_terminator_tint : source_color = vec3(0.95, 0.42, 0.28);
@@ -108,35 +121,78 @@ void fragment() {
 	if (has_albedo_texture) {
 		albedo *= texture(albedo_texture, UV).rgb;
 	}
-	if (has_face_detail_texture) {
+
+	bool in_face_uv2 = face_atlas_enabled
+		&& UV2.x > 0.01 && UV2.x < 0.99
+		&& UV2.y > 0.01 && UV2.y < 0.99;
+
+	if (has_face_detail_texture && !in_face_uv2) {
 		albedo *= texture(face_detail_texture, UV).rgb;
 	}
 
-	if (has_cavity_ao_texture) {
+	if (has_cavity_ao_texture && !in_face_uv2) {
 		float ao = texture(cavity_ao_texture, UV).r;
 		vec3 ao_tint = mix(warm_shadow_tint, vec3(1.0), ao);
 		albedo *= mix(vec3(1.0), ao_tint, cavity_ao_strength);
 	}
 
-	float table_lod = clamp(length(fwidth(UV)) * 92.0, 0.0, 1.0);
-	float u = UV.x;
-	float dv = abs(UV.y - 0.5168);
-	bool on_face_island = (u > 0.775 && u < 0.960 && dv < 0.095);
-	f_is_face = on_face_island ? 1.0 : 0.0;
+	float face_art_alpha = 0.0;
+	vec3 emit_col = vec3(0.0);
+	bool on_face = in_face_uv2;
 
-	if (on_face_island) {
-		albedo = ttsim_apply_skin_face_warmth(albedo, UV, table_lod);
+	if (in_face_uv2) {
+		// Pad inside tile cell to prevent any mipmap bleed from neighboring expression tiles.
+		vec2 cell_uv = clamp(UV2, vec2(0.015), vec2(0.985));
+		vec2 atlas_uv = (face_atlas_tile + cell_uv) / max(face_atlas_grid, vec2(1.0));
+		vec4 face_px = texture(face_atlas_tex, atlas_uv, face_mip_bias);
+		vec3 mask_px = texture(face_atlas_mask, atlas_uv, face_mip_bias).rgb;
+
+		vec3 art_col = face_px.rgb;
+		// R channel: tint grayscale painterly iris shading with recipe Eye Color.
+		if (mask_px.r > 0.01) {
+			float ilum = dot(face_eye_color.rgb, TTSIM_LUMA);
+			vec3 eye_sat = max(mix(vec3(ilum), face_eye_color.rgb, 1.24), vec3(0.0));
+			vec3 tinted_iris = art_col * eye_sat * 1.65;
+			art_col = mix(art_col, tinted_iris, clamp(mask_px.r, 0.0, 1.0));
+		}
+		// G channel: tint gouache eyebrows with contrast-floored Hair/Brow Color.
+		if (mask_px.g > 0.01) {
+			vec3 tinted_brow = art_col * face_brow_color.rgb * 1.30;
+			art_col = mix(art_col, tinted_brow, clamp(mask_px.g, 0.0, 1.0));
+		}
+		// B channel: subtle unlit arcane eye luminescence ONLY during cast_spell.
+		if (mask_px.b > 0.01 && face_arcane_glow > 0.001) {
+			emit_col = face_eye_color.rgb * mask_px.b * face_arcane_glow * face_px.a * 0.52;
+		}
+
+		// Blend 2D painted face over matte gouache skin BEFORE lighting so it obeys Season/Air.
+		albedo = mix(albedo, art_col, face_px.a);
+		face_art_alpha = face_px.a;
+	} else if (!face_atlas_enabled) {
+		float table_lod = clamp(length(fwidth(UV)) * 92.0, 0.0, 1.0);
+		float u = UV.x;
+		float dv = abs(UV.y - 0.5168);
+		bool on_face_island = (u > 0.775 && u < 0.960 && dv < 0.095);
+		on_face = on_face_island;
+		if (on_face_island) {
+			albedo = ttsim_apply_skin_face_warmth(albedo, UV, table_lod);
+		}
 	}
 
-	// Gentle UV-space gouache paint variation keeping skin smooth and warm.
-	float pn = p_noise(vec3(UV * 10.0, 0.7));
-	float brush_mod = mix(0.44, 0.58, smoothstep(0.25, 0.75, pn));
+	f_is_face = on_face ? 1.0 : 0.0;
 
-	albedo = ttsim_albedo_knee(albedo, saturation, knee);
+	// Gentle UV-space gouache paint variation; calm grain over crisp 2D face ink lines.
+	float pn = p_noise(vec3(UV * 10.0, 0.7));
+	float brush_mod = mix(mix(0.44, 0.58, smoothstep(0.25, 0.75, pn)), 0.50, face_art_alpha);
+
+	albedo = ttsim_albedo_knee(
+		albedo, mix(saturation, 1.04, face_art_alpha), mix(knee, 0.85, face_art_alpha)
+	);
+	float face_protect = on_face ? mix(0.40, 0.62, face_art_alpha) : 0.0;
 	vec3 s_col;
 	vec3 m_col;
 	vec3 l_col;
-	ttsim_gouache_ramp(albedo, brush_mod, 0.0, on_face_island ? 0.42 : 0.0, s_col, m_col, l_col);
+	ttsim_gouache_ramp(albedo, brush_mod, 0.0, face_protect, s_col, m_col, l_col);
 	f_shd = s_col;
 	f_mid = m_col;
 	f_lit = l_col;
@@ -146,6 +202,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
+	EMISSION = emit_col;
 }
 
 void light() {
@@ -157,12 +214,12 @@ void light() {
 		vec3 col = ttsim_gouache_eval_directional(
 			n, l, ATTENUATION,
 			f_shd, f_mid, f_lit,
-			f_wob, band_edges, band_soft, f_is_face > 0.5 ? 0.45 : 0.72,
+			f_wob, band_edges, band_soft, f_is_face > 0.5 ? 0.38 : 0.72,
 			v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX
 		);
 		// Thin warm coral-peach gouache subsurface terminator blush at the shadow edge.
 		float term = exp(-pow((ndl - 0.06) / 0.20, 2.0)) * ATTENUATION;
-		col += sss_terminator_tint * term * 0.055;
+		col += sss_terminator_tint * term * (f_is_face > 0.5 ? 0.032 : 0.055);
 		DIFFUSE_LIGHT += col;
 	} else {
 		float d = max(dot(n, l), 0.0) * ATTENUATION;

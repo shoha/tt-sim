@@ -495,14 +495,26 @@ func set_skin_color(color: Color) -> void:
 
 func set_eye_color(color: Color) -> bool:
 	eye_color = color
+	var applied := false
+	if mask_compositor != null:
+		mask_compositor.set_face_eye_color(color)
+		applied = true
 	if _set_mesh_material_albedo(eyes_mesh, "EyeLiving", color, "iris_color"):
-		return true
-	return _set_mesh_material_albedo(eyes_mesh, "EyeIris", color)
+		applied = true
+	elif _set_mesh_material_albedo(eyes_mesh, "EyeIris", color):
+		applied = true
+	return applied
 
 
 func set_eyebrow_color(color: Color) -> bool:
 	eyebrow_color = color
-	return _set_mesh_material_albedo(eyebrows_mesh, "Eyebrows", color, "hair_color")
+	var applied := false
+	if mask_compositor != null:
+		mask_compositor.set_face_brow_color(color)
+		applied = true
+	if _set_mesh_material_albedo(eyebrows_mesh, "Eyebrows", color, "hair_color"):
+		applied = true
+	return applied
 
 
 func set_shading_mode(mode: String) -> void:

@@ -8,6 +8,9 @@ extends RefCounted
 
 const DEFAULT_RESOLUTION := 512
 const BODY_CUTOUT_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
+const FACE_ATLAS_PATH := "res://assets/materials/face_atlas_2d.png"
+const FACE_ATLAS_MASK_PATH := "res://assets/materials/face_atlas_2d_mask.png"
+const FACE_ATLAS_GRID := Vector2(4.0, 2.0)
 
 var resolution: int = DEFAULT_RESOLUTION
 var composite_image: Image
@@ -54,6 +57,20 @@ func create_body_material(
 	if cavity_ao != null:
 		mat.set_shader_parameter("cavity_ao_texture", cavity_ao)
 
+	# Bind production 4x2 2D painted gouache/ink face atlas & R/G/B tint masks on UV2.
+	var face_atlas := MaterialLibrary.load_texture(FACE_ATLAS_PATH)
+	var face_mask := MaterialLibrary.load_texture(FACE_ATLAS_MASK_PATH)
+	mat.set_shader_parameter("face_atlas_enabled", face_atlas != null)
+	if face_atlas != null:
+		mat.set_shader_parameter("face_atlas_tex", face_atlas)
+	if face_mask != null:
+		mat.set_shader_parameter("face_atlas_mask", face_mask)
+	mat.set_shader_parameter("face_atlas_grid", FACE_ATLAS_GRID)
+	mat.set_shader_parameter("face_atlas_tile", Vector2.ZERO)
+	mat.set_shader_parameter("face_eye_color", CharacterRecipe.DEFAULT_EYE_COLOR)
+	mat.set_shader_parameter("face_brow_color", CharacterRecipe.DEFAULT_EYEBROW_COLOR)
+	mat.set_shader_parameter("face_arcane_glow", 0.0)
+
 	mat.set_shader_parameter("cutout_mask", composite_texture)
 	mat.set_shader_parameter("cutout_threshold", 0.5)
 	mat.set_shader_parameter("cutout_enabled", true)
@@ -73,6 +90,26 @@ func bind_material(mat: ShaderMaterial) -> void:
 func set_skin_color(color: Color) -> void:
 	if _bound_material != null:
 		_bound_material.set_shader_parameter("skin_color", color)
+
+
+func set_face_eye_color(color: Color) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("face_eye_color", color)
+
+
+func set_face_brow_color(color: Color) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("face_brow_color", color)
+
+
+func set_face_atlas_tile(tile: Vector2) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("face_atlas_tile", tile)
+
+
+func set_face_arcane_glow(glow: float) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("face_arcane_glow", clampf(glow, 0.0, 1.5))
 
 
 func set_stylized_shading(enabled: bool) -> void:
