@@ -186,7 +186,7 @@ var cliff_width_row: PropertyRow
 var sculpt_falloff_tabs: SegmentedTabs
 var sculpt_noise_row: PropertyRow
 var sculpt_stamp_options: VBoxContainer
-var stamp_kind_tabs: SegmentedTabs
+var stamp_kind_field: TileField
 var stamp_height_row: PropertyRow
 var stamp_radius_row: PropertyRow
 var sculpt_erode_options: VBoxContainer
@@ -1176,9 +1176,9 @@ func set_sculpt_params(brush: SculptBrush) -> void:
 		sculpt_falloff_tabs.select(f_ids[clampi(brush.falloff_profile, 0, f_ids.size() - 1)])
 	if sculpt_noise_row != null:
 		sculpt_noise_row.set_value_no_signal(brush.noise_amount)
-	if stamp_kind_tabs != null:
+	if stamp_kind_field != null:
 		var s_ids: Array[StringName] = [&"knoll", &"mesa", &"crater", &"ridge", &"ravine"]
-		stamp_kind_tabs.select(s_ids[clampi(brush.stamp_kind, 0, s_ids.size() - 1)])
+		stamp_kind_field.tiles.select(s_ids[clampi(brush.stamp_kind, 0, s_ids.size() - 1)])
 	if stamp_height_row != null:
 		stamp_height_row.set_value_no_signal(brush.stamp_height)
 	if stamp_radius_row != null:

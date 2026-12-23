@@ -39,11 +39,14 @@ func _init() -> void:
 	title = "Terrain layers"
 	title_variation = &"CaptionStrong"
 	expanded = false
-	button_room = true
 	_build_layers_ui()
 
 
 func _build_layers_ui() -> void:
+	var margin := MarginContainer.new()
+	margin.name = "TerraLayersMargin"
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	var root_box := VBoxContainer.new()
 	root_box.name = "TerraLayersBody"
 	root_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -77,7 +80,8 @@ func _build_layers_ui() -> void:
 	_bake_button.pressed.connect(func() -> void: bake_older_strokes())
 
 	root_box.add_child(footer)
-	add_child(root_box)
+	margin.add_child(root_box)
+	add_child(margin)
 	_sync_bake_footer(null)
 
 
@@ -303,6 +307,7 @@ func _make_row(entry: Dictionary) -> HBoxContainer:
 	label.text = String(entry["label"]) + (" (muted)" if muted else "")
 	label.tooltip_text = label.text
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size = Vector2(1, 0)
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.theme_type_variation = &"Caption"
 	if muted:
