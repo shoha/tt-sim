@@ -20,8 +20,8 @@ const LOWER_TINT := Color(0.66, 0.78, 1.0)
 const SMOOTH_TINT := Color(0.86, 0.96, 0.9)
 const RAMP_TINT := ThemeColors.OCHRE_LIGHT
 const CLIFF_TINT := ThemeColors.EMBER
-const STAMP_TINT := Color(0.95, 0.80, 0.48)
-const ERODE_TINT := Color(0.76, 0.86, 0.96)
+const STAMP_TINT := ThemeColors.OCHRE_LIGHT
+const ERODE_TINT := ThemeColors.LAKE_TINT
 const RAMP_HUE := {"tint": ThemeColors.OCHRE_DEEP, "glow": ThemeColors.OCHRE_LIGHT}
 const CLIFF_HUE := {"tint": ThemeColors.PERSIMMON, "glow": ThemeColors.EMBER}
 

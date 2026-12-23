@@ -372,7 +372,11 @@ static func _add_sculpt_falloff_noise(panel: AuthoringPanel, adv: Foldout) -> vo
 		panel.sculpt_falloff_changed.emit(tab_to_profile.call(falloff.selected), noise_row.value)
 	falloff.tab_selected.connect(emit_falloff)
 	noise_row.value_changed.connect(emit_falloff)
-	adv.add_child(falloff)
+	var falloff_margin := MarginContainer.new()
+	falloff_margin.name = "SculptFalloffMargin"
+	falloff_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	falloff_margin.add_child(falloff)
+	adv.add_child(falloff_margin)
 	adv.add_child(noise_row)
 	panel.sculpt_falloff_tabs = falloff
 	panel.sculpt_noise_row = noise_row
@@ -384,14 +388,23 @@ static func _sculpt_stamp_options(panel: AuthoringPanel) -> VBoxContainer:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.theme_type_variation = &"BoxContainerSnug"
 	box.visible = false
-	var kind_tabs := SegmentedTabs.new()
-	kind_tabs.name = "StampKindTabs"
-	kind_tabs.add_tab(&"knoll", "Knoll", "Soft rounded hill")
-	kind_tabs.add_tab(&"mesa", "Mesa", "Flat-topped plateau with rock cliffs")
-	kind_tabs.add_tab(&"crater", "Crater", "Recessed crater bowl with raised rim")
-	kind_tabs.add_tab(&"ridge", "Ridge", "Oriented mountain spine (Q/E rotate)")
-	kind_tabs.add_tab(&"ravine", "Ravine", "Flat-floored canyon cut (Q/E rotate)")
-	kind_tabs.select(&"knoll")
+	var kind_field := TileField.new()
+	kind_field.name = "StampKindField"
+	kind_field.caption = "Landform"
+	kind_field.tiles.tile_min_size = Vector2(56, 54)
+	kind_field.tiles.columns = 5
+	kind_field.tiles.add_tile(&"knoll", "Knoll", "landform-hilltop", "Soft rounded hill")
+	kind_field.tiles.add_tile(
+		&"mesa", "Mesa", "landform-terraces", "Flat-topped plateau with rock cliffs"
+	)
+	kind_field.tiles.add_tile(
+		&"crater", "Crater", "landform-valley", "Recessed crater bowl with raised rim"
+	)
+	kind_field.tiles.add_tile(&"ridge", "Ridge", "mountain", "Oriented mountain spine (Q/E rotate)")
+	kind_field.tiles.add_tile(
+		&"ravine", "Ravine", "landform-gorge", "Flat-floored canyon cut (Q/E rotate)"
+	)
+	kind_field.tiles.select(&"knoll")
 	var height_row := PropertyRow.new()
 	height_row.name = "StampHeightRow"
 	height_row.label = "Stamp height"
@@ -429,16 +442,16 @@ static func _sculpt_stamp_options(panel: AuthoringPanel) -> VBoxContainer:
 		return TerraSculpt.STAMP_KNOLL
 	var emit_stamp := func(_v: Variant = null) -> void:
 		panel.stamp_params_changed.emit(
-			tab_to_kind.call(kind_tabs.selected), radius_row.value, height_row.value
+			tab_to_kind.call(kind_field.tiles.selected), radius_row.value, height_row.value
 		)
-	kind_tabs.tab_selected.connect(emit_stamp)
+	kind_field.tiles.selection_changed.connect(emit_stamp)
 	height_row.value_changed.connect(emit_stamp)
 	radius_row.value_changed.connect(emit_stamp)
-	box.add_child(kind_tabs)
+	box.add_child(kind_field)
 	box.add_child(height_row)
 	box.add_child(radius_row)
 	panel.sculpt_stamp_options = box
-	panel.stamp_kind_tabs = kind_tabs
+	panel.stamp_kind_field = kind_field
 	panel.stamp_height_row = height_row
 	panel.stamp_radius_row = radius_row
 	return box

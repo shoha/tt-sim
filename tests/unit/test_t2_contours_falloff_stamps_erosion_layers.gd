@@ -622,3 +622,112 @@ func test_terrain_layers_async_queued_undo_landed_refresh_and_bake_drains_work()
 	layers.unbind()
 	rig.root.free()
 	await get_tree().process_frame
+
+
+func test_sculpt_pane_modes_and_layers_fit_drawer_edge_without_shadow_clip() -> void:
+	assert_eq(SculptBrush.STAMP_TINT, ThemeColors.OCHRE_LIGHT)
+	assert_eq(SculptBrush.ERODE_TINT, ThemeColors.LAKE_TINT)
+
+	var old_scene := get_tree().current_scene
+	var scene := Node.new()
+	scene.name = "SculptPaneWidthCheck"
+	get_tree().root.add_child(scene)
+	get_tree().current_scene = scene
+	var host := SubViewport.new()
+	host.size = Vector2i(1371, 771)
+	host.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	scene.add_child(host)
+	var layer := CanvasLayer.new()
+	host.add_child(layer)
+	var panel := AuthoringPanel.new()
+	panel.theme = AuthoringChrome.surface_theme()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(panel)
+
+	var hub := ToolRegistry.hub_of(SculptTool.ID)
+	panel._on_rail_item_pressed(hub)
+	panel.show_tool_pane(SculptTool.ID)
+	var pane := panel.tool_pane(SculptTool.ID)
+	(
+		panel
+		. terra_layers_pane
+		. _list
+		. add_child(
+			(
+				panel
+				. terra_layers_pane
+				. _make_row(
+					{
+						"id": 99,
+						"kind": TerraCore.HILL,
+						"doc_index": 1,
+						"label": "Long Mesa Landform Stamp Layer Description #99",
+						"icon": "landform-hilltop",
+						"muted": true,
+						"can_move_up": true,
+						"can_move_down": true,
+					}
+				)
+			)
+		)
+	)
+	for node in pane.find_children("*", "Foldout", true, false):
+		(node as Foldout).expanded = true
+	await _settle_ui()
+
+	var brush := SculptBrush.new()
+	brush.stamp_kind = TerraSculpt.STAMP_CRATER
+	panel.set_sculpt_params(brush)
+	assert_eq(panel.stamp_kind_field.tiles.selected, &"crater")
+
+	var edge := panel.content_container.get_global_rect().end.x
+	for op: int in [
+		HeightBrush.RAISE,
+		TerraSculpt.RAMP,
+		TerraSculpt.CLIFF,
+		TerraSculpt.STAMP,
+		TerraSculpt.ERODE,
+	]:
+		panel.show_sculpt_options(op)
+		await _settle_ui()
+		var past := PackedStringArray()
+		_collect_past_edge(pane, edge + 0.5, past)
+		assert_eq(
+			past.size(), 0, "sculpt op %d stays inside x=%.1f: %s" % [op, edge, "; ".join(past)]
+		)
+		assert_eq(ShadowGutter.violations(panel), [], "sculpt op %d keeps button shadows" % op)
+
+	panel.show_tool_pane(CaveTool.ID)
+	var cave_pane := panel.tool_pane(CaveTool.ID)
+	for node in cave_pane.find_children("*", "Foldout", true, false):
+		(node as Foldout).expanded = true
+	await _settle_ui()
+	var cave_past := PackedStringArray()
+	_collect_past_edge(cave_pane, edge + 0.5, cave_past)
+	assert_eq(cave_past.size(), 0, "cave pane stays inside x=%.1f" % edge)
+	assert_eq(ShadowGutter.violations(panel), [], "cave pane keeps button shadows")
+
+	get_tree().current_scene = old_scene
+	scene.queue_free()
+	await get_tree().process_frame
+
+
+func _settle_ui() -> void:
+	await wait_process_frames(2)
+	for tween in get_tree().get_processed_tweens():
+		tween.custom_step(3.0)
+	await wait_process_frames(3)
+
+
+func _collect_past_edge(node: Node, edge: float, past: PackedStringArray) -> void:
+	if node is Window:
+		return
+	if node is Control:
+		var control := node as Control
+		if not control.is_visible_in_tree():
+			return
+		var rect := control.get_global_rect()
+		if rect.size.x > 0.0 and rect.end.x > edge:
+			past.append("%s ends at %.1f" % [control.name, rect.end.x])
+	for child in node.get_children():
+		_collect_past_edge(child, edge, past)
