@@ -51,6 +51,117 @@ const EXTENT_TOLERANCE_M := 1e-3
 const BEYOND_REACH_M := 50.0
 const BEYOND_KEYS: Array[String] = ["beyond", "beyond_up"]
 
+## Elevated WaterLayer & BallisticWaterfall persistence stored inside splines.json (and on
+## MapDocument meta so MapDocument/MapDocumentIO schemas stay backward-compatible).
+const WATER_LAYERS_META := &"water_layers"
+const BALLISTIC_WATERFALLS_META := &"ballistic_waterfalls"
+const ELEVATED_REV_META := &"elevated_water_rev"
+const MAX_WATER_LAYERS := 64
+const MAX_BALLISTIC_WATERFALLS := 64
+const MAX_LAYER_INDEX := 8
+const MAX_EXTRA_ID := 65535
+const MIN_LAYER_DEPTH_M := 0.05
+const MAX_LAYER_DEPTH_M := 20.0
+const MIN_LAYER_HALF_WIDTH_M := 0.2
+const MAX_LAYER_HALF_WIDTH_M := 20.0
+const MIN_BASIN_RADIUS_M := 0.2
+const MAX_BASIN_RADIUS_M := 50.0
+const MAX_LAYER_SPEED := 10.0
+const MIN_WATERFALL_SPEED := 0.35
+const MAX_WATERFALL_SPEED := 25.0
+const MIN_WATERFALL_WIDTH_M := 0.4
+const MAX_WATERFALL_WIDTH_M := 30.0
+const MIN_WATERFALL_DROP_M := 0.25
+const MAX_DIR_COMPONENT := 1.0e6
+const LAYER_KINDS: Array[String] = ["ribbon", "basin"]
+
+
+## Elevated WaterLayer records stored on `doc` (empty when the map has none).
+static func water_layers_of(doc: MapDocument) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if doc == null or not doc.has_meta(WATER_LAYERS_META):
+		return out
+	var raw: Variant = doc.get_meta(WATER_LAYERS_META)
+	if raw is Array:
+		for item: Variant in raw:
+			if item is Dictionary:
+				out.append((item as Dictionary).duplicate(true))
+	return out
+
+
+## Replaces `doc`'s elevated WaterLayer records and bumps the elevated-water revision.
+static func set_water_layers(doc: MapDocument, layers: Array[Dictionary]) -> void:
+	if doc == null:
+		return
+	var copy: Array[Dictionary] = []
+	for item: Dictionary in layers:
+		copy.append(item.duplicate(true))
+	if copy.is_empty():
+		if doc.has_meta(WATER_LAYERS_META):
+			doc.remove_meta(WATER_LAYERS_META)
+	else:
+		doc.set_meta(WATER_LAYERS_META, copy)
+	_bump_elevated_rev(doc)
+
+
+## BallisticWaterfall records stored on `doc` (empty when the map has none).
+static func ballistic_waterfalls_of(doc: MapDocument) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if doc == null or not doc.has_meta(BALLISTIC_WATERFALLS_META):
+		return out
+	var raw: Variant = doc.get_meta(BALLISTIC_WATERFALLS_META)
+	if raw is Array:
+		for item: Variant in raw:
+			if item is Dictionary:
+				out.append((item as Dictionary).duplicate(true))
+	return out
+
+
+## Replaces `doc`'s BallisticWaterfall records and bumps the elevated-water revision.
+static func set_ballistic_waterfalls(doc: MapDocument, falls: Array[Dictionary]) -> void:
+	if doc == null:
+		return
+	var copy: Array[Dictionary] = []
+	for item: Dictionary in falls:
+		copy.append(item.duplicate(true))
+	if copy.is_empty():
+		if doc.has_meta(BALLISTIC_WATERFALLS_META):
+			doc.remove_meta(BALLISTIC_WATERFALLS_META)
+	else:
+		doc.set_meta(BALLISTIC_WATERFALLS_META, copy)
+	_bump_elevated_rev(doc)
+
+
+## Monotonic revision bumped on every elevated water_layers / ballistic_waterfalls write.
+static func elevated_revision(doc: MapDocument) -> int:
+	if doc == null or not doc.has_meta(ELEVATED_REV_META):
+		return 0
+	return int(doc.get_meta(ELEVATED_REV_META, 0))
+
+
+static func _bump_elevated_rev(doc: MapDocument) -> void:
+	doc.set_meta(ELEVATED_REV_META, elevated_revision(doc) + 1)
+
+
+## Next unused positive integer id for an elevated WaterLayer on `doc`.
+static func next_layer_id(doc: MapDocument) -> int:
+	var best := 0
+	for item: Dictionary in water_layers_of(doc):
+		var id: Variant = MapDocumentIO._integer(item.get("id"), 1, MAX_EXTRA_ID)
+		if id != null and int(id) > best:
+			best = int(id)
+	return best + 1
+
+
+## Next unused positive integer id for a BallisticWaterfall on `doc`.
+static func next_waterfall_id(doc: MapDocument) -> int:
+	var best := 0
+	for item: Dictionary in ballistic_waterfalls_of(doc):
+		var id: Variant = MapDocumentIO._integer(item.get("id"), 1, MAX_EXTRA_ID)
+		if id != null and int(id) > best:
+			best = int(id)
+	return best + 1
+
 
 ## Adds the water entries of `doc` to `entries` (nothing when it has no water). Assumes
 ## problem(doc) is "".
@@ -59,10 +170,18 @@ static func serialize(doc: MapDocument, entries: Dictionary) -> void:
 	serialize_grids(doc, entries)
 
 
-## The splines entry alone: the bodies and the flow map's frame (MapDocumentSnapshot writes it
-## at capture, since it reads the WaterBody objects).
+## The splines entry alone: the bodies, elevated water_layers/ballistic_waterfalls and the flow
+## map's frame (MapDocumentSnapshot writes it at capture, since it reads the WaterBody objects).
 static func serialize_bodies(doc: MapDocument, entries: Dictionary) -> void:
-	if doc.water_bodies.is_empty() and doc.pond_mask.is_empty() and doc.water_flow.is_empty():
+	var layers := water_layers_of(doc)
+	var falls := ballistic_waterfalls_of(doc)
+	if (
+		doc.water_bodies.is_empty()
+		and doc.pond_mask.is_empty()
+		and doc.water_flow.is_empty()
+		and layers.is_empty()
+		and falls.is_empty()
+	):
 		return
 	var bodies: Array = []
 	for body in doc.water_bodies:
@@ -73,6 +192,16 @@ static func serialize_bodies(doc: MapDocument, entries: Dictionary) -> void:
 		data["flow"] = {
 			"frame": FLOW_FRAME, "size": [size.x, size.y], "stamp": doc.water_flow_stamp
 		}
+	if not layers.is_empty():
+		var out_layers: Array = []
+		for layer: Dictionary in layers:
+			out_layers.append(layer_json(layer))
+		data["water_layers"] = out_layers
+	if not falls.is_empty():
+		var out_falls: Array = []
+		for fall: Dictionary in falls:
+			out_falls.append(waterfall_json(fall))
+		data["ballistic_waterfalls"] = out_falls
 	entries[SPLINES_ENTRY] = JSON.stringify(data, "", false, true).to_utf8_buffer()
 
 
@@ -122,6 +251,149 @@ static func bodies_problem(doc: MapDocument) -> String:
 			rivers += 1
 	if rivers > MapDocument.MAX_RIVERS:
 		return "more than %d rivers" % MapDocument.MAX_RIVERS
+	var layer_err := layers_problem(doc)
+	if layer_err != "":
+		return layer_err
+	return waterfalls_problem(doc)
+
+
+## Validates every elevated WaterLayer record attached to `doc`, or "".
+static func layers_problem(doc: MapDocument) -> String:
+	var layers := water_layers_of(doc)
+	if layers.size() > MAX_WATER_LAYERS:
+		return "more than %d elevated water layers" % MAX_WATER_LAYERS
+	var seen := {}
+	var extent := doc.extent_m()
+	for idx in layers.size():
+		var reason := layer_problem(layers[idx], extent)
+		if reason != "":
+			return "water_layer %d: %s" % [idx, reason]
+		var id := int(MapDocumentIO._integer(layers[idx].get("id"), 1, MAX_EXTRA_ID))
+		if seen.has(id):
+			return "water_layer id %d is used twice" % id
+		seen[id] = true
+	return ""
+
+
+## Validates every BallisticWaterfall record attached to `doc`, or "".
+static func waterfalls_problem(doc: MapDocument) -> String:
+	var falls := ballistic_waterfalls_of(doc)
+	if falls.size() > MAX_BALLISTIC_WATERFALLS:
+		return "more than %d ballistic waterfalls" % MAX_BALLISTIC_WATERFALLS
+	var seen := {}
+	var extent := doc.extent_m()
+	for idx in falls.size():
+		var reason := waterfall_problem(falls[idx], extent)
+		if reason != "":
+			return "ballistic_waterfall %d: %s" % [idx, reason]
+		var id := int(MapDocumentIO._integer(falls[idx].get("id"), 1, MAX_EXTRA_ID))
+		if seen.has(id):
+			return "ballistic_waterfall id %d is used twice" % id
+		seen[id] = true
+	return ""
+
+
+## Validates one elevated WaterLayer dict (strictly via MapDocumentIO._integer/_number), or "".
+static func layer_problem(value: Variant, extent: Vector2) -> String:
+	if not value is Dictionary:
+		return "not an object"
+	var d: Dictionary = value
+	if MapDocumentIO._integer(d.get("id"), 1, MAX_EXTRA_ID) == null:
+		return "id missing or outside 1..%d" % MAX_EXTRA_ID
+	var kind: Variant = d.get("kind")
+	if not kind is String or not (String(kind) in LAYER_KINDS):
+		return "unknown layer kind"
+	if MapDocumentIO._integer(d.get("layer_index"), 1, MAX_LAYER_INDEX) == null:
+		return "layer_index outside 1..%d" % MAX_LAYER_INDEX
+	var level_y: Variant = MapDocumentIO._number(d.get("level_y"))
+	if level_y == null or absf(float(level_y)) > MapDocument.MAX_ABS_HEIGHT_M:
+		return "level_y missing or out of range"
+	var depth_m: Variant = MapDocumentIO._number(d.get("depth_m"))
+	if depth_m == null or float(depth_m) < MIN_LAYER_DEPTH_M or float(depth_m) > MAX_LAYER_DEPTH_M:
+		return "depth_m outside %s..%s" % [MIN_LAYER_DEPTH_M, MAX_LAYER_DEPTH_M]
+	var speed: Variant = MapDocumentIO._number(d.get("flow_speed"))
+	if speed == null or float(speed) < 0.0 or float(speed) > MAX_LAYER_SPEED:
+		return "flow_speed outside 0..%s" % MAX_LAYER_SPEED
+	var energy: Variant = MapDocumentIO._number(d.get("energy"))
+	if energy == null or float(energy) < 0.0 or float(energy) > 1.0:
+		return "energy outside 0..1"
+	var half := extent * 0.5 + Vector2.ONE * EXTENT_TOLERANCE_M
+	if String(kind) == "ribbon":
+		var hw: Variant = MapDocumentIO._number(d.get("half_width_m"))
+		if hw == null or float(hw) < MIN_LAYER_HALF_WIDTH_M or float(hw) > MAX_LAYER_HALF_WIDTH_M:
+			return "half_width_m outside %s..%s" % [MIN_LAYER_HALF_WIDTH_M, MAX_LAYER_HALF_WIDTH_M]
+		var pts: Variant = d.get("points")
+		if not pts is Array:
+			return "ribbon needs a points list"
+		var arr: Array = pts
+		if arr.size() < 2 or arr.size() > MapDocument.MAX_RIVER_POINTS:
+			return "ribbon needs 2..%d points" % MapDocument.MAX_RIVER_POINTS
+		for pt: Variant in arr:
+			var v := _pair_xz(pt)
+			if v == Vector2.INF or absf(v.x) > half.x or absf(v.y) > half.y:
+				return "a ribbon point is malformed or off the map"
+		if d.has("with_masonry") and not d.get("with_masonry") is bool:
+			return "with_masonry must be a bool"
+		return ""
+	# Basin
+	var center := _pair_xz(d.get("center"))
+	if center == Vector2.INF or absf(center.x) > half.x or absf(center.y) > half.y:
+		return "basin center is malformed or off the map"
+	var rx: Variant = MapDocumentIO._number(d.get("radius_x"))
+	var rz: Variant = MapDocumentIO._number(d.get("radius_z"))
+	if (
+		rx == null
+		or rz == null
+		or float(rx) < MIN_BASIN_RADIUS_M
+		or float(rx) > MAX_BASIN_RADIUS_M
+		or float(rz) < MIN_BASIN_RADIUS_M
+		or float(rz) > MAX_BASIN_RADIUS_M
+	):
+		return "basin radius outside %s..%s" % [MIN_BASIN_RADIUS_M, MAX_BASIN_RADIUS_M]
+	var dir := _pair_xz(d.get("outflow_dir"))
+	if not _dir_ok(dir):
+		return "outflow_dir is malformed, out of range or zero"
+	return ""
+
+
+## Validates one BallisticWaterfall dict (strictly via MapDocumentIO._integer/_number), or "".
+static func waterfall_problem(value: Variant, extent: Vector2) -> String:
+	if not value is Dictionary:
+		return "not an object"
+	var d: Dictionary = value
+	if MapDocumentIO._integer(d.get("id"), 1, MAX_EXTRA_ID) == null:
+		return "id missing or outside 1..%d" % MAX_EXTRA_ID
+	var brink := _triple_xyz(d.get("brink"))
+	if brink == Vector3.INF:
+		return "brink is not a finite [x, y, z] triple"
+	var half := extent * 0.5 + Vector2.ONE * EXTENT_TOLERANCE_M
+	if (
+		absf(brink.x) > half.x
+		or absf(brink.z) > half.y
+		or absf(brink.y) > MapDocument.MAX_ABS_HEIGHT_M
+	):
+		return "brink is off the map or out of height range"
+	var dir := _pair_xz(d.get("launch_dir"))
+	if not _dir_ok(dir):
+		return "launch_dir is malformed, out of range or zero"
+	var spd: Variant = MapDocumentIO._number(d.get("launch_speed"))
+	if spd == null or float(spd) < MIN_WATERFALL_SPEED or float(spd) > MAX_WATERFALL_SPEED:
+		return "launch_speed outside %s..%s" % [MIN_WATERFALL_SPEED, MAX_WATERFALL_SPEED]
+	var width: Variant = MapDocumentIO._number(d.get("brink_width"))
+	if (
+		width == null
+		or float(width) < MIN_WATERFALL_WIDTH_M
+		or float(width) > MAX_WATERFALL_WIDTH_M
+	):
+		return "brink_width outside %s..%s" % [MIN_WATERFALL_WIDTH_M, MAX_WATERFALL_WIDTH_M]
+	var plunge_y: Variant = MapDocumentIO._number(d.get("plunge_y"))
+	if plunge_y == null or absf(float(plunge_y)) > MapDocument.MAX_ABS_HEIGHT_M:
+		return "plunge_y missing or out of range"
+	if brink.y - float(plunge_y) < MIN_WATERFALL_DROP_M:
+		return "plunge_y must sit at least %s m below brink.y" % MIN_WATERFALL_DROP_M
+	var energy: Variant = MapDocumentIO._number(d.get("energy"))
+	if energy == null or float(energy) < 0.0 or float(energy) > 1.0:
+		return "energy outside 0..1"
 	return ""
 
 
@@ -197,9 +469,7 @@ static func beyond_problem(course: PackedVector2Array, extent: Vector2) -> Strin
 
 ## Fills the water fields of `doc` from `blobs` (entry name -> bytes, already within
 ## their caps) with MapDocumentIO's warning log. Never raises.
-static func parse(
-	blobs: Dictionary, doc: MapDocument, warn_log: MapDocumentIO._WarningLog
-) -> void:
+static func parse(blobs: Dictionary, doc: MapDocument, warn_log: MapDocumentIO._WarningLog) -> void:
 	if not blobs.has(SPLINES_ENTRY):
 		for entry_name in [PONDS_ENTRY, FLOW_ENTRY]:
 			if blobs.has(entry_name):
@@ -219,10 +489,172 @@ static func parse(
 		warn_log.add("%s needs a bodies list; water ignored" % SPLINES_ENTRY)
 		return
 	doc.water_bodies = parse_bodies(bodies, doc.extent_m(), warn_log)
+	if data.has("water_layers"):
+		set_water_layers(
+			doc, parse_water_layers(data.get("water_layers"), doc.extent_m(), warn_log)
+		)
+	if data.has("ballistic_waterfalls"):
+		set_ballistic_waterfalls(
+			doc,
+			parse_ballistic_waterfalls(data.get("ballistic_waterfalls"), doc.extent_m(), warn_log)
+		)
 	if blobs.has(PONDS_ENTRY):
 		_parse_ponds(blobs[PONDS_ENTRY], doc, warn_log)
 	if blobs.has(FLOW_ENTRY):
 		_parse_flow(blobs[FLOW_ENTRY], data.get("flow"), doc, warn_log)
+
+
+## Canonical JSON dict for one elevated WaterLayer record (assumes layer_problem() == "").
+static func layer_json(record: Dictionary) -> Dictionary:
+	var kind := String(record["kind"])
+	var out := {
+		"id": int(MapDocumentIO._integer(record["id"], 1, MAX_EXTRA_ID)),
+		"kind": kind,
+		"layer_index": int(MapDocumentIO._integer(record["layer_index"], 1, MAX_LAYER_INDEX)),
+		"level_y": float(MapDocumentIO._number(record["level_y"])),
+		"depth_m": float(MapDocumentIO._number(record["depth_m"])),
+		"flow_speed": float(MapDocumentIO._number(record["flow_speed"])),
+		"energy": float(MapDocumentIO._number(record["energy"])),
+	}
+	if kind == "ribbon":
+		out["half_width_m"] = float(MapDocumentIO._number(record["half_width_m"]))
+		var pts: Array = []
+		for pt: Variant in record["points"]:
+			var v := _pair_xz(pt)
+			pts.append([v.x, v.y])
+		out["points"] = pts
+		if record.get("with_masonry", false) == true:
+			out["with_masonry"] = true
+	else:
+		var c := _pair_xz(record["center"])
+		var dir := _pair_xz(record["outflow_dir"]).normalized()
+		out["center"] = [c.x, c.y]
+		out["radius_x"] = float(MapDocumentIO._number(record["radius_x"]))
+		out["radius_z"] = float(MapDocumentIO._number(record["radius_z"]))
+		out["outflow_dir"] = [dir.x, dir.y]
+	return out
+
+
+## Canonical JSON dict for one BallisticWaterfall record (assumes waterfall_problem() == "").
+static func waterfall_json(record: Dictionary) -> Dictionary:
+	var brink := _triple_xyz(record["brink"])
+	var dir := _pair_xz(record["launch_dir"]).normalized()
+	return {
+		"id": int(MapDocumentIO._integer(record["id"], 1, MAX_EXTRA_ID)),
+		"brink": [brink.x, brink.y, brink.z],
+		"launch_dir": [dir.x, dir.y],
+		"launch_speed": float(MapDocumentIO._number(record["launch_speed"])),
+		"brink_width": float(MapDocumentIO._number(record["brink_width"])),
+		"plunge_y": float(MapDocumentIO._number(record["plunge_y"])),
+		"energy": float(MapDocumentIO._number(record["energy"])),
+	}
+
+
+## Validates and parses untrusted `water_layers` JSON list; skips malformed entries with warnings.
+static func parse_water_layers(
+	raw: Variant, extent: Vector2, warn_log: MapDocumentIO._WarningLog
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		warn_log.add("%s: water_layers is not a list; ignored" % SPLINES_ENTRY)
+		return out
+	var list: Array = raw
+	if list.size() > MAX_WATER_LAYERS:
+		warn_log.add(
+			(
+				"%s: %d water_layers over the cap of %d ignored"
+				% [SPLINES_ENTRY, list.size() - MAX_WATER_LAYERS, MAX_WATER_LAYERS]
+			)
+		)
+	var seen := {}
+	for index in mini(list.size(), MAX_WATER_LAYERS):
+		var item: Variant = list[index]
+		var reason := layer_problem(item, extent)
+		if reason != "":
+			warn_log.add("%s: water_layer %d skipped: %s" % [SPLINES_ENTRY, index, reason])
+			continue
+		var canonical := layer_json(item as Dictionary)
+		var id := int(canonical["id"])
+		if seen.has(id):
+			warn_log.add(
+				"%s: water_layer %d skipped: id %d is used twice" % [SPLINES_ENTRY, index, id]
+			)
+			continue
+		seen[id] = true
+		out.append(canonical)
+	return out
+
+
+## Validates and parses untrusted `ballistic_waterfalls` JSON list; skips bad entries with warnings.
+static func parse_ballistic_waterfalls(
+	raw: Variant, extent: Vector2, warn_log: MapDocumentIO._WarningLog
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		warn_log.add("%s: ballistic_waterfalls is not a list; ignored" % SPLINES_ENTRY)
+		return out
+	var list: Array = raw
+	if list.size() > MAX_BALLISTIC_WATERFALLS:
+		warn_log.add(
+			(
+				"%s: %d ballistic_waterfalls over the cap of %d ignored"
+				% [SPLINES_ENTRY, list.size() - MAX_BALLISTIC_WATERFALLS, MAX_BALLISTIC_WATERFALLS]
+			)
+		)
+	var seen := {}
+	for index in mini(list.size(), MAX_BALLISTIC_WATERFALLS):
+		var item: Variant = list[index]
+		var reason := waterfall_problem(item, extent)
+		if reason != "":
+			warn_log.add("%s: ballistic_waterfall %d skipped: %s" % [SPLINES_ENTRY, index, reason])
+			continue
+		var canonical := waterfall_json(item as Dictionary)
+		var id := int(canonical["id"])
+		if seen.has(id):
+			warn_log.add(
+				(
+					"%s: ballistic_waterfall %d skipped: id %d is used twice"
+					% [SPLINES_ENTRY, index, id]
+				)
+			)
+			continue
+		seen[id] = true
+		out.append(canonical)
+	return out
+
+
+static func _dir_ok(dir: Vector2) -> bool:
+	if not dir.is_finite():
+		return false
+	if absf(dir.x) > MAX_DIR_COMPONENT or absf(dir.y) > MAX_DIR_COMPONENT:
+		return false
+	var len_sq := dir.length_squared()
+	return _finite(len_sq) and len_sq >= 1e-8 and dir.normalized().is_finite()
+
+
+static func _pair_xz(value: Variant) -> Vector2:
+	if not value is Array or (value as Array).size() != 2:
+		return Vector2.INF
+	var arr: Array = value
+	var x: Variant = MapDocumentIO._number(arr[0])
+	var z: Variant = MapDocumentIO._number(arr[1])
+	if x == null or z == null:
+		return Vector2.INF
+	var v := Vector2(float(x), float(z))
+	return v if v.is_finite() else Vector2.INF
+
+
+static func _triple_xyz(value: Variant) -> Vector3:
+	if not value is Array or (value as Array).size() != 3:
+		return Vector3.INF
+	var arr: Array = value
+	var x: Variant = MapDocumentIO._number(arr[0])
+	var y: Variant = MapDocumentIO._number(arr[1])
+	var z: Variant = MapDocumentIO._number(arr[2])
+	if x == null or y == null or z == null:
+		return Vector3.INF
+	var v := Vector3(float(x), float(y), float(z))
+	return v if v.is_finite() else Vector3.INF
 
 
 # --- writing ------------------------------------------------------------------------

@@ -62,6 +62,31 @@ static func create(
 	return node
 
 
+## Reconstructs a BallisticWaterfall from a validated MapWaterIO record.
+static func from_record(record: Dictionary) -> BallisticWaterfall:
+	var b_arr: Array = record.get("brink", [0.0, 2.0, 0.0])
+	var brink := (
+		Vector3(float(b_arr[0]), float(b_arr[1]), float(b_arr[2]))
+		if b_arr.size() == 3
+		else Vector3(0.0, 2.0, 0.0)
+	)
+	var d_arr: Array = record.get("launch_dir", [0.0, 1.0])
+	var dir := Vector2(float(d_arr[0]), float(d_arr[1])) if d_arr.size() == 2 else Vector2(0.0, 1.0)
+	var node := create(
+		brink,
+		dir,
+		float(record.get("launch_speed", 2.2)),
+		float(record.get("brink_width", 2.4)),
+		float(record.get("plunge_y", 0.0)),
+		float(record.get("energy", 0.85))
+	)
+	var rid := int(record.get("id", 0))
+	if rid > 0:
+		node.name = "BallisticWaterfall_%d" % rid
+		node.set_meta(&"ballistic_waterfall_record_id", rid)
+	return node
+
+
 ## Evaluates the ballistic centerline at normalized fall progress `u_norm` in [0, 1].
 func sample_parabola(u_norm: float) -> Vector3:
 	var u := clampf(u_norm, 0.0, 1.05) * flight_time

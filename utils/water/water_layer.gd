@@ -24,6 +24,11 @@ var half_width_m: float = 1.25
 var flow_speed: float = 1.2
 var energy: float = 0.35
 var centerline: PackedVector2Array = PackedVector2Array()
+var is_basin: bool = false
+var basin_center: Vector2 = Vector2.ZERO
+var basin_radius_x: float = 0.0
+var basin_radius_z: float = 0.0
+var basin_outflow_dir: Vector2 = Vector2(0.0, 1.0)
 var mesh_node: MeshInstance3D = null
 var material: ShaderMaterial = null
 var _disturbances: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
@@ -60,7 +65,9 @@ static func create_basin(
 	outflow_dir: Vector2,
 	p_level_y: float,
 	p_depth: float = 0.5,
-	p_layer_index: int = 1
+	p_layer_index: int = 1,
+	p_speed: float = 0.45,
+	p_energy: float = 0.25
 ) -> WaterLayer:
 	var rx := maxf(radius_x, 0.05)
 	var rz := maxf(radius_z, 0.05)
@@ -70,9 +77,53 @@ static func create_basin(
 	node.level_y = p_level_y
 	node.half_width_m = maxf(rx, rz)
 	node.depth_m = maxf(p_depth, 0.05)
-	node.flow_speed = 0.45
-	node.energy = 0.25
-	node._build_basin(center_xz, rx, rz, outflow_dir.normalized())
+	node.flow_speed = p_speed
+	node.energy = p_energy
+	node.is_basin = true
+	node.basin_center = center_xz
+	node.basin_radius_x = rx
+	node.basin_radius_z = rz
+	node.basin_outflow_dir = (
+		outflow_dir.normalized() if outflow_dir.length_squared() > 1e-8 else Vector2(0.0, 1.0)
+	)
+	node._build_basin(center_xz, rx, rz, node.basin_outflow_dir)
+	return node
+
+
+## Reconstructs a WaterLayer (ribbon or basin, plus optional masonry) from a MapWaterIO record.
+static func from_record(record: Dictionary) -> WaterLayer:
+	var kind := String(record.get("kind", "basin"))
+	var layer_idx := maxi(int(record.get("layer_index", 1)), 1)
+	var level := float(record.get("level_y", 2.0))
+	var depth := float(record.get("depth_m", 0.5))
+	var spd := float(record.get("flow_speed", 1.0))
+	var en := float(record.get("energy", 0.35))
+	var node: WaterLayer = null
+	if kind == "ribbon":
+		var pts := PackedVector2Array()
+		for pt: Variant in record.get("points", []):
+			if pt is Array and (pt as Array).size() == 2:
+				pts.append(Vector2(float(pt[0]), float(pt[1])))
+		var hw := float(record.get("half_width_m", 1.25))
+		node = create_ribbon(pts, level, hw, depth, spd, en, layer_idx)
+		if record.get("with_masonry", false) == true and pts.size() >= 2:
+			node.add_child(build_aqueduct_masonry(pts, level, hw, depth))
+	else:
+		var c_arr: Array = record.get("center", [0.0, 0.0])
+		var center := (
+			Vector2(float(c_arr[0]), float(c_arr[1])) if c_arr.size() == 2 else Vector2.ZERO
+		)
+		var rx := float(record.get("radius_x", 2.0))
+		var rz := float(record.get("radius_z", 2.0))
+		var d_arr: Array = record.get("outflow_dir", [0.0, 1.0])
+		var dir := (
+			Vector2(float(d_arr[0]), float(d_arr[1])) if d_arr.size() == 2 else Vector2(0.0, 1.0)
+		)
+		node = create_basin(center, rx, rz, dir, level, depth, layer_idx, spd, en)
+	var rid := int(record.get("id", 0))
+	if rid > 0:
+		node.name = "WaterLayer_%d" % rid
+		node.set_meta(&"water_layer_record_id", rid)
 	return node
 
 
@@ -115,10 +166,18 @@ func set_disturbances(points: Array[Vector4]) -> void:
 		material.set_shader_parameter(&"layer_disturbance_points", _disturbances)
 
 
-## Returns true when world XZ point `xz` falls inside this ribbon's horizontal footprint.
-func contains_xz(xz: Vector2) -> bool:
+## Returns true when world XZ point `xz` falls inside this ribbon or basin's horizontal footprint
+## (optionally expanded by `margin` meters for grazing tokens near channel walls).
+func contains_xz(xz: Vector2, margin: float = 0.0) -> bool:
+	var pad := maxf(margin, 0.0)
+	if is_basin:
+		var rx := maxf(basin_radius_x + pad, 0.05)
+		var rz := maxf(basin_radius_z + pad, 0.05)
+		var d := xz - basin_center
+		return (d.x * d.x) / (rx * rx) + (d.y * d.y) / (rz * rz) <= 1.0
 	if centerline.size() < 2:
 		return false
+	var reach := half_width_m + pad
 	for k in centerline.size() - 1:
 		var a := centerline[k]
 		var b := centerline[k + 1]
@@ -127,9 +186,51 @@ func contains_xz(xz: Vector2) -> bool:
 		if len2 < 1e-6:
 			continue
 		var t := clampf((xz - a).dot(ab) / len2, 0.0, 1.0)
-		if xz.distance_to(a + ab * t) <= half_width_m:
+		if xz.distance_to(a + ab * t) <= reach:
 			return true
 	return false
+
+
+## Attaches an elevation-scoped WaterZone covering this elevated layer's footprint (depth-bounded
+## so an elevated aqueduct never triggers submersion on tokens walking underneath at Layer 0).
+func attach_water_zone() -> WaterZone:
+	var existing := get_node_or_null(^"ElevatedWaterZone") as WaterZone
+	if existing != null:
+		return existing
+	var footprint := Rect2()
+	if is_basin:
+		footprint = Rect2(
+			basin_center - Vector2(basin_radius_x, basin_radius_z),
+			Vector2(basin_radius_x * 2.0, basin_radius_z * 2.0)
+		)
+	elif centerline.size() >= 2:
+		var lo := centerline[0]
+		var hi := centerline[0]
+		for p in centerline:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		footprint = Rect2(lo, hi - lo).grow(half_width_m)
+	else:
+		return null
+	var zone := WaterZone.new()
+	zone.name = "ElevatedWaterZone"
+	zone.collision_layer = 0
+	zone.collision_mask = WaterZone.TOKEN_COLLISION_LAYER_MASK
+	zone.monitoring = true
+	zone.monitorable = false
+	zone.position = Vector3(0.0, level_y, 0.0)
+	var slab_depth := clampf(depth_m + 0.35, 0.6, 1.15)
+	var slab_h := slab_depth + WaterZone.SURFACE_MARGIN
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(footprint.size.x, slab_h, footprint.size.y)
+	var col := CollisionShape3D.new()
+	col.name = "CollisionShape3D"
+	col.shape = shape
+	var c := footprint.get_center()
+	col.position = Vector3(c.x, WaterZone.SURFACE_MARGIN - slab_h * 0.5, c.y)
+	zone.add_child(col)
+	add_child(zone)
+	return zone
 
 
 ## Builds an opaque stone aqueduct trough with an open central arch over a lower river.

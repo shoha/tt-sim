@@ -37,6 +37,11 @@ const FALL_SHADER := "res://painter/shaders/painter_waterfall.gdshader"
 const DEBRIS_SCRIPT := "res://painter/painter_water_debris.gd"
 ## Metadata on both materials while they are painted.
 const META := &"painter_water"
+## Holder node under the map root for elevated WaterLayer and BallisticWaterfall nodes.
+const ELEVATED_NODE_NAME := "PaintedElevatedWater"
+## Map-root metadata callback allowing WaterEditor to trigger synchronous elevated sync with zero
+## static dependency from scenes/ into painter/ (test_boot_graph).
+const ELEVATED_SYNC_META := &"_elevated_water_sync"
 ## The sheet's color roles and the (LINEAR vec3) uniform each sets.
 const ROLE_UNIFORMS: Dictionary = {
 	"water-shallow": &"p_shallow",
@@ -90,6 +95,7 @@ var clock_t: float:
 	set(value):
 		_clock_t = value
 		wave_clock_t = value
+		_sync_elevated_clock()
 ## Speed-scaled animation clock integrated by _tick() (advances by dt * wave_speed / 0.6, pauses in
 ## place at wave_speed = 0, and stays continuous across Speed slider changes).
 var wave_clock_t: float = 0.0
@@ -104,6 +110,12 @@ var _field: PainterWaterField = null
 var _field_map: Node3D = null
 var _debris: RefCounted = null
 var _debris_rev: int = -1
+var _elevated_map: Node3D = null
+var _elevated_holder: Node3D = null
+var _elevated_layers: Array[WaterLayer] = []
+var _elevated_waterfalls: Array[BallisticWaterfall] = []
+var _elevated_rev: int = -1
+var _last_tones: Dictionary = {}
 
 
 ## Paints the shared water and fall materials in `state` ({"sheet", "mood", "elevation"}), or
@@ -118,16 +130,21 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		"mood": str(state["mood"]),
 		"elevation": float(state.get("elevation", 45.0))
 	}
+	if map != _elevated_map and _elevated_map != null:
+		_detach_elevated()
 	_swap()
 	_retone(sheet)
 	_bind_field(map)
+	_bind_elevated(map)
 	_sync_debris(true)
 	return true
 
 
-## Detaches the water field and clears the sheet's tone parameters from both shared Painted
-## materials.
+## Detaches the water field and elevated water nodes and clears the sheet's tone parameters from
+## both shared Painted materials.
 func release() -> void:
+	_detach_elevated()
+	_last_tones.clear()
 	if _debris != null:
 		_debris.call(&"release")
 		_debris = null
@@ -173,6 +190,22 @@ func field() -> PainterWaterField:
 ## The floating debris pass (null before the first wet painted map).
 func debris() -> RefCounted:
 	return _debris
+
+
+## Managed detached elevated WaterLayer nodes currently attached to the painted map.
+func elevated_layers() -> Array[WaterLayer]:
+	return _elevated_layers
+
+
+## Managed detached BallisticWaterfall nodes currently attached to the painted map.
+func elevated_waterfalls() -> Array[BallisticWaterfall]:
+	return _elevated_waterfalls
+
+
+## Forces a rebuild of elevated WaterLayer and BallisticWaterfall nodes from the map's document.
+func sync_elevated() -> void:
+	_elevated_rev = -1
+	_sync_elevated_nodes()
 
 
 ## Every uniform the sheet's tones set, by name (the clear on release, the tests).
@@ -225,6 +258,9 @@ func advance_clock(dt: float) -> void:
 		_mirror_sources()
 	if _fall != null:
 		_fall.set_shader_parameter(CLOCK_UNIFORM, _clock_t)
+	_poll_elevated_sync()
+	_sync_elevated_clock()
+	_tick_tile_lod()
 	_sync_debris(false)
 	if _debris != null:
 		_debris.call(&"step", dt * rate)
@@ -325,7 +361,140 @@ func _clear_tones(material: ShaderMaterial) -> void:
 
 func _retone(sheet: Dictionary) -> void:
 	var values := tones(sheet, applied["mood"], applied["elevation"])
+	_last_tones = values
 	for uniform: StringName in values:
 		_water.set_shader_parameter(uniform, values[uniform])
 		if uniform in FALL_UNIFORMS:
 			_fall.set_shader_parameter(uniform, values[uniform])
+	_apply_elevated_tones()
+
+
+func _bind_elevated(map: Node3D) -> void:
+	if map == null or not is_instance_valid(map):
+		return
+	if map != _elevated_map:
+		_detach_elevated()
+		_elevated_map = map
+		_elevated_rev = -1
+		map.set_meta(ELEVATED_SYNC_META, Callable(self, &"sync_elevated"))
+	_poll_elevated_sync()
+
+
+func _elevated_document() -> MapDocument:
+	if _elevated_map == null or not is_instance_valid(_elevated_map):
+		return null
+	var terrain := _elevated_map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	return terrain.document if terrain != null else null
+
+
+func _poll_elevated_sync() -> void:
+	var doc := _elevated_document()
+	if doc == null:
+		if _elevated_holder != null:
+			_clear_elevated_nodes()
+		return
+	var rev := MapWaterIO.elevated_revision(doc)
+	if rev != _elevated_rev:
+		_sync_elevated_nodes()
+
+
+func _sync_elevated_nodes() -> void:
+	_clear_elevated_nodes()
+	var doc := _elevated_document()
+	if doc == null or _elevated_map == null or not is_instance_valid(_elevated_map):
+		return
+	_elevated_rev = MapWaterIO.elevated_revision(doc)
+	var layers := MapWaterIO.water_layers_of(doc)
+	var falls := MapWaterIO.ballistic_waterfalls_of(doc)
+	if layers.is_empty() and falls.is_empty():
+		return
+	_elevated_holder = Node3D.new()
+	_elevated_holder.name = ELEVATED_NODE_NAME
+	_elevated_holder.set_meta(Constants.BOUNDS_EXEMPT_META, true)
+	_elevated_map.add_child(_elevated_holder)
+	for record: Dictionary in layers:
+		var layer := WaterLayer.from_record(record)
+		layer.attach_water_zone()
+		_elevated_holder.add_child(layer)
+		WaterRippleRegistry.register_layer(layer)
+		_elevated_layers.append(layer)
+	for record: Dictionary in falls:
+		var wf := BallisticWaterfall.from_record(record)
+		_elevated_holder.add_child(wf)
+		_elevated_waterfalls.append(wf)
+	_apply_elevated_tones()
+	_sync_elevated_clock()
+
+
+func _apply_elevated_tones() -> void:
+	if _last_tones.is_empty():
+		return
+	# Elevated shaders read speed-integrated `wave_clock_t` through `p_clock`; leave their
+	# shader `wave_speed` uniform fixed at WAVE_SPEED_DEFAULT so speed scales linearly with zero
+	# phase jump on re-tone.
+	for layer in _elevated_layers:
+		if is_instance_valid(layer):
+			layer.apply_tones(_last_tones)
+			if layer.material != null:
+				layer.material.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
+	for wf in _elevated_waterfalls:
+		if is_instance_valid(wf):
+			wf.apply_tones(_last_tones)
+			for mat: ShaderMaterial in [wf.curtain_material, wf.plunge_material]:
+				if mat != null:
+					mat.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
+
+
+func _sync_elevated_clock() -> void:
+	for layer in _elevated_layers:
+		if is_instance_valid(layer):
+			layer.set_clock(wave_clock_t)
+	for wf in _elevated_waterfalls:
+		if is_instance_valid(wf):
+			wf.set_clock(wave_clock_t)
+
+
+func _clear_elevated_nodes() -> void:
+	for layer in _elevated_layers:
+		if is_instance_valid(layer):
+			var zone := layer.get_node_or_null(^"ElevatedWaterZone") as WaterZone
+			if zone != null:
+				zone.release_bodies()
+			WaterRippleRegistry.unregister_layer(layer)
+	_elevated_layers.clear()
+	_elevated_waterfalls.clear()
+	if _elevated_holder != null and is_instance_valid(_elevated_holder):
+		if _elevated_holder.get_parent() != null:
+			_elevated_holder.get_parent().remove_child(_elevated_holder)
+		_elevated_holder.free()
+	_elevated_holder = null
+
+
+func _detach_elevated() -> void:
+	_clear_elevated_nodes()
+	if _elevated_map != null and is_instance_valid(_elevated_map):
+		if _elevated_map.has_meta(ELEVATED_SYNC_META):
+			_elevated_map.remove_meta(ELEVATED_SYNC_META)
+	_elevated_map = null
+	_elevated_rev = -1
+
+
+func _tick_tile_lod() -> void:
+	if _field == null or _field_map == null or not is_instance_valid(_field_map):
+		return
+	var tiles := _field.tiles()
+	if tiles == null or tiles.holder == null or not is_instance_valid(tiles.holder):
+		return
+	var vp := _field_map.get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return
+	var holder := tiles.holder
+	var local_cam := (
+		holder.to_local(cam.global_position) if holder.is_inside_tree() else cam.global_position
+	)
+	var map_scale := (
+		maxf(holder.global_transform.basis.get_scale().x, 1e-4) if holder.is_inside_tree() else 1.0
+	)
+	var ortho := cam.size / map_scale if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
+	tiles.update_lod(local_cam, ortho)

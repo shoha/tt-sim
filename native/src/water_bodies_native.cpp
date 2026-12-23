@@ -1,6 +1,7 @@
 #include "water_bodies_native.h"
 #include "water_bodies_core.h"
 #include "water_flow_core.h"
+#include "water_hydrology_core.h"
 
 #include <cmath>
 #include <cstring>
@@ -8,6 +9,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/rect2.hpp>
+#include <godot_cpp/variant/rect2i.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
 namespace godot {
@@ -155,10 +157,13 @@ void TTWaterBodiesNative::_bind_methods() {
 	ClassDB::bind_method(
 			D_METHOD("debris_destroy", "handle"),
 			&TTWaterBodiesNative::debris_destroy);
+	ClassDB::bind_method(
+			D_METHOD("solve_spring_basin", "args"),
+			&TTWaterBodiesNative::solve_spring_basin);
 }
 
 String TTWaterBodiesNative::version() const {
-	return String("ttwater 2 cut bodies rgba16f_tiles flow_sdf debris");
+	return String("ttwater 3 cut bodies rgba16f_tiles flow_sdf debris hydrology");
 }
 
 Dictionary TTWaterBodiesNative::cut_tile(
@@ -585,6 +590,84 @@ Vector2 TTWaterBodiesNative::debris_particle_xz(int32_t handle, int32_t index) c
 void TTWaterBodiesNative::debris_destroy(int32_t handle) const {
 	std::lock_guard<std::mutex> lock(debris_mutex);
 	debris_sims.erase(handle);
+}
+
+Dictionary TTWaterBodiesNative::solve_spring_basin(const Dictionary &args) const {
+	Dictionary out;
+	out["valid"] = false;
+	out["has_basin"] = false;
+	out["spills_over"] = false;
+	out["seed_ground_y"] = 0.0;
+	out["saddle_y"] = 0.0;
+	out["surface_y"] = 0.0;
+	out["saddle_cell"] = Vector2i(-1, -1);
+	out["flooded_count"] = 0;
+	out["bounds"] = Rect2i();
+	out["flooded_mask"] = PackedByteArray();
+	out["spill_path"] = PackedVector2Array();
+	out["spill_path_y"] = PackedFloat32Array();
+
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	const int64_t count = static_cast<int64_t>(size.x) * static_cast<int64_t>(size.y);
+	const PackedFloat32Array heights = args.get(String("heights"), PackedFloat32Array());
+	if (size.x < 2 || size.y < 2 || count <= 0 || heights.size() < count) {
+		return out;
+	}
+
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
+	const Vector2i seed = args.get(String("seed"), Vector2i(-1, -1));
+
+	ttwater::HydrologyParams params;
+	params.heights = heights.ptr();
+	params.nx = size.x;
+	params.nz = size.y;
+	params.origin_x = origin.x;
+	params.origin_z = origin.y;
+	params.step_x = step.x;
+	params.step_z = step.y;
+	params.seed_x = seed.x;
+	params.seed_z = seed.y;
+	params.max_depth_m = static_cast<float>(static_cast<double>(args.get(String("max_depth_m"), 0.0)));
+	params.max_area_cells = static_cast<int32_t>(static_cast<int64_t>(args.get(String("max_area_cells"), 0)));
+	params.min_depth_m = static_cast<float>(
+			static_cast<double>(args.get(String("min_depth_m"), static_cast<double>(ttwater::HYDROLOGY_MIN_DEPTH_DEFAULT))));
+	params.max_spill_steps = static_cast<int32_t>(
+			static_cast<int64_t>(args.get(String("max_spill_steps"), ttwater::HYDROLOGY_DEFAULT_MAX_SPILL_STEPS)));
+
+	const ttwater::HydrologyResult res = ttwater::solve_spring_basin(params);
+	out["valid"] = res.valid;
+	if (!res.valid) {
+		return out;
+	}
+	out["has_basin"] = res.has_basin;
+	out["spills_over"] = res.spills_over;
+	out["seed_ground_y"] = static_cast<double>(res.seed_ground_y);
+	out["saddle_y"] = static_cast<double>(res.saddle_y);
+	out["surface_y"] = static_cast<double>(res.surface_y);
+	out["saddle_cell"] = Vector2i(res.saddle_x, res.saddle_z);
+	out["flooded_count"] = res.flooded_count;
+	if (res.flooded_count > 0 && res.bounds_x1 >= res.bounds_x0 && res.bounds_z1 >= res.bounds_z0) {
+		out["bounds"] = Rect2i(
+				res.bounds_x0,
+				res.bounds_z0,
+				res.bounds_x1 - res.bounds_x0 + 1,
+				res.bounds_z1 - res.bounds_z0 + 1);
+	}
+	out["flooded_mask"] = u8_to_bytes(res.flooded_mask);
+
+	const size_t npts = res.spill_path_xz.size() / 2u;
+	PackedVector2Array path;
+	if (npts > 0) {
+		path.resize(static_cast<int64_t>(npts));
+		Vector2 *dst = path.ptrw();
+		for (size_t i = 0; i < npts; ++i) {
+			dst[i] = Vector2(res.spill_path_xz[i * 2u], res.spill_path_xz[i * 2u + 1u]);
+		}
+	}
+	out["spill_path"] = path;
+	out["spill_path_y"] = vec_f32_to_packed(res.spill_path_y);
+	return out;
 }
 
 } // namespace godot

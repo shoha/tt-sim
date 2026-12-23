@@ -7,9 +7,10 @@ extends RefCounted
 ## bit-for-bit to GDScript.
 
 const CLASS_NAME := "TTWaterBodiesNative"
-const EXPECTED_VERSION := "ttwater 2 cut bodies rgba16f_tiles flow_sdf debris"
+const EXPECTED_VERSION := "ttwater 3 cut bodies rgba16f_tiles flow_sdf debris hydrology"
 const CAPABILITY_FLOW_SDF := "flow_sdf"
 const CAPABILITY_DEBRIS := "debris"
+const CAPABILITY_HYDROLOGY := "hydrology"
 
 ## Test/benchmark seam: forces GDScript fallback even when the native library is loaded.
 static var force_gdscript := false
@@ -54,6 +55,15 @@ static func debris_active() -> bool:
 		return false
 	var native := _instance()
 	return native != null and String(native.call(&"version")).contains(CAPABILITY_DEBRIS)
+
+
+## Whether native C++17 deterministic Priority-Flood spring/basin hydrology is active (validates
+## both exact version() stamp match and the hydrology capability token).
+static func hydrology_active() -> bool:
+	if force_gdscript:
+		return false
+	var native := _instance()
+	return native != null and String(native.call(&"version")).contains(CAPABILITY_HYDROLOGY)
 
 
 ## The loaded library's water-bodies build stamp, or "" when absent.
@@ -197,6 +207,17 @@ static func debris_destroy(handle: int) -> void:
 	var native := _instance()
 	if native != null:
 		native.call(&"debris_destroy", handle)
+
+
+## Solves deterministic Barnes (2014) Priority-Flood spring/basin flooding & spill-saddle routing
+## natively via TTWaterBodiesNative; {} when unavailable or version mismatched.
+static func solve_spring_basin(args: Dictionary) -> Dictionary:
+	if not hydrology_active():
+		return {}
+	var native := _instance()
+	if native == null:
+		return {}
+	return native.call(&"solve_spring_basin", args)
 
 
 static func _instance() -> Object:

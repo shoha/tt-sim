@@ -68,6 +68,7 @@ public:
 	void debris_set_particle(int32_t handle, int32_t index, const Vector2 &pos, const Vector2 &vel) const;
 	Vector2 debris_particle_xz(int32_t handle, int32_t index) const;
 	void debris_destroy(int32_t handle) const;
+	Dictionary solve_spring_basin(const Dictionary &args) const;
 };
 
 } // namespace godot

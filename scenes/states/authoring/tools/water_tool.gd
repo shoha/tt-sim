@@ -30,7 +30,8 @@ func _init() -> void:
 			"label": "River",
 			"tool": ID,
 			"shape": WaterBrush.Shape.RIVER,
-			"tip": "River: draw it the way it flows, always downhill; a steep drop makes a waterfall",
+			"tip":
+			"River: draw it the way it flows, always downhill; a steep drop makes a waterfall",
 		},
 		{
 			"id": &"pond",
@@ -81,6 +82,33 @@ func works_on(editor: AuthoringEditor) -> bool:
 func prepare(_controller: AuthoringController) -> void:
 	AuthoredWater.warm_fall_material()
 	AuthoredWater.warm_flow_carrier()
+
+
+## Wires WaterToolPane's Springs & Elevated feature mode & parameter signals directly to WaterBrush
+## without modifying AuthoringPanel.
+func connect_pane(controller: AuthoringController, pane: Control) -> void:
+	var water_pane := pane as WaterToolPane
+	if water_pane == null or controller == null or controller.brush == null:
+		return
+	var mode := of(controller.brush)
+	if mode == null:
+		return
+	water_pane.select_feature_mode(mode.feature_mode)
+	water_pane.set_feature_values(
+		mode.elevation_offset_m, mode.spring_max_depth_m, mode.waterfall_speed
+	)
+	water_pane.feature_mode_selected.connect(
+		func(feature_mode: int) -> void:
+			mode.feature_mode = feature_mode
+			controller.pick_tool(ID)
+	)
+	water_pane.elevation_offset_changed.connect(
+		func(offset_m: float) -> void: mode.elevation_offset_m = offset_m
+	)
+	water_pane.spring_max_depth_changed.connect(
+		func(max_depth_m: float) -> void: mode.spring_max_depth_m = max_depth_m
+	)
+	water_pane.waterfall_speed_changed.connect(func(spd: float) -> void: mode.waterfall_speed = spd)
 
 
 ## The rail item is enabled while the hub has a tab that works: River and Pond where water can be
