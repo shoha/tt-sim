@@ -35,6 +35,8 @@ var builds := 0
 ## Asset instance id -> true once its records were asked for.
 var _asked: Dictionary = {}
 var _bodies: Array = []
+## Tracked piece_tex allocations Vector2i(piece_base, piece_count) reclaimed in clear().
+var _allocs: Array[Vector2i] = []
 var _tasks: Dictionary = {}
 var _next_key := 0
 var _generation := 0
@@ -85,6 +87,11 @@ func clear() -> void:
 				node.get_parent().remove_child(node)
 			node.queue_free()
 	_bodies.clear()
+	if _material != null and _material.has_meta(&"piece_release"):
+		var rel_fn: Callable = _material.get_meta(&"piece_release")
+		for alloc in _allocs:
+			rel_fn.call(alloc.x, alloc.y)
+	_allocs.clear()
 	_asked.clear()
 	builds = 0
 
@@ -214,7 +221,11 @@ func _arrive(key: int, id: int, bodies: Array, generation: int) -> void:
 		mi.set_instance_shader_parameter(&"scour", 0.0)
 		if _material != null and _material.has_meta(&"piece_register"):
 			var reg_fn: Callable = _material.get_meta(&"piece_register")
-			var pbase: int = reg_fn.call(built.get("pieces", PackedFloat32Array()))
+			var snow_pieces: PackedFloat32Array = built.get("pieces", PackedFloat32Array())
+			var pbase: int = reg_fn.call(snow_pieces)
+			var pcount := snow_pieces.size() / PainterMannerPieces.FLOATS_PER_PIECE
+			if pcount > 0:
+				_allocs.append(Vector2i(pbase, pcount))
 			mi.set_instance_shader_parameter(&"piece_base", pbase)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# A readable name ("SnowTops2") for a wall's second lot.

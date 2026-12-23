@@ -48,13 +48,14 @@ func test_create_flat_is_all_zero() -> void:
 
 
 func test_create_flat_refuses_a_size_outside_the_format() -> void:
-	assert_null(MapDocument.create_flat(Vector2i(20, 65), "", "", 0), "past 320 ft")
+	var past := MapDocument.MAX_SIZE_CELLS + 1
+	assert_null(MapDocument.create_flat(Vector2i(20, past), "", "", 0), "past max cells")
 	assert_null(MapDocument.create_flat(Vector2i(0, 20), "", "", 0), "no squares")
 	assert_push_error(2)
 	var largest := Vector2i(MapDocument.MAX_SIZE_CELLS, MapDocument.MAX_SIZE_CELLS)
 	assert_eq(MapDocument.create_flat(largest, "", "", 0).size_cells, largest)
 	assert_true(MapDocument.size_in_range(Vector2i(80, 40) / 2))
-	assert_false(MapDocument.size_in_range(Vector2i(65, 1)))
+	assert_false(MapDocument.size_in_range(Vector2i(past, 1)))
 
 
 func test_rectangular_map_has_separate_axes() -> void:

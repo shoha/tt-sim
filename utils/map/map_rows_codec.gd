@@ -56,6 +56,61 @@ const UNIT_SQ := MapDocumentIO.ROW_UNIT * MapDocumentIO.ROW_UNIT
 const MAX_CODE := int(MapDocumentIO.MAX_ROW_COMPONENT) * MapDocumentIO.ROW_UNIT
 ## A rotation of fewer than this many squared steps is not a rotation (row_ok's 1e-6 in steps^2).
 const MIN_ROTATION_SQ := 2
+## Native C++17 codec class & version token (native/src/map_codec_core.{h,cpp} via
+## TTMapCodecNative).
+const NATIVE_CLASS := "TTMapCodecNative"
+const EXPECTED_NATIVE_VERSION := "ttmapcodec 1 rows offsets snap"
+
+## Test switches (registered in PainterStateReset.switches).
+static var force_gdscript := false
+static var native_version_override_for_tests := ""
+
+static var _native_mutex := Mutex.new()
+static var _native_inst: Object = null
+static var _native_checked := false
+
+
+## Whether TTMapCodecNative is registered in ClassDB.
+static func native_available() -> bool:
+	return ClassDB.class_exists(NATIVE_CLASS)
+
+
+## The loaded native codec's version string, or "" when unavailable.
+static func native_version() -> String:
+	if not native_version_override_for_tests.is_empty():
+		return native_version_override_for_tests
+	var inst := _native()
+	return String(inst.call("version")) if inst != null else ""
+
+
+## Whether the native C++17 codec is active (loaded, unforced, version-matched).
+static func native_active() -> bool:
+	if force_gdscript:
+		return false
+	return native_version() == EXPECTED_NATIVE_VERSION
+
+
+static func _native() -> Object:
+	_native_mutex.lock()
+	if not _native_checked:
+		_native_checked = true
+		if ClassDB.class_exists(NATIVE_CLASS):
+			_native_inst = ClassDB.instantiate(NATIVE_CLASS)
+	var inst := _native_inst
+	_native_mutex.unlock()
+	return inst
+
+
+## Snaps `rows` in place to MapDocumentIO.ROW_STEP using native C++17 when active.
+static func snap_rows(rows: PackedFloat32Array) -> PackedFloat32Array:
+	if native_active() and not rows.is_empty():
+		var inst := _native()
+		if inst != null and inst.has_method("snap_rows"):
+			return inst.call("snap_rows", rows, MapDocumentIO.ROW_STEP) as PackedFloat32Array
+	var copy := rows.duplicate()
+	for i in copy.size():
+		copy[i] = snappedf(copy[i], MapDocumentIO.ROW_STEP)
+	return copy
 
 
 # --- rows -----------------------------------------------------------------------------
@@ -97,8 +152,14 @@ static func decode_rows(
 			return result
 		var id_length := bytes.decode_u16(at)
 		at += 2
-		if id_length < 1 or id_length > MapDocumentIO.MAX_ID_LENGTH or bytes.size() - at < id_length + 8:
-			warn_log.add("%s is malformed after %d assets; the rest ignored" % [label, result.size()])
+		if (
+			id_length < 1
+			or id_length > MapDocumentIO.MAX_ID_LENGTH
+			or bytes.size() - at < id_length + 8
+		):
+			warn_log.add(
+				"%s is malformed after %d assets; the rest ignored" % [label, result.size()]
+			)
 			return result
 		var asset_id := bytes.slice(at, at + id_length).get_string_from_utf8()
 		at += id_length
@@ -135,6 +196,14 @@ static func decode_rows(
 
 
 static func _encode_asset(flat: PackedFloat32Array) -> PackedByteArray:
+	if native_active():
+		var inst := _native()
+		if inst != null and inst.has_method("encode_asset_rows"):
+			return inst.call("encode_asset_rows", flat) as PackedByteArray
+	return _encode_asset_gdscript(flat)
+
+
+static func _encode_asset_gdscript(flat: PackedFloat32Array) -> PackedByteArray:
 	var stride := MapDocument.ROW_STRIDE
 	var n := flat.size() / stride
 	var cols: Array[PackedInt64Array] = []
@@ -188,6 +257,16 @@ static func _encode_asset(flat: PackedFloat32Array) -> PackedByteArray:
 ## The valid rows among the first `take` of one asset's `n`, from the body at `at` (empty when
 ## every row was invalid), or null when the columns do not fit the body.
 static func _decode_asset(
+	bytes: PackedByteArray, at: int, body_size: int, n: int, take: int
+) -> Variant:
+	if native_active():
+		var inst := _native()
+		if inst != null and inst.has_method("decode_asset_rows"):
+			return inst.call("decode_asset_rows", bytes, at, body_size, n, take, MAX_CODE)
+	return _decode_asset_gdscript(bytes, at, body_size, n, take)
+
+
+static func _decode_asset_gdscript(
 	bytes: PackedByteArray, at: int, body_size: int, n: int, take: int
 ) -> Variant:
 	var cols: Array[PackedInt64Array] = []
@@ -279,24 +358,40 @@ static func encode_offsets(
 	var ids := offsets_by_asset.keys()
 	ids.sort()
 	var out := _header(ANCHORS_MAGIC, ids.size())
-	var unit := 1.0 / step
 	for asset_id: String in ids:
 		var id_bytes := asset_id.to_utf8_buffer()
 		var offsets: PackedFloat32Array = offsets_by_asset[asset_id]
 		var n := offsets.size() / OFFSET_COLUMNS
-		var body := PackedByteArray()
-		for c in OFFSET_COLUMNS:
-			var column := PackedInt64Array()
-			column.resize(n)
-			for r in n:
-				column[r] = _zigzag(floori(offsets[r * OFFSET_COLUMNS + c] * unit + 0.5))
-			body.append_array(_column(column, 0))
+		var body := _encode_offsets_asset(offsets, step)
 		out.append_array(_u16(id_bytes.size()))
 		out.append_array(id_bytes)
 		out.append_array(_u32(n))
 		out.append_array(_u32(body.size()))
 		out.append_array(body)
 	return out
+
+
+static func _encode_offsets_asset(offsets: PackedFloat32Array, step: float) -> PackedByteArray:
+	if native_active():
+		var inst := _native()
+		if inst != null and inst.has_method("encode_asset_offsets"):
+			return inst.call("encode_asset_offsets", offsets, step) as PackedByteArray
+	return _encode_offsets_asset_gdscript(offsets, step)
+
+
+static func _encode_offsets_asset_gdscript(
+	offsets: PackedFloat32Array, step: float
+) -> PackedByteArray:
+	var n := offsets.size() / OFFSET_COLUMNS
+	var unit := 1.0 / step
+	var body := PackedByteArray()
+	for c in OFFSET_COLUMNS:
+		var column := PackedInt64Array()
+		column.resize(n)
+		for r in n:
+			column[r] = _zigzag(floori(offsets[r * OFFSET_COLUMNS + c] * unit + 0.5))
+		body.append_array(_column(column, 0))
+	return body
 
 
 ## Asset id -> (dx, dz) per row (flat) from an offsets entry written at `step`; each asset's
@@ -321,8 +416,14 @@ static func decode_offsets(
 			return result
 		var id_length := bytes.decode_u16(at)
 		at += 2
-		if id_length < 1 or id_length > MapDocumentIO.MAX_ID_LENGTH or bytes.size() - at < id_length + 8:
-			warn_log.add("%s is malformed after %d assets; the rest ignored" % [label, result.size()])
+		if (
+			id_length < 1
+			or id_length > MapDocumentIO.MAX_ID_LENGTH
+			or bytes.size() - at < id_length + 8
+		):
+			warn_log.add(
+				"%s is malformed after %d assets; the rest ignored" % [label, result.size()]
+			)
 			return result
 		var asset_id := bytes.slice(at, at + id_length).get_string_from_utf8()
 		at += id_length
@@ -344,6 +445,19 @@ static func decode_offsets(
 
 
 static func _decode_offsets(
+	bytes: PackedByteArray, at: int, body_size: int, n: int, step: float, max_abs: float
+) -> PackedFloat32Array:
+	if native_active():
+		var inst := _native()
+		if inst != null and inst.has_method("decode_asset_offsets"):
+			return (
+				inst.call("decode_asset_offsets", bytes, at, body_size, n, step, max_abs)
+				as PackedFloat32Array
+			)
+	return _decode_offsets_gdscript(bytes, at, body_size, n, step, max_abs)
+
+
+static func _decode_offsets_gdscript(
 	bytes: PackedByteArray, at: int, body_size: int, n: int, step: float, max_abs: float
 ) -> PackedFloat32Array:
 	var cols: Array[PackedInt64Array] = []
@@ -426,7 +540,12 @@ static func _read_column(
 			var p3 := p2 + n
 			for r in take:
 				out[r] = (
-					(bytes[at + r] | (bytes[p1 + r] << 8) | (bytes[p2 + r] << 16) | (bytes[p3 + r] << 24))
+					(
+						bytes[at + r]
+						| (bytes[p1 + r] << 8)
+						| (bytes[p2 + r] << 16)
+						| (bytes[p3 + r] << 24)
+					)
 					+ base
 				)
 	return out

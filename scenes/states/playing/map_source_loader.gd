@@ -202,6 +202,20 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 		root = await _create_authored_root_async(document)
 		if root == null:
 			return null
+		# Recipe-first map.ttmap v7: TerraSession has now derived authoritative heights, water,
+		# hole mask and wet dressing; deterministically regenerate omitted scatter & mass anchors.
+		if document.needs_derived_regen:
+			if (
+				document.scatter.is_empty()
+				and not document.biome_ids.is_empty()
+				and not document.biome_slots.is_empty()
+			):
+				await FoliageLibrary.regenerate_async(document, tree)
+				if is_superseded.call():
+					root.free()
+					return null
+				cells = cells_of_document(document, props_apart(document, _apart()))
+			document.needs_derived_regen = false
 	else:
 		push_error("MapSourceLoader: a map needs a GLB or a document")
 		return null
@@ -409,6 +423,12 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	var session := add_terra_session(root, doc)
 	var bridge: TerraBridge = null
 	var use_grid := false
+	if session == null and doc.recipe_only and doc.needs_derived_regen:
+		push_error(
+			"MapSourceLoader: recipe-first map.ttmap v7 requires native TerraDerive to regenerate terrain"
+		)
+		root.free()
+		return null
 	if session != null:
 		while session.attaching():
 			await tree.process_frame
@@ -418,7 +438,13 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 				return null
 		bridge = TerraBridge.new()
 		bridge.attach(session)
-		bridge.swap_heights()
+		var swapped_heights := bridge.swap_heights()
+		if not swapped_heights and doc.recipe_only and doc.needs_derived_regen:
+			push_error(
+				"MapSourceLoader: recipe-first map.ttmap v7 failed to derive terrain heights"
+			)
+			root.free()
+			return null
 		bridge.swap_water()
 		# Turn on the derive's Painted stages now so we know whether GroundGrid draws the ground:
 		# when it does, skip the GDScript wet dressing, rule fields and chunk arrays in

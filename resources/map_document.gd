@@ -76,31 +76,39 @@ extends RefCounted
 ## and drop on its next save, so an older build refuses the document instead. 4 and 5 are 2 and 3
 ## with the rows in binary (MapRowsCodec): the reader accepts only MIN_FORMAT = 4
 ## up (MapDocumentIO.read refuses an older document with a warning), the old builds refuse 4.
-## 6 (FORMAT_TERRAIN) is written only when the document has a terrain section (terra), with
-## or without other libraries: a build that knows no terrain refuses it instead of dropping the
-## section on its next save. A document without one writes 4 or 5 as before.
+## 6 (FORMAT_TERRAIN) is written when the document has a terrain section (terra) within legacy
+## limits; 7 (FORMAT_RECIPE / FORMAT_VERSION) is written for large 512 m maps (> 64 cells, > 641
+## samples/axis, or > 1M rows) or recipe-first P2P archives (`recipe_only: true` in manifest.json)
+## that omit regenerable derived caches (`height.bin`, `scatter.bin`, `mass_anchors.bin`,
+## `water_flow.png`) and deterministically rebuild them from `terrain/prims.bin` + biome masks.
 const FORMAT := 4
 const FORMAT_LIBRARIES := 5
 const FORMAT_TERRAIN := 6
-const MAX_FORMAT := 6
+const FORMAT_RECIPE := 7
+const FORMAT_VERSION := 7
+const MAX_FORMAT := 7
 const MIN_FORMAT := 4
+## Legacy v6 thresholds above which full saves automatically upgrade to format 7.
+const LEGACY_MAX_SIZE_CELLS := 64
+const LEGACY_MAX_SAMPLES_PER_AXIS := 641
+const LEGACY_MAX_TOTAL_ROWS := 1000000
 ## Libraries a manifest may name (the registry serves at most this many).
 const MAX_LIBRARIES := 16
 const ROW_STRIDE := 10
 const DEFAULT_SAMPLE_SPACING_M := 0.25
 
-## Domain limits, enforced by MapDocumentIO.parse() on untrusted documents. 64 cells at
-## the default 5 ft cell is 320 ft (about 97.5 m) per axis, the largest map a new build may
-## make: a larger document fails to parse on any peer that has not raised this limit.
+## Domain limits, enforced by MapDocumentIO.parse() on untrusted documents. 384 cells at the
+## default 5 ft cell is 1,920 ft (585.2 m) per axis, covering 512 m maps (336 cells, 2,049 samples
+## per axis at 0.25 m nominal spacing) cleanly.
 const MIN_SIZE_CELLS := 1
-const MAX_SIZE_CELLS := 64
+const MAX_SIZE_CELLS := 384
 const MIN_CELL_SIZE_M := 0.1
 const MAX_CELL_SIZE_M := 10.0
 const MIN_SAMPLE_SPACING_M := 0.1
 const MAX_SAMPLE_SPACING_M := 1.0
 const MIN_TIER_HEIGHT_M := 0.05
 const MAX_TIER_HEIGHT_M := 100.0
-const MAX_SAMPLES_PER_AXIS := 641
+const MAX_SAMPLES_PER_AXIS := 2049
 ## Heights outside +-this are rejected as corrupt; far beyond any tabletop terrain.
 const MAX_ABS_HEIGHT_M := 1000.0
 ## An erase-mask byte above this marks the sample erased.
@@ -249,6 +257,19 @@ var water_dressing: PackedByteArray = PackedByteArray()
 ## empty when the map has no holes). Synced from TerraDerive.doc_hole_bits() and read by
 ## TerrainCollision (Jolt NaN holes), GroundClipmap (hole-chunk routing), and TerrainMeshBuilder.
 var hole_mask: PackedByteArray = PackedByteArray()
+## Runtime-only recipe-first v7 metadata (never serialized directly from these vars; written only
+## by explicit recipe export): true when parsed from a format 7 archive with `recipe_only: true`.
+var recipe_only: bool = false
+## True when derived caches (heights, scatter, mass_anchors, water_flow) were omitted in a
+## recipe-first v7 archive and await deterministic peer regeneration.
+var needs_derived_regen: bool = false
+## Optional SHA-256 of the host's full disk map.ttmap carried in a recipe-first v7 network
+## transfer so AssetCacheManager matches the host's announced map_hashes["ttmap"].
+var source_hash: String = ""
+## True only when `scatter` and `mass_anchors` were produced cleanly by deterministic whole-map
+## biome regeneration with no non-biome scatter mutations (FireSweep, ForestFall, HeightEditor
+## row moves, or manual scatter edits). Recipe-first v7 omits `scatter.bin` only when true.
+var scatter_reproducible: bool = false
 
 
 ## A flat, empty document `cells` in size with the default cell size (5 ft), sample spacing
@@ -271,6 +292,9 @@ static func create_flat(
 	doc.base_surface = surface
 	doc.palette_version = version
 	doc.map_seed = seed_value
+	var max_extent := maxf(doc.extent_m().x, doc.extent_m().y)
+	if samples_for(max_extent, doc.sample_spacing_m) > MAX_SAMPLES_PER_AXIS:
+		doc.sample_spacing_m = max_extent / float(MAX_SAMPLES_PER_AXIS - 1)
 	var flat := PackedFloat32Array()
 	flat.resize(doc.samples_x() * doc.samples_z())
 	doc.heights = flat

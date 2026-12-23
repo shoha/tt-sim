@@ -185,10 +185,15 @@ func store_asset(
 	file.close()
 
 	# Add to index. Level map files carry their content hash (hashed while the bytes are in
-	# memory) because get_cached_path_matching() compares it on every level load.
+	# memory) because get_cached_path_matching() compares it on every level load. A recipe-first
+	# map.ttmap v7 archive carries the host's full disk SHA-256 as `source_hash` in manifest.json
+	# so subsequent loads hit the cache cleanly instead of re-downloading.
 	var content_hash := ""
 	if pack_id == Paths.LEVEL_MAPS_PACK_ID:
-		content_hash = MapFileHash.hash_bytes(data)
+		if file_type == Paths.LEVEL_MAP_DOCUMENT_FILE_TYPE:
+			content_hash = MapDocumentIO.peek_source_hash(cache_path)
+		if content_hash == "":
+			content_hash = MapFileHash.hash_bytes(data)
 	_add_to_index(key, cache_path, data_size, file_type, content_hash)
 
 	print("AssetCacheManager: Cached %s (%d bytes)" % [key, data_size])

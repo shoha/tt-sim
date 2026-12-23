@@ -95,6 +95,60 @@ static func analyze(doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
 	return {"missing_ids": missing, "missing_rows": missing_rows, "props_missing": props_missing}
 
 
+## Regenerates `doc.scatter` and `doc.mass_anchors` synchronously from `doc`'s biome painting
+## (used by MapRecipeRegen when hydrating a recipe-first map.ttmap v7 document). Returns
+## {"regenerated": bool, "rows": int, "usec": int}.
+static func regenerate_sync(
+	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
+) -> Dictionary:
+	var report := {"regenerated": false, "rows": 0, "usec": 0}
+	if doc == null or doc.biome_ids.is_empty() or doc.biome_slots.is_empty():
+		return report
+	var started := Time.get_ticks_usec()
+	var regen := _planned(doc, root)
+	var snapshot := ScatterRegen.snapshot(doc)
+	var out := {}
+	_run_all(regen, snapshot, out)
+	doc.scatter = out["scatter"]
+	doc.mass_anchors = out["mass_anchors"]
+	doc.palette_version = PaletteLibrary.palette_version(root)
+	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
+	report["regenerated"] = true
+	report["rows"] = out["rows"]
+	report["usec"] = Time.get_ticks_usec() - started
+	return report
+
+
+## Regenerates `doc.scatter` and `doc.mass_anchors` asynchronously on a WorkerThreadPool task from
+## `doc`'s biome painting (used by MapSourceLoader when loading a recipe-first v7 archive).
+static func regenerate_async(
+	doc: MapDocument, tree: SceneTree, root: String = PaletteLibrary.DEFAULT_ROOT
+) -> Dictionary:
+	var report := {"regenerated": false, "rows": 0, "usec": 0}
+	if doc == null or doc.biome_ids.is_empty() or doc.biome_slots.is_empty():
+		return report
+	var started := Time.get_ticks_usec()
+	var regen := _planned(doc, root)
+	var snapshot := ScatterRegen.snapshot(doc)
+	var out := {}
+	var task := WorkerThreadPool.add_task(
+		func() -> void: _run_all(regen, snapshot, out),
+		false,
+		"FoliageLibrary regenerate recipe scatter"
+	)
+	while not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	doc.scatter = out["scatter"]
+	doc.mass_anchors = out["mass_anchors"]
+	doc.palette_version = PaletteLibrary.palette_version(root)
+	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
+	report["regenerated"] = true
+	report["rows"] = out["rows"]
+	report["usec"] = Time.get_ticks_usec() - started
+	return report
+
+
 ## Regenerates `doc.scatter` (and its mass anchors) from the biome painting under the served
 ## libraries when any scatter row names an asset the palette lacks; otherwise leaves the document
 ## alone. A coroutine: the palette reads happen here on the main thread, the generation on a
@@ -144,11 +198,17 @@ static func describe(report: Dictionary) -> String:
 	return text
 
 
-## The scheduler with every painted biome registered and the whole map requested.
+## The scheduler with every painted biome registered and the whole map requested. Wires
+## RockKeep.blockers from `doc.props` into `regen.blocker_reader` so regenerated scatter never
+## grows through placed rock props or crater boulders.
 static func _planned(doc: MapDocument, root: String) -> ScatterRegen:
 	var regen := ScatterRegen.for_document(doc)
 	regen.built_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("built", root))
 	regen.cliff_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("cliff", root))
+	if not doc.props.is_empty():
+		var blockers := RockKeep.blockers(doc.props, root)
+		if not blockers.is_empty():
+			regen.blocker_reader = func() -> PackedFloat32Array: return blockers
 	for biome_id in doc.biome_ids:
 		regen.set_biome(biome_id, PaletteLibrary.species(biome_id, root))
 	regen.request_region(regen.bounds)
@@ -164,7 +224,10 @@ static func _run_all(regen: ScatterRegen, snapshot: MapDocument, out: Dictionary
 		var job := regen.take_job(JOB_CELLS)
 		if job.is_empty():
 			break
-		var result := ScatterRegen.run(snapshot, job["work"])
+		var work: Dictionary = RockKeep.with_blockers(
+			job["work"], job.get("blockers", PackedFloat32Array())
+		)
+		var result := ScatterRegen.run(snapshot, work)
 		var rows_by_cell: Dictionary = result["rows_by_cell"]
 		for cell: Vector2i in rows_by_cell:
 			var held: Dictionary = by_cell.get(cell, {})

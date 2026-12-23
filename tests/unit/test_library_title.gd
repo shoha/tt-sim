@@ -427,7 +427,7 @@ func test_disabled_generate_words_read() -> void:
 	add_child_autofree(card)
 	card.set_advanced(true)
 	card.size_field.tiles.selection_changed.emit(NewMapCard.SIZE_CUSTOM)
-	card.width_box.value = 400
+	card.width_box.value = NewMap.MAX_FT + 80
 	assert_true(card.generate_button.disabled)
 	var live_words := card.generate_button.get_theme_color(&"font_color")
 	var words := card.generate_button.get_theme_color(&"font_disabled_color")
@@ -575,14 +575,15 @@ func test_new_map_advanced_sizes_and_seeds() -> void:
 	assert_eq(card.spec(), {"seed": 42, "size_ft": 300, "depth_ft": 120})
 	assert_true(card.size_note_row.visible, "a big map is warned")
 	assert_false(card.generate_button.disabled, "warnings never block")
-	card.width_box.value = 400
-	assert_eq(card.refusal(), NewMapCard.side_refusal("Width", 400))
+	var over_max := NewMap.MAX_FT + 80
+	card.width_box.value = over_max
+	assert_eq(card.refusal(), NewMapCard.side_refusal("Width", over_max))
 	assert_true(card.generate_button.disabled, "past the format's limit")
 	assert_eq(card.generate_button.tooltip_text, card.refusal(), "Generate says why it waits")
 	assert_eq(card.width_box.edit.theme_type_variation, &"FieldError", "the refused field")
 	assert_eq(card.depth_box.edit.theme_type_variation, &"", "not the good one")
 	card.width_box.get_child(2).pressed.emit()
-	assert_eq(card.width_box.value, 405.0, "plus steps a 5 ft square")
+	assert_eq(card.width_box.value, float(over_max + 5), "plus steps a 5 ft square")
 	card.seed_edit.text = "forty"
 	card.width_box.value = 150
 	assert_eq(card.refusal(), NewMapCard.SEED_ERROR)

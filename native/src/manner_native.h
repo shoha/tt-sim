@@ -59,6 +59,20 @@ public:
 
 	/// Flushes Vector3 components smaller than 1e-9 to exact 0.0 in a PackedVector3Array.
 	PackedVector3Array flush_vectors(const PackedVector3Array &points) const;
+
+	/// Full PainterMannerMesh.build() pipeline in pure C++17 (manner_mesh_core): draw, LOD1,
+	/// shadow vertices, packed piece_tex floats, and triangle counts.
+	Dictionary build_mesh(
+			const Array &arrays,
+			const PackedInt32Array &tags,
+			const PackedStringArray &table,
+			const Dictionary &records,
+			const Dictionary &opts) const;
+
+	/// PainterMannerMesh.collider() in pure C++17: roof triangle cut + wander displacement.
+	PackedVector3Array build_collider(
+			const PackedVector3Array &faces,
+			const Dictionary &opts) const;
 };
 
 } // namespace godot

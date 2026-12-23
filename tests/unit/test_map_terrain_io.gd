@@ -165,9 +165,7 @@ func test_a_map_without_terrain_writes_4_or_5_as_before() -> void:
 
 func test_the_format_and_the_entry_must_agree() -> void:
 	var section := MapTerrainIO.encode(_small())
-	var older := MapDocumentIO.parse(
-		Fixtures.minimal_entries({MapTerrainIO.ENTRY: section})
-	)
+	var older := MapDocumentIO.parse(Fixtures.minimal_entries({MapTerrainIO.ENTRY: section}))
 	assert_null(older["document"].terra, "a format 4 document's section is ignored")
 	assert_true(Fixtures.has_warning(older, "format 4 document"))
 	var bare := MapDocumentIO.parse(
@@ -183,10 +181,15 @@ func test_the_format_and_the_entry_must_agree() -> void:
 	)
 	_assert_same(_small(), full["document"].terra, "format 6 with its section")
 	assert_null(
-		MapDocumentIO.parse(
-			Fixtures.minimal_entries({"manifest.json": Fixtures.manifest({"format": 7})})
-		)["document"],
-		"format 7 is refused"
+		(
+			MapDocumentIO
+			. parse(
+				Fixtures.minimal_entries(
+					{"manifest.json": Fixtures.manifest({"format": MapDocument.MAX_FORMAT + 1})}
+				)
+			)["document"]
+		),
+		"format past MAX_FORMAT is refused"
 	)
 
 
@@ -208,7 +211,9 @@ func test_every_truncation_is_refused() -> void:
 
 func test_caps_are_checked_before_any_read() -> void:
 	var kinds := [[0, "plane"], [3, "stroke"]]
-	var over_count := _section([], kinds, MapTerrainIO.VERSION, 100, MapDocument.MAX_TERRA_PRIMS + 1)
+	var over_count := _section(
+		[], kinds, MapTerrainIO.VERSION, 100, MapDocument.MAX_TERRA_PRIMS + 1
+	)
 	assert_true(_warned(_read(over_count), "primitives, over"))
 	# A primitive that claims 4 G floats with none behind it: refused for the cap, not read.
 	var huge := _section([[1, 3, 0, [], 0xFFFFFFFF]], kinds)
@@ -287,7 +292,9 @@ func test_newer_versions_and_reserved_flags_are_refused() -> void:
 
 
 func test_next_id_is_kept_above_every_id() -> void:
-	var read := _read(_section([[7, 0, 0, [1.0, 0.0, 0.0]]], [[0, "plane"]], MapTerrainIO.VERSION, 3))
+	var read := _read(
+		_section([[7, 0, 0, [1.0, 0.0, 0.0]]], [[0, "plane"]], MapTerrainIO.VERSION, 3)
+	)
 	assert_eq((read["terra"] as TerraDoc).next_id, 8)
 	assert_null(_read(_section([], [], MapTerrainIO.VERSION, 0))["terra"], "next_id 0")
 
@@ -319,7 +326,9 @@ func test_the_snapshot_is_copy_on_write() -> void:
 	t.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
 	var packed := snap.encode()
 	assert_eq(packed["error"], "")
-	assert_eq(packed["entries"][MapTerrainIO.ENTRY], expected, "the snapshot kept the captured list")
+	assert_eq(
+		packed["entries"][MapTerrainIO.ENTRY], expected, "the snapshot kept the captured list"
+	)
 	assert_ne(MapTerrainIO.encode(t), expected, "the live document did change")
 
 

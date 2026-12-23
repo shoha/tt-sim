@@ -29,6 +29,14 @@ extends RefCounted
 const SHADER := "res://painter/shaders/painter_structure_manner.gdshader"
 const SHADOW := "MannerShadow"
 const SNOW := "MannerSnow"
+const LOD_PREFIX := "MannerLod_"
+## Distance (meters) where a subdivided manner mesh (LOD0) swaps to its un-subdivided wandered
+## manner mesh (LOD1, 3x-9x fewer triangles) via Godot visibility_range, with hysteresis margin.
+const LOD_SWITCH_M := 65.0
+const LOD_MARGIN_M := 4.0
+## Milliseconds of main-thread installs one drain frame may spend (at least 1 step per frame),
+## wrapped in a single piece_tex atlas batch upload. Eliminates 4.3 s pop-in on 128-building towns.
+const INSTALL_BUDGET_MS := 3.0
 ## The material the snow strips draw with (PainterBuildings.PICK_SNOW: a blanket's vertex color
 ## names its roof's kind and paint, the strips' own code picks their branch).
 const SNOW_KEY := "roof_snow"
@@ -83,6 +91,12 @@ var _snow_gen := 0
 var _jobs: Dictionary = {}
 ## Structure node instance id -> its SNOW node.
 var _snow_nodes: Dictionary = {}
+## Structure node instance id -> Array[Vector2i(piece_base, piece_count)] for part allocations.
+var _part_allocs: Dictionary = {}
+## Structure node instance id -> Vector2i(piece_base, piece_count) for snow allocation.
+var _snow_allocs: Dictionary = {}
+## Structure node instance id -> WeakRef(structure) for tree_exiting signal cleanup.
+var _watched: Dictionary = {}
 ## Shared RGBA32F per-piece data atlas bound as `piece_tex` on every manner material.
 var _pieces := PainterMannerPieces.Atlas.new()
 ## Shared wet-bank shader parameters forwarded from PainterSurfaces._bind_wet().
@@ -94,9 +108,15 @@ func _init(buildings: PainterBuildings) -> void:
 	ResourceLoader.load_threaded_request(SHADER)
 
 
+## The shared piece_tex atlas (diagnostics and tests).
+func piece_atlas() -> PainterMannerPieces.Atlas:
+	return _pieces
+
+
 ## Starts the build of `structure` (a `Structure_<id>` node); nothing when it is done or under way.
 func dress(structure: Node) -> void:
-	if _dressed.has(structure.get_instance_id()) or not structure.is_inside_tree():
+	var node_id := structure.get_instance_id()
+	if _dressed.has(node_id) or not structure.is_inside_tree():
 		return
 	var id := AuthoredStructures._id_of(structure)
 	var doc := PainterMannerSource.document(structure.get_tree())
@@ -116,10 +136,11 @@ func dress(structure: Node) -> void:
 	var authored := structure.get_parent() as AuthoredStructures
 	var decor := authored._decor() if authored != null else false
 	var built: Dictionary = authored.built_parts(id) if authored != null else {}
-	_dressed[structure.get_instance_id()] = true
+	_dressed[node_id] = true
+	_watch_structure(structure, node_id)
 	_snow_on = _snow_wanted()
 	var job := {
-		"node": structure.get_instance_id(),
+		"node": node_id,
 		"doc": doc,
 		"structure": record,
 		"decor": decor,
@@ -130,8 +151,36 @@ func dress(structure: Node) -> void:
 		"snow": _snow_on,
 		"snow_gen": _snow_gen
 	}
-	_jobs[structure.get_instance_id()] = job
+	_jobs[node_id] = job
 	_start(_work, job)
+
+
+func _watch_structure(structure: Node, node_id: int) -> void:
+	if _watched.has(node_id):
+		return
+	var cb := _on_structure_exiting.bind(node_id)
+	if not structure.tree_exiting.is_connected(cb):
+		structure.tree_exiting.connect(cb, CONNECT_ONE_SHOT)
+	_watched[node_id] = weakref(structure)
+
+
+func _on_structure_exiting(node_id: int) -> void:
+	_watched.erase(node_id)
+	_release_structure_slots(node_id)
+	_dressed.erase(node_id)
+	_jobs.erase(node_id)
+	_snow_nodes.erase(node_id)
+
+
+func _release_structure_slots(node_id: int) -> void:
+	if _part_allocs.has(node_id):
+		for alloc: Vector2i in _part_allocs[node_id]:
+			_pieces.release(alloc.x, alloc.y)
+		_part_allocs.erase(node_id)
+	if _snow_allocs.has(node_id):
+		var salloc: Vector2i = _snow_allocs[node_id]
+		_pieces.release(salloc.x, salloc.y)
+		_snow_allocs.erase(node_id)
 
 
 func _start(work: Callable, job: Dictionary) -> void:
@@ -141,10 +190,22 @@ func _start(work: Callable, job: Dictionary) -> void:
 	_tasks[_next_key] = WorkerThreadPool.add_task(work.bind(task))
 
 
-## Puts back every mesh, override, cast setting and shape changed and frees every node added;
-## results still on their way are dropped.
+## Puts back every mesh, override, cast setting, visibility range and shape changed and frees every
+## node added; results still on their way are dropped.
 func restore_all() -> void:
 	_generation += 1
+	if _draining:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and tree.process_frame.is_connected(_drain):
+			tree.process_frame.disconnect(_drain)
+		_draining = false
+	for node_id: int in _watched:
+		var node := (_watched[node_id] as WeakRef).get_ref() as Node
+		if is_instance_valid(node):
+			var cb := _on_structure_exiting.bind(node_id)
+			if node.tree_exiting.is_connected(cb):
+				node.tree_exiting.disconnect(cb)
+	_watched.clear()
 	for id: int in _restore:
 		var entry: Array = _restore[id]
 		if is_instance_valid(entry[0]):
@@ -152,6 +213,14 @@ func restore_all() -> void:
 			mi.mesh = entry[1]
 			mi.cast_shadow = entry[2]
 			mi.material_override = entry[3]
+			mi.visibility_range_begin = float(entry[4])
+			mi.visibility_range_end = float(entry[5])
+			mi.visibility_range_begin_margin = float(entry[6])
+			mi.visibility_range_end_margin = float(entry[7])
+			mi.visibility_range_fade_mode = (
+				int(entry[8]) as GeometryInstance3D.VisibilityRangeFadeMode
+			)
+			mi.custom_aabb = entry[9] as AABB
 	_restore.clear()
 	for id: int in _shapes:
 		var pair: Array = _shapes[id]
@@ -160,7 +229,8 @@ func restore_all() -> void:
 	_shapes.clear()
 	for node in _added:
 		if is_instance_valid(node):
-			node.get_parent().remove_child(node)
+			if node.get_parent() != null:
+				node.get_parent().remove_child(node)
 			node.queue_free()
 	_added.clear()
 	_dressed.clear()
@@ -169,6 +239,8 @@ func restore_all() -> void:
 	_queue.clear()
 	_jobs.clear()
 	_snow_nodes.clear()
+	_part_allocs.clear()
+	_snow_allocs.clear()
 	_snow_on = false
 	_pieces.clear()
 	_wet_binding.clear()
@@ -207,8 +279,13 @@ func retone(sheet: Dictionary) -> void:
 		if is_instance_valid(held):
 			var node := held as Node
 			_added.erase(node)
-			node.get_parent().remove_child(node)
+			if node.get_parent() != null:
+				node.get_parent().remove_child(node)
 			node.queue_free()
+		if _snow_allocs.has(id):
+			var salloc: Vector2i = _snow_allocs[id]
+			_pieces.release(salloc.x, salloc.y)
+			_snow_allocs.erase(id)
 	_snow_nodes.clear()
 	for id: int in _jobs:
 		var job: Dictionary = _jobs[id]
@@ -367,19 +444,26 @@ func _arrived(out: Dictionary) -> void:
 		tree.process_frame.connect(_drain, CONNECT_ONE_SHOT)
 
 
-## Installs the oldest queued step, then waits a frame for the next.
+## Installs queued steps within INSTALL_BUDGET_MS (at least one step per frame) inside one
+## batched piece_tex upload, then waits a frame for any remaining steps.
 func _drain() -> void:
 	_draining = false
 	if not _queue.is_empty():
-		var step: Dictionary = _queue.pop_front()
-		if step.has("parts"):
-			_install(step)
-			if step.has("collider"):
-				_queue.push_front({"job": step.job, "collider": step.collider})
-		elif step.has("collider"):
-			_install_collider(step)
-		else:
-			_install_snow(step)
+		var started := Time.get_ticks_usec()
+		_pieces.begin_batch()
+		while not _queue.is_empty():
+			var step: Dictionary = _queue.pop_front()
+			if step.has("parts"):
+				_install(step)
+				if step.has("collider"):
+					_queue.push_front({"job": step.job, "collider": step.collider})
+			elif step.has("collider"):
+				_install_collider(step)
+			else:
+				_install_snow(step)
+			if (Time.get_ticks_usec() - started) / 1000.0 >= INSTALL_BUDGET_MS:
+				break
+		_pieces.end_batch()
 	var tree := Engine.get_main_loop() as SceneTree
 	if not _queue.is_empty() and tree != null:
 		_draining = true
@@ -388,13 +472,16 @@ func _drain() -> void:
 
 func _install(out: Dictionary) -> void:
 	var job: Dictionary = out.job
-	var structure := instance_from_id(int(job.node)) as Node3D
+	var node_id := int(job.node)
+	var structure := instance_from_id(node_id) as Node3D
 	if int(job.generation) != _generation or structure == null or not is_instance_valid(structure):
 		return
 	var t0 := Time.get_ticks_usec()
-	var tris := {"src": 0, "draw": 0, "shadow": 0, "snow": 0}
+	var tris := {"src": 0, "draw": 0, "lod": 0, "shadow": 0, "snow": 0}
 	var bytes := 0
 	var bld := building_seed(AuthoredStructures._id_of(structure))
+	var allocs: Array[Vector2i] = []
+	_pieces.begin_batch()
 	for part_name: String in out.parts:
 		var mi := structure.get_node_or_null(NodePath(part_name)) as MeshInstance3D
 		if mi == null:
@@ -406,28 +493,70 @@ func _install(out: Dictionary) -> void:
 			!= mi.mesh.surface_get_array_len(0)
 		):
 			continue
-		_restore[mi.get_instance_id()] = [mi, mi.mesh, mi.cast_shadow, mi.material_override]
+		_restore[mi.get_instance_id()] = [
+			mi,
+			mi.mesh,
+			mi.cast_shadow,
+			mi.material_override,
+			mi.visibility_range_begin,
+			mi.visibility_range_end,
+			mi.visibility_range_begin_margin,
+			mi.visibility_range_end_margin,
+			mi.visibility_range_fade_mode,
+			mi.custom_aabb,
+		]
 		var material := mi.mesh.surface_get_material(0)
-		tris.src += int(built.triangles[0])
+		var src_tris := int(built.triangles[0])
+		tris.src += src_tris
 		if not built.has("draw"):
 			mi.mesh = _mesh(shadow, material, 0)
-			tris.draw += int(built.triangles[0])
+			tris.draw += src_tris
+			tris.lod += src_tris
 			if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				tris.shadow += int(built.triangles[2])
 			continue
 		var casts := mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var part_mat := _surface_material(part_name)
+		var piece_data: PackedFloat32Array = built.get("pieces", PackedFloat32Array())
+		var pbase := _pieces.append(piece_data)
+		var pcount := piece_data.size() / PainterMannerPieces.FLOATS_PER_PIECE
+		if pcount > 0:
+			allocs.append(Vector2i(pbase, pcount))
 		mi.mesh = _mesh(built.draw, null, PainterMannerMesh.FORMAT)
-		mi.material_override = _surface_material(part_name)
+		mi.material_override = part_mat
 		mi.set_instance_shader_parameter(&"bld", bld)
-		var pbase := _pieces.append(built.get("pieces", PackedFloat32Array()))
 		mi.set_instance_shader_parameter(&"piece_base", pbase)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tris.draw += int(built.triangles[1])
+		var draw_tris := int(built.triangles[1])
+		tris.draw += draw_tris
 		bytes += _bytes(built.draw, 56)
+		if built.has("lod") and draw_tris > src_tris:
+			var lod_mesh := _mesh(built.lod, null, PainterMannerMesh.FORMAT)
+			var shared_aabb := mi.mesh.get_aabb().merge(lod_mesh.get_aabb())
+			mi.custom_aabb = shared_aabb
+			mi.visibility_range_begin = 0.0
+			mi.visibility_range_end = LOD_SWITCH_M
+			mi.visibility_range_end_margin = LOD_MARGIN_M
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			var lod_mi := _lod_child(
+				structure, LOD_PREFIX + part_name, lod_mesh, part_mat, bld, pbase, shared_aabb
+			)
+			tris.lod += int(built.get("lod_triangles", src_tris))
+			bytes += _bytes(built.lod, 56)
+			if lod_mi != null:
+				pass
+		else:
+			tris.lod += draw_tris
 		if casts:
 			_child(mi, SHADOW, _mesh(shadow, material, 0))
 			tris.shadow += int(built.triangles[2])
 			bytes += _bytes(shadow, 32)
+	if not allocs.is_empty():
+		if _part_allocs.has(node_id):
+			for prev: Vector2i in _part_allocs[node_id]:
+				_pieces.release(prev.x, prev.y)
+		_part_allocs[node_id] = allocs
+		_watch_structure(structure, node_id)
 	stats.append(
 		{
 			"id": AuthoredStructures._id_of(structure),
@@ -445,6 +574,7 @@ func _install(out: Dictionary) -> void:
 	)
 	if out.has("snow"):
 		_install_snow(out)
+	_pieces.end_batch()
 
 
 ## Puts a structure's snow strips (`step.snow`, PainterMannerSnow arrays) on a SNOW child that casts
@@ -470,7 +600,11 @@ func _install_snow(step: Dictionary) -> void:
 	mi.mesh = _mesh(arrays, null, PainterMannerMesh.FORMAT)
 	mi.material_override = _surface_material(SNOW_KEY)
 	mi.set_instance_shader_parameter(&"bld", building_seed(AuthoredStructures._id_of(structure)))
-	var snow_base := _pieces.append(step.get("snow_pieces", PackedFloat32Array()))
+	var snow_pieces: PackedFloat32Array = step.get("snow_pieces", PackedFloat32Array())
+	var snow_base := _pieces.append(snow_pieces)
+	var snow_count := snow_pieces.size() / PainterMannerPieces.FLOATS_PER_PIECE
+	if snow_count > 0:
+		_snow_allocs[id] = Vector2i(snow_base, snow_count)
 	mi.set_instance_shader_parameter(&"piece_base", snow_base)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	structure.add_child(mi)
@@ -523,6 +657,32 @@ func _child(parent: MeshInstance3D, child_name: String, mesh: ArrayMesh) -> Mesh
 	return mi
 
 
+func _lod_child(
+	structure: Node3D,
+	child_name: String,
+	mesh: ArrayMesh,
+	material: ShaderMaterial,
+	bld: Vector2,
+	piece_base: int,
+	shared_aabb: AABB
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = child_name
+	mi.mesh = mesh
+	mi.custom_aabb = shared_aabb
+	mi.material_override = material
+	mi.set_instance_shader_parameter(&"bld", bld)
+	mi.set_instance_shader_parameter(&"piece_base", piece_base)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_begin = LOD_SWITCH_M
+	mi.visibility_range_begin_margin = LOD_MARGIN_M
+	mi.visibility_range_end = 0.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	structure.add_child(mi)
+	_added.append(mi)
+	return mi
+
+
 static func _mesh(arrays: Array, material: Material, flags: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
@@ -555,6 +715,7 @@ func _surface_material(key: String) -> ShaderMaterial:
 	material.shader = _shader
 	material.set_meta(PainterBuildings.META, true)
 	material.set_meta(&"piece_register", _pieces.append)
+	material.set_meta(&"piece_release", _pieces.release)
 	material.set_shader_parameter(&"pattern", int(kind[1]))
 	material.set_shader_parameter(&"pick", int(kind[3]))
 	material.set_shader_parameter(&"piece_tex", _pieces.texture())

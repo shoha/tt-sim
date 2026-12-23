@@ -189,7 +189,9 @@ func _entry_stamps(bytes: PackedByteArray) -> Array[int]:
 	at = bytes.decode_u32(end + 16)
 	for i in bytes.decode_u16(end + 10):
 		stamps.append(bytes.decode_u16(at + 14) << 16 | bytes.decode_u16(at + 12))
-		var tail := bytes.decode_u16(at + 28) + bytes.decode_u16(at + 30) + bytes.decode_u16(at + 32)
+		var tail := (
+			bytes.decode_u16(at + 28) + bytes.decode_u16(at + 30) + bytes.decode_u16(at + 32)
+		)
 		at += 46 + tail
 	return stamps
 
@@ -260,7 +262,8 @@ func test_serialize_refusals() -> void:
 		"asset id": func(d: MapDocument) -> void: d.props = {"": PackedFloat32Array()},
 		"erase": func(d: MapDocument) -> void: d.erase_mask = PackedByteArray([1]),
 		"slots": func(d: MapDocument) -> void: d.biome_slots = PackedByteArray([1]),
-		"size": func(d: MapDocument) -> void: d.size_cells = Vector2i(65, 20),
+		"size":
+		func(d: MapDocument) -> void: d.size_cells = Vector2i(MapDocument.MAX_SIZE_CELLS + 1, 20),
 		"inf row": func(d: MapDocument) -> void: d.scatter = {"a/b": inf_row},
 		"zero quaternion": func(d: MapDocument) -> void: d.scatter = {"a/b": zero_quat},
 		"long surface": func(d: MapDocument) -> void: d.base_surface = "x".repeat(200),

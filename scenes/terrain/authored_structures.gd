@@ -41,6 +41,10 @@ const NOT_STARTED := -1
 ## and the rest wait once this much has been spent, so adding 20 structures or loading 128 staged
 ## never holds a frame.
 const INSTALL_BUDGET_MS := 3.0
+## Distant detail cull range (meters) for sub-pixel yard props & window/wall decor plants at wide
+## overview zoom on large maps (visibility_range_end with hysteresis margin).
+const DETAIL_CULL_M := 110.0
+const DETAIL_CULL_MARGIN_M := 5.0
 
 ## Highest structure top, map Y (-INF with none), and a counter that changes with every rebuild.
 var top_y: float = -INF
@@ -818,6 +822,8 @@ func _add_decor(node: Node3D, parts: Dictionary) -> void:
 	instance.name = DECOR_NODE
 	instance.mesh = array_mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_end = DETAIL_CULL_M
+	instance.visibility_range_end_margin = DETAIL_CULL_MARGIN_M
 	instance.set_meta(&"wind_foliage_category", StructureDecor.category_of(by_id, ids))
 	node.add_child(instance)
 
@@ -836,6 +842,8 @@ func _add_decor_multimesh(
 	instance.name = "decor_%s" % row.local
 	instance.multimesh = multi
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_end = DETAIL_CULL_M
+	instance.visibility_range_end_margin = DETAIL_CULL_MARGIN_M
 	instance.set_meta(&"wind_foliage_category", row.wind_category)
 	node.add_child(instance)
 
@@ -935,6 +943,9 @@ func _add_dressing(node: Node3D, dressing: Dictionary) -> void:
 		instance.mesh = array_mesh
 		if part == "ground":
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			instance.visibility_range_end = DETAIL_CULL_M
+			instance.visibility_range_end_margin = DETAIL_CULL_MARGIN_M
 		node.add_child(instance)
 
 
