@@ -579,15 +579,13 @@ text = "Renderer"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-item_count = 4
+item_count = 3
 selected = 0
 popup/item_0/text = "Default"
 popup/item_1/text = "Forward+"
 popup/item_1/id = 1
 popup/item_2/text = "Mobile"
 popup/item_2/id = 2
-popup/item_3/text = "Compatibility"
-popup/item_3/id = 3
 
 [node name="Grid" type="ScrollContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer"]
 visible = false

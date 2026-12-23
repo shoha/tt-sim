@@ -7,6 +7,8 @@ extends GutTest
 ## path would spawn processes during CI). See the design spec's manual smoke
 ## test for that coverage.
 
+const SETTINGS_MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
+
 
 func test_rendering_method_values_round_trip_for_every_item() -> void:
 	for i in range(SettingsMenu._RENDERING_METHOD_VALUES.size()):
@@ -18,13 +20,26 @@ func test_rendering_method_values_has_the_exact_required_order() -> void:
 	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES[0], "")
 	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES[1], "forward_plus")
 	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES[2], "mobile")
-	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES[3], "gl_compatibility")
-	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES.size(), 4)
+	assert_eq(SettingsMenu._RENDERING_METHOD_VALUES.size(), 3)
+	assert_false(
+		SettingsMenu._RENDERING_METHOD_VALUES.has("gl_compatibility"),
+		"broken gl_compatibility option is removed"
+	)
 
 
 func test_needs_relaunch_is_false_for_default() -> void:
 	assert_false(SettingsMenu._rendering_method_needs_relaunch("", "forward_plus"))
 	assert_false(SettingsMenu._rendering_method_needs_relaunch("", "mobile"))
+
+
+func test_needs_relaunch_is_false_for_legacy_gl_compatibility_and_unknown_values() -> void:
+	assert_false(SettingsMenu._rendering_method_needs_relaunch("gl_compatibility", "mobile"))
+	assert_false(SettingsMenu._rendering_method_needs_relaunch("gl_compatibility", "forward_plus"))
+	assert_false(SettingsMenu._rendering_method_needs_relaunch("unknown_backend", "mobile"))
+	assert_eq(SettingsMenu.sanitize_rendering_method("gl_compatibility"), "")
+	assert_eq(SettingsMenu.sanitize_rendering_method("unknown_backend"), "")
+	assert_eq(SettingsMenu.sanitize_rendering_method("forward_plus"), "forward_plus")
+	assert_eq(SettingsMenu.sanitize_rendering_method("mobile"), "mobile")
 
 
 func test_needs_relaunch_is_false_when_already_matching() -> void:
@@ -73,7 +88,7 @@ func test_build_relaunch_args_preserves_other_flags_and_order() -> void:
 	var args := PackedStringArray(
 		["--quit-after", "1", "--rendering-method", "mobile", "--verbose"]
 	)
-	var result := SettingsMenu._build_relaunch_args(args, "gl_compatibility")
+	var result := SettingsMenu._build_relaunch_args(args, "forward_plus")
 	assert_eq(
 		result,
 		PackedStringArray(
@@ -82,7 +97,7 @@ func test_build_relaunch_args_preserves_other_flags_and_order() -> void:
 				"1",
 				"--verbose",
 				"--rendering-method",
-				"gl_compatibility",
+				"forward_plus",
 				"--",
 				SettingsMenu._RELAUNCH_SENTINEL_ARG,
 			]
@@ -123,6 +138,64 @@ func test_active_rendering_method_is_a_known_nonempty_value() -> void:
 	assert_true(SettingsMenu._RENDERING_METHOD_VALUES.has(active))
 
 
+func test_renderer_method_option_offers_only_default_forward_plus_and_mobile() -> void:
+	var menu: SettingsMenu = SETTINGS_MENU_SCENE.instantiate()
+	add_child_autofree(menu)
+	var option := menu.renderer_method_option
+	assert_eq(option.item_count, 3)
+	var expected_labels := ["Default", "Forward+", "Mobile"]
+	for i in expected_labels.size():
+		assert_eq(option.get_item_text(i), expected_labels[i], "item %d text" % i)
+		assert_eq(option.get_item_id(i), i, "item %d id" % i)
+	assert_not_null(
+		menu.find_child("RendererMethodOptionPills", true, false),
+		"3-item renderer choice mirrors as segmented pills"
+	)
+
+
+func test_legacy_gl_compatibility_migrates_silently_on_startup_load() -> void:
+	var path := "user://_r1_compat_startup_migration_test.cfg"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	assert_eq(SettingsMenu.load_migrated_rendering_method(path), "")
+	assert_false(FileAccess.file_exists(path), "missing settings file stays absent")
+
+	var config := ConfigFile.new()
+	config.set_value("graphics", "rendering_method", "gl_compatibility")
+	config.set_value("graphics", "vsync", false)
+	config.save(path)
+
+	assert_eq(SettingsMenu.load_migrated_rendering_method(path), "")
+	var migrated := ConfigFile.new()
+	assert_eq(migrated.load(path), OK)
+	assert_eq(migrated.get_value("graphics", "rendering_method"), "")
+	assert_eq(migrated.get_value("graphics", "vsync"), false, "unrelated keys preserved")
+	assert_false(
+		SettingsMenu.migrate_rendering_method(migrated), "already-migrated config is a no-op"
+	)
+	DirAccess.remove_absolute(path)
+
+
+func test_legacy_gl_compatibility_migrates_silently_when_settings_loads() -> void:
+	var path := "user://_r1_compat_menu_migration_test.cfg"
+	var config := ConfigFile.new()
+	config.set_value("graphics", "rendering_method", "gl_compatibility")
+	config.set_value("graphics", "vsync", false)
+	config.save(path)
+
+	var menu: SettingsMenu = SETTINGS_MENU_SCENE.instantiate()
+	add_child_autofree(menu)
+	SettingsValues.load_saved(menu, path)
+	assert_eq(menu.renderer_method_option.get_selected_id(), 0, "falls back to Default")
+	assert_false(menu.vsync_check.button_pressed, "unrelated keys preserved")
+
+	var migrated := ConfigFile.new()
+	assert_eq(migrated.load(path), OK)
+	assert_eq(migrated.get_value("graphics", "rendering_method"), "")
+	assert_eq(migrated.get_value("graphics", "vsync"), false)
+	DirAccess.remove_absolute(path)
+
+
 func test_default_shadow_quality_is_high_and_matches_the_boot_setting() -> void:
 	# High is the cheapest tier without Low's tap hatch. A fresh install never reaches the
 	# settings code, so project.godot's boot value must say the same.
@@ -155,7 +228,7 @@ func test_shadow_quality_menu_offers_low_medium_high_as_pills() -> void:
 	# Three pills, the soft tiers the presets sit among. A saved tier outside them (Hard, Very
 	# Low, Ultra) is still what the board draws at start-up (above); the menu shows the nearest
 	# pill.
-	var menu: SettingsMenu = preload("res://scenes/ui/settings_menu.tscn").instantiate()
+	var menu: SettingsMenu = SETTINGS_MENU_SCENE.instantiate()
 	add_child_autofree(menu)
 	var option := menu.shadow_quality_option
 	assert_eq(option.item_count, 3)
@@ -172,4 +245,6 @@ func test_shadow_quality_menu_offers_low_medium_high_as_pills() -> void:
 	config.save(path)
 	SettingsValues.load_saved(menu, path)
 	DirAccess.remove_absolute(path)
-	assert_eq(option.get_selected_id(), RenderingServer.SHADOW_QUALITY_SOFT_LOW, "Hard shows as Low")
+	assert_eq(
+		option.get_selected_id(), RenderingServer.SHADOW_QUALITY_SOFT_LOW, "Hard shows as Low"
+	)

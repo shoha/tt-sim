@@ -1337,9 +1337,11 @@ void fragment() {
 		// The far twig mass: one dry-brush shape, made of bristle rows two pixels wide that start and
 		// end unevenly, a share of them missing, so what is behind shows through. (First version: a
 		// brush texture; minified it closed into solid lobes that read as foliage.)
+		// Seed from v_key (already live in the depth pre-pass via tree_fades), never v_col, so
+		// Forward+'s depth pre-pass dead-code-eliminates the vertex color/palette/light-pool math.
 		vec2 q = v_uv * 2.0 - 1.0;
 		float rowi = floor(q.y / max(fwidth(q.y) * 2.0, 1e-4));
-		float sd = floor(v_col.r * 977.0) + floor(v_col.g * 613.0);
+		float sd = floor(v_key * 1590.0);
 		float h1 = p_hash(vec3(rowi, sd, 3.0));
 		float h2 = p_hash(vec3(rowi, sd, 11.0));
 		float h3 = p_hash(vec3(rowi, sd, 23.0));
