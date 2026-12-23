@@ -114,6 +114,8 @@ var _recovery_prompt: Node = null
 var _settings_menu: Node = null
 ## True once the open map's crossing textures were warmed (warm_crossings).
 var _crossings_warmed: bool = false
+## Live GPU contour & slope overlay mode (0 off, 1 contours, 2 slope, 3 both; authoring only).
+var _contour_mode: int = 0
 
 
 func _ready() -> void:
@@ -201,6 +203,7 @@ func _build_ui() -> void:
 	panel.undo_pressed.connect(undo)
 	panel.redo_pressed.connect(redo)
 	panel.atmosphere_pressed.connect(_on_atmosphere_pressed)
+	panel.contours_pressed.connect(_on_contours_pressed)
 	panel.cutaway_pressed.connect(_on_cutaway_pressed)
 	panel.measure_pressed.connect(_on_measure_pressed)
 	panel.settings_pressed.connect(_on_settings_pressed)
@@ -220,6 +223,9 @@ func _build_ui() -> void:
 	panel.sculpt_selected.connect(_on_sculpt_selected)
 	panel.ramp_params_changed.connect(_on_ramp_params_changed)
 	panel.cliff_params_changed.connect(_on_cliff_params_changed)
+	panel.sculpt_falloff_changed.connect(_on_sculpt_falloff_changed)
+	panel.stamp_params_changed.connect(_on_stamp_params_changed)
+	panel.erode_params_changed.connect(_on_erode_params_changed)
 	panel.paint_selected.connect(_on_paint_selected)
 	panel.water_shape_selected.connect(_on_water_shape_selected)
 	panel.water_depth_selected.connect(_on_water_depth_selected)
@@ -518,6 +524,10 @@ func reopen_async(replacement: MapDocument = null) -> bool:
 		tool_id = brush.tool.id
 	brush.deactivate()
 	brush.editor = null
+	if panel != null and panel.terra_layers_pane != null:
+		panel.terra_layers_pane.unbind()
+	if editor.terra.landed.is_connected(_on_terra_landed):
+		editor.terra.landed.disconnect(_on_terra_landed)
 	editor.terra.release_water()
 	editor.rock_keeper.release()
 	tokens.clear()
@@ -642,6 +652,12 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	editor.edited.connect(mark_edited)
 	editor.edited.connect(func() -> void: _bounds_stale = true)
 	editor.edited.connect(_refresh_tools)
+	editor.edited.connect(_refresh_layers_pane)
+	if not editor.terra.landed.is_connected(_on_terra_landed):
+		editor.terra.landed.connect(_on_terra_landed)
+	if panel != null and panel.terra_layers_pane != null:
+		panel.terra_layers_pane.bind(editor.terra)
+	_set_contour_overlay(0)
 	brush.deactivate()
 	brush.editor = editor
 	brush.unit_cell_m = level.grid_cell_size
@@ -803,6 +819,16 @@ func _on_history_changed() -> void:
 			history.next_undo_label(),
 			history.next_redo_label()
 		)
+	_refresh_layers_pane()
+
+
+func _on_terra_landed(_redo: bool) -> void:
+	_refresh_layers_pane()
+
+
+func _refresh_layers_pane() -> void:
+	if panel != null and panel.terra_layers_pane != null:
+		panel.terra_layers_pane.refresh()
 
 
 func _on_dirty_changed(dirty: bool) -> void:
@@ -896,6 +922,18 @@ func _on_measure_pressed() -> void:
 func _on_measure_toggled(active: bool) -> void:
 	if panel != null:
 		panel.set_measure_active(active)
+
+
+func _on_contours_pressed() -> void:
+	_set_contour_overlay((_contour_mode + 1) % 4)
+
+
+func _set_contour_overlay(mode: int) -> void:
+	_contour_mode = clampi(mode, 0, 3)
+	var step_m := document.tier_height_m if document != null else 1.5
+	_environment.set_contour_overlay(_contour_mode, step_m)
+	if panel != null:
+		panel.set_contour_mode(_contour_mode)
 
 
 func _on_cutaway_pressed() -> void:
@@ -1012,6 +1050,33 @@ func _on_cliff_params_changed(
 	mode.cliff_drop_side = drop_side
 	mode.cliff_crispness = crispness
 	mode.cliff_scree = scree
+	brush.redraw()
+
+
+func _on_sculpt_falloff_changed(falloff: int, noise: float) -> void:
+	if brush == null:
+		return
+	var mode := SculptTool.of(brush)
+	mode.falloff_profile = falloff
+	mode.noise_amount = noise
+
+
+func _on_stamp_params_changed(stamp_kind: int, radius: float, height: float) -> void:
+	if brush == null:
+		return
+	var mode := SculptTool.of(brush)
+	mode.stamp_kind = stamp_kind
+	mode.stamp_radius = radius
+	mode.stamp_height = height
+	brush.redraw()
+
+
+func _on_erode_params_changed(talus_deg: float, hydraulic: float) -> void:
+	if brush == null:
+		return
+	var mode := SculptTool.of(brush)
+	mode.erode_talus_deg = talus_deg
+	mode.erode_hydraulic = hydraulic
 	brush.redraw()
 
 
@@ -1320,7 +1385,12 @@ func teardown() -> void:
 		_game_map.cutaway_view = false
 		if _game_map.cutaway_view_changed.is_connected(_on_cutaway_toggled):
 			_game_map.cutaway_view_changed.disconnect(_on_cutaway_toggled)
+	_set_contour_overlay(0)
+	if panel != null and panel.terra_layers_pane != null:
+		panel.terra_layers_pane.unbind()
 	if editor:
+		if editor.terra.landed.is_connected(_on_terra_landed):
+			editor.terra.landed.disconnect(_on_terra_landed)
 		editor.terra.release_water()
 		editor.rock_keeper.release()
 	if tokens:

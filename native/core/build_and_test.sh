@@ -53,6 +53,7 @@ CORE_HEADERS=(
 
 CORE_SRCS=(
 	"$SRC_DIR/kinds/terra_kind_cliff.cpp"
+	"$SRC_DIR/kinds/terra_kind_erode.cpp"
 	"$SRC_DIR/kinds/terra_kind_hill.cpp"
 	"$SRC_DIR/kinds/terra_kind_hole.cpp"
 	"$SRC_DIR/kinds/terra_kind_level.cpp"

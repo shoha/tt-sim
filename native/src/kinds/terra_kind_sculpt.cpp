@@ -63,7 +63,7 @@ static void sculpt_apply(const Prim &p, const Grid &g, const Rect &r, const Stam
 	for (int j = b.y0; j < b.y1; j++) {
 		for (int i = b.x0; i < b.x1; i++) {
 			size_t q = size_t(j - j0) * nx + (i - i0);
-			int64_t o = int64_t(j) * g.w + i;
+			int64_t o = out.idx(i, j, g.w);
 			out.H[o] = float(out.H[o] + dh[q]);
 			if (dsw) {
 				out.SW[o] = float(out.SW[o] + dsw[q]);

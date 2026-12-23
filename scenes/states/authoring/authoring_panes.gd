@@ -304,10 +304,11 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var field := TileField.new()
 	field.name = "SculptField"
 	field.caption = "Brush"
-	field.tiles.tile_min_size = AuthoringPanel.SCULPT_TILE_SIZE
-	# The four brushes, Terrace, Soften, Ramp and Cliff: two rows of four.
+	field.tiles.tile_min_size = Vector2(56, 54)
+	# Ten brushes (Raise, Smooth, Flatten, Tier, Terrace, Soften, Ramp, Cliff, Stamp, Erode):
+	# two compact rows of five so Sculpt stays short on open.
 	var tiles := SculptTool.all_tiles()
-	field.tiles.columns = 4
+	field.tiles.columns = 5
 	for tile in tiles:
 		field.tiles.add_tile(
 			AuthoringPanel.sculpt_tile_id(int(tile.op)),
@@ -326,9 +327,163 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	pane.add_child(field)
 	pane.add_child(_sculpt_ramp_options(panel))
 	pane.add_child(_sculpt_cliff_options(panel))
-	pane.add_child(panel.build_advanced("Sculpt"))
+	pane.add_child(_sculpt_stamp_options(panel))
+	pane.add_child(_sculpt_erode_options(panel))
+	var adv := panel.build_advanced("Sculpt")
+	_add_sculpt_falloff_noise(panel, adv)
+	pane.add_child(adv)
+	var layers := TerraLayersPane.new()
+	panel.terra_layers_pane = layers
+	pane.add_child(layers)
 	panel.sculpt_field = field
 	return pane
+
+
+static func _add_sculpt_falloff_noise(panel: AuthoringPanel, adv: Foldout) -> void:
+	var falloff := SegmentedTabs.new()
+	falloff.name = "SculptFalloffTabs"
+	falloff.add_tab(&"soft", "Soft", "Default smooth bell falloff")
+	falloff.add_tab(&"dome", "Dome", "Full hemispherical dome falloff")
+	falloff.add_tab(&"plateau", "Plateau", "Flat-topped plateau falloff")
+	falloff.add_tab(&"sharp", "Sharp", "Conical sharp peak falloff")
+	falloff.select(&"soft")
+	var noise_row := PropertyRow.new()
+	noise_row.name = "SculptNoiseRow"
+	noise_row.label = "Noise"
+	noise_row.stacked = true
+	noise_row.min_value = 0.0
+	noise_row.max_value = 1.0
+	noise_row.step = 0.05
+	noise_row.value = 0.0
+	noise_row.hint_low = "Clean"
+	noise_row.hint_high = "Rough"
+	noise_row.strong_hints = true
+	noise_row.formatter = func(value: float) -> String: return "%d%%" % roundi(value * 100.0)
+	var tab_to_profile := func(id: StringName) -> int:
+		match id:
+			&"dome":
+				return HeightBrush.FALLOFF_DOME
+			&"plateau":
+				return HeightBrush.FALLOFF_PLATEAU
+			&"sharp":
+				return HeightBrush.FALLOFF_SHARP
+		return HeightBrush.FALLOFF_SOFT
+	var emit_falloff := func(_v: Variant = null) -> void:
+		panel.sculpt_falloff_changed.emit(tab_to_profile.call(falloff.selected), noise_row.value)
+	falloff.tab_selected.connect(emit_falloff)
+	noise_row.value_changed.connect(emit_falloff)
+	adv.add_child(falloff)
+	adv.add_child(noise_row)
+	panel.sculpt_falloff_tabs = falloff
+	panel.sculpt_noise_row = noise_row
+
+
+static func _sculpt_stamp_options(panel: AuthoringPanel) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "SculptStampOptions"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.theme_type_variation = &"BoxContainerSnug"
+	box.visible = false
+	var kind_tabs := SegmentedTabs.new()
+	kind_tabs.name = "StampKindTabs"
+	kind_tabs.add_tab(&"knoll", "Knoll", "Soft rounded hill")
+	kind_tabs.add_tab(&"mesa", "Mesa", "Flat-topped plateau with rock cliffs")
+	kind_tabs.add_tab(&"crater", "Crater", "Recessed crater bowl with raised rim")
+	kind_tabs.add_tab(&"ridge", "Ridge", "Oriented mountain spine (Q/E rotate)")
+	kind_tabs.add_tab(&"ravine", "Ravine", "Flat-floored canyon cut (Q/E rotate)")
+	kind_tabs.select(&"knoll")
+	var height_row := PropertyRow.new()
+	height_row.name = "StampHeightRow"
+	height_row.label = "Stamp height"
+	height_row.stacked = true
+	height_row.min_value = 0.5
+	height_row.max_value = 12.0
+	height_row.step = 0.25
+	height_row.value = 3.5
+	height_row.hint_low = "Low"
+	height_row.hint_high = "Tall"
+	height_row.strong_hints = true
+	height_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var radius_row := PropertyRow.new()
+	radius_row.name = "StampRadiusRow"
+	radius_row.label = "Stamp size"
+	radius_row.stacked = true
+	radius_row.min_value = SculptBrush.MIN_STAMP_RADIUS
+	radius_row.max_value = SculptBrush.MAX_STAMP_RADIUS
+	radius_row.step = 0.5
+	radius_row.value = 8.0
+	radius_row.hint_low = "Small"
+	radius_row.hint_high = "Broad"
+	radius_row.strong_hints = true
+	radius_row.formatter = func(value: float) -> String: return "%.1f m" % value
+	var tab_to_kind := func(id: StringName) -> int:
+		match id:
+			&"mesa":
+				return TerraSculpt.STAMP_MESA
+			&"crater":
+				return TerraSculpt.STAMP_CRATER
+			&"ridge":
+				return TerraSculpt.STAMP_RIDGE
+			&"ravine":
+				return TerraSculpt.STAMP_RAVINE
+		return TerraSculpt.STAMP_KNOLL
+	var emit_stamp := func(_v: Variant = null) -> void:
+		panel.stamp_params_changed.emit(
+			tab_to_kind.call(kind_tabs.selected), radius_row.value, height_row.value
+		)
+	kind_tabs.tab_selected.connect(emit_stamp)
+	height_row.value_changed.connect(emit_stamp)
+	radius_row.value_changed.connect(emit_stamp)
+	box.add_child(kind_tabs)
+	box.add_child(height_row)
+	box.add_child(radius_row)
+	panel.sculpt_stamp_options = box
+	panel.stamp_kind_tabs = kind_tabs
+	panel.stamp_height_row = height_row
+	panel.stamp_radius_row = radius_row
+	return box
+
+
+static func _sculpt_erode_options(panel: AuthoringPanel) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "SculptErodeOptions"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.theme_type_variation = &"BoxContainerSnug"
+	box.visible = false
+	var talus_row := PropertyRow.new()
+	talus_row.name = "ErodeTalusRow"
+	talus_row.label = "Talus angle"
+	talus_row.stacked = true
+	talus_row.min_value = 20.0
+	talus_row.max_value = 55.0
+	talus_row.step = 1.0
+	talus_row.value = 36.0
+	talus_row.hint_low = "Gentle"
+	talus_row.hint_high = "Steep"
+	talus_row.strong_hints = true
+	talus_row.formatter = func(value: float) -> String: return "%d°" % roundi(value)
+	var hydro_row := PropertyRow.new()
+	hydro_row.name = "ErodeHydraulicRow"
+	hydro_row.label = "Hydraulic rills"
+	hydro_row.stacked = true
+	hydro_row.min_value = 0.0
+	hydro_row.max_value = 1.0
+	hydro_row.step = 0.05
+	hydro_row.value = 0.5
+	hydro_row.hint_low = "Thermal"
+	hydro_row.hint_high = "Rills"
+	hydro_row.strong_hints = true
+	hydro_row.formatter = func(value: float) -> String: return "%d%%" % roundi(value * 100.0)
+	var emit_erode := func(_v: Variant = null) -> void:
+		panel.erode_params_changed.emit(talus_row.value, hydro_row.value)
+	talus_row.value_changed.connect(emit_erode)
+	hydro_row.value_changed.connect(emit_erode)
+	box.add_child(talus_row)
+	box.add_child(hydro_row)
+	panel.sculpt_erode_options = box
+	panel.erode_talus_row = talus_row
+	panel.erode_hydraulic_row = hydro_row
+	return box
 
 
 static func _sculpt_ramp_options(panel: AuthoringPanel) -> VBoxContainer:

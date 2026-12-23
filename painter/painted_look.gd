@@ -118,3 +118,8 @@ func attach_surfaces(manager: Object, map_container: Node3D) -> void:
 	if surfaces == null:
 		surfaces = PainterSurfaces.new()
 	surfaces.attach(manager, map_container)
+
+
+func set_contour_overlay(mode: int, step_m: float = 1.5) -> void:
+	if surfaces != null:
+		surfaces.set_contour_overlay(mode, step_m)

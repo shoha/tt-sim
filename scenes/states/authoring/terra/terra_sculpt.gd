@@ -47,11 +47,19 @@ const TERRACE := 6
 const SOFTEN := 7
 const RAMP := 8
 const CLIFF := 9
+const STAMP := 10
+const ERODE := 11
+## Stamp shape presets (Knoll, Mesa, Crater on kind 1 hill; Ridge, Ravine on kind 2 ridge).
+const STAMP_KNOLL := 0
+const STAMP_MESA := 1
+const STAMP_CRATER := 2
+const STAMP_RIDGE := 3
+const STAMP_RAVINE := 4
 ## Folding: the newest foldable primitives kept live, and the dabs past which a run folds.
 const KEEP_LIVE := 8
 const CONSOLIDATE_DABS := 4096
-## The kinds a fold takes (stroke, terrace, level) and their dab strides.
-const FOLDABLE := {TerraCore.STROKE: 5, 16: 5, 17: 8}
+## The kinds a fold takes (stroke, terrace, level, erode) and their dab strides.
+const FOLDABLE := {TerraCore.STROKE: 5, 16: 5, 17: 8, TerraCore.ERODE: 6}
 const LEVEL := 17
 const TERRACE_KIND := 16
 ## History labels.
@@ -66,6 +74,8 @@ const LABELS := {
 	SOFTEN: "Soften",
 	RAMP: "Ramp",
 	CLIFF: "Cliff",
+	STAMP: "Stamp",
+	ERODE: "Erosion",
 }
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
@@ -73,6 +83,9 @@ const StrokeKind := preload("res://utils/terraform/kinds/stroke/stroke_kind.gd")
 const LevelKind := preload("res://utils/terraform/kinds/level/level_kind.gd")
 const RampKind := preload("res://utils/terraform/kinds/ramp/ramp_kind.gd")
 const CliffKind := preload("res://utils/terraform/kinds/cliff/cliff_kind.gd")
+const HillKind := preload("res://utils/terraform/kinds/hill/hill_kind.gd")
+const RidgeKind := preload("res://utils/terraform/kinds/ridge/ridge_kind.gd")
+const ErodeKind := preload("res://utils/terraform/kinds/erode/erode_kind.gd")
 
 ## Folds so far, and the last one: {"run": primitives, "dabs", "rasters", "usec"} (tests, bench).
 var folds := 0
@@ -89,6 +102,14 @@ var last_frame_usec := 0
 ## Microseconds of the last end_stroke() by part: "pending" (the last dabs), "finish" (a pipelined
 ## held derive landed), "external" (HeightEditor.end_external), "fold", "gesture" (benches).
 var last_end_usec: Dictionary = {}
+
+## Brush falloff profile (HeightBrush.FALLOFF_*) and noise jitter (0..1) for Raise/Lower/Smooth.
+var falloff_profile: int = HeightBrush.FALLOFF_SOFT
+var noise_amount: float = 0.0
+## Erosion parameters for TerraSculpt.ERODE (kind 23).
+var erode_talus_deg: float = ErodeKind.DEFAULT_TALUS_DEG
+var erode_hydraulic: float = ErodeKind.DEFAULT_HYDRAULIC
+var _noise_seed_seq: int = 0
 
 var _editor_ref: WeakRef = null
 var _terra_ref: WeakRef = null
@@ -146,6 +167,10 @@ func begin(op: int, target_y: float) -> bool:
 	_soften_frames.clear()
 	_last = Vector2.INF
 	_factors.clear()
+	if noise_amount > 0.0:
+		_noise_seed_seq = (_noise_seed_seq % HeightBrush.MAX_SEED_TAG) + 1
+	else:
+		_noise_seed_seq = 0
 	_terra().begin_gesture()
 	e.heights.begin_external(false)
 	return true
@@ -169,7 +194,9 @@ func dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
 func _frame_dabs(a: Vector2, b: Vector2, r: float, seconds: float) -> PackedFloat32Array:
 	match _op:
 		HeightBrush.RAISE, HeightBrush.LOWER, HeightBrush.SMOOTH:
-			return StrokeKind.capsule_dabs(a, b, r, seconds, _op)
+			return StrokeKind.capsule_dabs(
+				a, b, r, seconds, _op, falloff_profile, noise_amount, _noise_seed_seq
+			)
 		HeightBrush.FLATTEN:
 			return LevelKind.flatten_dab(a, b, r, seconds, _target)
 		HeightBrush.TIER, HeightBrush.TIER_CUT:
@@ -179,6 +206,8 @@ func _frame_dabs(a: Vector2, b: Vector2, r: float, seconds: float) -> PackedFloa
 			var made := TerraceTool.frame_dabs(a, b, r, tread, _last)
 			_last = made["last"]
 			return made["data"]
+		ERODE:
+			return ErodeKind.capsule_dabs(a, b, r, seconds, erode_talus_deg, erode_hydraulic)
 	return PackedFloat32Array()
 
 
@@ -222,6 +251,8 @@ func _kind() -> int:
 			return LEVEL
 		TERRACE:
 			return TERRACE_KIND
+		ERODE:
+			return TerraCore.ERODE
 	return TerraCore.STROKE
 
 
@@ -425,6 +456,87 @@ func add_cliff(
 	return id
 
 
+## Adds a Landform Stamp (Knoll, Mesa, Crater on kind 1 hill; Ridge, Ravine on kind 2 ridge)
+## at `center_world` with world `radius`, `height` and rotation `angle_rad` as one undoable
+## terrain gesture (0 B `ground.before`). Returns the primitive id, or -1 when refused.
+func add_stamp(
+	stamp_kind: int, center_world: Vector3, radius: float, height: float, angle_rad: float
+) -> int:
+	var e := _editor()
+	var terra := _terra()
+	if e == null or terra == null or not e.can_sculpt() or not terra.active():
+		return -1
+	finish_end()
+	var scale := e.map_scale()
+	var c := e.to_map_xz(center_world)
+	var r := maxf(0.5, radius / scale)
+	var h := maxf(0.25, absf(height) / scale)
+	var kind := TerraCore.HILL
+	var data := PackedFloat32Array()
+	var label := "Stamp"
+	match stamp_kind:
+		STAMP_MESA:
+			data = HillKind.stamp_data(c, h, r, HillKind.PROFILE_MESA)
+			label = "Mesa stamp"
+		STAMP_CRATER:
+			data = HillKind.stamp_data(c, h, r, HillKind.PROFILE_CRATER)
+			label = "Crater stamp"
+		STAMP_RIDGE:
+			kind = TerraCore.RIDGE
+			data = RidgeKind.stamp_data(c, angle_rad, r * 0.9, r * 0.55, h, RidgeKind.PROFILE_CREST)
+			label = "Ridge stamp"
+		STAMP_RAVINE:
+			kind = TerraCore.RIDGE
+			data = RidgeKind.stamp_data(
+				c, angle_rad, r * 0.9, r * 0.55, -h, RidgeKind.PROFILE_RAVINE
+			)
+			label = "Ravine stamp"
+		_:
+			data = HillKind.stamp_data(c, h, r, HillKind.PROFILE_KNOLL)
+			label = "Knoll stamp"
+	terra.begin_gesture()
+	var id := terra.edit({"op": "add", "kind": kind, "data": data, "flags": 0})
+	if id < 0:
+		terra.abandon_gesture()
+		return -1
+	terra.end_gesture(label, {}, true)
+	return id
+
+
+## Explicitly consolidates older foldable compose strokes into compact `SCULPT` rasters
+## (TerraLayersPane "Bake older strokes") as one undoable terrain gesture (0 B `ground.before`).
+func bake_older_strokes(keep_live: int = 0) -> bool:
+	var terra := _terra()
+	if terra == null or not terra.active():
+		return false
+	finish_end()
+	# Settle any queued undo/redo and in-flight async derive before inspecting `s.terra` and baking.
+	terra.finish_work()
+	var s := terra.session()
+	if s == null or not s.is_ready():
+		return false
+	var run := fold_run(s.terra, keep_live, 0)
+	if run.is_empty():
+		return false
+	var started := Time.get_ticks_usec()
+	var rasters := s.settled_derive().consolidate(PackedInt32Array(run))
+	if rasters.is_empty():
+		return false
+	var usec := Time.get_ticks_usec() - started
+	var dabs := dab_count(s.terra, run)
+	var change := fold_edit(s.terra, run, rasters)
+	terra.begin_gesture()
+	if terra.edit(change) < 0:
+		terra.abandon_gesture()
+		return false
+	var g := terra.end_gesture("Bake strokes", {}, true)
+	if g.is_empty():
+		return false
+	folds += 1
+	last_fold = {"run": run.size(), "dabs": dabs, "rasters": rasters.size(), "usec": usec}
+	return true
+
+
 ## The fold check (see the header), inside the open gesture.
 func _fold(terra: TerraEditor) -> void:
 	var s := terra.session()
@@ -459,7 +571,7 @@ static func fold_run(
 			foldable.append(i)
 	if foldable.size() <= keep_live:
 		return []
-	var end: int = foldable[foldable.size() - keep_live]
+	var end: int = terra.prims.size() if keep_live <= 0 else foldable[foldable.size() - keep_live]
 	var run: Array[int] = []
 	var dabs := 0
 	for i in end:

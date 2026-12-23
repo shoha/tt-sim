@@ -350,7 +350,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 55 ramp cliff";
+	return "terra 56 erode stamp";
 }
 
 Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {
@@ -1527,6 +1527,37 @@ Dictionary TerraDerive::derive_now() {
 	Dirty all;
 	all.init(g);
 	all.add(g.all(), g);
+	// Propagate dirty compose rects through any kind 23 (erode) primitive's stencil halo so edits
+	// to earlier compose primitives beside a TILE=128 seam dirty every affected eroded sample.
+	if (!ps.full) {
+		const auto &ck = ps.stage_k[S_COMPOSE];
+		const auto &cr = ps.stage_r[S_COMPOSE];
+		for (size_t k = 0; k < ck.size(); k++) {
+			if (ck[k]->id != KIND_ERODE) {
+				continue;
+			}
+			const Rect er = cr[k];
+			if (er.empty()) {
+				continue;
+			}
+			const Rect er_in = er.grow(ERODE_HALO).clip(g.w, g.h);
+			if (!ps.changed[A_COMPOSE_PRIMS].hits(er_in)) {
+				continue;
+			}
+			Dirty extra;
+			extra.init(g);
+			for (const Rect &dr : ps.changed[A_COMPOSE_PRIMS].t) {
+				if (dr.empty()) {
+					continue;
+				}
+				const Rect hit = dr.inter(er_in);
+				if (!hit.empty()) {
+					extra.add(hit.grow(ERODE_HALO).inter(er), g);
+				}
+			}
+			ps.changed[A_COMPOSE_PRIMS].merge(extra, g);
+		}
+	}
 	Dictionary usec, work;
 	// The held tail (tail_id): the stroke's new dabs alone, when it is the last compose primitive.
 	Prim tail;

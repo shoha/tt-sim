@@ -90,11 +90,16 @@ bool dab_bounds(const Prim &p, int stride, double &x0, double &z0, double &x1, d
 	x0 = z0 = 1e30;
 	x1 = z1 = -1e30;
 	for (size_t k = 0; k + stride <= p.d.size(); k += stride) {
-		double r = p.d[k + 2];
-		x0 = std::min(x0, p.d[k] - r);
-		z0 = std::min(z0, p.d[k + 1] - r);
-		x1 = std::max(x1, p.d[k] + r);
-		z1 = std::max(z1, p.d[k + 1] + r);
+		double cx = double(p.d[k]);
+		double cz = double(p.d[k + 1]);
+		double r = double(p.d[k + 2]);
+		if (!std::isfinite(cx) || !std::isfinite(cz) || !std::isfinite(r) || !(r > 0.0)) {
+			continue;
+		}
+		x0 = std::min(x0, cx - r);
+		z0 = std::min(z0, cz - r);
+		x1 = std::max(x1, cx + r);
+		z1 = std::max(z1, cz + r);
 	}
 	return true;
 }
@@ -102,11 +107,19 @@ bool dab_bounds(const Prim &p, int stride, double &x0, double &z0, double &x1, d
 bool line_bounds(const Prim &p, int skip, double grow, double &x0, double &z0, double &x1, double &z1) {
 	x0 = z0 = 1e30;
 	x1 = z1 = -1e30;
+	if (!std::isfinite(grow) || grow < 0.0) {
+		return true;
+	}
 	for (size_t k = skip; k + 1 < p.d.size(); k += 2) {
-		x0 = std::min(x0, double(p.d[k]) - grow);
-		z0 = std::min(z0, double(p.d[k + 1]) - grow);
-		x1 = std::max(x1, double(p.d[k]) + grow);
-		z1 = std::max(z1, double(p.d[k + 1]) + grow);
+		double px = double(p.d[k]);
+		double pz = double(p.d[k + 1]);
+		if (!std::isfinite(px) || !std::isfinite(pz)) {
+			continue;
+		}
+		x0 = std::min(x0, px - grow);
+		z0 = std::min(z0, pz - grow);
+		x1 = std::max(x1, px + grow);
+		z1 = std::max(z1, pz + grow);
 	}
 	return true;
 }

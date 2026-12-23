@@ -37,6 +37,7 @@ const KINDS := [
 	preload("res://utils/terraform/kinds/hole/hole_kind.gd"),
 	preload("res://utils/terraform/kinds/ramp/ramp_kind.gd"),
 	preload("res://utils/terraform/kinds/cliff/cliff_kind.gd"),
+	preload("res://utils/terraform/kinds/erode/erode_kind.gd"),
 ]
 
 

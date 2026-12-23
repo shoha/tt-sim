@@ -290,6 +290,7 @@ func apply_look(look: Dictionary) -> void:
 ## Apply environment settings and painted look together in one pass.
 func apply_environment_and_look(preset: String, overrides: Dictionary, look: Dictionary) -> void:
 	_environment_manager.apply_environment_and_look(preset, overrides, look)
+	_environment_manager.set_contour_overlay(0, 1.5)
 	var game_map := get_game_map()
 	if game_map and active_level_data:
 		game_map.apply_weather_overrides(active_level_data.weather.to_dict(), look)
@@ -316,6 +317,7 @@ func apply_visual_state(state: LevelVisualState) -> void:
 	_environment_manager.apply_environment_and_look(
 		state.environment_preset, state.environment_overrides, state.look
 	)
+	_environment_manager.set_contour_overlay(0, 1.5)
 	apply_foliage_overrides(state.foliage.to_dict())
 	apply_sun_settings(state.sun.copy_settings())
 	apply_water_settings(state.water.to_dict())

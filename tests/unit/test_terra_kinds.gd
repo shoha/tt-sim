@@ -54,6 +54,7 @@ func test_the_registry_is_sound() -> void:
 		TerraCore.HOLE: "hole",
 		TerraCore.RAMP: "ramp",
 		TerraCore.CLIFF: "cliff",
+		TerraCore.ERODE: "erode",
 	}
 	for id: int in built_in:
 		assert_eq(TerraKinds.name_of(id), built_in[id], "TerraCore's id %d" % id)
@@ -167,6 +168,13 @@ func test_each_kind_rejects_a_bad_layout() -> void:
 		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 0.0, 0.7, 0.5, 0, 0, 4, 0], "cliff drop_side"],
 		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 1.0, 1.5, 0.5, 0, 0, 4, 0], "cliff crispness"],
 		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 1.0, 0.7, -0.1, 0, 0, 4, 0], "cliff scree"],
+		[TerraCore.ERODE, [0.0, 0.0, 0.0, 1.0, 36.0, 0.5], "erode radius"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 0.0, 36.0, 0.5], "erode strength"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 5.0, 36.0, 0.5], "erode strength over cap"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 1.0, 0.0, 0.5], "erode talus low"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 1.0, 85.0, 0.5], "erode talus high"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 1.0, 36.0, 1.5], "erode hydraulic over 1"],
+		[TerraCore.ERODE, [0.0, 0.0, 3.0, 1.0, 36.0, -0.1], "erode hydraulic below 0"],
 	]
 	for r: Array in ranges:
 		var data := PackedFloat32Array(r[1])

@@ -42,6 +42,7 @@
 		"res://tests/unit/test_w2_water_layers_lod_hydrology.gd",
 		"res://tests/unit/test_terrain_holes.gd",
 		"res://tests/unit/test_t1_cave_ramp_cliff.gd",
+		"res://tests/unit/test_t2_contours_falloff_stamps_erosion_layers.gd",
 		"res://tests/unit/test_multi_elevation_water.gd",
 		"res://tests/unit/test_painter_air_fallback.gd",
 		"res://tests/unit/test_room_water.gd",

@@ -14,6 +14,28 @@ const STRIDE := 0
 const MIN_ITEMS := 0
 const LABEL := "Hill"
 const DEFAULTS := {"height": 3.0, "radius": 8.0, "profile": 2.0}
+## Profile flags for Landform Stamps (backward-compatible: >= 0 keeps legacy power curve).
+const PROFILE_KNOLL := 2.0
+const PROFILE_MESA := -1.0
+const PROFILE_CRATER := -2.0
+
+
+## Packs a Knoll, Mesa or Crater stamp primitive at map XZ `center`. Pure.
+static func stamp_data(
+	center: Vector2, height: float, radius: float, profile: float = PROFILE_KNOLL
+) -> PackedFloat32Array:
+	return PackedFloat32Array([center.x, center.y, height, maxf(radius, 0.25), profile])
+
+
+## Human label for a hill primitive's profile ("Mesa stamp", "Crater stamp", or "Hill"). Pure.
+static func profile_label(data: PackedFloat32Array) -> String:
+	if data.size() >= 5:
+		var prof := data[4]
+		if prof <= -1.5:
+			return "Crater stamp"
+		if prof < -0.5:
+			return "Mesa stamp"
+	return "Hill"
 
 
 ## True when `data` is a hill with a positive radius.

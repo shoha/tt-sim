@@ -27,25 +27,41 @@ const SMOOTH := 2
 ## `radius` with `seconds` of exposure, as point dabs at most radius / 4 apart
 ## (Layout.capsule_points): raise and lower carry HeightBrush.raise_speed(radius) x seconds meters,
 ## smooth the seconds (the smooth stage approaches the local mean by 1 - exp(-4 x exposure), as
-## HeightBrush SMOOTH), each times its share.
+## HeightBrush SMOOTH), each times its share. Optional `falloff`, `noise` (0..1) and `seed_tag`
+## (0..47) pack into dab `mode`; defaults (Soft, 0.0, 0) produce exact legacy 0, 1, 2 values.
 static func capsule_dabs(
-	from: Vector2, to: Vector2, radius: float, seconds: float, mode: int
+	from: Vector2,
+	to: Vector2,
+	radius: float,
+	seconds: float,
+	mode: int,
+	falloff: int = HeightBrush.FALLOFF_SOFT,
+	noise: float = 0.0,
+	seed_tag: int = 0
 ) -> PackedFloat32Array:
 	var amount := seconds if mode == SMOOTH else HeightBrush.raise_speed(radius) * seconds
+	var packed_mode := HeightBrush.pack_stroke_mode(mode, falloff, noise, seed_tag)
 	var out := PackedFloat32Array()
 	for p: Array in Layout.capsule_points(from, to, radius, radius * 0.25):
 		var c: Vector2 = p[0]
-		out.append_array(PackedFloat32Array([c.x, c.y, radius, amount * float(p[1]), mode]))
+		out.append_array(
+			PackedFloat32Array([c.x, c.y, radius, amount * float(p[1]), float(packed_mode)])
+		)
 	return out
 
 
-## True when `data` holds at least one dab, each with a positive radius and a mode of 0..2.
+## True when `data` holds at least one dab, each with a positive radius and a valid packed mode
+## (base_mode 0..2, falloff 0..3, noise_pct 0..100, seed_tag 0..47).
 static func validate(data: PackedFloat32Array) -> bool:
-	return (
+	if not (
 		Layout.fits(data, HEADER, STRIDE, MIN_ITEMS)
 		and Layout.item_positive(data, HEADER, STRIDE, 2)
-		and Layout.item_enum(data, HEADER, STRIDE, 4, MAX_MODE)
-	)
+	):
+		return false
+	for i in Layout.items(data, HEADER, STRIDE):
+		if not HeightBrush.is_valid_stroke_mode(data[HEADER + i * STRIDE + 4]):
+			return false
+	return true
 
 
 ## The world box a stroke changes: its dabs' discs.
