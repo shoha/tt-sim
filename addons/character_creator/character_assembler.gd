@@ -74,7 +74,7 @@ func load_base_character(
 	base_glb_path: String = DEFAULT_BASE_BODY_PATH,
 	morph_manifest_path: String = DEFAULT_MORPH_MANIFEST_PATH,
 	rig_deltas_path: String = DEFAULT_RIG_DELTAS_PATH,
-	require_live_morphs: bool = false
+	require_live_morphs: bool = true
 ) -> Error:
 	_clear_character()
 
@@ -690,7 +690,9 @@ func apply_recipe_baked(
 	if recipe == null:
 		return ERR_INVALID_PARAMETER
 	if skeleton == null:
-		var err := load_base_character()
+		var err := load_base_character(
+			DEFAULT_BASE_BODY_PATH, DEFAULT_MORPH_MANIFEST_PATH, DEFAULT_RIG_DELTAS_PATH, false
+		)
 		if err != OK:
 			return err
 
@@ -1219,6 +1221,9 @@ func _merged_color_cache_key() -> String:
 static func _mesh_tri_count(mesh: ArrayMesh) -> int:
 	if mesh == null or mesh.get_surface_count() == 0:
 		return 0
+	var idx_len := mesh.surface_get_array_index_len(0)
+	if idx_len > 0:
+		return idx_len / 3
 	var arr := mesh.surface_get_arrays(0)
 	if arr.is_empty():
 		return 0

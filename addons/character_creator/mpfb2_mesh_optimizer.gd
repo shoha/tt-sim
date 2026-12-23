@@ -445,11 +445,11 @@ static func build_shadow_ghost_proxy_fast(
 		var gid := String(item["id"])
 		if not PROXY_SILHOUETTE_GARMENTS.has(gid):
 			continue
-		var target_tris := int(PROXY_SILHOUETTE_GARMENTS[gid])
+		var default_target := int(PROXY_SILHOUETTE_GARMENTS[gid])
 		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
 		if rem < 80:
 			break
-		target_tris = mini(target_tris, rem)
+		var target_tris := mini(default_target, rem)
 		var tpl_entries: Array = item.get("tpl_entries", [])
 		if tpl_entries.is_empty():
 			continue
@@ -468,9 +468,20 @@ static func build_shadow_ghost_proxy_fast(
 		if arr.is_empty():
 			continue
 		var glb_path := String(item.get("glb_path", gid))
-		var g_topo := Mpfb2AssetCache.get_or_build_proxy_topology(
-			"g|%s|0|0|%d" % [glb_path, target_tris], src_tpl_mesh, 0, target_tris, []
-		)
+		var surface_key := "g|%s|0|0" % glb_path
+		var g_topo: Dictionary = {}
+		if target_tris < default_target:
+			var default_topo := Mpfb2AssetCache.get_cached_proxy_topology(
+				"%s|%d" % [surface_key, default_target]
+			)
+			if not default_topo.is_empty():
+				var default_tris := (default_topo["indices"] as PackedInt32Array).size() / 3
+				if default_tris <= target_tris:
+					g_topo = default_topo
+		if g_topo.is_empty():
+			g_topo = Mpfb2AssetCache.get_or_build_proxy_topology(
+				"%s|%d" % [surface_key, target_tris], surface_key, src_tpl_mesh, 0, target_tris, []
+			)
 		if g_topo.is_empty():
 			continue
 		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
@@ -695,6 +706,7 @@ static func _finalize_merge_buf(buf: Dictionary, surf_name: String, mat: Materia
 	arr[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	Mpfb2AsyncLod.register_cpu_arrays(mesh, arr)
 	mesh.surface_set_name(0, surf_name)
 	if mat != null:
 		mesh.surface_set_material(0, mat)

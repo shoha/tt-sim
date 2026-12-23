@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Eliminates the 54–62 ms synchronous main-thread hitch on the first tabletop LOD step of
 ## unseen distinct recipes:
-## - Main thread extracts source surface arrays once (`surface_get_arrays(0)`) and submits
+## - Main thread passes pre-built CPU surface arrays directly (falling back to
+##   `surface_get_arrays(0)` only if CPU arrays were not supplied) and submits
 ##   a pure-CPU decimation + compaction job to `WorkerThreadPool.add_task()` (worker thread
 ##   touches ONLY plain `Array` / `Packed*Array` data and a local `ImporterMesh` — never
 ##   `SceneTree`, `Node`, or `RenderingServer`).
@@ -17,28 +18,50 @@ extends RefCounted
 ## - `flush_pending()` waits deterministically for tests; `cancel_and_drain()` joins all
 ##   in-flight tasks cleanly on map unload / cache teardown (`0` thread leaks or warnings).
 
+const PENDING_CPU_ARRAYS_MAX := 48
+
 static var _in_flight: Dictionary = {}  # lod_key -> {"task_id", "job", "src_mesh", "waiters"}
+static var _pending_cpu_arrays: Dictionary = {}  # mesh_id -> {"ref": WeakRef, "arrays": Array}
 static var _polling := false
 static var _stats_started := 0
 static var _stats_deduped := 0
 static var _stats_completed := 0
+static var _stats_readbacks := 0
+
+
+## Registers already-constructed CPU surface arrays for `mesh` so the initial async `LOD1`
+## request avoids a synchronous Metal/Vulkan GPU->CPU `surface_get_arrays(0)` readback.
+## Popped immediately on first `request_lod1()`, bounded in size, and cleared on drain.
+static func register_cpu_arrays(mesh: ArrayMesh, arrays: Array) -> void:
+	if mesh == null or arrays.is_empty():
+		return
+	var mid := mesh.get_instance_id()
+	if _pending_cpu_arrays.has(mid):
+		_pending_cpu_arrays.erase(mid)
+	_pending_cpu_arrays[mid] = {"ref": weakref(mesh), "arrays": arrays}
+	if _pending_cpu_arrays.size() > PENDING_CPU_ARRAYS_MAX:
+		_prune_pending_cpu_arrays()
 
 
 ## Requests tabletop `LOD1` for `lod_key` asynchronously.
 ## Returns the cached (or trivially unchanged) `ArrayMesh` immediately on hit, or `null`
 ## when queued onto `WorkerThreadPool` (invoking `waiter.call(lod1_mesh)` on the main thread
 ## once ready; caller keeps `LOD0` rendered seamlessly in the meantime).
+## Uses `cpu_arrays` (or arrays registered via `register_cpu_arrays()`) to avoid GPU readback,
+## falling back to `src_mesh.surface_get_arrays(0)` only if no CPU arrays were supplied.
 static func request_lod1(
 	lod_key: String,
 	src_mesh: ArrayMesh,
 	target_tris: int,
 	preserve_uv2_face: bool,
-	waiter: Callable
+	waiter: Callable,
+	cpu_arrays: Array = []
 ) -> ArrayMesh:
 	if src_mesh == null:
 		return null
 	var cached := Mpfb2AssetCache.get_cached_lod1_mesh(lod_key)
 	if cached != null:
+		_take_cpu_arrays(src_mesh)
 		return cached
 	if _in_flight.has(lod_key):
 		_stats_deduped += 1
@@ -48,7 +71,11 @@ static func request_lod1(
 	if src_mesh.get_surface_count() == 0:
 		return src_mesh
 
-	var src_arr := src_mesh.surface_get_arrays(0)
+	var registered := _take_cpu_arrays(src_mesh)
+	var src_arr: Array = cpu_arrays if not cpu_arrays.is_empty() else registered
+	if src_arr.is_empty():
+		_stats_readbacks += 1
+		src_arr = src_mesh.surface_get_arrays(0)
 	if src_arr.is_empty():
 		return src_mesh
 	var idx_v: Variant = src_arr[Mesh.ARRAY_INDEX]
@@ -122,6 +149,7 @@ static func cancel_and_drain() -> void:
 			var key := String(key_v)
 			if _in_flight.has(key):
 				_finish_entry(key, true)
+	_pending_cpu_arrays.clear()
 	_stop_polling()
 
 
@@ -130,6 +158,7 @@ static func reset_stats() -> void:
 	_stats_started = 0
 	_stats_deduped = 0
 	_stats_completed = 0
+	_stats_readbacks = 0
 
 
 ## Returns diagnostic task counters for unit tests and profiling.
@@ -139,7 +168,36 @@ static func get_stats() -> Dictionary:
 		"started": _stats_started,
 		"deduped": _stats_deduped,
 		"completed": _stats_completed,
+		"readbacks": _stats_readbacks,
+		"pending_cpu_arrays": _pending_cpu_arrays.size(),
 	}
+
+
+static func _take_cpu_arrays(mesh: ArrayMesh) -> Array:
+	if mesh == null:
+		return []
+	var mid := mesh.get_instance_id()
+	if not _pending_cpu_arrays.has(mid):
+		return []
+	var rec := _pending_cpu_arrays[mid] as Dictionary
+	_pending_cpu_arrays.erase(mid)
+	var ref := rec.get("ref") as WeakRef
+	if ref == null or ref.get_ref() != mesh:
+		return []
+	return rec.get("arrays", []) as Array
+
+
+static func _prune_pending_cpu_arrays() -> void:
+	var dead: Array = []
+	for k in _pending_cpu_arrays.keys():
+		var rec := _pending_cpu_arrays[k] as Dictionary
+		var ref := rec.get("ref") as WeakRef
+		if ref == null or ref.get_ref() == null:
+			dead.append(k)
+	for k in dead:
+		_pending_cpu_arrays.erase(k)
+	while _pending_cpu_arrays.size() > PENDING_CPU_ARRAYS_MAX:
+		_pending_cpu_arrays.erase(_pending_cpu_arrays.keys()[0])
 
 
 static func _worker_build_lod1(job: Dictionary) -> void:

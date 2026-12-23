@@ -23,6 +23,7 @@ const SCENE_PATH := "res://scenes/ui/mpfb2_character_creator.tscn"
 const PREVIEW_PATH := "res://scenes/ui/mpfb2_character_creator_preview.gd"
 const PANES_PATH := "res://scenes/ui/mpfb2_character_creator_panes.gd"
 const MOODS_PATH := "res://utils/mpfb2_preview_moods.gd"
+const ASSET_CACHE_PATH := "res://addons/character_creator/mpfb2_asset_cache.gd"
 const LIBRARY_META := &"avatar_library_id"
 
 const PLACE_LABEL := "Place on the table"
@@ -54,6 +55,8 @@ const PREVIEW_MIN := Vector2(300.0, 340.0)
 const PREVIEW_MAX_WIDTH_SHARE := 0.37
 const NAME_INPUT_MIN_W := 220.0
 const NAME_MAX_LENGTH := 32
+
+static var _open_creator_count := 0
 
 ## Normalized working recipe (format 2, engine "mpfb2").
 var recipe: Dictionary = {}
@@ -92,6 +95,7 @@ var _rng := RandomNumberGenerator.new()
 var _pending_sliders: Dictionary = {}
 var _name_edited := false
 var _closing := false
+var _counted_open := false
 var _save_choice: AvatarSaveChoice = null
 var _moods: Variant = null
 
@@ -155,6 +159,8 @@ static func preview_size(panel_px: Vector2) -> Vector2:
 
 
 func _on_panel_ready() -> void:
+	_open_creator_count += 1
+	_counted_open = true
 	_rng.randomize()
 	_moods = load(MOODS_PATH)
 
@@ -362,6 +368,21 @@ func cancel() -> void:
 
 func _on_before_animate_out() -> void:
 	UIManager.unregister_overlay($ColorRect as Control)
+	_release_live_templates_if_last()
+
+
+func _exit_tree() -> void:
+	_release_live_templates_if_last()
+	super._exit_tree()
+
+
+func _release_live_templates_if_last() -> void:
+	if not _counted_open:
+		return
+	_counted_open = false
+	_open_creator_count = maxi(_open_creator_count - 1, 0)
+	if _open_creator_count == 0 and ResourceLoader.has_cached(ASSET_CACHE_PATH):
+		load(ASSET_CACHE_PATH).call("release_live_creator_templates")
 
 
 # --- Internal construction ---------------------------------------------------------------------

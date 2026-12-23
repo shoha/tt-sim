@@ -9,10 +9,10 @@ extends RefCounted
 ## - Each GLB has an independent ZSTD-compressed base chunk (skeleton/bones, skin binds,
 ##   material stubs, exact float32 rest surface arrays, and pre-computed morph-invariant
 ##   proxy topologies), loaded lazily on first use of that GLB.
-## - Each surface's non-zero sparse morph deltas (`idx` + `dv` quantized to 1/32768 m for
-##   < 5e-5 m multi-morph accuracy, plus separate sparse `nidx` + `dn` for significant
+## - Each surface's non-zero sparse morph deltas (`idx` + `dv` quantized to 1/131072 m for
+##   < 6e-5 m multi-morph accuracy, plus separate sparse `nidx` + `dn` for significant
 ##   normal deltas) are ZSTD-compressed as one native `var_to_bytes()` chunk per surface
-##   so ZSTD shares vertex-index runs across all 50 morphs (`~11–12 MB` total on disk) and
+##   so ZSTD shares vertex-index runs across all 50 morphs (`~12–13 MB` total on disk) and
 ##   deserializes in native C++ (`bytes_to_var()`, ~1 ms/surface, zero GDScript loops!).
 ## - Unused morphs are discarded immediately after pulling active recipe morphs into
 ##   `Mpfb2AssetCache`'s bounded sparse LRU (`<= 25 MB` resident across all 6 archetypes).
@@ -22,10 +22,10 @@ extends RefCounted
 const PACK_PATH := "res://assets/base_mesh/mpfb2_board_pack.mpfb2cache"
 const MAGIC := "MP2P"
 const FORMAT_VERSION := 2
-const POS_EPS_SQ := 2.25e-10  # 0.015 mm position pruning threshold (max combined error < 7e-5 m)
+const POS_EPS_SQ := 1.0e-10  # 0.010 mm position pruning threshold (max combined error < 6e-5 m)
 const NORM_EPS_SQ := 0.0025  # |dn| >= 0.05 (~2.8 deg) separate sparse normal threshold
-const V_QUANT_STEP := 65536.0
-const V_QUANT_INV := 1.0 / 65536.0
+const V_QUANT_STEP := 131072.0
+const V_QUANT_INV := 1.0 / 131072.0
 const N_QUANT_STEP := 16.0
 const N_QUANT_INV := 1.0 / 16.0
 
@@ -88,8 +88,8 @@ static func load_entry(glb_path: String) -> Dictionary:
 	return decoded as Dictionary
 
 
-## Seek-reads and decompresses one surface's sparse morph Dictionary (`bname -> {idx, dv, nidx, dn}`)
-## in native C++ (`bytes_to_var`, zero GDScript decode loops).
+## Seek-reads and decompresses one surface's sparse morph Dictionary
+## (`bname -> {idx, dv, nidx, dn}`) in native C++ (`bytes_to_var`, zero GDScript decode loops).
 static func read_surface_morphs(offset: int, comp_size: int, raw_size: int) -> Dictionary:
 	_ensure_open()
 	if not _pack_available or _pack_file == null or comp_size <= 0 or raw_size <= 0:

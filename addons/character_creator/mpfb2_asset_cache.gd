@@ -17,7 +17,7 @@ const MASK_THRESHOLD_BYTE := 128
 ## automatically without leaking VRAM/RAM; clear_recipe_caches() empties both on map unload.
 const RECIPE_CACHE_MAX_ENTRIES := 16
 const LOD1_CACHE_MAX_ENTRIES := 48
-const SPARSE_DECODED_LRU_MAX := 384
+const SPARSE_DECODED_LRU_MAX := 512
 const TINT_PARAM_NAMES: Array[StringName] = [&"tint_0", &"tint_1", &"tint_2"]
 const TUCK_MORPH_NAMES: PackedStringArray = [
 	"tuck_under_armor",
@@ -80,6 +80,13 @@ static func clear_recipe_caches() -> void:
 	_live_proxy_refs.clear()
 	_foot_contacts_cache.clear()
 	_collapse_contacts_cache.clear()
+
+
+## Releases live 50-blendshape GLB templates loaded for Character Creator editing so ~90 MB
+## of live GLBs are not pinned during board play. Board-pack templates stay warm.
+static func release_live_creator_templates() -> void:
+	_base_live_templates.clear()
+	_garment_live_templates.clear()
 
 
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
@@ -366,9 +373,12 @@ static func request_lod1_mesh_async(
 	src_mesh: ArrayMesh,
 	target_tris: int,
 	preserve_uv2_face: bool,
-	waiter: Callable
+	waiter: Callable,
+	cpu_arrays: Array = []
 ) -> ArrayMesh:
-	return Mpfb2AsyncLod.request_lod1(lod_key, src_mesh, target_tris, preserve_uv2_face, waiter)
+	return Mpfb2AsyncLod.request_lod1(
+		lod_key, src_mesh, target_tris, preserve_uv2_face, waiter, cpu_arrays
+	)
 
 
 ## Waits deterministically for all in-flight async `LOD1` tasks and swaps ready meshes on the
@@ -402,15 +412,28 @@ static func get_cached_shadow_ghost_proxy(proxy_key: String) -> ArrayMesh:
 	return _lru_get_mesh(_proxy_mesh_cache, _live_proxy_refs, proxy_key, RECIPE_CACHE_MAX_ENTRIES)
 
 
+## Returns a cached morph-invariant decimated proxy topology for `topo_key`, or `{}` on miss.
+static func get_cached_proxy_topology(topo_key: String) -> Dictionary:
+	if _proxy_topo_cache.has(topo_key):
+		return _proxy_topo_cache[topo_key] as Dictionary
+	return {}
+
+
 ## Returns or builds a morph-invariant decimated proxy topology (`old_verts`, `indices`,
 ## `bones`, `weights`) cached once per template surface so distinct recipes build proxies in ~2 ms
 ## without re-running `ImporterMesh.generate_lods()` on 25K+ triangles.
 static func get_or_build_proxy_topology(
-	topo_key: String, src_mesh: Mesh, surf_idx: int, target_tris: int, neutral_bones: Array = []
+	topo_key: String,
+	surface_key: String,
+	src_mesh: Mesh,
+	surf_idx: int,
+	target_tris: int,
+	neutral_bones: Array = []
 ) -> Dictionary:
 	if _proxy_topo_cache.has(topo_key):
 		return _proxy_topo_cache[topo_key] as Dictionary
-	var cpu := _get_cpu_surface_entry(topo_key, src_mesh, surf_idx)
+	var skey := surface_key if not surface_key.is_empty() else topo_key
+	var cpu := _get_cpu_surface_entry(skey, src_mesh, surf_idx)
 	if cpu.is_empty():
 		return {}
 	var base_arr: Array = cpu["arrays"]
@@ -463,24 +486,31 @@ static func bake_surface_arrays_cpu(
 	var out_n: PackedVector3Array = (
 		(base_n_v as PackedVector3Array).duplicate() if has_n else PackedVector3Array()
 	)
-	# Batch-load any missing active morphs for this surface in ONE native C++ ZSTD read
-	# (zero GDScript decode loops; unused morphs are discarded immediately!).
+	# Resolve and pin already-cached active morphs BEFORE loading misses so LRU eviction
+	# can never self-evict active morphs belonging to this bake batch; apply from active_deltas.
+	var active_deltas: Dictionary = {}
+	var pinned_keys: Dictionary = {}
 	var missing_morphs: Array[String] = []
 	for bname in active_names:
 		var lkey := "%s|%s" % [cache_key, bname]
-		if not _sparse_decoded_lru.has(lkey):
+		pinned_keys[lkey] = true
+		if _sparse_decoded_lru.has(lkey):
+			active_deltas[bname] = _lru_get_value(_sparse_decoded_lru, lkey) as Dictionary
+		else:
 			missing_morphs.append(bname)
 	if not missing_morphs.is_empty():
-		_load_missing_surface_morphs(cache_key, entry, missing_morphs)
+		var loaded := _load_missing_surface_morphs(cache_key, entry, missing_morphs, pinned_keys)
+		for bname_v in loaded.keys():
+			var bname := String(bname_v)
+			active_deltas[bname] = loaded[bname]
 
 	var moved_any := false
 	for ai in active_names.size():
 		var bname := active_names[ai]
 		var w := active_weights[ai]
-		var lkey := "%s|%s" % [cache_key, bname]
-		if not _sparse_decoded_lru.has(lkey):
+		if not active_deltas.has(bname):
 			continue
-		var sp := _lru_get_value(_sparse_decoded_lru, lkey) as Dictionary
+		var sp := active_deltas[bname] as Dictionary
 		var idxs: PackedInt32Array = sp["idx"]
 		if not idxs.is_empty():
 			moved_any = true
@@ -541,8 +571,8 @@ static func _get_cpu_surface_entry(cache_key: String, src_mesh: Mesh, surf_idx: 
 
 
 static func _load_missing_surface_morphs(
-	cache_key: String, entry: Dictionary, missing: Array[String]
-) -> void:
+	cache_key: String, entry: Dictionary, missing: Array[String], pinned_keys: Dictionary = {}
+) -> Dictionary:
 	var surf_dict: Dictionary = {}
 	if entry.has("pack_morph_chunk"):
 		var spec: Array = entry["pack_morph_chunk"]
@@ -560,10 +590,13 @@ static func _load_missing_surface_morphs(
 		"nidx": PackedInt32Array(),
 		"dn": PackedVector3Array(),
 	}
+	var loaded: Dictionary = {}
 	for bname in missing:
 		var lkey := "%s|%s" % [cache_key, bname]
 		var sp: Dictionary = surf_dict.get(bname, empty_sp) as Dictionary
-		_lru_put(_sparse_decoded_lru, lkey, sp, SPARSE_DECODED_LRU_MAX)
+		loaded[bname] = sp
+		_lru_put_pinned(_sparse_decoded_lru, lkey, sp, SPARSE_DECODED_LRU_MAX, pinned_keys)
+	return loaded
 
 
 ## Returns exact resident byte count of `_cpu_surface_cache` + `_sparse_decoded_lru`
@@ -633,8 +666,10 @@ static func get_or_build_shadow_ghost_proxy(
 	)
 	var base_tpl := get_base_template(base_glb_path)
 	var neutral_bones: Array = base_tpl.get("bones", [])
+	var body_key := "b|%s|0|0" % base_glb_path
 	var body_topo := get_or_build_proxy_topology(
-		"b|%s|0|0" % base_glb_path,
+		body_key,
+		body_key,
 		src_body_mesh,
 		0,
 		Mpfb2MeshOptimizer.PROXY_BODY_TARGET_TRIS,
@@ -660,12 +695,8 @@ static func get_base_template(
 		var live_tpl := _load_base_template_from_glb(base_glb_path)
 		if not live_tpl.is_empty():
 			_base_live_templates[base_glb_path] = live_tpl
-			if not _base_templates.has(base_glb_path):
-				_base_templates[base_glb_path] = live_tpl
 		return live_tpl
 
-	if _base_live_templates.has(base_glb_path):
-		return _base_live_templates[base_glb_path] as Dictionary
 	if _base_templates.has(base_glb_path):
 		return _base_templates[base_glb_path] as Dictionary
 
@@ -674,6 +705,10 @@ static func get_base_template(
 		if not pack_tpl.is_empty():
 			_base_templates[base_glb_path] = pack_tpl
 			return pack_tpl
+
+	if _base_live_templates.has(base_glb_path):
+		_base_templates[base_glb_path] = _base_live_templates[base_glb_path]
+		return _base_templates[base_glb_path] as Dictionary
 
 	var fallback_tpl := _load_base_template_from_glb(base_glb_path)
 	if not fallback_tpl.is_empty():
@@ -829,12 +864,8 @@ static func get_garment_template(glb_path: String, require_live_morphs: bool = f
 		var live_tpl := _load_garment_template_from_glb(glb_path)
 		if not live_tpl.is_empty():
 			_garment_live_templates[glb_path] = live_tpl
-			if not _garment_templates.has(glb_path):
-				_garment_templates[glb_path] = live_tpl
 		return live_tpl
 
-	if _garment_live_templates.has(glb_path):
-		return _garment_live_templates[glb_path] as Dictionary
 	if _garment_templates.has(glb_path):
 		return _garment_templates[glb_path] as Dictionary
 
@@ -843,6 +874,10 @@ static func get_garment_template(glb_path: String, require_live_morphs: bool = f
 		if not pack_tpl.is_empty():
 			_garment_templates[glb_path] = pack_tpl
 			return pack_tpl
+
+	if _garment_live_templates.has(glb_path):
+		_garment_templates[glb_path] = _garment_live_templates[glb_path]
+		return _garment_templates[glb_path] as Dictionary
 
 	var fallback_tpl := _load_garment_template_from_glb(glb_path)
 	if not fallback_tpl.is_empty():
@@ -1544,6 +1579,22 @@ static func _lru_put(cache: Dictionary, key: String, value: Variant, max_entries
 		cache.erase(oldest)
 
 
+static func _lru_put_pinned(
+	cache: Dictionary, key: String, value: Variant, max_entries: int, pinned_keys: Dictionary
+) -> void:
+	if cache.has(key):
+		cache.erase(key)
+	cache[key] = value
+	if cache.size() <= max_entries:
+		return
+	for k in cache.keys():
+		if cache.size() <= max_entries:
+			break
+		if pinned_keys.has(k):
+			continue
+		cache.erase(k)
+
+
 static func _lru_get_mesh(
 	strong_cache: Dictionary, weak_cache: Dictionary, key: String, max_entries: int
 ) -> ArrayMesh:
@@ -1652,6 +1703,7 @@ static func _mesh_from_single_surface_arrays(
 		if (b_v as PackedInt32Array).size() / (v_v as PackedVector3Array).size() == 8:
 			flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src_arrays, [], {}, flags)
+	Mpfb2AsyncLod.register_cpu_arrays(out, src_arrays)
 	if src_mesh != null and surf_idx < src_mesh.get_surface_count():
 		var mat := src_mesh.surface_get_material(surf_idx)
 		if mat != null:
@@ -1745,6 +1797,7 @@ static func _apply_strip_plan_arrays(
 	var stripped := ArrayMesh.new()
 	var flags := int(plan.get("format_flags", 0))
 	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arrays, [], {}, flags)
+	Mpfb2AsyncLod.register_cpu_arrays(stripped, dst_arrays)
 	if src_mesh != null and src_mesh.get_surface_count() > 0:
 		var mat := src_mesh.surface_get_material(0)
 		if mat != null:
@@ -1841,6 +1894,7 @@ static func _apply_strip_plan(baked_body: ArrayMesh, plan: Dictionary) -> ArrayM
 	var stripped := ArrayMesh.new()
 	var flags := int(plan.get("format_flags", 0))
 	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arrays, [], {}, flags)
+	Mpfb2AsyncLod.register_cpu_arrays(stripped, dst_arrays)
 	var mat := baked_body.surface_get_material(0)
 	if mat != null:
 		stripped.surface_set_material(0, mat)
