@@ -397,7 +397,7 @@ void light() {
 		c *= vec3(1.0 + mark_warm, 1.0 + mark_warm * 0.25, 1.0 - mark_warm) * f_dark;
 		if (light_pool_on <= 0.0) {
 			float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
-			float tip_glow = smoothstep(0.25, 1.0, f_tone) * sun * (1.0 - cast * 0.75) * key_lit;
+			float tip_glow = smoothstep(0.25, 1.0, f_tone) * sun * clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - cast * 0.75) * key_lit;
 			c *= vec3(1.0) + vec3(0.18, 0.15, 0.06) * (back * tip_glow);
 		}
 		if (f_frost > 0.0) {

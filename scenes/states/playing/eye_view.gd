@@ -176,11 +176,11 @@ func deactivate() -> void:
 		_saved_holder, _saved_pivot, turned
 	)
 	game_map.eye_view_antialiasing = false
-	if (
-		is_instance_valid(game_map.world_viewport)
-		and game_map.world_viewport.has_meta(&"eye_air_reach")
-	):
-		game_map.world_viewport.remove_meta(&"eye_air_reach")
+	if is_instance_valid(game_map.world_viewport):
+		if game_map.world_viewport.has_meta(&"eye_air_reach"):
+			game_map.world_viewport.remove_meta(&"eye_air_reach")
+		if game_map.world_viewport.has_meta(&"eye_air_offset"):
+			game_map.world_viewport.remove_meta(&"eye_air_offset")
 	var pitch := controller.view().pitch
 	pitch.set_range(CameraRig.MIN_PITCH, CameraRig.TOP_DOWN_PITCH)
 	pitch.set_now(_saved_pitch)
@@ -753,4 +753,5 @@ func _sync_painted_sky(known_env: Environment = null) -> void:
 	sky.reach = StreetSkyLook.map_reach(_foot, _bounds)
 	if is_instance_valid(game_map) and is_instance_valid(game_map.world_viewport):
 		game_map.world_viewport.set_meta(&"eye_air_reach", sky.reach)
+		game_map.world_viewport.set_meta(&"eye_air_offset", maxf(sky.fog_offset, 0.0))
 	sky.sync(known_env if known_env != null else level_environment(), to_sun.normalized())

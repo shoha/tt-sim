@@ -55,8 +55,9 @@ const PERSP_BEGIN_M := 12.0
 const PERSP_END_MIN_M := 75.0
 const PERSP_END_REACH := 1.15
 const DEFAULT_PERSP_REACH_M := 65.0
-## Viewport metadata key written by EyeView each frame with its live map reach (meters).
+## Viewport metadata keys written by EyeView each frame with its live map reach & glide offset (m).
 const EYE_REACH_META := &"eye_air_reach"
+const EYE_OFFSET_META := &"eye_air_offset"
 
 const GLSL := """
 #version 450
@@ -356,9 +357,11 @@ static func resolve_mode(
 
 
 ## Radial aerial-perspective band `Vector2(begin_m, end_m)` for a perspective camera whose distance
-## to the map's farthest corner is `reach` meters (`StreetSkyLook.map_reach`). Pure.
-static func perspective_band(reach: float) -> Vector2:
-	return Vector2(PERSP_BEGIN_M, maxf(PERSP_END_MIN_M, reach * PERSP_END_REACH))
+## to the map's farthest corner is `reach` meters (`StreetSkyLook.map_reach`), shifted by `offset_m`
+## during `EyeGlide`'s dolly-zoom so the distant telephoto camera never washes out the board. Pure.
+static func perspective_band(reach: float, offset_m: float = 0.0) -> Vector2:
+	var shift := maxf(offset_m, 0.0)
+	return Vector2(PERSP_BEGIN_M + shift, maxf(PERSP_END_MIN_M, reach * PERSP_END_REACH) + shift)
 
 
 ## Resolves perspective map reach (meters) from an explicit override, else `StreetSkyLook.map_reach`
@@ -489,8 +492,13 @@ func _pre_draw() -> void:
 		var vp_reach := (
 			float(viewport.get_meta(EYE_REACH_META, 0.0)) if is_instance_valid(viewport) else 0.0
 		)
+		var vp_offset := (
+			float(viewport.get_meta(EYE_OFFSET_META, 0.0)) if is_instance_valid(viewport) else 0.0
+		)
 		var explicit := perspective_reach if perspective_reach > 0.0 else vp_reach
-		_persp_band = perspective_band(resolve_reach(camera.global_position, map_bounds, explicit))
+		_persp_band = perspective_band(
+			resolve_reach(camera.global_position, map_bounds, explicit), vp_offset
+		)
 	if cloud_strength > 0.0:
 		PainterScene.publish_cloud_shadow(cloud_strength)
 	sync_mode()

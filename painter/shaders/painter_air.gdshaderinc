@@ -115,7 +115,9 @@ vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 	float view_dist = persp ? length(to_px) : dot(to_px, -inv_view[2].xyz);
 	float k = 0.0;
 	if (world_y < painter_air_valley.x && painter_air_air.w > 0.0) {
-		float vf = persp ? smoothstep(8.0, 24.0, view_dist) : 1.0;
+		float vf = persp
+			? smoothstep(max(painter_air_band.x - 4.0, 0.0), painter_air_band.x + 12.0, view_dist)
+			: 1.0;
 		if (vf > 1e-4) {
 			k = min(
 				1.0 - exp((world_y - painter_air_valley.x) * painter_air_valley.y),

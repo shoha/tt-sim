@@ -159,10 +159,78 @@ func test_h1_perspective_painter_air_routes_inline_with_radial_reach_band() -> v
 	var inc_src := FileAccess.get_file_as_string("res://painter/shaders/painter_air.gdshaderinc")
 	assert_string_contains(inc_src, "length(to_px)", "perspective uses radial Euclidean distance")
 	assert_string_contains(inc_src, "painter_air_sun", "uses sun direction for sunward in-scatter")
+	assert_string_contains(
+		inc_src,
+		"max(painter_air_band.x - 4.0, 0.0), painter_air_band.x + 12.0",
+		"perspective valley mist shifts cleanly with painter_air_band.x (EyeGlide fog_offset)"
+	)
 	assert_false(
 		inc_src.contains("proj[3][3] < 0.5)\n\t{\n\t\treturn rgb"),
 		"no perspective early-return bailout"
 	)
+
+
+func test_h1_eye_glide_fog_offset_shifts_perspective_band_and_cleans_up() -> void:
+	# Pure band math: dolly-zoom offset shifts both endpoints equally; negative clamps to 0.
+	var shifted := PainterAir.perspective_band(96.0, 974.0)
+	assert_almost_eq(shifted.x, 12.0 + 974.0, 1e-4, "near endpoint shifts by glide offset")
+	assert_almost_eq(shifted.y, 96.0 * 1.15 + 974.0, 1e-3, "far endpoint shifts by glide offset")
+	var clamped := PainterAir.perspective_band(40.0, -50.0)
+	assert_almost_eq(clamped.x, 12.0, 1e-5, "negative offset clamps to 0")
+	assert_almost_eq(clamped.y, 75.0, 1e-5)
+
+	# Viewport metadata: non-zero eye_air_offset propagates through PainterAir._pre_draw().
+	var vp := SubViewport.new()
+	vp.size = Vector2i(640, 360)
+	vp.set_meta(PainterAir.EYE_REACH_META, 96.0)
+	vp.set_meta(PainterAir.EYE_OFFSET_META, 974.0)
+	add_child_autofree(vp)
+
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	vp.add_child(cam)
+	cam.current = true
+
+	var air := PainterAir.new()
+	air.viewport = vp
+	air.share = 0.25
+	air.darks = 0.65
+	air._pre_draw()
+
+	var band: Vector4 = PainterAir.published[PainterAir.GLOBAL_BAND]
+	assert_almost_eq(band.x, 986.0, 1e-3, "GLOBAL_BAND.x includes EyeGlide fog_offset")
+	assert_almost_eq(
+		band.y, 96.0 * 1.15 + 974.0, 1e-3, "GLOBAL_BAND.y includes EyeGlide fog_offset"
+	)
+
+	# EyeView publishes eye_air_reach & eye_air_offset on _sync_painted_sky() and clears on leave.
+	var stub_map: GameMap = autofree(GameMap.new())
+	var holder := Node3D.new()
+	vp.add_child(holder)
+	stub_map.world_viewport = vp
+	stub_map.camera_node = cam
+	stub_map.cameraholder_node = holder
+
+	var eye := EyeView.new()
+	eye.game_map = stub_map
+	eye._entered = true
+	eye._bounds = AABB(Vector3(-40.0, 0.0, -40.0), Vector3(80.0, 10.0, 80.0))
+	eye.sky.fog_offset = 420.0
+	eye.call("_sync_painted_sky", Environment.new())
+	assert_true(vp.has_meta(PainterAir.EYE_REACH_META), "EyeView sets eye_air_reach")
+	assert_true(vp.has_meta(PainterAir.EYE_OFFSET_META), "EyeView sets eye_air_offset")
+	assert_almost_eq(
+		float(vp.get_meta(PainterAir.EYE_OFFSET_META)), 420.0, 1e-4, "publishes sky.fog_offset"
+	)
+
+	var stub_ctrl: CameraController = autofree(CameraController.new())
+	stub_ctrl._game_map = stub_map
+	stub_ctrl._view = CameraView.new(stub_ctrl, stub_map)
+	eye.controller = stub_ctrl
+	eye.deactivate()
+	UIManager.set_street_hints(false)
+	assert_false(vp.has_meta(PainterAir.EYE_REACH_META), "deactivate clears eye_air_reach")
+	assert_false(vp.has_meta(PainterAir.EYE_OFFSET_META), "deactivate clears eye_air_offset")
 
 
 func test_h2_ortho_painter_air_raises_darks_knee_and_matches_compute_inline() -> void:
@@ -185,6 +253,11 @@ func test_h3_backlit_foliage_translucency_compiles_with_zero_new_varyings() -> v
 	]:
 		var src := FileAccess.get_file_as_string(path)
 		assert_string_contains(src, "dot(-VIEW, LIGHT)", "%s evaluates backlit translucency" % path)
+		assert_string_contains(
+			src,
+			"clamp(foliage_sun.w, 0.0, 1.0)",
+			"%s gates warm backlit glow on foliage_sun.w (off at night under moonlight)" % path
+		)
 	var plant_src := FileAccess.get_file_as_string("res://painter/shaders/painter_plant.gdshader")
 	assert_string_contains(plant_src, "PAINTER_PLANT_BACKLIGHT", "painter_plant enables backlight")
 	for shader_path: String in [

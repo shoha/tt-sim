@@ -612,7 +612,7 @@ void light() {
 #ifdef PAINTER_PLANT_BACKLIGHT
 		if (kind != 2 && light_pool_on <= 0.0) {
 			float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
-			float sun_k = key_lit * (1.0 - cast * 0.75) * smoothstep(0.02, 0.18, lw.y);
+			float sun_k = key_lit * clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - cast * 0.75) * smoothstep(0.02, 0.18, lw.y);
 			key_c *= vec3(1.0) + vec3(0.16, 0.14, 0.06) * (back * sun_k);
 		}
 #endif
