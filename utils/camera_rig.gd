@@ -43,6 +43,9 @@ const EASE_PEAK := 1.5
 const MIN_BACK_Y := 0.2
 ## How far in front of the near plane a line is cut when part of it is behind the camera.
 const FRONT_CLIP_M := 0.02
+## Camera3D metadata set while an elevated perspective tabletop view (PerspectiveOrbitView) owns
+## the camera, distinguishing it from street-level perspective (EyeView).
+const PERSPECTIVE_ORBIT_META := &"perspective_orbit"
 
 
 ## `yaw_deg` wrapped to [0, 360).
@@ -185,9 +188,7 @@ static func orbit_delta(motion: Vector2) -> Vector2:
 ## or Meta) when the pointer is not over the UI and no other drag owns the mouse (`blocked`: a
 ## token, brush or tool drag), MOVEs the view while `orbiting`, and ENDs on the left release
 ## wherever the pointer is.
-static func orbit_action(
-	event: InputEvent, orbiting: bool, over_gui: bool, blocked: bool
-) -> Orbit:
+static func orbit_action(event: InputEvent, orbiting: bool, over_gui: bool, blocked: bool) -> Orbit:
 	var button := event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
 		if not button.pressed:
@@ -215,6 +216,25 @@ static func is_street_key(event: InputEvent) -> bool:
 	if key == null or not key.pressed or key.echo or key.keycode != KEY_V:
 		return false
 	return not (key.alt_pressed or key.ctrl_pressed or key.meta_pressed or key.shift_pressed)
+
+
+## Whether `event` is a fresh Shift+V press: toggle between orthographic and elevated perspective
+## tabletop views.
+static func is_perspective_orbit_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_V:
+		return false
+	return key.shift_pressed and not (key.alt_pressed or key.ctrl_pressed or key.meta_pressed)
+
+
+## True when `camera` is a street-level perspective camera (EyeView), and false for orthographic
+## and elevated perspective tabletop views (PerspectiveOrbitView).
+static func is_street_perspective(camera: Camera3D) -> bool:
+	return (
+		camera != null
+		and camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+		and not camera.has_meta(PERSPECTIVE_ORBIT_META)
+	)
 
 
 ## Whether edge panning (a token dragged to the screen edge) waits: Alt is the orbit chord, so the
@@ -364,7 +384,9 @@ static func screen_segment(camera: Camera3D, a: Vector3, b: Vector3) -> PackedVe
 	var seg: Variant = front_segment(camera, a, b)
 	if seg == null:
 		return PackedVector2Array()
-	return PackedVector2Array([camera.unproject_position(seg[0]), camera.unproject_position(seg[1])])
+	return PackedVector2Array(
+		[camera.unproject_position(seg[0]), camera.unproject_position(seg[1])]
+	)
 
 
 ## The part of the screen segment `a` to `b` inside `rect` (Liang-Barsky), as [from, to], or an

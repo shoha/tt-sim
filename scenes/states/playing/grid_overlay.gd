@@ -357,7 +357,7 @@ func _process(_delta: float) -> void:
 			floor_y,
 			height_at
 		)
-		if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		if CameraRig.is_street_perspective(cam):
 			# At the eye the center ray meets the ground at the horizon or never: fade the grid
 			# around the ground a few meters ahead of the eye instead.
 			center = ViewGround.eye_point(

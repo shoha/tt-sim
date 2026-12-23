@@ -407,7 +407,7 @@ func token_at(point: Vector2) -> BoardToken:
 func _process(delta: float) -> void:
 	if _camera == null or not is_instance_valid(_camera):
 		return
-	var eye := _camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var eye := CameraRig.is_street_perspective(_camera)
 	var pitch_strength := CameraRig.marker_strength(
 		CameraRig.pitch_of_back_y(_camera.global_basis.z.y)
 	)
@@ -459,7 +459,7 @@ func _draw(strength: float, refresh: bool, has_fallbacks: bool = false) -> void:
 			eff_strength, token.is_visible_to_players, token.rigid_body.visible, gm_access
 		)
 		var fade := 1.0
-		if not is_fb and eye_pins and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		if not is_fb and eye_pins and CameraRig.is_street_perspective(_camera):
 			var away := token.rigid_body.global_position.distance_to(_camera.global_position)
 			fade = eye_pin_fade(away)
 			alpha *= fade
@@ -627,7 +627,7 @@ func arrows_node() -> TokenEdgeArrows:
 
 ## Makes, shows or hides the edge arrows (see `arrows_wanted`) and hands them the pointer.
 func _sync_arrows() -> void:
-	var wanted := arrows_wanted(_camera.projection == Camera3D.PROJECTION_PERSPECTIVE, eye_arrows)
+	var wanted := arrows_wanted(CameraRig.is_street_perspective(_camera), eye_arrows)
 	if wanted and _arrows == null:
 		_arrows = TokenEdgeArrows.new()
 		_arrows.name = "TokenEdgeArrows"

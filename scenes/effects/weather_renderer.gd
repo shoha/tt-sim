@@ -81,9 +81,7 @@ func _process(delta: float) -> void:
 		var state: WindState = Wind.state
 		var motion: float = Wind.motion_scale()
 		var gust := WindModel.gust_at(state, _view_center, Wind.clock())
-		step_wind(
-			Wind.wind_at(_view_center) * motion, state.gust_amp * gust * motion
-		)
+		step_wind(Wind.wind_at(_view_center) * motion, state.gust_amp * gust * motion)
 
 
 ## Accumulates [param delta] and says whether the wind should be sampled now: at once when the
@@ -363,7 +361,7 @@ func _update_emitter_positions() -> void:
 	if not holder:
 		return
 	var center: Vector3 = holder.global_position
-	var at_eye := _camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var at_eye := CameraRig.is_street_perspective(_camera)
 	if at_eye:
 		center = _camera.global_position
 	_view_center = center
@@ -379,9 +377,7 @@ func _update_emitter_positions() -> void:
 		_wind_emitter.global_position = wind_pos
 
 	var viewport_size := Vector2i(WorldView.canvas_size(_camera.get_viewport()))
-	var half_extent := emission_half_extent(
-		_camera.projection == Camera3D.PROJECTION_PERSPECTIVE, _camera.size, viewport_size
-	)
+	var half_extent := emission_half_extent(at_eye, _camera.size, viewport_size)
 	_update_emission_extents(_rain_emitter, Vector3(half_extent, 0.5, half_extent))
 	_update_emission_extents(_snow_emitter, Vector3(half_extent, 0.5, half_extent))
 	_update_emission_extents(_wind_emitter, Vector3(half_extent, 3.0, half_extent))
@@ -482,7 +478,9 @@ func _write_wind(wind: Vector3, gustiness: float) -> void:
 		var streak_speed := WindParticles.streak_speed(speed)
 		streak.initial_velocity_min = streak_speed * 0.8
 		streak.initial_velocity_max = streak_speed * 1.2
-		streak.color = Color(0.85, 0.85, 0.8, WIND_ALPHA * (0.7 + 0.6 * clampf(gustiness, 0.0, 1.0)))
+		streak.color = Color(
+			0.85, 0.85, 0.8, WIND_ALPHA * (0.7 + 0.6 * clampf(gustiness, 0.0, 1.0))
+		)
 		# Reduced motion (wind sample 0) hides the streaks; rain and snow keep falling.
 		_wind_emitter.visible = speed > 1e-3
 

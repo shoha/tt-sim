@@ -26,6 +26,8 @@ signal turn_requested(direction: int)
 signal tilt_requested(degrees: float)
 ## Emitted by the elevation gauge: the O key's toggle.
 signal top_down_requested
+## Emitted by the tabletop projection button: toggle orthographic and perspective tabletop views.
+signal perspective_requested
 
 ## The hit areas of the tilt row.
 enum Tilt { NONE, FLATTER, TOP_DOWN, STEEPER }
@@ -85,6 +87,9 @@ var _brush_owns_keys: bool = false
 ## The compass's turn/tilt card is out.
 var _open := false
 var _disc_hover := false
+## Whether elevated perspective tabletop view is active (synced by CameraController).
+var _perspective := false
+var _perspective_hover := false
 
 
 ## A compass in its own CanvasLayer under `parent`: above the board and below the menus, so
@@ -157,12 +162,33 @@ func toggle_card() -> void:
 	_open = not _open
 	_hover = 0
 	_tilt_hover = Tilt.NONE
+	_perspective_hover = false
 	_apply_size()
 	on_drawers_moved()
 	if _slide != null and _slide.is_valid():
 		_slide.kill()
 	position = target
 	queue_redraw()
+
+
+## Show whether the elevated perspective tabletop view is active on the projection toggle button.
+func set_perspective(active: bool) -> void:
+	if _perspective == active:
+		return
+	_perspective = active
+	queue_redraw()
+
+
+## Whether the projection toggle button reads as perspective.
+func is_perspective() -> bool:
+	return _perspective
+
+
+## Whether `point` is over the tabletop projection toggle button (center of the turn row).
+func perspective_at(point: Vector2) -> bool:
+	if not _open:
+		return false
+	return point.distance_to(_turn_center()) <= BUTTON_RADIUS
 
 
 ## The angle the needle stands at: the view's north (CameraRig.north_angle).
@@ -272,10 +298,17 @@ func _gui_input(event: InputEvent) -> void:
 		var over := button_at(at)
 		var tilt_over := tilt_at(at)
 		var disc_over := disc_at(at)
-		if over != _hover or tilt_over != _tilt_hover or disc_over != _disc_hover:
+		var persp_over := perspective_at(at)
+		if (
+			over != _hover
+			or tilt_over != _tilt_hover
+			or disc_over != _disc_hover
+			or persp_over != _perspective_hover
+		):
 			_hover = over
 			_tilt_hover = tilt_over
 			_disc_hover = disc_over
+			_perspective_hover = persp_over
 			queue_redraw()
 		accept_event()
 	elif event is InputEventMouseButton:
@@ -288,6 +321,9 @@ func _gui_input(event: InputEvent) -> void:
 func _press(at: Vector2) -> void:
 	if disc_at(at):
 		toggle_card()
+		return
+	if perspective_at(at):
+		perspective_requested.emit()
 		return
 	var side := button_at(at)
 	if side != 0:
@@ -311,6 +347,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 			)
 			% ["close" if _open else "open", _keys_label]
 		)
+	if perspective_at(at_position):
+		if _perspective:
+			return "Switch to orthographic tabletop view (Shift+V). Currently perspective."
+		return "Switch to perspective tabletop view (Shift+V). Currently orthographic."
 	match tilt_at(at_position):
 		Tilt.FLATTER:
 			if street_allowed:
@@ -335,10 +375,11 @@ func _get_tooltip(at_position: Vector2) -> String:
 
 
 func _on_mouse_exited() -> void:
-	if _hover != 0 or _tilt_hover != Tilt.NONE or _disc_hover:
+	if _hover != 0 or _tilt_hover != Tilt.NONE or _disc_hover or _perspective_hover:
 		_hover = 0
 		_tilt_hover = Tilt.NONE
 		_disc_hover = false
+		_perspective_hover = false
 		queue_redraw()
 
 
@@ -362,6 +403,7 @@ func _draw() -> void:
 		var turn := _turn_center()
 		for side in [-1, 1]:
 			_draw_button(turn + Vector2(TILT_REACH * side, 0.0), side)
+		_draw_perspective_button(turn)
 		_draw_tilt_row()
 	var center := _dial_center()
 	_draw_pebble(center, FOLD_RADIUS, _disc_hover or _open)
@@ -426,6 +468,29 @@ func _draw_button(at: Vector2, side: int) -> void:
 		2.5,
 		true
 	)
+
+
+## Tabletop projection toggle pebble: parallel grid rails when orthographic, converging perspective
+## frustum rails with an active state rim when elevated perspective tabletop is on.
+func _draw_perspective_button(at: Vector2) -> void:
+	_draw_pebble(at, BUTTON_RADIUS, _perspective_hover)
+	var state := _role(ThemeColors.STATE)
+	var ink := state if _perspective else _role(ThemeColors.TEXT)
+	if _perspective:
+		draw_arc(at, BUTTON_RADIUS - RIM_WIDTH * 0.5, 0.0, TAU, 40, state, RIM_WIDTH, true)
+		# Converging perspective grid: top narrows toward the horizon.
+		draw_line(at + Vector2(-4.5, -5.5), at + Vector2(4.5, -5.5), ink, 1.8, true)
+		draw_line(at + Vector2(-6.5, 0.0), at + Vector2(6.5, 0.0), ink, 1.8, true)
+		draw_line(at + Vector2(-8.5, 5.5), at + Vector2(8.5, 5.5), ink, 2.0, true)
+		draw_line(at + Vector2(-8.5, 5.5), at + Vector2(-4.5, -5.5), ink, 2.0, true)
+		draw_line(at + Vector2(0.0, 5.5), at + Vector2(0.0, -5.5), ink, 1.8, true)
+		draw_line(at + Vector2(8.5, 5.5), at + Vector2(4.5, -5.5), ink, 2.0, true)
+		return
+	# Parallel orthographic grid.
+	for y_off in [-5.5, 0.0, 5.5]:
+		draw_line(at + Vector2(-6.5, y_off), at + Vector2(6.5, y_off), ink, 1.8, true)
+	for x_off in [-6.5, 0.0, 6.5]:
+		draw_line(at + Vector2(x_off, -5.5), at + Vector2(x_off, 5.5), ink, 1.8, true)
 
 
 ## One pebble disc: its contact shadow, the surface (a step deeper when `lit`) and its rim.

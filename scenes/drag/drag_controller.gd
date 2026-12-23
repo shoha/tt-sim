@@ -305,11 +305,16 @@ func _pick_ground(screen_position: Vector2, subject: Draggable3D) -> Vector3:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return Vector3.INF
-	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE and ground_height.is_valid():
+	if CameraRig.is_street_perspective(camera) and ground_height.is_valid():
 		return _pick_terrain(camera, screen_position)
+	var reach := (
+		maxf(ray_depth, camera.far)
+		if camera.has_meta(CameraRig.PERSPECTIVE_ORBIT_META)
+		else ray_depth
+	)
 	var query := PhysicsRayQueryParameters3D.new()
 	query.from = camera.project_ray_origin(screen_position)
-	query.to = camera.project_position(screen_position, ray_depth)
+	query.to = camera.project_position(screen_position, reach)
 	query.collide_with_areas = true
 	query.collision_mask = collision_mask
 	if subject.body:

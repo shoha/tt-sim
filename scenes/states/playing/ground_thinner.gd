@@ -27,9 +27,9 @@ func _process(_delta: float) -> void:
 ## The share of ground cover to draw for the camera as it is now.
 func target_fraction() -> float:
 	var camera := _game_map.camera_node
-	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+	if CameraRig.is_street_perspective(camera):
 		return 1.0
 	var controller := _game_map.get_camera_controller()
-	# CameraController forwards its orbit view's Home zoom as _home_zoom.
+	# CameraController forwards the active tabletop view's Home zoom as _home_zoom.
 	var home := controller._home_zoom if controller != null else 0.0
 	return FoliageDensityController.keep_fraction(camera.size, home)
