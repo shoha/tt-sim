@@ -290,8 +290,18 @@ static func door_lean(p: Vector3, n: Vector3, foot: float, phase: Vector3) -> Ve
 
 ## The collision faces `faces` (a triangle soup, map frame) moved by the field `opts` (wander_at),
 ## the triangles above the walls first cut as the drawn roof is (every SEG_M in plan), so the
-## collider follows the drawn lean, eaves and ridges. Pure.
+## collider follows the drawn lean, eaves and ridges. Uses pure C++17 TTMannerNative when loaded
+## and version-matched, with exact GDScript fallback. Pure.
 static func collider(faces: PackedVector3Array, opts: Dictionary) -> PackedVector3Array:
+	if faces.size() >= 3:
+		var native_out: Variant = PainterMannerNative.build_collider(faces, opts)
+		if native_out is PackedVector3Array:
+			return native_out as PackedVector3Array
+	return collider_gdscript(faces, opts)
+
+
+## Exact GDScript reference & fallback for collider(). Pure.
+static func collider_gdscript(faces: PackedVector3Array, opts: Dictionary) -> PackedVector3Array:
 	var foot := float(opts.get("foot", 0.0))
 	var eave := float(opts.get("eave", 0.0))
 	var above := foot + (eave - foot) * COLLIDER_CUT_ABOVE
@@ -367,13 +377,25 @@ static func code_and_accent(r: Dictionary) -> Vector2:
 	return Vector2(code, accent)
 
 
-## The draw, shadow and fringe arrays of one mesh (see the header). `arrays` a surface's arrays
-## (map frame), `tags` its per-vertex tags, `table` the structure's tag table, `records` path ->
-## record. `opts`: the field ({"amp", "phase", "foot", "eave"}, wander_at), "cut", "fringe",
-## "walls" (wall_normals: the trim's stand-off) and "door_dir" (door_dir: the doors' lean).
-## Returns {"draw", "shadow",
-## "triangles": [source, draw, shadow]}. Pure.
+## The draw, LOD1, shadow and fringe arrays of one mesh (see the header). Uses pure C++17
+## TTMannerNative when loaded and version-matched, with exact GDScript fallback.
+## Returns {"draw", "shadow", "pieces", "triangles": [source, draw, shadow], optional "lod" and
+## "lod_triangles"}. Pure.
 static func build(
+	arrays: Array,
+	tags: PackedInt32Array,
+	table: PackedStringArray,
+	records: Dictionary,
+	opts: Dictionary
+) -> Dictionary:
+	var native_out := PainterMannerNative.build_mesh(arrays, tags, table, records, opts)
+	if not native_out.is_empty():
+		return native_out
+	return build_gdscript(arrays, tags, table, records, opts)
+
+
+## Exact GDScript reference & fallback for build(). Pure.
+static func build_gdscript(
 	arrays: Array,
 	tags: PackedInt32Array,
 	table: PackedStringArray,
@@ -414,6 +436,7 @@ static func build(
 		)
 	var seam_dups: Dictionary = {}
 	var work_idx := _unwrap_cylindrical_seams(m, index, seam_dups)
+	var pre_cut_verts := m.pos.size()
 	_stand_off(m, opts.get("walls", {}))
 	var cut_idx := PackedInt32Array()
 	var mids: Dictionary = {}
@@ -469,12 +492,28 @@ static func build(
 	draw[Mesh.ARRAY_CUSTOM0] = m.cus
 	draw[Mesh.ARRAY_CUSTOM1] = m.ledge
 	draw[Mesh.ARRAY_INDEX] = cut_idx
-	return {
+	var tri_src := index.size() / 3
+	var tri_draw := cut_idx.size() / 3
+	var out := {
 		"draw": draw,
 		"shadow": shadow,
 		"pieces": m.pieces,
-		"triangles": [index.size() / 3, cut_idx.size() / 3, index.size() / 3]
+		"triangles": [tri_src, tri_draw, tri_src]
 	}
+	if tri_draw > tri_src and pre_cut_verts > 0 and not work_idx.is_empty():
+		var lod: Array = []
+		lod.resize(Mesh.ARRAY_MAX)
+		lod[Mesh.ARRAY_VERTEX] = m.pos.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_NORMAL] = m.nor.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_COLOR] = m.col.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_TEX_UV] = m.uv.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_TEX_UV2] = m.uv2.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_CUSTOM0] = m.cus.slice(0, pre_cut_verts * 4)
+		lod[Mesh.ARRAY_CUSTOM1] = m.ledge.slice(0, pre_cut_verts)
+		lod[Mesh.ARRAY_INDEX] = work_idx
+		out["lod"] = lod
+		out["lod_triangles"] = work_idx.size() / 3
+	return out
 
 
 ## Piece-local (u, v) meters for vertex `p` on manner record `r`, supporting planar, cylindrical,

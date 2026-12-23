@@ -166,7 +166,7 @@ func test_a_second_row_selection_shows_in_the_panel() -> void:
 		var rests := title.grid._cards.map(func(c: LevelCard) -> Rect2: return c.get_global_rect())
 		title.new_map_card.set_advanced(true)
 		title.new_map_card.size_field.tiles.selection_changed.emit(NewMapCard.SIZE_CUSTOM)
-		title.new_map_card.width_box.value = 400
+		title.new_map_card.width_box.value = NewMap.MAX_FT + 80
 		await wait_process_frames(3)
 		var now := title.grid._cards.map(func(c: LevelCard) -> Rect2: return c.get_global_rect())
 		assert_eq(now, rests, "%s: Advanced and a refusal move no card" % what)

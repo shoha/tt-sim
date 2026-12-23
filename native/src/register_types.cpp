@@ -10,6 +10,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "manner_native.h"
+#include "map_codec_native.h"
 #include "scatter_native.h"
 #include "terra_derive.h"
 #include "tree_tables_native.h"
@@ -25,6 +26,7 @@ static void initialize_ttscatter(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(TTScatterNative);
 	GDREGISTER_CLASS(TerraDerive); // docs/systems/terraform.md
 	GDREGISTER_CLASS(TTMannerNative);
+	GDREGISTER_CLASS(TTMapCodecNative);
 	GDREGISTER_CLASS(TTVisibilityNative);
 	GDREGISTER_CLASS(TTWaterBodiesNative);
 	GDREGISTER_CLASS(TTTreeTablesNative);

@@ -101,8 +101,9 @@ func test_a_pre_binary_format_is_refused_with_a_clear_message() -> void:
 
 
 func test_geometry_out_of_range_is_rejected() -> void:
+	var over_cells := MapDocument.MAX_SIZE_CELLS + 1
 	var cases := [
-		{"size_cells": [65, 20]},
+		{"size_cells": [over_cells, 20]},
 		{"size_cells": [0, 20]},
 		{"size_cells": [20.5, 20]},
 		{"size_cells": [20]},
@@ -113,7 +114,7 @@ func test_geometry_out_of_range_is_rejected() -> void:
 		{"cell_size_m": 0.0},
 		{"cell_size_m": true},
 		{"tier_height_m": 1000.0},
-		# 64 cells of 10 m at 0.25 m is 2561 samples per axis, over the 641 cap.
+		# 64 cells of 10 m at 0.25 m is 2561 samples per axis, over the 2049 cap.
 		{"size_cells": [64, 64], "cell_size_m": 10.0},
 	]
 	for overrides in cases:
@@ -285,7 +286,10 @@ func test_total_row_budget() -> void:
 func test_props_and_scatter_share_the_budget() -> void:
 	var typed: Dictionary[String, PackedFloat32Array] = {"x/a": _row(0, 0, 0)}
 	var entries := Fixtures.minimal_entries(
-		{"props.bin": MapRowsCodec.encode_rows(typed), "scatter.bin": MapRowsCodec.encode_rows(typed)}
+		{
+			"props.bin": MapRowsCodec.encode_rows(typed),
+			"scatter.bin": MapRowsCodec.encode_rows(typed)
+		}
 	)
 	var doc: MapDocument = _parse(entries)["document"]
 	assert_eq(MapDocument.row_count(doc.props), 1)

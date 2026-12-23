@@ -28,13 +28,14 @@ func test_a_custom_map_is_width_by_depth_in_whole_squares() -> void:
 
 
 func test_a_map_side_is_capped_at_the_format_limit() -> void:
-	assert_eq(NewMap.MAX_FT, 320)
+	assert_eq(NewMap.MAX_FT, MapDocument.MAX_SIZE_CELLS * 5)
 	assert_eq(NewMap.RECOMMENDED_MAX_FT, 250)
 	assert_eq(NewMap.size_error(320, 320), "")
-	assert_ne(NewMap.size_error(325), "")
-	assert_ne(NewMap.size_error(200, 400), "")
+	assert_eq(NewMap.size_error(NewMap.MAX_FT, NewMap.MAX_FT), "")
+	assert_ne(NewMap.size_error(NewMap.MAX_FT + 5), "")
+	assert_ne(NewMap.size_error(200, NewMap.MAX_FT + 80), "")
 	assert_ne(NewMap.size_error(0, 100), "")
-	assert_null(NewMap.create(400, NewMap.BARE_BIOME, 3), "refused, not clamped")
+	assert_null(NewMap.create(NewMap.MAX_FT + 80, NewMap.BARE_BIOME, 3), "refused, not clamped")
 	assert_push_error(1)
 
 

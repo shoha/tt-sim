@@ -60,6 +60,10 @@ const SEND_WINDOW_BYTES := 256 * 1024
 ## How long the served peer may go without acking new chunks before it loses its turn.
 const STALL_TIMEOUT_MS := 10000
 
+## Whether host P2P map transfers export recipe-first format 7 archives omitting regenerable
+## derived caches (`height.bin`, `scatter.bin`, `mass_anchors.bin`, `water_flow.png`).
+var recipe_transfer_enabled: bool = true
+
 ## Injected reference to the disk cache (set by AssetManager.setup).
 var _cache_manager: Node
 
@@ -88,6 +92,10 @@ var _request_queue: Array[Dictionary] = []
 
 ## Whether streaming is enabled
 var _enabled: bool = true
+
+## Host-side cache of lean recipe-first v7 bytes keyed by disk path:
+## path -> {"size": int, "mtime": int, "bytes": PackedByteArray}.
+var _recipe_transfer_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -439,6 +447,37 @@ func _serve_library_parts(peer_id: int, parts: Array, resume_from_chunk: int) ->
 		_send_bytes_to_peer(peer_id, parts, bundle, resume_from_chunk)
 
 
+## Host: prepares lean recipe-first format 7 transfer bytes for a `.ttmap` file when eligible,
+## caching the result per (path, size, mtime) so multiple joining peers share one repack.
+## Falls back to the raw file bytes when the map is not recipe-eligible or recipe transfer is off.
+func prepare_map_transfer_bytes(file_path: String) -> PackedByteArray:
+	if file_path == "" or not FileAccess.file_exists(file_path):
+		return PackedByteArray()
+	var file := FileAccess.open(file_path, FileAccess.READ)
+	if not file:
+		return PackedByteArray()
+	var raw_size := file.get_length()
+	file.close()
+	var mtime := FileAccess.get_modified_time(file_path)
+	if recipe_transfer_enabled:
+		var cached: Dictionary = _recipe_transfer_cache.get(file_path, {})
+		if int(cached.get("size", -1)) == raw_size and int(cached.get("mtime", -1)) == mtime:
+			return cached["bytes"] as PackedByteArray
+		var lean := MapDocumentIO.export_recipe_bytes_from_file(file_path)
+		if not lean.is_empty() and lean.size() < raw_size:
+			_recipe_transfer_cache[file_path] = {"size": raw_size, "mtime": mtime, "bytes": lean}
+			return lean
+	return FileAccess.get_file_as_bytes(file_path)
+
+
+## Clears cached host recipe-first transfer payloads (one path, or all when empty).
+func clear_recipe_transfer_cache(file_path: String = "") -> void:
+	if file_path == "":
+		_recipe_transfer_cache.clear()
+	else:
+		_recipe_transfer_cache.erase(file_path)
+
+
 ## Send an asset file to a peer in chunks (with resume support)
 func _send_asset_to_peer(
 	peer_id: int,
@@ -449,13 +488,22 @@ func _send_asset_to_peer(
 	file_path: String,
 	resume_from_chunk: int = 0
 ) -> void:
-	var file = FileAccess.open(file_path, FileAccess.READ)
-	if not file:
+	var data := PackedByteArray()
+	if (
+		pack_id == Paths.LEVEL_MAPS_PACK_ID
+		and variant_id == Paths.LEVEL_MAP_DOCUMENT_VARIANT
+		and recipe_transfer_enabled
+	):
+		data = prepare_map_transfer_bytes(file_path)
+	else:
+		var file = FileAccess.open(file_path, FileAccess.READ)
+		if file:
+			data = file.get_buffer(file.get_length())
+			file.close()
+	if data.is_empty():
 		rpc_id(peer_id, "_rpc_asset_not_found", pack_id, asset_id, variant_id, file_type)
 		return
 
-	var data = file.get_buffer(file.get_length())
-	file.close()
 	var parts := [pack_id, asset_id, variant_id, file_type]
 	_send_bytes_to_peer(peer_id, parts, data, resume_from_chunk)
 

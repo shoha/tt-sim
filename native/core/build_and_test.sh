@@ -34,6 +34,8 @@ done
 
 CORE_HEADERS=(
 	"$SRC_DIR/manner_fit_core.h"
+	"$SRC_DIR/manner_mesh_core.h"
+	"$SRC_DIR/map_codec_core.h"
 	"$SRC_DIR/terra_core.h"
 	"$SRC_DIR/terra_hole_core.h"
 	"$SRC_DIR/terra_kinds.h"
@@ -73,6 +75,8 @@ CORE_SRCS=(
 	"$SRC_DIR/terra_water.cpp"
 	"$SRC_DIR/terrain_fields.cpp"
 	"$SRC_DIR/manner_fit_core.cpp"
+	"$SRC_DIR/manner_mesh_core.cpp"
+	"$SRC_DIR/map_codec_core.cpp"
 	"$SRC_DIR/visibility_core.cpp"
 	"$SRC_DIR/water_bodies_core.cpp"
 	"$SRC_DIR/water_flow_core.cpp"
@@ -125,3 +129,9 @@ fi
 
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_tree_tables_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_tree_tables_core"
 "$BUILD_DIR/test_tree_tables_core"
+
+"$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_manner_mesh_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_manner_mesh_core"
+"$BUILD_DIR/test_manner_mesh_core"
+
+"$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_map_codec_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_map_codec_core"
+"$BUILD_DIR/test_map_codec_core"

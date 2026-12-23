@@ -202,6 +202,20 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 		root = await _create_authored_root_async(document)
 		if root == null:
 			return null
+		# Recipe-first map.ttmap v7: TerraSession has now derived authoritative heights, water,
+		# hole mask and wet dressing; deterministically regenerate omitted scatter & mass anchors.
+		if document.needs_derived_regen:
+			if (
+				document.scatter.is_empty()
+				and not document.biome_ids.is_empty()
+				and not document.biome_slots.is_empty()
+			):
+				await FoliageLibrary.regenerate_async(document, tree)
+				if is_superseded.call():
+					root.free()
+					return null
+				cells = cells_of_document(document, props_apart(document, _apart()))
+			document.needs_derived_regen = false
 	else:
 		push_error("MapSourceLoader: a map needs a GLB or a document")
 		return null

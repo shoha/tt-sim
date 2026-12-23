@@ -35,8 +35,21 @@ class_name LateJoinerSync
 const TABLE_LOADED_TIMEOUT := 300.0
 
 
+## Host: pre-warms AssetStreamer's cached lean recipe-first map.ttmap v7 payload for
+## `level_folder` so every late joiner downloads only authoritative recipe inputs (~1-2 MB instead
+## of ~25 MB of derived caches) with zero per-peer repack overhead. Returns the prepared bytes.
+static func prepare_recipe_transfer(level_folder: String) -> PackedByteArray:
+	if level_folder == "" or AssetManager == null or AssetManager.streamer == null:
+		return PackedByteArray()
+	var doc_path := Paths.get_level_map_document_path(level_folder)
+	if doc_path == "" or not FileAccess.file_exists(doc_path):
+		return PackedByteArray()
+	return AssetManager.streamer.prepare_map_transfer_bytes(doc_path)
+
+
 ## Host: sync a late joiner whose player info has passed the version gate.
 static func sync_peer(peer_id: int) -> void:
+	prepare_recipe_transfer(NetworkManager.get_current_level_folder())
 	NetworkManager.send_game_starting_to_peer(peer_id)
 	NetworkManager.send_level_snapshot_to_peer(peer_id)
 	await send_state_once_table_loaded(peer_id, send_state_after_live_edits)

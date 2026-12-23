@@ -34,22 +34,43 @@ var entries: Dictionary[String, PackedByteArray] = {}
 var error: String = ""
 ## Pond id -> true, from the water bodies at capture (the pond mask check needs it).
 var pond_ids: Dictionary = {}
+## True when capturing a recipe-first format 7 network archive (omits derived caches).
+var recipe_only: bool = false
 
 
 ## Freezes `doc` (see the header). Main thread: it reads the library registry and the
 ## document's object lists. A document that breaks a rule comes back with `error` set.
 static func capture(doc: MapDocument) -> MapDocumentSnapshot:
+	return _capture(doc, false, "")
+
+
+## Freezes `doc` for a recipe-first format 7 network archive omitting regenerable derived caches
+## (`height.bin`, `scatter.bin`, `mass_anchors.bin`, `water_flow.png`, `terrain/derived.bin`).
+static func capture_recipe(doc: MapDocument, source_hash: String = "") -> MapDocumentSnapshot:
+	if not MapDocumentIO.can_export_recipe(doc):
+		var snap := MapDocumentSnapshot.new()
+		snap.error = "document is not eligible for recipe-first v7 export"
+		return snap
+	return _capture(doc, true, source_hash)
+
+
+static func _capture(
+	doc: MapDocument, is_recipe_only: bool, source_hash: String
+) -> MapDocumentSnapshot:
 	var snap := MapDocumentSnapshot.new()
+	snap.recipe_only = is_recipe_only
 	# An attached terrain session (TerraSession) refreshes the derived record first, so the save
 	# writes the record of the derive it holds (or drops a stale one: MapTerrainIO.serialize).
-	if doc.terra != null and doc.terra.before_save.is_valid():
+	if not is_recipe_only and doc.terra != null and doc.terra.before_save.is_valid():
 		doc.terra.before_save.call()
 	snap.error = MapDocumentIO.capture_problem(doc)
 	if snap.error != "":
 		return snap
 	snap.document = copy_document(doc)
 	snap.pond_ids = MapWaterIO.pond_ids(doc)
-	var manifest := JSON.stringify(MapDocumentIO._manifest(doc), "\t", false, true)
+	var manifest := JSON.stringify(
+		MapDocumentIO._manifest(doc, is_recipe_only, source_hash), "\t", false, true
+	)
 	snap.entries[MapDocumentIO.MANIFEST_ENTRY] = manifest.to_utf8_buffer()
 	if not doc.biome_ids.is_empty():
 		var biomes := {"biomes": Array(doc.biome_ids)}
@@ -57,6 +78,10 @@ static func capture(doc: MapDocument) -> MapDocumentSnapshot:
 			JSON.stringify(biomes, "\t").to_utf8_buffer()
 		)
 	MapWaterIO.serialize_bodies(doc, snap.entries)
+	if is_recipe_only and snap.entries.has(MapWaterIO.SPLINES_ENTRY):
+		snap.entries[MapWaterIO.SPLINES_ENTRY] = MapDocumentIO._strip_flow_from_splines(
+			snap.entries[MapWaterIO.SPLINES_ENTRY]
+		)
 	MapCrossingIO.serialize(doc, snap.entries)
 	MapWallIO.serialize(doc, snap.entries)
 	MapStructureIO.serialize(doc, snap.entries)
@@ -114,9 +139,10 @@ func encode() -> Dictionary:
 		return {"entries": out, "error": error}
 	var doc := document
 	out.assign(entries)
-	out[MapDocumentIO.HEIGHT_ENTRY] = doc.heights.to_byte_array()
 	var codec: Variant = MapDocumentIO.codec()
-	out[MapDocumentIO.SCATTER_ENTRY] = codec.encode_rows(doc.scatter)
+	if not recipe_only:
+		out[MapDocumentIO.HEIGHT_ENTRY] = doc.heights.to_byte_array()
+		out[MapDocumentIO.SCATTER_ENTRY] = codec.encode_rows(doc.scatter)
 	out[MapDocumentIO.PROPS_ENTRY] = codec.encode_rows(doc.props)
 	if not doc.erase_mask.is_empty():
 		out[MapDocumentIO.ERASE_ENTRY] = MapDocumentIO._png(doc.erase_mask, doc, Image.FORMAT_L8)
@@ -125,12 +151,22 @@ func encode() -> Dictionary:
 		out[MapDocumentIO.BIOMES_PNG_ENTRY] = MapDocumentIO._png(interleaved, doc, Image.FORMAT_RG8)
 	if not doc.surface_ids.is_empty():
 		MapSurfacesIO.serialize(doc, out)
-	MapWaterIO.serialize_grids(doc, out)
+	if recipe_only:
+		if not doc.pond_mask.is_empty():
+			var mask := Image.create_from_data(
+				doc.samples_x(), doc.samples_z(), false, Image.FORMAT_L8, doc.pond_mask
+			)
+			out[MapWaterIO.PONDS_ENTRY] = mask.save_png_to_buffer()
+	else:
+		MapWaterIO.serialize_grids(doc, out)
 	if MapDocumentIO.has_fire(doc.fire_mask):
 		out[MapDocumentIO.FIRE_ENTRY] = MapDocumentIO._png(doc.fire_mask, doc, Image.FORMAT_L8)
-	MapAnchorsIO.serialize(doc, out)
+	if not recipe_only:
+		MapAnchorsIO.serialize(doc, out)
 	if doc.terra != null or not doc.terra_kept.is_empty():
 		MapDocumentIO.terrain_io().serialize(doc, out)
+		if recipe_only:
+			out.erase(MapDocumentIO.TERRAIN_DERIVED_ENTRY)
 	error = _caps_problem(out)
 	if error != "":
 		return {"entries": {}, "error": error}

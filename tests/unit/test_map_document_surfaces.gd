@@ -218,7 +218,8 @@ func test_slot_used_in_agrees_with_used_slots() -> void:
 			"slot %d" % slot
 		)
 	assert_false(
-		SurfaceEntries.slot_used_in(doc.surface_weights, count, sx, Rect2i(), 0), "no area, no paint"
+		SurfaceEntries.slot_used_in(doc.surface_weights, count, sx, Rect2i(), 0),
+		"no area, no paint"
 	)
 
 
@@ -395,7 +396,7 @@ func test_unknown_surface_names_stay_readable() -> void:
 
 func test_surface_images_over_their_cap_are_ignored() -> void:
 	for entry_name in [MapDocumentIO.SURFACES_INDEX_ENTRY, MapDocumentIO.SURFACES_WEIGHT_ENTRY]:
-		assert_eq(MapDocumentIO.ENTRY_CAPS[entry_name], 4 * 1024 * 1024)
+		assert_eq(MapDocumentIO.ENTRY_CAPS[entry_name], 24 * 1024 * 1024)
 		assert_true(entry_name in MapDocumentIO.KNOWN_ENTRIES)
 	var huge := PackedByteArray()
 	huge.resize(MapDocumentIO.ENTRY_CAPS[MapDocumentIO.SURFACES_INDEX_ENTRY] + 1)
