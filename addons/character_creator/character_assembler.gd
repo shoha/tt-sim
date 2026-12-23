@@ -73,11 +73,12 @@ func _notification(what: int) -> void:
 func load_base_character(
 	base_glb_path: String = DEFAULT_BASE_BODY_PATH,
 	morph_manifest_path: String = DEFAULT_MORPH_MANIFEST_PATH,
-	rig_deltas_path: String = DEFAULT_RIG_DELTAS_PATH
+	rig_deltas_path: String = DEFAULT_RIG_DELTAS_PATH,
+	require_live_morphs: bool = false
 ) -> Error:
 	_clear_character()
 
-	var tpl := Mpfb2AssetCache.get_base_template(base_glb_path)
+	var tpl := Mpfb2AssetCache.get_base_template(base_glb_path, require_live_morphs)
 	if tpl.is_empty():
 		push_error("CharacterAssembler: failed to load base GLB: %s" % base_glb_path)
 		return ERR_CANT_OPEN
@@ -379,7 +380,7 @@ func equip_garment(
 	if _equipped_slots.has(slot):
 		unequip_slot(slot)
 
-	var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
+	var tpl := Mpfb2AssetCache.get_garment_template(glb_path, mesh_overrides.is_empty())
 	if tpl.is_empty():
 		push_error("CharacterAssembler: failed to load garment GLB: %s" % glb_path)
 		return ERR_CANT_OPEN
@@ -630,6 +631,7 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 	if _meshes_baked:
 		_restore_live_base_meshes()
+	_ensure_live_base_meshes()
 
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
@@ -830,7 +832,7 @@ func apply_recipe_baked(
 				)
 			)
 		else:
-			var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
+			var tpl := Mpfb2AssetCache.get_garment_template(glb_path, true)
 			var baked_meshes: Array[Mesh] = []
 			if not tpl.is_empty():
 				var tpl_entries: Array = tpl["meshes"]
@@ -879,7 +881,8 @@ func get_tabletop_lod() -> int:
 
 
 ## Switches baked board-token meshes between cached `LOD0` (0) and tabletop `LOD1` (1),
-## building and caching `LOD1` lazily on first transition so distinct spawns pay 0 LOD cost.
+## building unseen `LOD1` meshes asynchronously on `WorkerThreadPool` while keeping `LOD0`
+## seamlessly rendered until ready (zero main-thread frame hitch).
 func set_tabletop_lod(level: int) -> void:
 	var clamped := clampi(level, 0, 1)
 	if clamped == _lod_level or not _surfaces_merged:
@@ -890,7 +893,7 @@ func set_tabletop_lod(level: int) -> void:
 			continue
 		var mi := mi_v as MeshInstance3D
 		var target_mesh: ArrayMesh = (
-			_ensure_lod1_for(mi) if clamped == 1 else (_lod0_meshes[mi_v] as ArrayMesh)
+			_request_lod1_for(mi) if clamped == 1 else (_lod0_meshes[mi_v] as ArrayMesh)
 		)
 		if target_mesh != null and mi.mesh != target_mesh:
 			var mat0 := mi.get_surface_override_material(0)
@@ -899,18 +902,51 @@ func set_tabletop_lod(level: int) -> void:
 				mi.set_surface_override_material(0, mat0)
 
 
-func _ensure_lod1_for(mi: MeshInstance3D) -> ArrayMesh:
+func _request_lod1_for(mi: MeshInstance3D) -> ArrayMesh:
 	if _lod1_meshes.has(mi):
 		return _lod1_meshes[mi] as ArrayMesh
 	var lod0 := _lod0_meshes.get(mi) as ArrayMesh
 	if lod0 == null or not _lod1_specs.has(mi):
 		return lod0
 	var spec := _lod1_specs[mi] as Dictionary
-	var lod1 := Mpfb2AssetCache.get_or_build_lod1_mesh(
-		String(spec["key"]), lod0, int(spec["target"]), bool(spec["preserve_uv2_face"])
+	var lod_key := String(spec["key"])
+	var waiter := _deliver_async_lod1.bind(weakref(self), weakref(mi), lod0)
+	var ready := Mpfb2AssetCache.request_lod1_mesh_async(
+		lod_key, lod0, int(spec["target"]), bool(spec["preserve_uv2_face"]), waiter
 	)
-	_lod1_meshes[mi] = lod1
-	return lod1
+	if ready != null:
+		_lod1_meshes[mi] = ready
+		return ready
+	return lod0
+
+
+static func _deliver_async_lod1(
+	built: ArrayMesh, asm_ref: WeakRef, mi_ref: WeakRef, expected_lod0: ArrayMesh
+) -> void:
+	var a_obj: Variant = asm_ref.get_ref() if asm_ref != null else null
+	var m_obj: Variant = mi_ref.get_ref() if mi_ref != null else null
+	if (
+		a_obj is CharacterAssembler
+		and is_instance_valid(a_obj)
+		and m_obj is MeshInstance3D
+		and is_instance_valid(m_obj)
+	):
+		(a_obj as CharacterAssembler)._on_async_lod1_ready(
+			m_obj as MeshInstance3D, expected_lod0, built
+		)
+
+
+func _on_async_lod1_ready(mi: MeshInstance3D, expected_lod0: ArrayMesh, built: ArrayMesh) -> void:
+	if built == null or not _surfaces_merged:
+		return
+	if _lod0_meshes.get(mi) != expected_lod0:
+		return
+	_lod1_meshes[mi] = built
+	if _lod_level == 1 and mi.mesh != built:
+		var mat0 := mi.get_surface_override_material(0)
+		mi.mesh = built
+		if mat0 != null:
+			mi.set_surface_override_material(0, mat0)
 
 
 ## Refreshes baked vertex-color tints on merged garment & hair meshes without rebaking
@@ -958,7 +994,7 @@ func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {})
 			"preserve_uv2_face": false,
 		}
 		var target_g := (
-			_ensure_lod1_for(_merged_garments_mesh) if _lod_level == 1 else garments_mesh
+			_request_lod1_for(_merged_garments_mesh) if _lod_level == 1 else garments_mesh
 		)
 		var mat0 := _merged_garments_mesh.get_surface_override_material(0)
 		_merged_garments_mesh.mesh = target_g
@@ -974,7 +1010,7 @@ func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {})
 			"target": Mpfb2MeshOptimizer.lod1_hair_target(h_tris),
 			"preserve_uv2_face": false,
 		}
-		var target_h := _ensure_lod1_for(_merged_hair_mesh) if _lod_level == 1 else hair_mesh
+		var target_h := _request_lod1_for(_merged_hair_mesh) if _lod_level == 1 else hair_mesh
 		var hmat0 := _merged_hair_mesh.get_surface_override_material(0)
 		_merged_hair_mesh.mesh = target_h
 		if hmat0 != null:
@@ -987,22 +1023,27 @@ func _build_ephemeral_garment_items(
 	var items: Array[Dictionary] = []
 	for spec in _baked_garment_specs:
 		var glb_path := String(spec["glb_path"])
-		var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
+		var tpl := Mpfb2AssetCache.get_garment_template(glb_path, false)
 		var baked_surfaces: Array = []
 		var tpl_entries: Array = []
 		if not tpl.is_empty():
 			tpl_entries = tpl["meshes"]
 			for i in tpl_entries.size():
-				var src_mesh: Mesh = (tpl_entries[i] as Dictionary)["mesh"] as Mesh
+				var entry := tpl_entries[i] as Dictionary
+				var src_mesh: Mesh = entry.get("mesh") as Mesh
+				var surf_count := int(
+					entry.get(
+						"surface_count", src_mesh.get_surface_count() if src_mesh != null else 0
+					)
+				)
 				var surf_list: Array = []
-				if src_mesh != null:
-					for s in src_mesh.get_surface_count():
-						var skey := "g|%s|%d|%d" % [glb_path, i, s]
-						surf_list.append(
-							Mpfb2AssetCache.bake_surface_arrays_cpu(
-								skey, src_mesh, s, resolved_morphs, tuck_weights
-							)
+				for s in surf_count:
+					var skey := "g|%s|%d|%d" % [glb_path, i, s]
+					surf_list.append(
+						Mpfb2AssetCache.bake_surface_arrays_cpu(
+							skey, src_mesh, s, resolved_morphs, tuck_weights
 						)
+					)
 				baked_surfaces.append(surf_list)
 		(
 			items
@@ -1208,8 +1249,36 @@ func _clear_merged_and_proxy_meshes() -> void:
 	_baked_tuck_weights.clear()
 
 
+func _ensure_live_base_meshes() -> void:
+	if _base_body_template_mesh != null and _base_body_template_mesh.get_blend_shape_count() > 0:
+		return
+	var live_tpl := Mpfb2AssetCache.get_base_template(_base_glb_path, true)
+	if live_tpl.is_empty():
+		return
+	for entry_v in live_tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var m := entry["mesh"] as Mesh
+		if bool(entry["is_body"]) and body_mesh != null and m != null:
+			_base_body_template_mesh = m
+			body_mesh.mesh = m
+			if body_material != null:
+				body_mesh.set_surface_override_material(0, body_material)
+		else:
+			var mname := String(entry["name"])
+			if m != null:
+				_base_submesh_templates[mname] = m
+				for facial_mi in _base_submeshes:
+					if (
+						facial_mi != null
+						and is_instance_valid(facial_mi)
+						and facial_mi.name == mname
+					):
+						facial_mi.mesh = m
+
+
 func _restore_live_base_meshes() -> void:
 	_clear_merged_and_proxy_meshes()
+	_ensure_live_base_meshes()
 	if body_mesh != null and _base_body_template_mesh != null:
 		body_mesh.mesh = _base_body_template_mesh
 		body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

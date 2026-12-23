@@ -15,6 +15,8 @@ extends SkeletonModifier3D
 ##
 ## Loaded lazily by path (no `class_name`) so it stays out of the startup boot graph.
 
+signal ground_normal_changed(normal: Vector3)
+
 const DEFAULT_NEUTRAL_PELVIS_Y := 0.87389
 const MAX_PELVIS_OFFSET_M := 0.22
 const MAX_COLLAPSE_LIFT_M := 0.34
@@ -153,6 +155,7 @@ var last_grounded_sole_y: float = 0.0
 var last_pelvis_y_offset: float = 0.0
 var last_hip_ratio: float = 1.0
 var slope_raycast_count: int = 0
+var cached_ground_normal: Vector3 = Vector3.UP
 
 var _pelvis_idx: int = -1
 var _pelvis_parent_idx: int = -1
@@ -1101,19 +1104,33 @@ func _sample_terrain_slope(skel: Skeleton3D) -> void:
 	var fl_world := skel.to_global(skel.get_bone_global_pose(_foot_l_idx).origin)
 	var fr_world := skel.to_global(skel.get_bone_global_pose(_foot_r_idx).origin)
 	var base_y := skel.global_position.y
-	_slope_dy_l = _raycast_foot_dy(space, fl_world, base_y)
-	_slope_dy_r = _raycast_foot_dy(space, fr_world, base_y)
+	var hit_l := _raycast_foot(space, fl_world, base_y)
+	var hit_r := _raycast_foot(space, fr_world, base_y)
+	_slope_dy_l = float(hit_l["dy"])
+	_slope_dy_r = float(hit_r["dy"])
+	var next_n := ((hit_l["normal"] as Vector3) + (hit_r["normal"] as Vector3)).normalized()
+	if next_n.length_squared() < 0.5 or next_n.y < 0.7:
+		next_n = Vector3.UP
+	if next_n.distance_squared_to(cached_ground_normal) > 0.0001:
+		cached_ground_normal = next_n
+		ground_normal_changed.emit(cached_ground_normal)
 
 
-func _raycast_foot_dy(
+func _raycast_foot(
 	space: PhysicsDirectSpaceState3D, foot_world: Vector3, base_y: float
-) -> float:
+) -> Dictionary:
 	slope_raycast_count += 1
 	var from := Vector3(foot_world.x, base_y + 0.45, foot_world.z)
 	var to := Vector3(foot_world.x, base_y - 0.35, foot_world.z)
 	var query := PhysicsRayQueryParameters3D.create(from, to, TERRAIN_COLLISION_MASK)
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
-		return 0.0
+		return {"dy": 0.0, "normal": Vector3.UP}
 	var hit_y := (hit["position"] as Vector3).y
-	return clampf(hit_y - base_y, -SLOPE_MAX_OFFSET_M, SLOPE_MAX_OFFSET_M)
+	var hit_n := hit.get("normal", Vector3.UP) as Vector3
+	if hit_n.length_squared() < 0.5 or hit_n.y < 0.7:
+		hit_n = Vector3.UP
+	return {
+		"dy": clampf(hit_y - base_y, -SLOPE_MAX_OFFSET_M, SLOPE_MAX_OFFSET_M),
+		"normal": hit_n.normalized(),
+	}

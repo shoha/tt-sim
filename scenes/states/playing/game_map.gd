@@ -910,6 +910,8 @@ func _exit_tree() -> void:
 static func _clear_mpfb2_recipe_caches() -> void:
 	if ResourceLoader.has_cached("res://addons/character_creator/mpfb2_asset_cache.gd"):
 		load("res://addons/character_creator/mpfb2_asset_cache.gd").call("clear_recipe_caches")
+	if ResourceLoader.has_cached("res://scenes/board_token/mpfb2_contact_shadow_batch.gd"):
+		load("res://scenes/board_token/mpfb2_contact_shadow_batch.gd").call("clear_all")
 
 
 ## Override lo-fi shader parameters from map data
