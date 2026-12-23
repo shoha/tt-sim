@@ -21,6 +21,7 @@ const WIZARD_HAT_HEADROOM_M := 0.24
 const MIN_FIGURE_HEIGHT_M := 0.90
 
 const BASE_PLINTH_PATH := "res://utils/mpfb2/mpfb2_base_plinth.gd"
+const CONTACT_SHADOW_BATCH_PATH := "res://scenes/board_token/mpfb2_contact_shadow_batch.gd"
 const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
 const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
 const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
@@ -53,6 +54,7 @@ const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 
 static var _catalog: GarmentCatalog = null
 static var _base_plinth_script: Variant = null
+static var _shadow_batch_script: Variant = null
 static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
@@ -78,6 +80,7 @@ var expression_controller: RefCounted = null
 
 var _living_idle_enabled := true
 var _is_dragging := false
+var _shadow_batch: MultiMeshInstance3D = null
 var _equipped_garments: Dictionary = {}
 var _baked_mesh_key := ""
 var _last_morph_sig := ""
@@ -98,7 +101,17 @@ var _rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	name = NODE_NAME
+	set_notify_transform(true)
 	_rng.randomize()
+
+
+func _notification(what: int) -> void:
+	if (
+		(what == NOTIFICATION_TRANSFORM_CHANGED or what == NOTIFICATION_VISIBILITY_CHANGED)
+		and _shadow_batch != null
+		and is_instance_valid(_shadow_batch)
+	):
+		_shadow_batch.call(&"mark_transform_dirty", self)
 
 
 func _ready() -> void:
@@ -117,19 +130,25 @@ func _enter_tree() -> void:
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("update_floor_clamp_elevation")
 	invalidate_ground_slope()
+	_sync_contact_shadow_visibility()
 	if is_node_ready():
 		_update_process_enabled()
 
 
 func _exit_tree() -> void:
+	if _shadow_batch != null and _shadow_batch_script != null:
+		_shadow_batch_script.call(&"detach_view", self)
 	_disconnect_board_token()
 	_disconnect_animation_tree()
+	_disconnect_ground_modifier()
 	_disconnect_inertia_modifier()
 	_disconnect_assembler_signals()
 
 
 ## Releases shared static plinth and contact-shadow GPU resources (called on cache teardown).
 static func clear_static_caches() -> void:
+	if _shadow_batch_script != null:
+		_shadow_batch_script.call("clear_all")
 	if _base_plinth_script != null:
 		_base_plinth_script.call("clear_caches")
 
@@ -322,10 +341,16 @@ func has_base_disc() -> bool:
 
 ## Whether the soft painted ground contact shadow blob is active (when base_style == "none").
 func has_contact_shadow() -> bool:
-	return (
-		contact_shadow_blob != null
-		and is_instance_valid(contact_shadow_blob)
-		and contact_shadow_blob.visible
+	if _shadow_batch_script == null:
+		_shadow_batch_script = load(CONTACT_SHADOW_BATCH_PATH)
+	return bool(
+		_shadow_batch_script.call(
+			&"view_has_shadow",
+			self,
+			String(recipe.get("base_style", "")),
+			has_base_disc(),
+			_is_dragging
+		)
 	)
 
 
@@ -738,7 +763,12 @@ func _ensure_assembler() -> bool:
 	assembler.name = "CharacterAssembler"
 	assembler.living_idle_enabled = _living_idle_enabled
 	add_child(assembler)
-	var err := assembler.load_base_character()
+	var err := assembler.load_base_character(
+		CharacterAssembler.DEFAULT_BASE_BODY_PATH,
+		CharacterAssembler.DEFAULT_MORPH_MANIFEST_PATH,
+		CharacterAssembler.DEFAULT_RIG_DELTAS_PATH,
+		keep_live_morphs
+	)
 	if err != OK:
 		push_error("Mpfb2TokenView: failed to load MPFB2 base character (err=%d)" % err)
 		remove_child(assembler)
@@ -775,6 +805,9 @@ func _ensure_modifiers() -> void:
 		ground_modifier.name = "ProportionPelvisGroundModifier"
 		ground_modifier.set("instant_snap", not _living_idle_enabled)
 		skel.add_child(ground_modifier)
+	if ground_modifier.has_signal(&"ground_normal_changed"):
+		if not ground_modifier.is_connected(&"ground_normal_changed", _on_ground_normal_changed):
+			ground_modifier.connect(&"ground_normal_changed", _on_ground_normal_changed)
 
 	if inertia_modifier == null or not is_instance_valid(inertia_modifier):
 		inertia_modifier = _inertia_mod_script.new()
@@ -934,25 +967,27 @@ func _collect_collapse_mesh_items() -> Array[Dictionary]:
 	return items
 
 
-func _collect_flowing_garment_meshes() -> Array[MeshInstance3D]:
+func _collect_slot_meshes(slots: Array, only_flowing: bool = false) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	if assembler == null or not is_instance_valid(assembler):
 		return out
 	var equipped := assembler.get_equipped_garments()
-	for slot in equipped.keys():
-		if FLOWING_GARMENT_IDS.has(String(equipped[slot])):
-			for mi in assembler.get_equipped_meshes(String(slot)):
-				if not out.has(mi):
-					out.append(mi)
+	var iter_slots: Array = equipped.keys() if only_flowing else slots
+	for slot in iter_slots:
+		if only_flowing and not FLOWING_GARMENT_IDS.has(String(equipped[slot])):
+			continue
+		for mi in assembler.get_equipped_meshes(String(slot)):
+			if not out.has(mi):
+				out.append(mi)
 	return out
 
 
+func _collect_flowing_garment_meshes() -> Array[MeshInstance3D]:
+	return _collect_slot_meshes([], true)
+
+
 func _collect_inertia_meshes() -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-	if assembler == null or not is_instance_valid(assembler):
-		return out
-	for mi in assembler.get_equipped_meshes("hair"):
-		out.append(mi)
+	var out := _collect_slot_meshes(["hair"])
 	for mi in _collect_flowing_garment_meshes():
 		if not out.has(mi):
 			out.append(mi)
@@ -960,13 +995,7 @@ func _collect_inertia_meshes() -> Array[MeshInstance3D]:
 
 
 func _collect_floor_clamp_meshes() -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-	if assembler == null or not is_instance_valid(assembler):
-		return out
-	for slot in ["hair", "facial_hair"]:
-		for mi in assembler.get_equipped_meshes(slot):
-			if not out.has(mi):
-				out.append(mi)
+	var out := _collect_slot_meshes(["hair", "facial_hair"])
 	for mi in _collect_flowing_garment_meshes():
 		if not out.has(mi):
 			out.append(mi)
@@ -984,7 +1013,6 @@ func _apply_base_style(base_style_id: String) -> void:
 			remove_child(base_mesh_instance)
 			base_mesh_instance.free()
 		base_mesh_instance = null
-		_ensure_contact_shadow()
 		_sync_contact_shadow_visibility()
 		return
 
@@ -996,20 +1024,19 @@ func _apply_base_style(base_style_id: String) -> void:
 	_sync_contact_shadow_visibility()
 
 
-func _ensure_contact_shadow() -> void:
-	if contact_shadow_blob != null and is_instance_valid(contact_shadow_blob):
-		return
-	if _base_plinth_script == null:
-		_base_plinth_script = load(BASE_PLINTH_PATH)
-	contact_shadow_blob = _base_plinth_script.call("make_contact_shadow")
-	add_child(contact_shadow_blob)
-
-
 func _sync_contact_shadow_visibility() -> void:
-	if contact_shadow_blob == null or not is_instance_valid(contact_shadow_blob):
-		return
-	contact_shadow_blob.visible = (not has_base_disc()) and (not _is_dragging)
-	contact_shadow_blob.transparency = HIDDEN_TRANSPARENCY if is_hidden else 0.0
+	if _shadow_batch_script == null:
+		_shadow_batch_script = load(CONTACT_SHADOW_BATCH_PATH)
+	_shadow_batch_script.call(
+		&"sync_view",
+		self,
+		String(recipe.get("base_style", "")),
+		has_base_disc(),
+		_is_dragging,
+		is_hidden,
+		keep_live_morphs,
+		_board_token != null
+	)
 
 
 func _grounded_idle_for(stance_id: String) -> String:
@@ -1133,30 +1160,33 @@ func _connect_board_token() -> void:
 
 
 func _disconnect_board_token() -> void:
-	if _board_token != null and is_instance_valid(_board_token):
-		if _board_token.token_landed.is_connected(on_token_landed):
-			_board_token.token_landed.disconnect(on_token_landed)
-		if _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
-			_board_token.highlight_changed.disconnect(_on_token_highlight_changed)
-		if _board_token.health_changed.is_connected(_on_token_health_changed):
-			_board_token.health_changed.disconnect(_on_token_health_changed)
+	_safe_disconnect(_board_token, &"token_landed", on_token_landed)
+	_safe_disconnect(_board_token, &"highlight_changed", _on_token_highlight_changed)
+	_safe_disconnect(_board_token, &"health_changed", _on_token_health_changed)
 	_board_token = null
 
 
 func _disconnect_animation_tree() -> void:
-	if _animation_tree != null and is_instance_valid(_animation_tree):
-		if _animation_tree.has_signal(&"state_requested"):
-			if _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
-				_animation_tree.disconnect(&"state_requested", _on_animation_state_requested)
-		if _animation_tree.has_method(&"bind_manual_skeleton"):
-			_animation_tree.call(&"bind_manual_skeleton", null, Callable())
+	_safe_disconnect(_animation_tree, &"state_requested", _on_animation_state_requested)
+	if (
+		_animation_tree != null
+		and is_instance_valid(_animation_tree)
+		and _animation_tree.has_method(&"bind_manual_skeleton")
+	):
+		_animation_tree.call(&"bind_manual_skeleton", null, Callable())
+
+
+func _disconnect_ground_modifier() -> void:
+	_safe_disconnect(ground_modifier, &"ground_normal_changed", _on_ground_normal_changed)
+
+
+func _on_ground_normal_changed(_normal: Vector3) -> void:
+	if _shadow_batch != null and is_instance_valid(_shadow_batch):
+		_shadow_batch.call(&"mark_transform_dirty", self)
 
 
 func _disconnect_inertia_modifier() -> void:
-	if inertia_modifier != null and is_instance_valid(inertia_modifier):
-		if inertia_modifier.has_signal(&"landing_impacted"):
-			if inertia_modifier.is_connected(&"landing_impacted", _on_inertia_landing_impacted):
-				inertia_modifier.disconnect(&"landing_impacted", _on_inertia_landing_impacted)
+	_safe_disconnect(inertia_modifier, &"landing_impacted", _on_inertia_landing_impacted)
 
 
 func _on_token_health_changed(new_health: int, _max_health: int, previous_health: int) -> void:
@@ -1179,16 +1209,15 @@ func _on_inertia_landing_impacted(drop_height: float) -> void:
 
 
 func _disconnect_assembler_signals() -> void:
-	if (
-		assembler != null
-		and is_instance_valid(assembler)
-		and assembler.animation_player != null
-		and is_instance_valid(assembler.animation_player)
-	):
-		if assembler.animation_player.animation_finished.is_connected(
-			_on_preview_animation_finished
-		):
-			assembler.animation_player.animation_finished.disconnect(_on_preview_animation_finished)
+	var ap: AnimationPlayer = (
+		assembler.animation_player if (assembler != null and is_instance_valid(assembler)) else null
+	)
+	_safe_disconnect(ap, &"animation_finished", _on_preview_animation_finished)
+
+
+static func _safe_disconnect(obj: Object, sig: StringName, fn: Callable) -> void:
+	if obj != null and is_instance_valid(obj) and obj.has_signal(sig) and obj.is_connected(sig, fn):
+		obj.disconnect(sig, fn)
 
 
 func _on_token_highlight_changed(highlighted: bool) -> void:

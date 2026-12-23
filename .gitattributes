@@ -21,6 +21,7 @@ assets/avatar_kit/**/*.png filter=lfs diff=lfs merge=lfs -text
 # GLBs and PNGs in LFS, manifests and Godot .import sidecars in plain git.
 assets/base_mesh/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/base_mesh/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/base_mesh/*.mpfb2cache filter=lfs diff=lfs merge=lfs -text
 assets/animations/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/garments/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/garments/**/*.png filter=lfs diff=lfs merge=lfs -text

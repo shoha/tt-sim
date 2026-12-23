@@ -218,10 +218,26 @@ static func build_lod1_mesh(
 	var arr := src_mesh.surface_get_arrays(0)
 	if arr.is_empty():
 		return src_mesh
-	var indices: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var built := build_lod1_arrays_cpu(arr, target_tris, preserve_uv2_face)
+	return finalize_lod1_mesh(src_mesh, built)
+
+
+## Pure-CPU worker-thread-safe tabletop `LOD1` decimation + vertex compaction.
+## Operates strictly on `Array` / `Packed*Array` data and a local `ImporterMesh` (never touches
+## `SceneTree`, `Node`, or `RenderingServer`). Pass the result to `finalize_lod1_mesh()` on the
+## main thread to construct the `ArrayMesh`.
+static func build_lod1_arrays_cpu(
+	arr: Array, target_tris: int, preserve_uv2_face: bool = false
+) -> Dictionary:
+	if arr.is_empty():
+		return {"reduced": false}
+	var idx_v: Variant = arr[Mesh.ARRAY_INDEX]
+	if not (idx_v is PackedInt32Array):
+		return {"reduced": false}
+	var indices := idx_v as PackedInt32Array
 	var orig_tris := indices.size() / 3
 	if orig_tris <= target_tris or orig_tris < 120:
-		return src_mesh
+		return {"reduced": false}
 
 	var kept_indices: PackedInt32Array
 	if preserve_uv2_face and arr[Mesh.ARRAY_TEX_UV2] is PackedVector2Array:
@@ -230,9 +246,29 @@ static func build_lod1_mesh(
 		kept_indices = _decimate_indices_importer(arr, target_tris)
 
 	if kept_indices.is_empty() or kept_indices.size() >= indices.size():
-		return src_mesh
+		return {"reduced": false}
 
-	var out := _compact_surface_to_mesh(arr, kept_indices, src_mesh, 0)
+	return _compact_surface_arrays(arr, kept_indices)
+
+
+## Main-thread finalizer turning a `build_lod1_arrays_cpu()` result into an `ArrayMesh`
+## preserving source surface material, surface name, and MPFB2 tint/merged metadata.
+static func finalize_lod1_mesh(src_mesh: ArrayMesh, built: Dictionary) -> ArrayMesh:
+	if src_mesh == null or not bool(built.get("reduced", false)):
+		return src_mesh
+	var dst_arr: Array = built.get("arrays", [])
+	if dst_arr.is_empty():
+		return src_mesh
+	var flags := int(built.get("flags", 0))
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arr, [], {}, flags)
+	if src_mesh.get_surface_count() > 0:
+		var mat := src_mesh.surface_get_material(0)
+		if mat != null:
+			out.surface_set_material(0, mat)
+		var sname := src_mesh.surface_get_name(0)
+		if not sname.is_empty():
+			out.surface_set_name(0, sname)
 	if src_mesh.has_meta(&"mpfb2_tint_colors"):
 		out.set_meta(&"mpfb2_tint_colors", src_mesh.get_meta(&"mpfb2_tint_colors"))
 	if src_mesh.has_meta(&"merged_garments"):
@@ -409,11 +445,11 @@ static func build_shadow_ghost_proxy_fast(
 		var gid := String(item["id"])
 		if not PROXY_SILHOUETTE_GARMENTS.has(gid):
 			continue
-		var target_tris := int(PROXY_SILHOUETTE_GARMENTS[gid])
+		var default_target := int(PROXY_SILHOUETTE_GARMENTS[gid])
 		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
 		if rem < 80:
 			break
-		target_tris = mini(target_tris, rem)
+		var target_tris := mini(default_target, rem)
 		var tpl_entries: Array = item.get("tpl_entries", [])
 		if tpl_entries.is_empty():
 			continue
@@ -432,9 +468,20 @@ static func build_shadow_ghost_proxy_fast(
 		if arr.is_empty():
 			continue
 		var glb_path := String(item.get("glb_path", gid))
-		var g_topo := Mpfb2AssetCache.get_or_build_proxy_topology(
-			"g|%s|0|0|%d" % [glb_path, target_tris], src_tpl_mesh, 0, target_tris, []
-		)
+		var surface_key := "g|%s|0|0" % glb_path
+		var g_topo: Dictionary = {}
+		if target_tris < default_target:
+			var default_topo := Mpfb2AssetCache.get_cached_proxy_topology(
+				"%s|%d" % [surface_key, default_target]
+			)
+			if not default_topo.is_empty():
+				var default_tris := (default_topo["indices"] as PackedInt32Array).size() / 3
+				if default_tris <= target_tris:
+					g_topo = default_topo
+		if g_topo.is_empty():
+			g_topo = Mpfb2AssetCache.get_or_build_proxy_topology(
+				"%s|%d" % [surface_key, target_tris], surface_key, src_tpl_mesh, 0, target_tris, []
+			)
 		if g_topo.is_empty():
 			continue
 		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
@@ -659,6 +706,7 @@ static func _finalize_merge_buf(buf: Dictionary, surf_name: String, mat: Materia
 	arr[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	Mpfb2AsyncLod.register_cpu_arrays(mesh, arr)
 	mesh.surface_set_name(0, surf_name)
 	if mat != null:
 		mesh.surface_set_material(0, mat)
@@ -825,9 +873,7 @@ static func _is_face_uv2(uv: Vector2) -> bool:
 	return uv.x > 0.01 and uv.x < 0.99 and uv.y > 0.01 and uv.y < 0.99
 
 
-static func _compact_surface_to_mesh(
-	src_arr: Array, kept_indices: PackedInt32Array, src_mesh: ArrayMesh, surf_idx: int
-) -> ArrayMesh:
+static func _compact_surface_arrays(src_arr: Array, kept_indices: PackedInt32Array) -> Dictionary:
 	var src_verts: PackedVector3Array = src_arr[Mesh.ARRAY_VERTEX]
 	var vcount := src_verts.size()
 	var remap := PackedInt32Array()
@@ -933,16 +979,7 @@ static func _compact_surface_to_mesh(
 			dst_arr[Mesh.ARRAY_WEIGHTS] = dw
 
 	dst_arr[Mesh.ARRAY_INDEX] = new_indices
-
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arr, [], {}, flags)
-	var mat := src_mesh.surface_get_material(surf_idx)
-	if mat != null:
-		out.surface_set_material(0, mat)
-	var sname := src_mesh.surface_get_name(surf_idx)
-	if not sname.is_empty():
-		out.surface_set_name(0, sname)
-	return out
+	return {"reduced": true, "arrays": dst_arr, "flags": flags}
 
 
 static func _append_proxy_part(

@@ -338,8 +338,10 @@ func test_tabletop_lod1_cuts_home_ortho_tris_while_close_and_eye_view_keep_full_
 		lod0_counts[arch_id] = tris0
 
 	await get_tree().process_frame
-	# Step TokenAnimationLod at Home Ortho (size = 13.85 >= 10.0) -> switches all to LOD1!
+	# Step TokenAnimationLod at Home Ortho (size = 13.85 >= 10.0) -> queues async LOD1 builds;
+	# flush deterministically before verifying reduced LOD1 triangle budgets!
 	lod_mgr.step(1.0 / 60.0, cam)
+	Mpfb2AssetCache.flush_pending_lods()
 	for i in ARCHETYPES.size():
 		var arch_id := ARCHETYPES[i]
 		var view := AvatarTokenFactory.mpfb2_view_of(tokens[i])
