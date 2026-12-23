@@ -395,3 +395,106 @@ func test_sky_cloud_drift_global_updates_without_dirtying_sky_material() -> void
 	assert_eq(mat.get_shader_parameter(&"cloud_cover"), before_cover)
 	assert_eq(mat.get_shader_parameter(&"sky_sun_dir"), before_sun)
 	manager.clear()
+
+
+func test_hidden_or_repeated_sun_preserves_true_elevation() -> void:
+	# 1. Embedded map directional light + mode="auto": LevelSunLight is hidden and unconfigured
+	# (rotation Vector3.ZERO), yet sky_sun_dir must still honor true_elevation instead of 0 deg.
+	var map_root := Node3D.new()
+	var embedded_light := DirectionalLight3D.new()
+	embedded_light.light_energy = 1.0
+	map_root.add_child(embedded_light)
+	_root.add_child(map_root)
+
+	var manager := LevelEnvironmentManager.new()
+	manager.store_original_light_energies(map_root)
+	var auto_level := LevelData.new()
+	auto_level.environment_preset = "outdoor_day"
+	auto_level.visual_settings.sun.mode = "auto"
+	auto_level.visual_settings.sun.elevation_degrees = 52.0
+	auto_level.visual_settings.sun.azimuth_degrees = 140.0
+	manager.apply_level_environment(auto_level, _root)
+	assert_false(manager.get_sun_light().visible, "auto mode hides sun on map with embedded lights")
+	var mat := manager.get_world_environment().environment.sky.sky_material as ShaderMaterial
+	var auto_sun: Vector3 = mat.get_shader_parameter(&"sky_sun_dir")
+	assert_almost_eq(auto_sun.length(), 1.0, 1e-4, "auto-mode sky_sun_dir unit")
+	assert_almost_eq(
+		rad_to_deg(asin(clampf(auto_sun.y, -1.0, 1.0))),
+		52.0,
+		0.05,
+		"embedded-lights auto mode keeps true_elevation (not 0 deg horizon)"
+	)
+
+	# 2. Explicit mode="off": LevelSunLight hidden, sky_sun_dir still follows true_elevation.
+	var off_settings := SunSettings.default()
+	off_settings.mode = "off"
+	off_settings.elevation_degrees = 38.0
+	manager.apply_sun_settings(off_settings)
+	assert_false(manager.get_sun_light().visible, "off mode hides sun light")
+	var off_sun: Vector3 = mat.get_shader_parameter(&"sky_sun_dir")
+	assert_almost_eq(
+		rad_to_deg(asin(clampf(off_sun.y, -1.0, 1.0))),
+		38.0,
+		0.05,
+		"mode=off keeps true_elevation (not 0 deg horizon)"
+	)
+	manager.clear()
+
+	# 3. Repeated PainterScene.take(..., new_elevation) without release_sun() tracks each elevation.
+	var scene := PainterScene.new()
+	var env := Environment.new()
+	var sun := DirectionalLight3D.new()
+	sun.visible = true
+	sun.rotation_degrees = Vector3(-55.0, 110.0, 0.0)
+	_root.add_child(sun)
+	for el: float in [55.0, 18.0, -8.0]:
+		assert_true(scene.take(env, sun, "core", "summer", el))
+		var sdir: Vector3 = scene.sky_material().get_shader_parameter(&"sky_sun_dir")
+		assert_almost_eq(
+			rad_to_deg(asin(clampf(sdir.y, -1.0, 1.0))),
+			el,
+			0.05,
+			"repeated take() without release_sun() tracks elevation %.1f" % el
+		)
+	scene.release()
+
+
+func test_zenith_sun_90_deg_and_dyadic_drift_wrap_are_safe() -> void:
+	# Exact zenith sun (elevation_degrees == 90.0): finite unit vectors, no NaN.
+	var manager := _manager("outdoor_day", 90.0)
+	var mat := manager.get_world_environment().environment.sky.sky_material as ShaderMaterial
+	var sdir: Vector3 = mat.get_shader_parameter(&"sky_sun_dir")
+	var mdir: Vector3 = mat.get_shader_parameter(&"sky_moon_dir")
+	assert_true(sdir.is_finite(), "zenith sky_sun_dir is finite")
+	assert_true(mdir.is_finite(), "zenith sky_moon_dir is finite")
+	assert_almost_eq(sdir.length(), 1.0, 1e-4, "zenith sky_sun_dir unit")
+	assert_almost_eq(sdir.y, 1.0, 1e-4, "zenith sky_sun_dir points straight up")
+	assert_almost_eq(mdir.length(), 1.0, 1e-4, "zenith sky_moon_dir unit")
+	manager.clear()
+
+	# Static guards: add_ridges avoids undefined atan(0, 0) on sun_dir and every drift multiplier
+	# divides Wind.SKY_DRIFT_WRAP cleanly into an exact integer (zero UV wrap pops).
+	var src := FileAccess.get_file_as_string(SKY_SHADER_PATH)
+	var ridges_idx := src.find("vec3 add_ridges(")
+	assert_gt(ridges_idx, 0, "add_ridges present")
+	var ridges_body := src.substr(ridges_idx, src.find("void sky()") - ridges_idx)
+	assert_false(
+		ridges_body.contains("atan(sun_dir"), "add_ridges does not call atan(sun_dir.x, -sun_dir.z)"
+	)
+	assert_true(
+		ridges_body.contains("sun_horiz > 1e-4"),
+		"add_ridges guards horizontal dot product near zenith"
+	)
+
+	var mult_rx := RegEx.create_from_string("\\bdrift(?:_hi)?\\s*\\*\\s*([0-9]+\\.[0-9]+)")
+	var matches := mult_rx.search_all(src)
+	assert_gt(matches.size(), 0, "found cloud detail drift multipliers")
+	for m in matches:
+		var mult := float(m.get_string(1))
+		var wrap_cycles := Wind.SKY_DRIFT_WRAP * mult
+		assert_almost_eq(
+			wrap_cycles,
+			roundf(wrap_cycles),
+			1e-5,
+			"drift multiplier %.4f wraps cleanly on SKY_DRIFT_WRAP (%.4f)" % [mult, wrap_cycles]
+		)

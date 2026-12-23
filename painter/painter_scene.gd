@@ -650,10 +650,8 @@ func _apply_celestial_directions(
 	if PainterSheet.is_still(sheet, mood):
 		sun_el = PainterSheet.number(sheet, mood, "key-el", elevation)
 		sun_az = PainterSheet.number(sheet, mood, "key-az", elevation)
-	elif not _sun_saved.is_empty():
-		var base_rot := Vector3(_sun_saved[&"rotation"])
-		sun_el = rad_to_deg(-base_rot.x)
-		sun_az = rad_to_deg(base_rot.y)
+	elif is_instance_valid(_sun) and _sun.visible and not _sun_saved.is_empty():
+		sun_az = rad_to_deg(Vector3(_sun_saved[&"rotation"]).y)
 	_material.set_shader_parameter(&"sky_sun_dir", sky_sun_direction(sun_el, sun_az))
 	_material.set_shader_parameter(&"sky_moon_dir", sky_moon_direction(sun_el, sun_az))
 	_material.set_shader_parameter(&"sky_sun_valid", 1.0)

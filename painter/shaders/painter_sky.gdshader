@@ -297,9 +297,10 @@ vec3 eval_cumulus_quarter(vec3 dir, vec3 sun_dir, vec3 moon_dir) {
 	vec2 drift = sky_cloud_drift.xy;
 
 	// Base Perlin-Worley shape + subtle painterly brush UV warp driven by sky_style_step.
+	// Dyadic drift multiplier (1.25 * 64.0 = 80.0) wraps seamlessly with Wind.SKY_DRIFT_WRAP.
 	vec4 n_base = texture(cloud_noise_lut, uv + drift);
 	vec2 warp = (n_base.ga - 0.5) * mix(0.055, 0.125, sky_style_step);
-	vec4 n_det = texture(cloud_noise_lut, uv * 2.25 + drift * 1.24 + warp + vec2(0.31, 0.67));
+	vec4 n_det = texture(cloud_noise_lut, uv * 2.25 + drift * 1.25 + warp + vec2(0.31, 0.67));
 
 	float night_t = smoothstep(0.04, -0.15, sun_dir.y);
 	float eff_cov = clamp(cloud_cover + (sky_cloud_coverage - 0.5) * 0.55, 0.0, 0.98);
@@ -465,7 +466,8 @@ vec3 add_cirrus(vec3 col, vec3 dir, vec3 sun_dir, float cumulus_cov) {
 	if (ca.a < 0.30) {
 		return col;
 	}
-	vec2 uv_b = shell_p * vec2(0.16, 0.34) + drift_hi * 1.18 + (ca.rg - 0.5) * 0.16;
+	// Dyadic drift multiplier (1.1875 * 64.0 = 76.0) wraps seamlessly with Wind.SKY_DRIFT_WRAP.
+	vec2 uv_b = shell_p * vec2(0.16, 0.34) + drift_hi * 1.1875 + (ca.rg - 0.5) * 0.16;
 	vec4 cb = texture(cloud_noise_lut, uv_b);
 
 	float streak = ca.a * 0.62 + cb.b * 0.38;
@@ -527,11 +529,19 @@ vec3 add_ridges(vec3 col, vec3 dir, vec3 sun_dir) {
 		return col;
 	}
 	float az = atan(dir.x, -dir.z) + HALF_TURN;
-	float sun_az = atan(sun_dir.x, -sun_dir.z) + HALF_TURN;
+	float sun_horiz = length(sun_dir.xz);
+	float dir_horiz = max(length(dir.xz), 1e-4);
 	float sun_up = smoothstep(-0.12, 0.14, sun_dir.y);
-	float facing = cos(az - sun_az) * sun_up;
+	float facing = (
+		sun_horiz > 1e-4
+		? (dot(dir.xz, sun_dir.xz) / (dir_horiz * sun_horiz))
+			* sun_up
+			* smoothstep(0.0, 0.10, sun_horiz)
+		: 0.0
+	);
 	float aa = max(fwidth(el), 0.004);
-	float glow_t = pow(max(facing, 0.0), 2.0);
+	float f_pos = max(facing, 0.0);
+	float glow_t = f_pos * f_pos;
 
 	for (int i = 0; i < 3; i++) {
 		float fi = float(i);
