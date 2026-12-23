@@ -193,6 +193,9 @@ var _sun: DirectionalLight3D = null
 var _sun_saved: Dictionary = {}
 var _sky: Sky = null
 var _material: ShaderMaterial = null
+var _sky_style: String = RenderStyle.DEFAULT_SKY_STYLE
+var _weather: Dictionary = {}
+var _base_cloud_cover: float = 0.55
 ## An eased set_ground()'s tween (null when none).
 var _ease: Tween = null
 
@@ -207,21 +210,23 @@ func take(
 	if not sheet.has(mood):
 		push_warning("PainterScene: sheet '%s' has no mood '%s'" % [sheet_id, mood])
 		return false
+	var true_elevation := elevation
 	elevation = PainterSheet.clock_elevation(sheet, mood, elevation)
 	var tones := PainterSheet.tones(sheet, mood, elevation)
-	if env != null:
-		if env != _env:
-			release_env()
-			_env = env
-		if _env_saved.is_empty():
-			_env_saved = _snapshot(env, ENV_PROPS)
-		_apply_env(env, tones, sheet, mood, elevation)
 	if sun != null:
 		if sun != _sun:
 			release_sun()
 			_sun = sun
 		if _sun_saved.is_empty():
 			_sun_saved = _snapshot(sun, SUN_PROPS)
+	if env != null:
+		if env != _env:
+			release_env()
+			_env = env
+		if _env_saved.is_empty():
+			_env_saved = _snapshot(env, ENV_PROPS)
+		_apply_env(env, tones, sheet, mood, elevation, true_elevation)
+	if sun != null:
 		_apply_sun(sun, tones)
 		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
 	PainterFireTint.apply(tones)
@@ -275,8 +280,55 @@ func sky_material() -> ShaderMaterial:
 	return _material
 
 
+## Updates the active multi-style procedural skybox preset (`painted`, `illustrated`, `realistic`,
+## `dark_fantasy`) and pushes its 7-uniform profile immediately when the sky material exists.
+func set_sky_style(style_id: String) -> void:
+	_sky_style = style_id if RenderStyle.is_sky_style(style_id) else RenderStyle.DEFAULT_SKY_STYLE
+	if _material != null:
+		_apply_sky_style_uniforms()
+
+
+## Updates weather reactivity on the painted sky (rain, snow, wind -> effective cloud cover and
+## storm optical-depth darkness) immediately when the sky material exists.
+func set_weather(weather: Dictionary) -> void:
+	_weather = weather.duplicate()
+	if _material != null:
+		_apply_weather_uniforms()
+
+
+## Unclamped unit vector toward the true astronomical sun (DefaultSun frame, bypassing key-min).
+static func sky_sun_direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
+	var rot := Vector3(-deg_to_rad(elevation_deg), deg_to_rad(azimuth_deg), 0.0)
+	return Basis.from_euler(rot).z.normalized()
+
+
+## Unit vector toward the moon on the opposite azimuth, rising smoothly as the sun sinks.
+static func sky_moon_direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
+	var moon_el := clampf(-elevation_deg * 2.2 + 16.0, -30.0, 48.0)
+	var moon_az := fposmod(azimuth_deg + 180.0, 360.0)
+	return sky_sun_direction(moon_el, moon_az)
+
+
+## Effective cloud coverage and storm darkness for [param base_cover] under [param weather].
+## Returns exact base_cover and 0.0 storm darkness when rain, snow and wind are all 0. Pure.
+static func weather_cloud_params(base_cover: float, weather: Dictionary) -> Dictionary:
+	var rain := clampf(float(weather.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var snow := clampf(float(weather.get("snow_intensity", 0.0)), 0.0, 1.0)
+	var wind := clampf(float(weather.get("wind_intensity", 0.0)), 0.0, 1.0)
+	return {
+		"effective_cloud_cover":
+		clampf(base_cover + 0.45 * maxf(rain, snow) + 0.15 * wind, 0.0, 0.98),
+		"cloud_storm_darkness": clampf(0.65 * rain + 0.30 * snow, 0.0, 0.85),
+	}
+
+
 func _apply_env(
-	env: Environment, tones: Dictionary, sheet: Dictionary, mood: String, elevation: float
+	env: Environment,
+	tones: Dictionary,
+	sheet: Dictionary,
+	mood: String,
+	elevation: float,
+	true_elevation: float = elevation
 ) -> void:
 	var sky := _painted_sky()
 	_material.set_shader_parameter(&"zenith_color", tones["sky"])
@@ -286,10 +338,14 @@ func _apply_env(
 	_material.set_shader_parameter(
 		&"glow_amount", GLOW_AMOUNT * clampf(float(tones["sun-energy"]), 0.0, 1.0)
 	)
+	_apply_celestial_directions(sheet, mood, elevation, true_elevation)
 	# The eye view's hills and clouds (drawn only while EyeSky sets eye_on), in the mood's tones.
 	var backdrop := PainterBackdrop.uniforms(sheet, mood, elevation)
 	for key: StringName in backdrop:
 		_material.set_shader_parameter(key, backdrop[key])
+	_base_cloud_cover = float(backdrop.get(&"cloud_cover", 0.55))
+	_apply_weather_uniforms()
+	_apply_sky_style_uniforms()
 	# An enclosed place stands in a void (painter_sky.gdshader): VOID_COLOR, a step lighter than
 	# the rock's ink, under a soft vignette, with no sky, far ground or backdrop.
 	var enclosed := PainterSheet.is_enclosed(sheet, mood)
@@ -586,13 +642,44 @@ static func foot_color(sheet: Dictionary, mood: String, elevation: float) -> Col
 	return PainterSheet.color_of_lch(lch)
 
 
+func _apply_celestial_directions(
+	sheet: Dictionary, mood: String, elevation: float, true_elevation: float
+) -> void:
+	var sun_el := true_elevation
+	var sun_az := 135.0
+	if PainterSheet.is_still(sheet, mood):
+		sun_el = PainterSheet.number(sheet, mood, "key-el", elevation)
+		sun_az = PainterSheet.number(sheet, mood, "key-az", elevation)
+	elif not _sun_saved.is_empty():
+		var base_rot := Vector3(_sun_saved[&"rotation"])
+		sun_el = rad_to_deg(-base_rot.x)
+		sun_az = rad_to_deg(base_rot.y)
+	_material.set_shader_parameter(&"sky_sun_dir", sky_sun_direction(sun_el, sun_az))
+	_material.set_shader_parameter(&"sky_moon_dir", sky_moon_direction(sun_el, sun_az))
+	_material.set_shader_parameter(&"sky_sun_valid", 1.0)
+
+
+func _apply_weather_uniforms() -> void:
+	var params := weather_cloud_params(_base_cloud_cover, _weather)
+	_material.set_shader_parameter(&"cloud_cover", float(params["effective_cloud_cover"]))
+	_material.set_shader_parameter(&"cloud_storm_darkness", float(params["cloud_storm_darkness"]))
+
+
+func _apply_sky_style_uniforms() -> void:
+	var profile := RenderStyle.sky_style_uniforms(_sky_style)
+	for key: StringName in profile:
+		_material.set_shader_parameter(key, profile[key])
+
+
 func _painted_sky() -> Sky:
 	if _sky == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load(SKY_SHADER) as Shader
 		_material.set_meta(EyeSky.PAINTED_LOOK_SKY_META, true)
+		_material.set_shader_parameter(&"cloud_noise_lut", SkyNoiseLut.texture())
 		_sky = Sky.new()
 		_sky.sky_material = _material
+		_sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 		_sky.radiance_size = Sky.RADIANCE_SIZE_128
 	return _sky
 

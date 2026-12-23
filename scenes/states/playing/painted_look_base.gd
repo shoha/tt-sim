@@ -47,6 +47,12 @@ extends RefCounted
 ## The published sun's weight while the key is aimed away from the level's sun, -1 otherwise.
 @abstract func key_weight() -> float
 
+## Sets the active procedural skybox style preset (RenderStyle.SKY_STYLES).
+@abstract func set_sky_style(style_id: String) -> void
+
+## Sets the active weather dictionary (rain/snow/wind) driving skybox clouds and storm darkness.
+@abstract func set_weather(weather: Dictionary) -> void
+
 # --- The life in the air: motes in the sun, mist on the water ---
 
 ## Whether the life exists and is not freed (it is freed with the world it was added to).

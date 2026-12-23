@@ -69,6 +69,7 @@ var _brush_tool: BrushTool = null
 var _grid_overlay: GridOverlay = null
 var _drag_ruler: DragRuler = null
 var _weather_renderer: WeatherRenderer = null
+var _weather_environment: LevelEnvironmentManager = null
 var _action_history: GameplayActionHistory = null
 var _visual_effects: VisualEffectsController = null
 var _grid_visibility: GridVisibilityController = null
@@ -924,6 +925,7 @@ func apply_lofi_overrides(overrides: Dictionary) -> void:
 ## Create and attach a WeatherRenderer to the world viewport.
 ## Called once per level load; subsequent calls are no-ops.
 func setup_weather(environment_manager: LevelEnvironmentManager) -> void:
+	_weather_environment = environment_manager
 	if _weather_renderer:
 		return
 	_weather_renderer = WeatherRenderer.new()
@@ -941,6 +943,8 @@ func apply_weather_overrides(overrides: Dictionary, look: Variant) -> void:
 	Wind.apply_weather_dict(drawn, _level_key())
 	if _weather_renderer:
 		_weather_renderer.apply_weather(drawn)
+	if _weather_environment != null:
+		_weather_environment.apply_weather_settings(drawn, look)
 
 
 ## What seeds a level whose weather sets no wind seed: its folder name ("" when it has none,
@@ -954,6 +958,7 @@ func _level_key() -> String:
 ## Remove all active weather effects and free the renderer.
 ## A fresh renderer is created on the next setup_weather() call.
 func clear_weather() -> void:
+	_weather_environment = null
 	Wind.set_from_weather(WeatherSettings.default())
 	if _weather_renderer:
 		_weather_renderer.queue_free()
