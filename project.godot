@@ -259,11 +259,23 @@ painter_air_dark={
 }
 painter_air_band={
 "type": "vec4",
-"value": Vector4(0, 0, 0.15, 0)
+"value": Vector4(0, 0, 0.22, 0)
 }
 painter_air_look={
 "type": "vec4",
 "value": Vector4(4, 1.75, 0.16, 0)
+}
+painter_air_haze={
+"type": "vec4",
+"value": Vector4(0.91, -0.02, -0.02, 1)
+}
+painter_air_sun={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 1)
+}
+cloud_shadow={
+"type": "vec4",
+"value": Vector4(0.026, 0, 0, 0)
 }
 painted_token_shade={
 "type": "vec4",

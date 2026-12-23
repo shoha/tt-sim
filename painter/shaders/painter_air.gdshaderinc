@@ -23,6 +23,10 @@ global uniform vec4 painter_air_dark;
 global uniform vec4 painter_air_band;
 // (mode, strength * relief, gold_chroma, inline_active [0 = off/compositor, 1 = inline])
 global uniform vec4 painter_air_look;
+// (haze_L, haze_a, haze_b, sun_scatter_strength)
+global uniform vec4 painter_air_haze;
+// (to_sun.x, to_sun.y, to_sun.z, sun_weight) mirrored from FoliageLight.last_sun
+global uniform vec4 painter_air_sun;
 
 vec2 pair_hue_mix(vec2 ab, vec2 tgt, float w) {
 	vec2 m = mix(ab, tgt, w);
@@ -64,19 +68,23 @@ vec3 pair_light_haze(vec3 lab, vec2 tgt, float kq, float w) {
 	return o;
 }
 
-float pair_cbrt(float v) {
-	return v > 0.0 ? pow(v, 1.0 / 3.0) : 0.0;
-}
-
 vec3 pair_to_lab(vec3 c) {
 	c = max(c, vec3(0.0));
-	float l = pair_cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b);
-	float m = pair_cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b);
-	float s = pair_cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+	vec3 lms = pow(
+		max(
+			vec3(
+				0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
+				0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b,
+				0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b
+			),
+			vec3(1e-7)
+		),
+		vec3(1.0 / 3.0)
+	);
 	return vec3(
-		0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-		1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-		0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+		0.2104542553 * lms.x + 0.7936177850 * lms.y - 0.0040720468 * lms.z,
+		1.9779984951 * lms.x - 2.4285922050 * lms.y + 0.4505937099 * lms.z,
+		0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.8086757660 * lms.z
 	);
 }
 
@@ -94,18 +102,29 @@ vec3 pair_to_rgb(vec3 lab) {
 	);
 }
 
-// Applies PainterAir inline when enabled (`painter_air_look.w > 0.5`) and on an orthographic table
-// camera (`proj[3][3] > 0.5`). Works in both light() and fragment() with zero extra varyings.
+// Applies PainterAir inline when enabled (`painter_air_look.w > 0.5`) for both orthographic table
+// cameras (`proj[3][3] > 0.5`) and perspective EyeView cameras (`proj[3][3] < 0.5`). Works in both
+// light() and fragment() with zero extra varyings.
 vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
-	if (painter_air_look.w <= 0.5 || proj[3][3] < 0.5) {
+	if (painter_air_look.w <= 0.5) {
 		return rgb;
 	}
+	bool persp = proj[3][3] < 0.5;
 	float world_y = world_pos.y;
-	float view_dist = dot(world_pos - inv_view[3].xyz, -inv_view[2].xyz);
-	float k = min(
-		1.0 - exp(min(0.0, (world_y - painter_air_valley.x) * painter_air_valley.y)),
-		painter_air_air.w
-	);
+	vec3 to_px = world_pos - inv_view[3].xyz;
+	float view_dist = persp ? length(to_px) : dot(to_px, -inv_view[2].xyz);
+	float k = 0.0;
+	if (world_y < painter_air_valley.x && painter_air_air.w > 0.0) {
+		float vf = persp
+			? smoothstep(max(painter_air_band.x - 4.0, 0.0), painter_air_band.x + 12.0, view_dist)
+			: 1.0;
+		if (vf > 1e-4) {
+			k = min(
+				1.0 - exp((world_y - painter_air_valley.x) * painter_air_valley.y),
+				painter_air_air.w
+			) * vf;
+		}
+	}
 	float t = 0.0;
 	if (painter_air_band.y > painter_air_band.x + 0.01) {
 		t = clamp(
@@ -113,8 +132,11 @@ vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 		);
 		t = t * t * (3.0 - 2.0 * t);
 	}
-	float lum_v = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 	int dbg = int(painter_air_band.w + 0.5);
+	if (dbg == 0 && k <= 1e-4 && t <= 1e-4) {
+		return rgb;
+	}
+	float lum_v = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 	if (dbg == 1) {
 		return mix(
 			vec3(lum_v * 0.5),
@@ -128,34 +150,67 @@ vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 	}
 	vec3 lab = pair_to_lab(rgb);
 	vec3 o = lab;
-	int look = int(painter_air_look.x + 0.5);
-	if (look == 0) {
-		float rel = clamp(lab.x / max(painter_air_air.x, 0.001), 0.0, 1.0);
-		o.yz = lab.yz + painter_air_air.yz * (k * rel * painter_air_valley.w);
-		o.x = lab.x
-			+ min(k * painter_air_valley.z, 1.0) * max(painter_air_air.x - lab.x, 0.0) * rel * rel;
-	} else {
-		float kn = k / max(painter_air_air.w, 0.001);
-		float kq = kn * sqrt(kn) * painter_air_look.y;
-		float ca = length(painter_air_air.yz);
-		vec2 dir = painter_air_air.yz / max(ca, 1e-5);
-		float warm = clamp(dot(lab.yz, dir) / 0.06, 0.0, 1.0);
-		float w = 0.6 + 0.5 * painter_air_air.w;
-		if (look == 1) {
-			o = pair_shade_light(lab, dir * max(ca * 1.4, 0.10), kq, w, warm);
-		} else if (look == 2) {
-			o = pair_golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
-		} else if (look == 3) {
-			o = pair_light_haze(lab, dir * max(ca, 0.06), kq, painter_air_air.w);
-		} else {
-			float lit = smoothstep(0.42, 0.75, lab.x);
-			o = pair_golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
-			o = pair_light_haze(o, dir * max(ca, 0.06), kq * (1.0 - 0.5 * lit), painter_air_air.w);
+	if (persp) {
+		if (k > 1e-4) {
+			float kv = k * min(painter_air_look.y * 0.55, 1.0);
+			float lit_s = smoothstep(0.35, 0.78, o.x);
+			o.x = mix(o.x, max(o.x, painter_air_air.x), kv * (0.35 + 0.35 * lit_s));
+			o.yz = mix(o.yz, painter_air_air.yz, kv * 0.75);
 		}
+		if (t > 1e-4) {
+			float air_w = t * mix(0.35, 1.0, max(painter_air_dark.w, painter_air_air.w));
+			float sun_align = max(dot(to_px, painter_air_sun.xyz) / max(view_dist, 1e-4), 0.0);
+			float s2 = sun_align * sun_align;
+			float scatter = (s2 * s2) * painter_air_haze.w * painter_air_sun.w;
+			vec3 tgt = mix(
+				mix(painter_air_haze.xyz, painter_air_dark.xyz, 0.35),
+				vec3(min(max(painter_air_haze.x, painter_air_air.x) + 0.06, 0.96), mix(painter_air_haze.yz, painter_air_air.yz, 0.55)),
+				min(scatter * 0.85, 1.0)
+			);
+			float dark_boost = 1.0 - smoothstep(0.0, painter_air_band.z * 1.4, lum_v);
+			o.yz *= (1.0 - min(air_w * 0.42, 0.55));
+			float lift_k = min(air_w * (0.28 + 0.24 * dark_boost + 0.16 * scatter), 0.72);
+			o.x = mix(o.x, max(o.x * 0.75 + tgt.x * 0.25, tgt.x), lift_k * 0.78);
+			o.yz = mix(o.yz, tgt.yz, lift_k);
+		}
+	} else {
+		int look = int(painter_air_look.x + 0.5);
+		if (k > 1e-4) {
+			if (look == 0) {
+				float rel = clamp(lab.x / max(painter_air_air.x, 0.001), 0.0, 1.0);
+				o.yz = lab.yz + painter_air_air.yz * (k * rel * painter_air_valley.w);
+				o.x = lab.x
+					+ min(k * painter_air_valley.z, 1.0) * max(painter_air_air.x - lab.x, 0.0) * rel * rel;
+			} else {
+				float kn = k / max(painter_air_air.w, 0.001);
+				float kq = kn * sqrt(kn) * painter_air_look.y;
+				float ca = length(painter_air_air.yz);
+				vec2 dir = painter_air_air.yz / max(ca, 1e-5);
+				float warm = clamp(dot(lab.yz, dir) / 0.06, 0.0, 1.0);
+				float w = 0.6 + 0.5 * painter_air_air.w;
+				if (look == 1) {
+					o = pair_shade_light(lab, dir * max(ca * 1.4, 0.10), kq, w, warm);
+				} else if (look == 2) {
+					o = pair_golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
+				} else if (look == 3) {
+					o = pair_light_haze(lab, dir * max(ca, 0.06), kq, painter_air_air.w);
+				} else {
+					float lit = smoothstep(0.42, 0.75, lab.x);
+					o = pair_golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
+					o = pair_light_haze(o, dir * max(ca, 0.06), kq * (1.0 - 0.5 * lit), painter_air_air.w);
+				}
+			}
+		}
+		float far_k = painter_air_dark.w * t;
+		float kd = far_k * (1.0 - smoothstep(0.0, painter_air_band.z, lum_v));
+		o.x = mix(o.x, max(o.x, painter_air_dark.x), kd);
+		o.yz = mix(o.yz, painter_air_dark.yz, kd);
+		// Broadened orthographic aerial recession: matches PainterAir.GLSL compute pass.
+		o.yz *= (1.0 - far_k * 0.14);
+		float mid_k = far_k * 0.08 * smoothstep(0.06, 0.28, lum_v);
+		o.x = mix(o.x, painter_air_haze.x, mid_k);
+		o.yz = mix(o.yz, painter_air_haze.yz, mid_k);
 	}
-	float kd = painter_air_dark.w * t * (1.0 - smoothstep(0.0, painter_air_band.z, lum_v));
-	o.x = mix(o.x, max(o.x, painter_air_dark.x), kd);
-	o.yz = mix(o.yz, painter_air_dark.yz, kd);
 	return max(pair_to_rgb(o), vec3(0.0));
 }
 

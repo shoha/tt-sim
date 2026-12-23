@@ -176,6 +176,11 @@ func deactivate() -> void:
 		_saved_holder, _saved_pivot, turned
 	)
 	game_map.eye_view_antialiasing = false
+	if is_instance_valid(game_map.world_viewport):
+		if game_map.world_viewport.has_meta(&"eye_air_reach"):
+			game_map.world_viewport.remove_meta(&"eye_air_reach")
+		if game_map.world_viewport.has_meta(&"eye_air_offset"):
+			game_map.world_viewport.remove_meta(&"eye_air_offset")
 	var pitch := controller.view().pitch
 	pitch.set_range(CameraRig.MIN_PITCH, CameraRig.TOP_DOWN_PITCH)
 	pitch.set_now(_saved_pitch)
@@ -202,8 +207,10 @@ func process(delta: float) -> void:
 	_step_glide(delta)
 	_foot = EyeRig.clamp_foot(_foot, _bounds)
 	var ground := _ground_y(_foot)
-	_foot_y = ground if _grab != null else EyeRig.smooth_toward(
-		_foot_y, ground, EyeRig.HEIGHT_RATE, delta
+	_foot_y = (
+		ground
+		if _grab != null
+		else EyeRig.smooth_toward(_foot_y, ground, EyeRig.HEIGHT_RATE, delta)
 	)
 	if absf(_foot_y - ground) < 0.001:
 		_foot_y = ground
@@ -319,18 +326,22 @@ func _begin_glide(entering: bool) -> void:
 		game_map.cameraholder_node.global_basis
 		* CameraRig.camera_basis(CameraRig.screen_right(CameraRig.HOME_YAW), _pitch)
 	)
-	glide.begin(
-		camera,
-		sky,
-		entering,
-		{
-			"home_basis": home.basis.orthonormalized(),
-			"pivot": _saved_pivot,
-			"eye_basis": eye_basis.orthonormalized(),
-			"eye_position": eye_position(),
-			"view_height": _saved_size if _saved_keep == Camera3D.KEEP_HEIGHT else _saved_size / aspect,
-			"lens": EyeRig.corrected_fov(_lens, aspect),
-		}
+	(
+		glide
+		. begin(
+			camera,
+			sky,
+			entering,
+			{
+				"home_basis": home.basis.orthonormalized(),
+				"pivot": _saved_pivot,
+				"eye_basis": eye_basis.orthonormalized(),
+				"eye_position": eye_position(),
+				"view_height":
+				_saved_size if _saved_keep == Camera3D.KEEP_HEIGHT else _saved_size / aspect,
+				"lens": EyeRig.corrected_fov(_lens, aspect),
+			}
+		)
 	)
 	_sync_painted_sky()
 
@@ -740,4 +751,7 @@ func _sync_painted_sky(known_env: Environment = null) -> void:
 	if to_sun.length() < 0.5:
 		to_sun = Vector3(0.0, 0.64, 0.77)
 	sky.reach = StreetSkyLook.map_reach(_foot, _bounds)
+	if is_instance_valid(game_map) and is_instance_valid(game_map.world_viewport):
+		game_map.world_viewport.set_meta(&"eye_air_reach", sky.reach)
+		game_map.world_viewport.set_meta(&"eye_air_offset", maxf(sky.fog_offset, 0.0))
 	sky.sync(known_env if known_env != null else level_environment(), to_sun.normalized())

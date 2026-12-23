@@ -13,8 +13,9 @@
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
-#ifndef TREE_GLASS
 #ifndef TREE_IMPOSTOR_BAKE
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
+#ifndef TREE_GLASS
 #include "res://painter/shaders/painter_air.gdshaderinc"
 #endif
 #endif
@@ -1095,7 +1096,22 @@ void fragment() {
 // pools (light_pool.gdshaderinc) the fragment stage has painted it, and the key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
+		if (light_pool_on > 0.0) {
+			DIFFUSE_LIGHT += vec3(1.0);
+		} else {
+			float tc = tree_cast(ATTENUATION, v_wp);
+			vec3 lit_mul = mix(vec3(1.0), cast_tint, tc);
+			if (kind10 < 0.5) {
+				float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
+				float sun_k = clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - tc * 0.7);
+				lit_mul += vec3(0.16, 0.14, 0.07) * (back * sun_k);
+			}
+			float cs = cloud_shadow_factor(v_wp.xz);
+			if (cs > 0.0) {
+				lit_mul = mix(lit_mul, cast_tint, cs * (1.0 - tc * 0.8));
+			}
+			DIFFUSE_LIGHT += lit_mul;
+		}
 	}
 }
 #endif

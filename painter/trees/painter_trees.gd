@@ -256,6 +256,7 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	var cut: float = PainterSheet.number(sheet, mood, "cut", elevation)
 	var cast: float = PainterSheet.number(sheet, mood, "tree-cast", elevation)
 	var deposit: float = PainterSheet.number(sheet, mood, "crown-deposit", elevation)
+	var haze_col := PainterSheet.tone(sheet, mood, "haze", elevation)
 	for m in all:
 		PainterTreeSettle.set_param(m, &"crown_occ", crown_occ)
 		PainterTreeSettle.set_param(m, &"leaf_fall", 1.0 - crown_occ)
@@ -266,6 +267,8 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		PainterTreeSettle.set_param(m, &"cut_amp", cut)
 		PainterTreeSettle.set_param(m, &"cast_amount", cast)
 		PainterTreeSettle.set_param(m, &"deposit", deposit)
+		PainterTreeSettle.set_param(m, &"haze_amt17", 0.0)
+		PainterTreeSettle.set_param(m, &"haze_col17", haze_col)
 	if bare_changed:
 		impostor.mark_dirty()
 		if impostor.enabled and impostor.has_any_atlas():

@@ -45,6 +45,7 @@
 
 #ifndef PAINTER_BAKE_OUT
 #include "res://painter/shaders/painter_air.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 #endif
 
 // The token ghost's ground mark (TokenGhost.GROUND_STENCIL, ghost-feet 2026-11-23): the painted
@@ -2061,9 +2062,12 @@ void fragment() {
 	float out_k = 0.0;
 	float calm = 1.0;
 	if (skirt) {
-		out_k = smoothstep(2.0, 26.0, out_m + (far_n - 0.5) * 6.0);
+		bool persp_skirt = PROJECTION_MATRIX[3][3] < 0.5;
+		float hold_lo = persp_skirt ? 12.0 : 2.0;
+		float hold_hi = persp_skirt ? 30.0 : 26.0;
+		out_k = smoothstep(hold_lo, hold_hi, out_m + (far_n - 0.5) * 6.0);
 		// The outer ground is calmer: fewer marks the farther out.
-		calm = 1.0 - 0.7 * smoothstep(0.0, 12.0, out_m);
+		calm = 1.0 - 0.7 * smoothstep(persp_skirt ? 10.0 : 0.0, persp_skirt ? 24.0 : 12.0, out_m);
 	}
 	// The top mark that covers this pixel, in the strokes' own frame (x along, y across).
 	vec2 sz = small_zones(xz) * vec2(drift * 0.8, litter * 0.6);
@@ -2638,6 +2642,12 @@ void light() {
 			lav *= l_shd * mix(RELIEF_LAV_V.x, RELIEF_LAV_V.y, p2 * steep) / max(lum(lav), 1e-4);
 			float glow = (1.0 - p1) * low * rk * steep;
 			shd_c = mix(mix(f_shd, f_shd * RELIEF_GLOW, glow), lav, deep);
+		}
+		if (light_pool_on <= 0.0 && key_lit > 0.01 && shade < 0.99 && !skirt) {
+			float cs = cloud_shadow_factor(v_xz);
+			if (cs > 0.0) {
+				lit_c = mix(lit_c, shd_c, cs * key_lit);
+			}
 		}
 		vec3 col = mix(lit_c, shd_c, shade);
 		// Contact occlusion (card painter-tree-ground): what stands on the ground shuts out the sky,

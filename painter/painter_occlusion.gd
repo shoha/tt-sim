@@ -103,6 +103,13 @@ const TRUNK_SEAM_K := 0.025
 ## A tree whose trunk is not known (PainterTreePack's "foot", PainterBodies.trunk_of) takes
 ## TRUNK_SHARE of its height as its trunk's radius.
 const TRUNK_SHARE := 0.025
+## Large canopy macro-AO shade domes on authored terrain (POOL_CH only, reduced weight so the
+## ground shader's brush threshold breaks the dome softly; small trees and bushes keep none).
+const CANOPY_POOL_MIN_HALF_M := 1.5
+const CANOPY_POOL_MIN_HEIGHT_M := 4.0
+const CANOPY_POOL_RADIUS_SCALE := 0.72
+const CANOPY_POOL_MAX_RADIUS_M := 4.2
+const CANOPY_POOL_WEIGHT := 0.62
 ## The yard's ground (PainterBuildings' stand-in of `dressing_ground`), which reads the pool too.
 const YARD_KEY := "dressing_ground"
 ## The sheet's numbers read here (all DEFAULT_NUMBERS).
@@ -452,9 +459,10 @@ func lay_out(origin: Vector2, size: Vector2i) -> void:
 	_win = Rect2i(Vector2i.ZERO, size)
 
 
-## A disc's mark: channel `ch`, nominal radius `r` (meters) at world (x, z).
-static func disc(ch: int, x: float, z: float, r: float) -> Array:
-	return [DISC, float(ch), x, z, 0.0, 0.0, 0.0, r, 0.0, 0.0, 0.0, 0.0]
+## A disc's mark: channel `ch`, nominal radius `r` (meters) at world (x, z), optional peak
+## coverage `weight` in (0, 1] (stored in slot 9; 0 or 1 means full coverage).
+static func disc(ch: int, x: float, z: float, r: float, weight := 1.0) -> Array:
+	return [DISC, float(ch), x, z, 0.0, 0.0, 0.0, r, 0.0, clampf(weight, 0.0, 1.0), 0.0, 0.0]
 
 
 ## A box's mark: half extents `half` in its own x and z, turned by `yaw` about +y at world (x, z),
@@ -523,7 +531,8 @@ func _span(mark: Array) -> Rect2i:
 ## Writes a mark into `data` (the window's texels of it).
 func _draw(data: PackedFloat32Array, mark: Array) -> void:
 	if mark[0] == DISC:
-		_disc(data, int(mark[1]), mark[2], mark[3], mark[7])
+		var weight: float = mark[9] if mark[9] > 0.0 else 1.0
+		_disc(data, int(mark[1]), mark[2], mark[3], mark[7], weight)
 	else:
 		_boxes(
 			data,
@@ -778,6 +787,17 @@ func _tree(
 	if all_sites:
 		var r := trunk_r if trunk_r > 0.0 else TRUNK_SHARE * height
 		sites.append(PainterSites.trunk(foot.x, foot.z, r, foot.y))
+		if half >= CANOPY_POOL_MIN_HALF_M and height >= CANOPY_POOL_MIN_HEIGHT_M:
+			var dome_r := minf(half * CANOPY_POOL_RADIUS_SCALE + 0.35, CANOPY_POOL_MAX_RADIUS_M)
+			marks.append(
+				disc(
+					POOL_CH,
+					(foot.x + crown.x) * 0.5,
+					(foot.z + crown.z) * 0.5,
+					dome_r,
+					CANOPY_POOL_WEIGHT
+				)
+			)
 		return
 	marks.append(
 		disc(POOL_CH, (foot.x + crown.x) * 0.5, (foot.z + crown.z) * 0.5, half * 0.5 + 0.5)
@@ -869,8 +889,8 @@ func _box_span(x: float, z: float, yaw: float, half: Vector2, far: float) -> Rec
 
 
 ## Writes a disc of nominal radius `r` (meters) at world (x, z) into channel `ch` of `data`
-## (CHANNELS floats a texel), keeping the maximum, inside the window.
-func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float) -> void:
+## (CHANNELS floats a texel) scaled by peak `weight`, keeping the maximum, inside the window.
+func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float, weight := 1.0) -> void:
 	var band := soft(r)
 	var reach := r + band
 	var span := _texels(x, z, reach, reach).intersection(_win)
@@ -889,7 +909,7 @@ func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float) -> v
 			var d2 := dx * dx + dz * dz
 			if d2 >= reach2:
 				continue
-			var v := 1.0 if d2 <= full2 else 1.0 - smoothstep(r - band, reach, sqrt(d2))
+			var v := (1.0 if d2 <= full2 else 1.0 - smoothstep(r - band, reach, sqrt(d2))) * weight
 			var at := (row + i) * CHANNELS
 			if v > data[at + ch]:
 				data[at + ch] = v

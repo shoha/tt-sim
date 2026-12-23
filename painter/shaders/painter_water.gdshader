@@ -74,6 +74,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
 #include "res://painter/shaders/painter_noise.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/room_water.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 #include "res://shaders/skirt_fade.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
 
@@ -107,6 +108,7 @@ uniform vec3 p_foam = vec3(0.95, 0.98, 0.98);
 uniform vec3 p_glint = vec3(1.0, 0.95, 0.7);
 uniform vec3 p_ice = vec3(0.8, 0.85, 0.95);
 uniform vec3 p_sky = vec3(0.7, 0.85, 0.95);
+uniform vec3 p_zenith = vec3(0.35, 0.58, 0.85);
 // What a cast shadow does to the wash: its color times this.
 uniform vec3 p_shade_mul = vec3(0.6, 0.65, 0.85);
 // The share of the lattice cells that hold a stroke, the stroke length (m), the boil's period (s),
@@ -1074,10 +1076,21 @@ void fragment() {
 	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterize);
 	vec3 wash = mix(mix(p_shallow, p_mid, m1), p_deep, m2);
 	float wash_a = mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1), 1.0, m2) * p_opacity;
-	// A flat sky tint rising with the angle off the vertical: the water is not a mirror.
-	vec3 up_v = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float graze = pow(1.0 - clamp(dot(up_v, VIEW), 0.0, 1.0), 3.0);
-	wash = mix(wash, p_sky, graze * 0.55);
+	// Sky-gradient Fresnel reflection (horizon p_sky at grazing angles, zenith p_zenith overhead)
+	// plus a broad soft sun-column sheen along the reflected sun ray.
+	vec3 view_w = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 reflected_w = vec3(-view_w.x, abs(view_w.y), -view_w.z);
+	float sky_up = clamp(reflected_w.y, 0.0, 1.0);
+	vec3 refl_sky = mix(p_sky, p_zenith, sky_up);
+	float sun_dot = max(dot(reflected_w, foliage_sun.xyz), 0.0);
+	float sd2 = sun_dot * sun_dot;
+	float sd4 = sd2 * sd2;
+	float sun_col = (sd4 * sd4) * clamp(foliage_sun.w, 0.0, 1.0);
+	refl_sky = mix(refl_sky, p_glint, sun_col * 0.28);
+	float g1 = 1.0 - sky_up;
+	float graze = g1 * g1 * g1;
+	float refl_k = clamp(graze * 0.55 + sun_col * 0.18 * (0.35 + 0.65 * graze), 0.0, 0.75);
+	wash = mix(wash, refl_sky, refl_k);
 	// The wash fades in over the first centimeters: a wet edge, not a plane ending on the shore.
 	float shoreline = shore_fade_depth > 0.0 ? smoothstep(0.0, shore_fade_depth * 0.8, column) : 1.0;
 	if (fieldv) {
@@ -1134,7 +1147,7 @@ void fragment() {
 		float s_a = max(s, (BAND_1 + 0.12) * wide);
 		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - posterize);
 		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - posterize);
-		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), p_sky, graze * 0.55);
+		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), refl_sky, refl_k);
 		float body_a = max(mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1a), 1.0, m2a) * p_opacity, wash_a * (1.0 - wide));
 		// Narrow water: the bed under clear water, the warm sand at the waterline under a light glaze,
 		// then a turquoise over the first centimeters, then today's bands by the column (with its pool
@@ -1727,6 +1740,11 @@ void light() {
 		// key's cast shadow takes no part.
 		if (light_pool_on > 0.0) {
 			wc = f_lit;
+		} else {
+			float cs = cloud_shadow_factor(v_world_wob.xz);
+			if (cs > 0.0) {
+				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
+			}
 		}
 		DIFFUSE_LIGHT += wc;
 	}

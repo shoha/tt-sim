@@ -133,11 +133,19 @@ func test_live_msaa_and_camera_toggle_switches_compositor_and_inline_globals() -
 	assert_almost_eq(valley4.x, 3.5, 1e-5, "valley top published")
 	assert_almost_eq(dark4.w, 0.55, 1e-5, "far darks amount published")
 
-	# Perspective camera (Eye View): inline fallback immediately turns off.
+	# Perspective camera (Eye View): routes to INLINE_FALLBACK with radial reach band (never runs
+	# the ortho POST_OPAQUE compute compositor).
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	air._pre_draw()
+	assert_true(air.uses_inline_fallback(), "perspective Eye View routes to inline fallback")
+	assert_false(air.enabled, "CompositorEffect disabled under perspective Eye View")
 	var look_eye: Vector4 = PainterAir.published[PainterAir.GLOBAL_LOOK]
-	assert_almost_eq(look_eye.w, 0.0, 1e-5, "perspective Eye View disables inline air")
+	var band_eye: Vector4 = PainterAir.published[PainterAir.GLOBAL_BAND]
+	assert_almost_eq(look_eye.w, 1.0, 1e-5, "perspective Eye View activates inline air")
+	assert_almost_eq(
+		band_eye.x, PainterAir.PERSP_BEGIN_M, 1e-5, "perspective foreground kept crisp to 12 m"
+	)
+	assert_gte(band_eye.y, PainterAir.PERSP_END_MIN_M, "perspective far end reaches map horizon")
 
 	# Back to ortho, then zeroing share & darks (Classic restore) clears inline active bit.
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

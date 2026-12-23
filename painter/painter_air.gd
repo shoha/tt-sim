@@ -46,6 +46,18 @@ const GLOBAL_VALLEY := &"painter_air_valley"
 const GLOBAL_DARK := &"painter_air_dark"
 const GLOBAL_BAND := &"painter_air_band"
 const GLOBAL_LOOK := &"painter_air_look"
+const GLOBAL_HAZE := &"painter_air_haze"
+const GLOBAL_SUN := &"painter_air_sun"
+
+## Radial aerial-perspective band for perspective cameras (EyeView): foreground within 12 m stays
+## crisp for tactical clarity; far distance scales with StreetSkyLook.map_reach().
+const PERSP_BEGIN_M := 12.0
+const PERSP_END_MIN_M := 75.0
+const PERSP_END_REACH := 1.15
+const DEFAULT_PERSP_REACH_M := 65.0
+## Viewport metadata keys written by EyeView each frame with its live map reach & glide offset (m).
+const EYE_REACH_META := &"eye_air_reach"
+const EYE_OFFSET_META := &"eye_air_offset"
 
 const GLSL := """
 #version 450
@@ -60,6 +72,7 @@ layout(push_constant, std430) uniform Params {
 	vec4 dark;
 	vec4 band;
 	vec4 look;
+	vec4 haze;
 } p;
 
 // Moves the OKLab chroma [ab] toward [tgt] by [w] along the chord, with the chroma interpolated
@@ -195,9 +208,16 @@ void main() {
 				o = light_haze(o, dir * max(ca, 0.06), kq * (1.0 - 0.5 * lit), p.air.w);
 			}
 		}
-		float kd = p.dark.w * t * (1.0 - smoothstep(0.0, p.band.z, lum));
+		float far_k = p.dark.w * t;
+		float kd = far_k * (1.0 - smoothstep(0.0, p.band.z, lum));
 		o.x = mix(o.x, max(o.x, p.dark.x), kd);
 		o.yz = mix(o.yz, p.dark.yz, kd);
+		// Broadened orthographic aerial recession: subtle OKLab chroma compression and gentle
+		// midtone pull toward the active mood's haze (matched in painter_air.gdshaderinc).
+		o.yz *= (1.0 - far_k * 0.14);
+		float mid_k = far_k * 0.08 * smoothstep(0.06, 0.28, lum);
+		o.x = mix(o.x, p.haze.x, mid_k);
+		o.yz = mix(o.yz, p.haze.yz, mid_k);
 		c.rgb = max(to_rgb(o), vec3(0.0));
 	}
 	imageStore(color_image, px, c);
@@ -210,8 +230,10 @@ static var published: Dictionary = {
 	GLOBAL_AIR: Vector4(0.85, 0.0, 0.0, 0.0),
 	GLOBAL_VALLEY: Vector4(0.0, 0.0, 1.6, 1.2),
 	GLOBAL_DARK: Vector4(0.55, 0.0, 0.0, 0.0),
-	GLOBAL_BAND: Vector4(0.0, 0.0, 0.15, 0.0),
+	GLOBAL_BAND: Vector4(0.0, 0.0, 0.22, 0.0),
 	GLOBAL_LOOK: Vector4(4.0, 1.75, 0.16, 0.0),
+	GLOBAL_HAZE: Vector4(0.91, -0.02, -0.02, 1.0),
+	GLOBAL_SUN: Vector4(0.0, 1.0, 0.0, 1.0),
 }
 
 ## The valley air's color (OKLab L, a, b) and the most of it any ground takes (0: none).
@@ -228,12 +250,21 @@ var warmth := 1.2
 ## The far darks' air (OKLab L, a, b) and their full amount (0: none).
 var dark := Vector3(0.55, 0.0, 0.0)
 var darks := 0.0
+## Active mood's haze color (OKLab L, a, b) and directional sunward scatter weight (0..1).
+var haze := Vector3(0.91, -0.02, -0.02)
+var sun_scatter := 1.0
 ## Linear luminance at which the far darks' pull has faded out.
-var knee := 0.15
+var knee := 0.22
 ## The share of the way from the screen's nearest to its furthest ground where the darks start.
 var far_from := 0.35
 ## The height of the ground's middle (world meters): the plane the darks' distances are taken on.
 var ground_mid := 0.0
+## Map world bounds used for perspective radial aerial reach fallback.
+var map_bounds := AABB()
+## Optional explicit perspective reach override in meters (<= 0 reads viewport meta / map_bounds).
+var perspective_reach := 0.0
+## Base cloud shadow strength published per frame by PainterScene (0 disables cloud shadow ticks).
+var cloud_strength := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
 ## The valley air's look, default 4: 0 the glaze above; 1 colored light in the shade (low shade
@@ -267,11 +298,13 @@ var active_mode: AirMode = AirMode.COMPOSITOR
 ## Optional explicit AirMode override for tests/probes (-1 = automatic renderer/MSAA detection).
 var mode_override: int = -1
 
-# The camera terms of the frame about to be drawn (see the header); _ortho false skips the pass.
+# The camera terms of the frame about to be drawn (see the header).
 var _ortho := false
+var _persp := false
 var _ycam := Vector4.ZERO
 var _clip := Vector2(0.05, 4000.0)
 var _edges := Vector2.ZERO
+var _persp_band := Vector2(PERSP_BEGIN_M, PERSP_END_MIN_M)
 var _rd: RenderingDevice = null
 var _shader := RID()
 var _pipeline := RID()
@@ -306,13 +339,39 @@ static func supports_compositor_for(rendering_method: String) -> bool:
 	return rendering_method == "forward_plus"
 
 
-## Resolves the active PainterAir backend for `rendering_method` and viewport `msaa_3d`. Pure.
-static func resolve_mode(rendering_method: String, msaa_3d: Viewport.MSAA) -> AirMode:
+## Resolves the active PainterAir backend for `rendering_method`, viewport `msaa_3d`, and whether
+## the active camera is `perspective` (perspective cameras always route to INLINE_FALLBACK on
+## supported renderers so EyeView receives OKLab aerial perspective with zero extra passes). Pure.
+static func resolve_mode(
+	rendering_method: String, msaa_3d: Viewport.MSAA, perspective: bool = false
+) -> AirMode:
+	if perspective:
+		if rendering_method in ["forward_plus", "mobile", "gl_compatibility"]:
+			return AirMode.INLINE_FALLBACK
+		return AirMode.DISABLED
 	if rendering_method == "forward_plus" and msaa_3d == Viewport.MSAA_DISABLED:
 		return AirMode.COMPOSITOR
 	if rendering_method in ["forward_plus", "mobile", "gl_compatibility"]:
 		return AirMode.INLINE_FALLBACK
 	return AirMode.DISABLED
+
+
+## Radial aerial-perspective band `Vector2(begin_m, end_m)` for a perspective camera whose distance
+## to the map's farthest corner is `reach` meters (`StreetSkyLook.map_reach`), shifted by `offset_m`
+## during `EyeGlide`'s dolly-zoom so the distant telephoto camera never washes out the board. Pure.
+static func perspective_band(reach: float, offset_m: float = 0.0) -> Vector2:
+	var shift := maxf(offset_m, 0.0)
+	return Vector2(PERSP_BEGIN_M + shift, maxf(PERSP_END_MIN_M, reach * PERSP_END_REACH) + shift)
+
+
+## Resolves perspective map reach (meters) from an explicit override, else `StreetSkyLook.map_reach`
+## against `bounds`, else `DEFAULT_PERSP_REACH_M`. Pure.
+static func resolve_reach(camera_pos: Vector3, bounds: AABB, explicit_reach: float = 0.0) -> float:
+	if explicit_reach > 0.0:
+		return explicit_reach
+	if bounds.size.x > 0.0 and bounds.size.z > 0.0:
+		return StreetSkyLook.map_reach(Vector2(camera_pos.x, camera_pos.z), bounds)
+	return DEFAULT_PERSP_REACH_M
 
 
 static func _set_global(param_name: StringName, value: Vector4) -> void:
@@ -326,8 +385,10 @@ static func clear_globals() -> void:
 	_set_global(GLOBAL_AIR, Vector4(0.85, 0.0, 0.0, 0.0))
 	_set_global(GLOBAL_VALLEY, Vector4(0.0, 0.0, 1.6, 1.2))
 	_set_global(GLOBAL_DARK, Vector4(0.55, 0.0, 0.0, 0.0))
-	_set_global(GLOBAL_BAND, Vector4(0.0, 0.0, 0.15, 0.0))
+	_set_global(GLOBAL_BAND, Vector4(0.0, 0.0, 0.22, 0.0))
 	_set_global(GLOBAL_LOOK, Vector4(4.0, 1.75, 0.16, 0.0))
+	_set_global(GLOBAL_HAZE, Vector4(0.91, -0.02, -0.02, 1.0))
+	_set_global(GLOBAL_SUN, Vector4(0.0, 1.0, 0.0, 1.0))
 
 
 ## True when the current renderer supports attaching the POST_OPAQUE CompositorEffect.
@@ -345,32 +406,43 @@ func uses_inline_fallback() -> bool:
 	return active_mode == AirMode.INLINE_FALLBACK
 
 
-## Re-evaluates `active_mode` from the active renderer & viewport MSAA, toggles CompositorEffect
-## `enabled` accordingly, and syncs global shader uniforms.
+## Re-evaluates `active_mode` from the active renderer, viewport MSAA, and camera projection,
+## toggles CompositorEffect `enabled` accordingly, and syncs global shader uniforms.
 func sync_mode() -> AirMode:
 	var method := RenderingServer.get_current_rendering_method()
 	var msaa := viewport.msaa_3d if is_instance_valid(viewport) else Viewport.MSAA_DISABLED
 	if mode_override >= 0:
 		active_mode = mode_override as AirMode
 	else:
-		active_mode = resolve_mode(method, msaa)
-	enabled = active_mode == AirMode.COMPOSITOR
+		active_mode = resolve_mode(method, msaa, _persp)
+	enabled = active_mode == AirMode.COMPOSITOR and _ortho
 	sync_globals()
 	return active_mode
 
 
 ## Pushes or disables the inline fallback's global shader uniforms for the current camera & terms.
 func sync_globals() -> void:
-	var inline_on := active_mode == AirMode.INLINE_FALLBACK and _ortho and is_drawing()
+	var inline_on := active_mode == AirMode.INLINE_FALLBACK and (_ortho or _persp) and is_drawing()
 	if not inline_on:
 		_set_global(GLOBAL_LOOK, Vector4(float(mode), strength * relief, gold_chroma, 0.0))
 		return
 	_set_global(GLOBAL_AIR, Vector4(air.x, air.y, air.z, share))
 	_set_global(GLOBAL_VALLEY, Vector4(top, falloff, glow, warmth))
 	_set_global(GLOBAL_DARK, Vector4(dark.x, dark.y, dark.z, darks))
-	_set_global(
-		GLOBAL_BAND, Vector4(lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug))
-	)
+	if _persp:
+		_set_global(GLOBAL_BAND, Vector4(_persp_band.x, _persp_band.y, knee, float(debug)))
+	else:
+		_set_global(
+			GLOBAL_BAND, Vector4(lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug))
+		)
+	_set_global(GLOBAL_HAZE, Vector4(haze.x, haze.y, haze.z, sun_scatter))
+	var sun_v := FoliageLight.last_sun
+	var sun_dir := Vector3(sun_v.x, sun_v.y, sun_v.z)
+	if sun_dir.length_squared() > 1e-4:
+		sun_dir = sun_dir.normalized()
+		_set_global(GLOBAL_SUN, Vector4(sun_dir.x, sun_dir.y, sun_dir.z, clampf(sun_v.w, 0.0, 1.0)))
+	else:
+		_set_global(GLOBAL_SUN, Vector4(0.0, 1.0, 0.0, 0.0))
 	_set_global(GLOBAL_LOOK, Vector4(float(mode), strength * relief, gold_chroma, 1.0))
 
 
@@ -411,10 +483,24 @@ static func edge_depths(ycam: Vector4, mid: float) -> Vector2:
 func _pre_draw() -> void:
 	var camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
 	_ortho = camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	_persp = camera != null and camera.projection == Camera3D.PROJECTION_PERSPECTIVE
 	if _ortho and is_drawing():
 		_ycam = height_terms(camera, viewport.get_visible_rect().size)
 		_clip = Vector2(camera.near, camera.far)
 		_edges = edge_depths(_ycam, ground_mid)
+	elif _persp and is_drawing():
+		var vp_reach := (
+			float(viewport.get_meta(EYE_REACH_META, 0.0)) if is_instance_valid(viewport) else 0.0
+		)
+		var vp_offset := (
+			float(viewport.get_meta(EYE_OFFSET_META, 0.0)) if is_instance_valid(viewport) else 0.0
+		)
+		var explicit := perspective_reach if perspective_reach > 0.0 else vp_reach
+		_persp_band = perspective_band(
+			resolve_reach(camera.global_position, map_bounds, explicit), vp_offset
+		)
+	if cloud_strength > 0.0:
+		PainterScene.publish_cloud_shadow(cloud_strength)
 	sync_mode()
 
 
@@ -455,6 +541,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
 	push.append_array([float(mode), strength * relief, gold_chroma, 0.0])
+	push.append_array([haze.x, haze.y, haze.z, sun_scatter])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()

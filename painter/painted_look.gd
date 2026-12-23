@@ -102,12 +102,18 @@ func has_life() -> bool:
 
 
 func make_life(parent: Node, map_bounds: AABB, span: Vector2) -> void:
+	scene.map_bounds = map_bounds
+	if scene.air != null:
+		scene.air.map_bounds = map_bounds
 	life = PainterLife.new()
 	parent.add_child(life)
 	life.place(map_bounds, span)
 
 
 func place_life(map_bounds: AABB, span: Vector2) -> void:
+	scene.map_bounds = map_bounds
+	if scene.air != null:
+		scene.air.map_bounds = map_bounds
 	if is_instance_valid(life):
 		life.place(map_bounds, span)
 

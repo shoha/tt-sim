@@ -53,6 +53,7 @@ const ROLE_UNIFORMS: Dictionary = {
 	"water-glint": &"p_glint",
 	"water-ice": &"p_ice",
 	"horizon": &"p_sky",
+	"sky": &"p_zenith",
 }
 ## The sheet's numbers and the (float) uniform each sets.
 const NUMBER_UNIFORMS: Dictionary = {

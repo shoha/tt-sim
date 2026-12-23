@@ -50,8 +50,14 @@ void vertex() {
 }
 
 void fragment() {
-	if (PROJECTION_MATRIX[3][3] < 0.5) {
-		discard;
+	bool persp = PROJECTION_MATRIX[3][3] < 0.5;
+	float near_fade = 1.0;
+	if (persp) {
+		float view_dist = length(v_world - INV_VIEW_MATRIX[3].xyz);
+		near_fade = smoothstep(1.5, 4.5, view_dist) * 0.75;
+		if (near_fade < 0.002) {
+			discard;
+		}
 	}
 	vec2 uv = UV;
 	float edge = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x);
@@ -66,5 +72,5 @@ void fragment() {
 		bank = smoothstep(0.0, feather, VERTEX.z - behind.z / behind.w);
 	}
 	ALBEDO = mist_color;
-	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe * bank;
+	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe * bank * near_fade;
 }

@@ -108,7 +108,7 @@ const VALLEY_MIN_CHROMA := 0.03
 ## the sheet's far-air-amount (far_air_amount()).
 const DARKS_L := 0.55
 const DARKS_MIN_CHROMA := 0.09
-const DARKS_KNEE := 0.15
+const DARKS_KNEE := 0.22
 const DARKS_FROM := 0.35
 ## The share of the void's colour (in linear light) the vignette takes away at the screen's
 ## corners: from VOID_COLOR beside the board to about sRGB (10, 8, 29) in the corners.
@@ -166,6 +166,11 @@ const TOKEN_TONE_GLOBAL := &"painted_token_tone"
 const DEFAULT_TOKEN_SHADE := Vector4(0.32, 0.36, 0.72, 0.48)
 const DEFAULT_TOKEN_LIT := Vector4(1.06, 1.0, 0.84, 0.22)
 const DEFAULT_TOKEN_TONE := Vector4(0.48, 1.0, 1.0, 0.0)
+## Drifting soft cloud shadow global uniform (`scale, strength, drift_x, drift_z`).
+const CLOUD_SHADOW_GLOBAL := &"cloud_shadow"
+const CLOUD_SHADOW_SCALE := 0.026
+const CLOUD_DRIFT_MPS := 1.4
+const DEFAULT_CLOUD_SHADOW := Vector4(CLOUD_SHADOW_SCALE, 0.0, 0.0, 0.0)
 
 ## Mirrors the last painted_token_* globals pushed to RenderingServer (readable in headless tests).
 static var published_token_tones: Dictionary = {
@@ -173,11 +178,15 @@ static var published_token_tones: Dictionary = {
 	TOKEN_LIT_GLOBAL: DEFAULT_TOKEN_LIT,
 	TOKEN_TONE_GLOBAL: DEFAULT_TOKEN_TONE,
 }
+## Mirrors the last cloud_shadow global pushed to RenderingServer (readable in headless tests).
+static var published_cloud_shadow: Vector4 = DEFAULT_CLOUD_SHADOW
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
 ## The map's ground height range (lowest, highest; world meters) the valley air settles in.
 var ground := Vector2.ZERO
+## The map's world bounds (passed to PainterAir for perspective radial reach).
+var map_bounds := AABB()
 ## The valley air's relief (0 to 1, air_relief()) its strength takes, eased with the ground.
 var relief := 1.0
 ## The published sun's weight while the key is aimed away from the level's sun (the true sun's:
@@ -240,7 +249,9 @@ func release_env() -> void:
 	if air != null:
 		air.share = 0.0
 		air.darks = 0.0
+		air.cloud_strength = 0.0
 		air.sync_globals()
+	clear_cloud_shadow()
 	if is_instance_valid(_env) and not _env_saved.is_empty():
 		_restore(_env, _env_saved)
 	_env_saved = {}
@@ -481,9 +492,77 @@ func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2)
 	var sky := PainterSheet.lch_of_color(PainterSheet.tone(sheet, mood, "sky", elevation))
 	air.dark = lab_of_lch(Vector3(DARKS_L, maxf(sky.y, DARKS_MIN_CHROMA), sky.z))
 	air.darks = far_air_amount(sheet, mood, elevation)
+	air.haze = lab_of_lch(
+		PainterSheet.lch_of_color(PainterSheet.tone(sheet, mood, "haze", elevation))
+	)
+	air.sun_scatter = (
+		0.0
+		if PainterSheet.is_enclosed(sheet, mood)
+		else clampf(float(PainterSheet.number(sheet, mood, "sun-energy", elevation)), 0.0, 1.0)
+	)
 	air.knee = DARKS_KNEE
 	air.far_from = DARKS_FROM
 	air.ground_mid = (ground.x + ground.y) * 0.5
+	air.map_bounds = map_bounds
+	air.cloud_strength = cloud_shadow_strength(sheet, mood, elevation)
+	publish_cloud_shadow(air.cloud_strength)
+
+
+## Soft cloud shadow strength (0..0.18) from `PainterBackdrop`'s cloud cover and daylight sun
+## elevation; 0 for enclosed, held (editing), and night moods. Pure.
+static func cloud_shadow_strength(sheet: Dictionary, mood: String, elevation: float) -> float:
+	if sheet.is_empty() or not sheet.has(mood) or PainterSheet.is_still(sheet, mood):
+		return 0.0
+	var day := smoothstep(2.0, 12.0, elevation)
+	if day <= 0.0:
+		return 0.0
+	var cover := float(PainterBackdrop.uniforms(sheet, mood, elevation).get(&"cloud_cover", 0.5))
+	var share := clampf((cover - 0.35) / 0.55, 0.0, 1.0)
+	return clampf(lerpf(0.08, 0.18, share) * day, 0.0, 0.18)
+
+
+## Active deterministic clock (seconds) for cloud shadow drift: honors `PainterLife.clock_override`
+## first, then `Wind.clock()` (which honors `Wind.set_clock_override` in steady render jobs).
+static func cloud_shadow_clock() -> float:
+	if PainterLife.clock_override >= 0.0:
+		return PainterLife.clock_override
+	if Wind != null:
+		return Wind.clock()
+	return 0.0
+
+
+## Computes the `cloud_shadow` global uniform `(scale, strength, drift_x, drift_z)` for the given
+## `strength`, `clock_s`, horizontal wind direction, and motion scale. Pure.
+static func cloud_shadow_vector(
+	strength: float, clock_s: float, wind_dir_xz: Vector2 = Vector2(0.8, 0.6), motion: float = 1.0
+) -> Vector4:
+	if strength <= 0.001:
+		return DEFAULT_CLOUD_SHADOW
+	var dir := (
+		wind_dir_xz.normalized() if wind_dir_xz.length_squared() > 1e-6 else Vector2(0.8, 0.6)
+	)
+	var t := fposmod(clock_s, PainterLife.CLOCK_WRAP)
+	var dist := t * CLOUD_DRIFT_MPS * clampf(motion, 0.0, 1.0) * CLOUD_SHADOW_SCALE
+	return Vector4(CLOUD_SHADOW_SCALE, clampf(strength, 0.0, 0.25), dir.x * dist, dir.y * dist)
+
+
+## Publishes `cloud_shadow` using the active deterministic clock and wind direction.
+static func publish_cloud_shadow(strength: float) -> Vector4:
+	var dir := Vector2(0.8, 0.6)
+	var motion := 1.0
+	if Wind != null:
+		dir = Vector2(cos(Wind.state.dir_angle), sin(Wind.state.dir_angle))
+		motion = Wind.motion_scale()
+	var vec := cloud_shadow_vector(strength, cloud_shadow_clock(), dir, motion)
+	published_cloud_shadow = vec
+	RenderingServer.global_shader_parameter_set(CLOUD_SHADOW_GLOBAL, vec)
+	return vec
+
+
+## Clears `cloud_shadow` back to inactive (on Painted release or test teardown).
+static func clear_cloud_shadow() -> void:
+	published_cloud_shadow = DEFAULT_CLOUD_SHADOW
+	RenderingServer.global_shader_parameter_set(CLOUD_SHADOW_GLOBAL, DEFAULT_CLOUD_SHADOW)
 
 
 ## OKLab (L, a, b) of the OKLCH color [param lch] (hue in degrees). Pure.

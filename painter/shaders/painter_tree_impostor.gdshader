@@ -12,6 +12,7 @@ render_mode skip_vertex_transform, cull_disabled, specular_disabled, ambient_lig
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_air.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 
 uniform sampler2DArray impostor_atlas_a : filter_nearest, repeat_disable;
 uniform sampler2DArray impostor_atlas_b : filter_nearest, repeat_disable;
@@ -305,6 +306,16 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
+		if (light_pool_on > 0.0) {
+			DIFFUSE_LIGHT += vec3(1.0);
+		} else {
+			float tc = tree_cast(ATTENUATION, v_wp_light);
+			vec3 lit_mul = mix(vec3(1.0), cast_tint, tc);
+			float cs = cloud_shadow_factor(v_wp_light.xz);
+			if (cs > 0.0) {
+				lit_mul = mix(lit_mul, cast_tint, cs * (1.0 - tc * 0.8));
+			}
+			DIFFUSE_LIGHT += lit_mul;
+		}
 	}
 }

@@ -3,7 +3,6 @@ extends GutTest
 
 const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
 
-
 const POOL := PainterOcclusion.POOL_CH
 const CORE := PainterOcclusion.CORE_CH
 
@@ -214,9 +213,9 @@ func test_a_tree_the_painter_does_not_grow_gets_a_round_pool() -> void:
 
 
 func test_a_trunk_is_a_site_of_its_own_radius_and_leaves_no_seam_in_the_field() -> void:
-	# On an authored terrain a trunk's foot is under the one contact
-	# rule, a site of the trunk's own radius, and the tree writes nothing into the field (no seam,
-	# no crown pool: the cast shadow grounds it).
+	# On an authored terrain a trunk's foot is a site of its own radius with no CORE seam in the
+	# field; large canopy crowns write a soft, reduced-weight macro-AO dome into POOL_CH while
+	# small saplings write nothing into the field.
 	var host := PainterOcclusion.new()
 	host.all_sites = true
 	var field := _field(host)
@@ -230,10 +229,21 @@ func test_a_trunk_is_a_site_of_its_own_radius_and_leaves_no_seam_in_the_field() 
 	assert_almost_eq(float(site[PainterSites.RADIUS]), 0.22, 1.0e-5, "the trunk's radius")
 	assert_almost_eq(float(site[PainterSites.AT]), 5.0, 1.0e-5, "standing at its foot")
 	assert_true(bool(site[PainterSites.UPRIGHT]))
-	assert_true(marks.is_empty(), "no seam disc and no crown pool")
+	assert_eq(marks.size(), 1, "large canopy writes one soft macro-AO pool disc")
 	_lay(host, field, marks)
 	assert_eq(_at(host, field, 0.5, -0.5, CORE), 0.0, "the field holds no trunk seam")
-	assert_eq(_at(host, field, 1.0, -0.5), 0.0, "nor a crown pool")
+	assert_between(
+		_at(host, field, 1.0, -0.5, POOL),
+		0.4,
+		PainterOcclusion.CANOPY_POOL_WEIGHT + 0.01,
+		"large canopy writes a reduced-weight soft macro-AO pool"
+	)
+	var small_marks: Array = []
+	var small_sites: Array = []
+	host._tree(
+		small_marks, small_sites, Vector3(0.5, 5.0, -0.5), Vector3(0.6, 6.5, -0.5), 0.9, 2.5, 0.08
+	)
+	assert_true(small_marks.is_empty(), "small trees/saplings write no canopy pool")
 	# Its outline on level ground: the foot is the trunk's own disc, not FOOT_SHARE of it.
 	var grid := _grid(9, 0.0)
 	grid.fill(5.0)
@@ -386,7 +396,9 @@ func test_a_dab_is_a_patch_of_the_terrains_own_surface() -> void:
 		if (b - a).cross(c - a).y >= 0.0:
 			wrong += 1
 		var mid := (a + b + c) / 3.0
-		var on := ScatterGenerator.triangle_height(grid, n, n, (Vector2(mid.x, mid.z) + half) / step)
+		var on := ScatterGenerator.triangle_height(
+			grid, n, n, (Vector2(mid.x, mid.z) + half) / step
+		)
 		if absf(mid.y - on) > 1.0e-5:
 			apart += 1
 	assert_eq(wrong, 0, "every triangle faces up")
@@ -425,7 +437,9 @@ func test_a_dab_shows_a_third_of_a_stone_away_from_the_sun_and_a_sliver_elsewher
 				var shaded := _ends(own, away, away, level)
 				var lit := _ends(own, -away, away, level)
 				var across := _ends(own, away.orthogonal(), away, level)
-				assert_between(shaded - foot, 0.5 * r, 0.85 * r, "a third of the stone, shaded side")
+				assert_between(
+					shaded - foot, 0.5 * r, 0.85 * r, "a third of the stone, shaded side"
+				)
 				assert_lt(lit - foot, 0.1 * r, "a sliver toward the sun (r %.2f)" % r)
 				assert_lt(across - foot, 0.1 * r, "a sliver across the sun's line (r %.2f)" % r)
 				assert_lt(shaded, far, "inside the reach")
@@ -491,7 +505,10 @@ func test_a_stones_foot_is_measured_where_it_meets_the_ground() -> void:
 func _log(length: float, wide: float, turn: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var corners: Array[Vector2] = [
-		Vector2(-length, -wide), Vector2(length, -wide), Vector2(length, wide), Vector2(-length, wide)
+		Vector2(-length, -wide),
+		Vector2(length, -wide),
+		Vector2(length, wide),
+		Vector2(-length, wide)
 	]
 	for k in 4:
 		var a := (corners[k] * 0.5).rotated(turn)
@@ -571,7 +588,9 @@ func test_a_log_is_a_strip_whatever_its_box_and_its_mark_moves_by_its_width() ->
 	var uvs := PackedVector2Array()
 	var custom := _customs()
 	var indices := PackedInt32Array()
-	PainterSites.append_dab(own, site, _grid(n, 0.0), n, n, step, half, vertices, uvs, custom, indices)
+	PainterSites.append_dab(
+		own, site, _grid(n, 0.0), n, n, step, half, vertices, uvs, custom, indices
+	)
 	var area := 0.0
 	for t in range(0, indices.size(), 3):
 		var a := vertices[indices[t]]
@@ -815,7 +834,10 @@ func test_stones_set_side_by_side_stay_apart_though_their_boxes_overlap() -> voi
 ## A tetrahedron of half size `r` standing at `at`, as four unshared triangles (a flat-shaded mesh).
 func _tetra(st: SurfaceTool, at: Vector3, r: float) -> void:
 	var p := [
-		at + Vector3(-r, 0, -r), at + Vector3(r, 0, -r), at + Vector3(0, 0, r), at + Vector3(0, r, 0)
+		at + Vector3(-r, 0, -r),
+		at + Vector3(r, 0, -r),
+		at + Vector3(0, 0, r),
+		at + Vector3(0, r, 0)
 	]
 	for face: Array in [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]]:
 		for k: int in face:
@@ -860,7 +882,9 @@ func test_a_round_plan_fits_a_disc() -> void:
 		hexagon.append(Vector2.from_angle(TAU * i / 6.0) * 2.6)
 	var hex := PainterFootprint.fit(hexagon)
 	var hex_half: Vector2 = hex["half"]
-	assert_gt(float(hex["corner"]), 0.85 * minf(hex_half.x, hex_half.y), "a hex tower is about round")
+	assert_gt(
+		float(hex["corner"]), 0.85 * minf(hex_half.x, hex_half.y), "a hex tower is about round"
+	)
 	assert_true(PainterFootprint.fit(PackedVector2Array([Vector2.ZERO, Vector2.ONE])).is_empty())
 
 
@@ -941,10 +965,14 @@ func _ring(center: Vector2, half: Vector2, y: float) -> PackedVector3Array:
 func test_every_mood_has_the_grounding_numbers_in_range() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	for mood in MOODS:
-		for key in ["occ-pool", "occ-core", "occ-dark", "occ-soil", "occ-cool", "occ-shade", "base-dark"]:
+		for key in [
+			"occ-pool", "occ-core", "occ-dark", "occ-soil", "occ-cool", "occ-shade", "base-dark"
+		]:
 			var v := PainterSheet.number(sheet, mood, key, 30.0)
 			assert_between(v, 0.0, 1.0, "%s %s" % [mood, key])
-		assert_eq(PainterSheet.number(sheet, "winter", "occ-soil", 30.0), 0.0, "snow bases take no soil")
+		assert_eq(
+			PainterSheet.number(sheet, "winter", "occ-soil", 30.0), 0.0, "snow bases take no soil"
+		)
 
 
 func test_the_yard_wash_grounds_as_the_ground_does() -> void:
