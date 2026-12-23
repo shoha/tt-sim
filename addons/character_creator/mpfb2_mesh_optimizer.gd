@@ -36,7 +36,7 @@ const PROXY_TOTAL_CAP_TRIS := 2950
 const LOD1_BODY_NONFACE_TARGET_TRIS := 2600
 const LOD1_GARMENT_RATIO := 0.45
 const LOD1_GARMENT_MIN_TRIS := 6000
-const LOD1_GARMENT_MAX_TRIS := 14250
+const LOD1_GARMENT_MAX_TRIS := 14000
 ## Keep beards (3.9K tris) 100% lossless so disconnected alpha beard cards never thin out;
 ## full hairstyles (> 5K tris) take one clean 50% step.
 const LOD1_HAIR_DECIMATE_MIN_TRIS := 5000

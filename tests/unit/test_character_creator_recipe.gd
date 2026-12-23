@@ -270,6 +270,63 @@ func test_all_six_archetypes_resolve_cleanly_against_manifest_and_catalog() -> v
 		assert_eq(round_trip, recipe, "%s round-trips through JSON" % arch_id)
 
 
+func test_wave9_morph_destacking_prevents_stout_short_and_shoulder_double_stack() -> void:
+	var human_short := CharacterCreatorRecipe.resolve_morphs(
+		{"sliders": {"stature": -0.50, "power": 0.75, "frame": 0.70, "lineage": 0.0}}
+	)
+	var dwarf_same := CharacterCreatorRecipe.resolve_morphs(
+		{"sliders": {"stature": -0.50, "power": 0.75, "frame": 0.70, "lineage": 0.90}}
+	)
+	assert_lt(
+		float(dwarf_same.get("height_short", 0.0)),
+		float(human_short.get("height_short", 0.0)) * 0.65,
+		"stout lineage de-stacks height_short against style_stout_dwarf"
+	)
+	assert_lt(
+		float(dwarf_same.get("shoulders_wide", 0.0)),
+		float(human_short.get("shoulders_wide", 0.0)) * 0.65,
+		"stout lineage de-stacks shoulders_wide against style_stout_dwarf"
+	)
+	assert_lt(
+		float(dwarf_same.get("style_heroic", 0.0)),
+		float(human_short.get("style_heroic", 0.0)) * 0.70,
+		"stout lineage de-stacks style_heroic against style_stout_dwarf"
+	)
+	assert_lt(
+		float(dwarf_same.get("hands_feet_large", 0.0)),
+		float(human_short.get("hands_feet_large", 0.0)) * 0.40,
+		"stout lineage de-stacks hands_feet_large against style_stout_dwarf"
+	)
+	var archmage_m := CharacterCreatorRecipe.resolve_morphs(
+		CharacterCreatorRecipe.from_archetype("archmage")
+	)
+	assert_gt(
+		float(archmage_m.get("weight_thin", 0.0)),
+		0.45,
+		"elven lineage preserves graceful slenderness"
+	)
+
+	var motion_cls: Variant = load("res://utils/mpfb2/motion_profile.gd")
+	var p_dwarf: Dictionary = motion_cls.from_recipe(
+		CharacterCreatorRecipe.from_archetype("stout_dwarf")
+	)
+	var p_pal: Dictionary = motion_cls.from_recipe(CharacterCreatorRecipe.from_archetype("paladin"))
+	var p_elf: Dictionary = motion_cls.from_recipe(
+		CharacterCreatorRecipe.from_archetype("archmage")
+	)
+	assert_between(float(p_dwarf.posture_adduct_scale), 0.25, 0.55, "Dwarf attenuates arm tuck")
+	assert_gt(
+		float(p_pal.posture_adduct_scale),
+		float(p_dwarf.posture_adduct_scale) + 0.30,
+		"Paladin receives stronger arm-hang tuck than barrel-chested Dwarf"
+	)
+	assert_gte(
+		float(p_elf.posture_adduct_scale),
+		float(p_pal.posture_adduct_scale),
+		"Slender Elf keeps full safe arm-tuck clearance"
+	)
+
+
 # --- persistence (TokenPlacement, TokenState, AvatarLibrary) ----------------------------------
 
 

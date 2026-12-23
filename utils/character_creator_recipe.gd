@@ -120,8 +120,8 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		"sliders":
 		{
 			"build": 0.15,
-			"stature": 0.25,
-			"power": 0.85,
+			"stature": 0.10,
+			"power": 0.80,
 			"frame": 0.45,
 			"lineage": 0.0,
 			"age": 0.10,
@@ -159,7 +159,7 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		"sliders":
 		{
 			"build": -0.45,
-			"stature": 0.50,
+			"stature": 0.40,
 			"power": 0.10,
 			"frame": -0.35,
 			"lineage": -0.95,
@@ -193,11 +193,11 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		"description": "Broad-shouldered dwarven vanguard with full beard and forged armor.",
 		"sliders":
 		{
-			"build": 0.55,
-			"stature": -0.55,
-			"power": 0.80,
-			"frame": 0.75,
-			"lineage": 0.95,
+			"build": 0.50,
+			"stature": -0.50,
+			"power": 0.75,
+			"frame": 0.70,
+			"lineage": 0.90,
 			"age": 0.35,
 			"demeanor": -0.45,
 		},
@@ -268,10 +268,10 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		"sliders":
 		{
 			"build": -0.25,
-			"stature": 0.20,
+			"stature": 0.15,
 			"power": 0.50,
 			"frame": -0.10,
-			"lineage": -0.60,
+			"lineage": -0.55,
 			"age": 0.0,
 			"demeanor": -0.10,
 		},
@@ -304,8 +304,8 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		"description": "Sleek recon operative in tactical trench coat, visor, and bracers.",
 		"sliders":
 		{
-			"build": -0.30,
-			"stature": 0.15,
+			"build": -0.25,
+			"stature": 0.10,
 			"power": 0.45,
 			"frame": 0.0,
 			"lineage": 0.0,
@@ -784,6 +784,9 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		s[sid] = _clamp_slider(raw_sliders.get(sid, def.default), def)
 
 	var morphs: Dictionary = {}
+	var lineage := float(s["lineage"])
+	var stout_t := maxf(lineage, 0.0)
+	var elf_t := maxf(-lineage, 0.0)
 
 	# 1. Build (-1 Slender <-> +1 Heavy)
 	var build := float(s["build"])
@@ -794,20 +797,27 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "waist_wide", build * 0.35)
 
 	# 2. Stature (-1 Short <-> +1 Tall)
+	# De-stack height_short against style_stout_dwarf so stout + short never double-compresses legs.
 	var stature := float(s["stature"])
 	if stature < 0.0:
-		_add_morph(morphs, "height_short", absf(stature) * 0.80)
+		var short_scale := 1.0 - 0.55 * stout_t
+		_add_morph(morphs, "height_short", absf(stature) * 0.80 * short_scale)
 	elif stature > 0.0:
 		_add_morph(morphs, "height_tall", stature * 0.65)
 		_add_morph(morphs, "legs_long", stature * 0.25)
 
 	# 3. Power (0 Lithe <-> +1 Heroic)
+	# Attenuate shoulder, heroic, and extremity stacking under stout lineage because
+	# style_stout_dwarf already sculpts broad shoulders, barrel chest, and chunky hands/boots.
 	var power := float(s["power"])
+	var shoulder_scale := 1.0 - 0.55 * stout_t
+	var heroic_scale := 1.0 - 0.45 * stout_t
+	var extremity_scale := 1.0 - 0.85 * stout_t
 	if power > 0.0:
 		_add_morph(morphs, "muscle", power * 0.80)
-		_add_morph(morphs, "shoulders_wide", power * 0.45)
-		_add_morph(morphs, "style_heroic", power * 0.50)
-		_add_morph(morphs, "hands_feet_large", power * 0.20)
+		_add_morph(morphs, "shoulders_wide", power * 0.38 * shoulder_scale)
+		_add_morph(morphs, "style_heroic", power * 0.45 * heroic_scale)
+		_add_morph(morphs, "hands_feet_large", power * 0.14 * extremity_scale)
 
 	# 4. Frame (-1 Feminine <-> +1 Masculine)
 	var frame := float(s["frame"])
@@ -818,24 +828,24 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "lips_full", f * 0.25)
 	elif frame > 0.0:
 		_add_morph(morphs, "gender_masculine", frame * 0.90)
-		_add_morph(morphs, "shoulders_wide", frame * 0.25)
+		_add_morph(morphs, "shoulders_wide", frame * 0.20 * shoulder_scale)
 		_add_morph(morphs, "jaw_stylized", frame * 0.30)
 		_add_morph(morphs, "brow_heavy", frame * 0.25)
 
 	# 5. Lineage (-1 Elven <-> 0 Human <-> +1 Stout)
-	var lineage := float(s["lineage"])
-	if lineage < 0.0:
-		var elf := absf(lineage)
-		_add_morph(morphs, "ears_pointed_elf", elf * 0.95)
-		_add_morph(morphs, "cheekbones_high", elf * 0.65)
-		_add_morph(morphs, "chin_pointed", elf * 0.45)
-		_add_morph(morphs, "eye_tilt_up", elf * 0.35)
-		_add_morph(morphs, "brow_arched", elf * 0.35)
-	elif lineage > 0.0:
-		_add_morph(morphs, "style_stout_dwarf", lineage * 0.90)
-		_add_morph(morphs, "nose_wide", lineage * 0.55)
-		_add_morph(morphs, "brow_heavy", lineage * 0.55)
-		_add_morph(morphs, "chin_prominent", lineage * 0.35)
+	if elf_t > 0.0:
+		_add_morph(morphs, "ears_pointed_elf", elf_t * 0.95)
+		_add_morph(morphs, "cheekbones_high", elf_t * 0.65)
+		_add_morph(morphs, "chin_pointed", elf_t * 0.45)
+		_add_morph(morphs, "eye_tilt_up", elf_t * 0.35)
+		_add_morph(morphs, "brow_arched", elf_t * 0.35)
+		_add_morph(morphs, "weight_thin", elf_t * 0.20 * (1.0 - maxf(build, 0.0)))
+		_add_morph(morphs, "legs_long", elf_t * 0.10 * (1.0 - maxf(-stature, 0.0)))
+	elif stout_t > 0.0:
+		_add_morph(morphs, "style_stout_dwarf", stout_t * 0.90)
+		_add_morph(morphs, "nose_wide", stout_t * 0.55)
+		_add_morph(morphs, "brow_heavy", stout_t * 0.55)
+		_add_morph(morphs, "chin_prominent", stout_t * 0.35)
 
 	# 6. Age (-1 Youthful <-> +1 Seasoned)
 	var age := float(s["age"])

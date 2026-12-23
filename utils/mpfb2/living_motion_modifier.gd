@@ -5,12 +5,15 @@ extends SkeletonModifier3D
 ## Replaces LivingIdleController's self-cancelling Node._process() breathing with true
 ## post-AnimationMixer procedural life:
 ## 1. Restores flat planted boot orientations after TwoBoneIK3D bends knees on landings/slopes.
-## 2. Asymmetric biological breathing (35% sin^1.5 inhale, 10% crest, 55% cos^2 exhale)
+## 2. Upright heroic posture & relaxed natural arm-hang polish on upright idle/standing clips
+##    (counters Mixamo Breathing_Idle swayback slouch & splayed idle arms, fading smoothly to 0.0
+##    on action/locomotion/supine collapse clips so floor clearance & combat stay untouched).
+## 3. Asymmetric biological breathing (35% sin^1.5 inhale, 10% crest, 55% cos^2 exhale)
 ##    distributed across spine_01 (20%), spine_02 (45%), spine_03 (35%), clavicle_l/r (+0.8 deg),
 ##    and head counter-pitch (-35%), totaling 1.6-2.2 deg (readable at tabletop zoom).
-## 3. Slow aperiodic COM weight shift (0.11 Hz + 0.17 Hz: pelvis.x +/-1.0 cm, pelvis roll
+## 4. Slow aperiodic COM weight shift (0.11 Hz + 0.17 Hz: pelvis.x +/-1.0 cm, pelvis roll
 ##    +/-1.05 deg, counter-tilted spine_02 -0.88 deg) on idle & static stances.
-## 4. Drives bounded native Godot 4.7 LookAtModifier3D on neck_01 & head (+/-24 deg yaw,
+## 5. Drives bounded native Godot 4.7 LookAtModifier3D on neck_01 & head (+/-24 deg yaw,
 ##    +/-12 deg pitch, 0.25 s cubic ease), cleanly disabled when `living_enabled = false`.
 ##
 ## Loaded lazily by path (no `class_name`) so it stays out of the startup boot graph.
@@ -19,6 +22,55 @@ const BREATH_BASE_ARC_DEG := 1.90
 const CLAVICLE_LIFT_DEG := 0.80
 const HEAD_COUNTER_RATIO := 0.35
 const BREATH_NEUTRAL_BIAS := 0.35
+
+const POSTURE_FADE_RATE := 10.0
+const POSTURE_UPRIGHT_MIN_DY_M := 0.15
+## Per-clip upright posture corrections (degrees in skeleton space):
+##   spine_01/02/03 & neck pitch around +X (negative lifts chest/chin upward),
+##   clav_drop around +/-Z (negative gently drops shrugged shoulders),
+##   adduct_l/r inward arm tuck around -/+Z (attenuated by posture_adduct_scale for broad builds).
+const UPRIGHT_POSTURE_PROFILES: Dictionary = {
+	"idle":
+	{
+		"spine_01": 4.4,
+		"spine_02": -2.2,
+		"spine_03": -2.4,
+		"neck": -3.4,
+		"clav_drop": -0.6,
+		"adduct_l": 2.8,
+		"adduct_r": 4.8,
+	},
+	"battlewait01":
+	{
+		"spine_01": 4.0,
+		"spine_02": -2.4,
+		"spine_03": -2.6,
+		"neck": 0.4,
+		"clav_drop": -0.8,
+		"adduct_l": 2.0,
+		"adduct_r": 2.0,
+	},
+	"pose_heroic":
+	{
+		"spine_01": 2.8,
+		"spine_02": -2.2,
+		"spine_03": -2.2,
+		"neck": 0.8,
+		"clav_drop": -2.0,
+		"adduct_l": 7.6,
+		"adduct_r": 8.2,
+	},
+	"pose_relaxed":
+	{
+		"spine_01": 2.0,
+		"spine_02": -2.4,
+		"spine_03": -2.4,
+		"neck": -2.2,
+		"clav_drop": -0.8,
+		"adduct_l": 2.2,
+		"adduct_r": 2.2,
+	},
+}
 
 const SWAY_FREQ_A_HZ := 0.11
 const SWAY_FREQ_B_HZ := 0.17
@@ -63,6 +115,8 @@ var living_enabled: bool = true:
 
 var breath_hz: float = 0.24
 var breath_depth_scale: float = 1.0
+var posture_adduct_scale: float = 1.0
+var posture_enabled: bool = true
 var hip_ratio: float = 1.0
 var current_clip_id: String = ""
 var is_dragging: bool = false
@@ -82,9 +136,12 @@ var head_look_at: LookAtModifier3D = null
 var last_breath_curve: float = 0.0
 var last_chest_pitch_deg: float = 0.0
 var last_sway_x_m: float = 0.0
+var last_posture_weight: float = 0.0
 
 var _breath_phase: float = 0.0
 var _sway_time: float = 0.0
+var _posture_weight: float = 0.0
+var _active_posture_clip: String = ""
 var _phase_seed: float = 0.0
 var _look_timer: float = 2.0
 var _look_target_local: Vector3 = Vector3(0.0, 1.4, LOOK_DIST_M)
@@ -98,9 +155,12 @@ var _pelvis_parent_idx: int = -1
 var _spine_01_idx: int = -1
 var _spine_02_idx: int = -1
 var _spine_03_idx: int = -1
+var _neck_01_idx: int = -1
 var _head_idx: int = -1
 var _clavicle_l_idx: int = -1
 var _clavicle_r_idx: int = -1
+var _upperarm_l_idx: int = -1
+var _upperarm_r_idx: int = -1
 var _foot_l_idx: int = -1
 var _foot_r_idx: int = -1
 
@@ -116,6 +176,7 @@ func _init() -> void:
 func apply_motion_profile(profile: Dictionary) -> void:
 	breath_hz = clampf(float(profile.get("breath_hz", 0.24)), 0.14, 0.36)
 	breath_depth_scale = clampf(float(profile.get("breath_depth_scale", 1.0)), 0.75, 1.25)
+	posture_adduct_scale = clampf(float(profile.get("posture_adduct_scale", 1.0)), 0.20, 1.0)
 
 
 ## Attaches bounded native Godot 4.7 LookAtModifier3D nodes for neck_01 and head.
@@ -173,6 +234,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	# 1. Restore planted foot global orientations after TwoBoneIK3D bends knees so boots
 	# stay flat on the plinth/ground even when living_enabled is false.
 	_restore_planted_feet(skel)
+
+	# 2. Upright heroic posture & relaxed natural arm-hang polish (deterministic in both
+	# live and thumbnail/Creator modes; fades to 0.0 on action, locomotion, and supine clips).
+	_apply_upright_posture(skel, dt)
 
 	if not living_enabled or SUPPRESS_LIVING_CLIPS.has(current_clip_id):
 		last_breath_curve = 0.0
@@ -236,6 +301,72 @@ func _process_modification_with_delta(delta: float) -> void:
 
 	# 4. Bounded native LookAtModifier3D update.
 	_step_look_at(skel, dt)
+
+
+func _apply_upright_posture(skel: Skeleton3D, dt: float) -> void:
+	var clip_key := current_clip_id if not current_clip_id.is_empty() else "idle"
+	var is_supine := SUPPRESS_LIVING_CLIPS.has(current_clip_id) or not _is_spine_upright(skel)
+	var wants_posture := (
+		posture_enabled
+		and not is_dragging
+		and not is_supine
+		and UPRIGHT_POSTURE_PROFILES.has(clip_key)
+	)
+	if wants_posture:
+		_active_posture_clip = clip_key
+
+	var target_w := 1.0 if wants_posture else 0.0
+	if is_supine or not living_enabled:
+		_posture_weight = target_w
+	else:
+		_posture_weight = lerpf(_posture_weight, target_w, 1.0 - exp(-POSTURE_FADE_RATE * dt))
+		if absf(_posture_weight - target_w) < 0.005:
+			_posture_weight = target_w
+
+	last_posture_weight = _posture_weight
+	if _posture_weight <= 0.001 or not UPRIGHT_POSTURE_PROFILES.has(_active_posture_clip):
+		return
+
+	var prof: Dictionary = UPRIGHT_POSTURE_PROFILES[_active_posture_clip]
+	var w := _posture_weight
+	if _spine_01_idx >= 0:
+		var s1 := deg_to_rad(float(prof["spine_01"]) * w)
+		if absf(s1) > 1.0e-5:
+			_apply_skel_rot(skel, _spine_01_idx, Quaternion(Vector3.RIGHT, s1))
+	if _spine_02_idx >= 0:
+		var s2 := deg_to_rad(float(prof["spine_02"]) * w)
+		if absf(s2) > 1.0e-5:
+			_apply_skel_rot(skel, _spine_02_idx, Quaternion(Vector3.RIGHT, s2))
+	if _spine_03_idx >= 0:
+		var s3 := deg_to_rad(float(prof["spine_03"]) * w)
+		if absf(s3) > 1.0e-5:
+			_apply_skel_rot(skel, _spine_03_idx, Quaternion(Vector3.RIGHT, s3))
+	if _neck_01_idx >= 0:
+		var nk := deg_to_rad(float(prof["neck"]) * w)
+		if absf(nk) > 1.0e-5:
+			_apply_skel_rot(skel, _neck_01_idx, Quaternion(Vector3.RIGHT, nk))
+
+	var clav_rad := deg_to_rad(float(prof["clav_drop"]) * w)
+	if absf(clav_rad) > 1.0e-5:
+		if _clavicle_l_idx >= 0:
+			_apply_skel_rot(skel, _clavicle_l_idx, Quaternion(Vector3.BACK, clav_rad))
+		if _clavicle_r_idx >= 0:
+			_apply_skel_rot(skel, _clavicle_r_idx, Quaternion(Vector3.BACK, -clav_rad))
+
+	var add_l := deg_to_rad(float(prof["adduct_l"]) * posture_adduct_scale * w)
+	var add_r := deg_to_rad(float(prof["adduct_r"]) * posture_adduct_scale * w)
+	if _upperarm_l_idx >= 0 and absf(add_l) > 1.0e-5:
+		_apply_skel_rot(skel, _upperarm_l_idx, Quaternion(Vector3.BACK, -add_l))
+	if _upperarm_r_idx >= 0 and absf(add_r) > 1.0e-5:
+		_apply_skel_rot(skel, _upperarm_r_idx, Quaternion(Vector3.BACK, add_r))
+
+
+func _is_spine_upright(skel: Skeleton3D) -> bool:
+	if _pelvis_idx < 0 or _spine_03_idx < 0:
+		return true
+	var pel_y := skel.get_bone_global_pose(_pelvis_idx).origin.y
+	var sp3_y := skel.get_bone_global_pose(_spine_03_idx).origin.y
+	return (sp3_y - pel_y) >= POSTURE_UPRIGHT_MIN_DY_M
 
 
 func _restore_planted_feet(skel: Skeleton3D) -> void:
@@ -360,9 +491,12 @@ func _cache_bones(skel: Skeleton3D) -> void:
 	_spine_01_idx = skel.find_bone("spine_01")
 	_spine_02_idx = skel.find_bone("spine_02")
 	_spine_03_idx = skel.find_bone("spine_03")
+	_neck_01_idx = skel.find_bone("neck_01")
 	_head_idx = skel.find_bone("head")
 	_clavicle_l_idx = skel.find_bone("clavicle_l")
 	_clavicle_r_idx = skel.find_bone("clavicle_r")
+	_upperarm_l_idx = skel.find_bone("upperarm_l")
+	_upperarm_r_idx = skel.find_bone("upperarm_r")
 	_foot_l_idx = skel.find_bone("foot_l")
 	_foot_r_idx = skel.find_bone("foot_r")
 	_bones_cached = true

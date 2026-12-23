@@ -65,6 +65,8 @@ static func from_recipe(recipe_or_sliders: Dictionary) -> Dictionary:
 	var stature_t := clampf((stature + 1.0) * 0.5, 0.0, 1.0)
 	var cadence_scale := clampf(agility * lerpf(1.06, 0.90, stature_t), CADENCE_MIN, CADENCE_MAX)
 	var breath_depth_scale := lerpf(0.92, 1.08, clampf((demeanor + 1.0) * 0.5, 0.0, 1.0))
+	var bulk := clampf(maxf(build, 0.0) * 0.55 + maxf(lineage, 0.0) * 0.55, 0.0, 1.0)
+	var posture_adduct_scale := lerpf(1.0, 0.25, bulk)
 
 	return {
 		"mass_index": mass_index,
@@ -75,6 +77,7 @@ static func from_recipe(recipe_or_sliders: Dictionary) -> Dictionary:
 		"breath_hz": breath_hz,
 		"cadence_scale": cadence_scale,
 		"breath_depth_scale": breath_depth_scale,
+		"posture_adduct_scale": posture_adduct_scale,
 	}
 
 

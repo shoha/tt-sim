@@ -10,6 +10,7 @@ extends GutTest
 ##   wake-up blink, and live Mpfb2CharacterCreator stance preview.
 
 const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
+const MPFB2_VIEW_PATH := "res://scenes/board_token/mpfb2_token_view.gd"
 const EXPR_CTRL_PATH := "res://scenes/board_token/mpfb2_expression_controller.gd"
 const BODY_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
 const FACE_ATLAS_PATH := "res://assets/materials/face_atlas_2d.png"
@@ -201,6 +202,115 @@ func test_face_atlas_and_tint_mask_load_at_2048x1024_with_valid_channels() -> vo
 					0,
 					"non-Cast tile (%d,%d) keeps B-channel arcane glow zero" % [col, row]
 				)
+
+	# Verify Style B+ non-anime matte sclera (zero pure #FFFFFF eye whites) and zero BC7 R/G
+	# channel cross-bleed across the decompressed VRAM mask texture.
+	var rg_bleed := 0
+	var pure_white_eye_px := 0
+	for y in range(0, 1024, 2):
+		for x in range(0, 2048, 2):
+			var mp := mask_img.get_pixel(x, y)
+			if mp.r > 0.05 and mp.g > 0.05:
+				rg_bleed += 1
+			var tile_y := y % 512
+			if y < 512 and tile_y >= 190 and tile_y <= 260:
+				var ap := atlas_img.get_pixel(x, y)
+				if ap.a > 0.5 and ap.r > 0.96 and ap.g > 0.96 and ap.b > 0.96:
+					pure_white_eye_px += 1
+	assert_eq(rg_bleed, 0, "decompressed BC7 face mask has zero R/G channel cross-bleed")
+	assert_eq(pure_white_eye_px, 0, "Style B+ open eyes use muted parchment sclera (zero #FFFFFF)")
+
+	# Verify artist-editable UV2 overlay PNG exists at 2048x1024 with transparent backdrop.
+	var guide_img := Image.load_from_file(
+		ProjectSettings.globalize_path("res://tools/artist_guides/face_atlas_uv2_guide.png")
+	)
+	assert_not_null(guide_img, "tools/artist_guides/face_atlas_uv2_guide.png loads cleanly")
+	if guide_img != null:
+		assert_eq(guide_img.get_size(), Vector2i(2048, 1024), "UV2 guide matches 2048x1024 atlas")
+		var transparent_px := 0
+		var guide_ink_px := 0
+		for y in range(0, 1024, 8):
+			for x in range(0, 2048, 8):
+				var a := guide_img.get_pixel(x, y).a
+				if a < 0.05:
+					transparent_px += 1
+				elif a > 0.35:
+					guide_ink_px += 1
+		assert_gt(transparent_px, 10000, "UV2 guide preserves transparent overlay background")
+		assert_gt(guide_ink_px, 500, "UV2 guide contains crisp wireframe & landmark overlays")
+
+
+func test_living_motion_upright_posture_gates_to_idle_and_zeros_on_supine_and_action() -> void:
+	var view_script: Variant = load(MPFB2_VIEW_PATH)
+	var view: Node3D = view_script.new()
+	view.set_living_idle_enabled(false)
+	_scene.add_child(view)
+	assert_true(view.apply_recipe(CharacterCreatorRecipe.from_archetype("paladin")))
+
+	var skel: Skeleton3D = view.assembler.skeleton
+	var ap: AnimationPlayer = view.assembler.animation_player
+	var lmod: SkeletonModifier3D = view.living_modifier
+	var gmod: SkeletonModifier3D = view.ground_modifier
+	var ul_idx := skel.find_bone("upperarm_l")
+	var ll_idx := skel.find_bone("lowerarm_l")
+	var ur_idx := skel.find_bone("upperarm_r")
+	var lr_idx := skel.find_bone("lowerarm_r")
+	var snap := {}
+	var on_upd := func() -> void:
+		var ul_d := (
+			(skel.get_bone_global_pose(ll_idx).origin - skel.get_bone_global_pose(ul_idx).origin)
+			. normalized()
+		)
+		var ur_d := (
+			(skel.get_bone_global_pose(lr_idx).origin - skel.get_bone_global_pose(ur_idx).origin)
+			. normalized()
+		)
+		snap["abd_l"] = rad_to_deg(atan2(ul_d.x, -ul_d.y))
+		snap["abd_r"] = rad_to_deg(atan2(-ur_d.x, -ur_d.y))
+		snap["pw"] = float(lmod.get("last_posture_weight"))
+		snap["sole"] = float(gmod.call("measure_lowest_sole_y", skel))
+	skel.skeleton_updated.connect(on_upd)
+
+	# Paladin pose_heroic relaxes splayed arm hang cleanly while keeping 0 mm sole grounding.
+	gmod.set("current_clip_id", "pose_heroic")
+	lmod.set("current_clip_id", "pose_heroic")
+	lmod.set("posture_enabled", false)
+	ap.play("pose_heroic", 0.0)
+	ap.seek(0.15, true)
+	ap.pause()
+	gmod.call("request_snap")
+	await get_tree().process_frame
+	var off_abd_l := float(snap["abd_l"])
+	var off_abd_r := float(snap["abd_r"])
+
+	lmod.set("posture_enabled", true)
+	ap.play("pose_heroic", 0.0)
+	ap.seek(0.15, true)
+	ap.pause()
+	gmod.call("request_snap")
+	await get_tree().process_frame
+	assert_almost_eq(float(snap["pw"]), 1.0, 0.001, "pose_heroic activates upright posture")
+	assert_lt(float(snap["abd_l"]), off_abd_l - 4.0, "Paladin left arm relaxes inward >= 4 deg")
+	assert_lt(float(snap["abd_r"]), off_abd_r - 4.0, "Paladin right arm relaxes inward >= 4 deg")
+	assert_lte(absf(float(snap["sole"])), 0.005, "Paladin sole grounding stays within 5 mm")
+
+	# Supine down01 and action/locomotion clips strictly gate posture weight to 0.0.
+	for gated_clip in ["down01", "attack_melee", "walk"]:
+		gmod.set("current_clip_id", gated_clip)
+		lmod.set("current_clip_id", gated_clip)
+		ap.play(gated_clip, 0.0)
+		ap.seek(0.2, true)
+		ap.pause()
+		gmod.call("request_snap")
+		await get_tree().process_frame
+		assert_almost_eq(
+			float(snap["pw"]),
+			0.0,
+			0.001,
+			"%s keeps upright posture weight strictly 0.0" % gated_clip
+		)
+
+	skel.skeleton_updated.disconnect(on_upd)
 
 
 func _sample_tile_stats(atlas: Image, mask: Image, col: int, row: int) -> Dictionary:
@@ -447,7 +557,7 @@ func test_live_board_token_and_character_creator_sync_expressions() -> void:
 
 
 func test_thumbnail_poses_archmage_forward_and_plinth_disables_fold_ink() -> void:
-	var view_script: Variant = load("res://scenes/board_token/mpfb2_token_view.gd")
+	var view_script: Variant = load(MPFB2_VIEW_PATH)
 	var view: Node3D = view_script.new()
 	view.set_living_idle_enabled(false)
 	_scene.add_child(view)
