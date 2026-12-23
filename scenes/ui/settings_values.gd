@@ -50,10 +50,16 @@ static func load_saved(menu: SettingsMenu, path: String) -> void:
 	# Renderer selection must also be set unconditionally (see the comment
 	# above) -- ids here are arbitrary strings, not a coincidentally-matching
 	# int enum, so lookup is always via the explicit _RENDERING_METHOD_VALUES
-	# table. Clamp to index 0 ("Default") if the saved value is ever not one
-	# of the four known strings (e.g. a hand-edited config), rather than
-	# leaving the OptionButton deselected.
-	var renderer_method_value: String = config.get_value("graphics", "rendering_method", "")
+	# table. Silently migrate any retired/unknown value (such as legacy
+	# "gl_compatibility") back to "" (Default) on disk and select index 0
+	# rather than leaving the OptionButton deselected.
+	if SettingsMenu.migrate_rendering_method(config):
+		var save_err := config.save(path)
+		if save_err != OK:
+			push_warning("SettingsValues: could not save rendering_method migration: %d" % save_err)
+	var renderer_method_value := SettingsMenu.sanitize_rendering_method(
+		str(config.get_value("graphics", "rendering_method", ""))
+	)
 	var renderer_method_idx := SettingsMenu._RENDERING_METHOD_VALUES.find(renderer_method_value)
 	menu.renderer_method_option.select(renderer_method_idx if renderer_method_idx >= 0 else 0)
 	if menu._quality:
@@ -142,6 +148,8 @@ static func write(menu: SettingsMenu, config: ConfigFile) -> void:
 	SettingsGpuOptions.save(menu, config)
 	config.set_value("graphics", "water_quality", menu.water_quality_option.get_selected_id())
 	var method_id := menu.renderer_method_option.get_selected_id()
+	if method_id < 0 or method_id >= SettingsMenu._RENDERING_METHOD_VALUES.size():
+		method_id = 0
 	config.set_value(
 		"graphics", "rendering_method", SettingsMenu._RENDERING_METHOD_VALUES[method_id]
 	)

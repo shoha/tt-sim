@@ -22,13 +22,12 @@ enum WaterQuality { LOW, MEDIUM, HIGH }
 ## command-line argument both accept. Index 0 ("" / Default) means "don't
 ## force anything -- respect project.godot's own per-platform choice,"
 ## matching the behavior shipped before this setting existed. Item ids in the
-## .tscn are authored to equal these indices exactly (0-3) -- this is the
+## .tscn are authored to equal these indices exactly (0-2) -- this is the
 ## single source of truth both directions must agree with.
 const _RENDERING_METHOD_VALUES: PackedStringArray = [
 	"",
 	"forward_plus",
 	"mobile",
-	"gl_compatibility",
 ]
 
 ## Appended (after a "--" separator) to every relaunch this file triggers, and
@@ -291,11 +290,7 @@ static func apply_startup_rendering_method() -> void:
 	if OS.get_cmdline_user_args().has(_RELAUNCH_SENTINEL_ARG):
 		return
 
-	var config = ConfigFile.new()
-	if config.load(Paths.SETTINGS_PATH) != OK:
-		return
-
-	var saved: String = config.get_value("graphics", "rendering_method", "")
+	var saved: String = load_migrated_rendering_method(Paths.SETTINGS_PATH)
 	var active: String = _get_active_rendering_method()
 	if not _rendering_method_needs_relaunch(saved, active):
 		return
@@ -308,6 +303,42 @@ static func apply_startup_rendering_method() -> void:
 		)
 		return
 	Engine.get_main_loop().quit()
+
+
+## Normalizes a saved rendering_method value to a supported entry in
+## _RENDERING_METHOD_VALUES. Retired or unknown values (including legacy
+## "gl_compatibility") map back to "" (Default).
+static func sanitize_rendering_method(saved: String) -> String:
+	return saved if _RENDERING_METHOD_VALUES.has(saved) else ""
+
+
+## Silently migrates a retired or unrecognized graphics/rendering_method value
+## (such as legacy "gl_compatibility") in `config` back to "" (Default).
+## Returns true when `config` was modified.
+static func migrate_rendering_method(config: ConfigFile) -> bool:
+	if not config.has_section_key("graphics", "rendering_method"):
+		return false
+	var raw: Variant = config.get_value("graphics", "rendering_method", "")
+	var saved := str(raw)
+	var normalized := sanitize_rendering_method(saved)
+	if raw is String and normalized == saved:
+		return false
+	config.set_value("graphics", "rendering_method", normalized)
+	return true
+
+
+## Loads graphics/rendering_method from `path`, writing back the silent
+## migration if a retired/unknown value (such as "gl_compatibility") was stored.
+## Returns "" when `path` does not exist or cannot be loaded.
+static func load_migrated_rendering_method(path: String = Paths.SETTINGS_PATH) -> String:
+	var config := ConfigFile.new()
+	if config.load(path) != OK:
+		return ""
+	if migrate_rendering_method(config):
+		var err := config.save(path)
+		if err != OK:
+			push_warning("SettingsMenu: could not save rendering_method migration: %d" % err)
+	return sanitize_rendering_method(str(config.get_value("graphics", "rendering_method", "")))
 
 
 ## Set the window fullscreen mode, guarding against redundant toggles.
@@ -337,11 +368,12 @@ static func _get_active_rendering_method() -> String:
 	return RenderingServer.get_current_rendering_method()
 
 
-## Pure comparison: true only when [param saved] names a specific renderer
-## (never for "" / Default, which means "don't force anything") and it
-## differs from [param active].
+## Pure comparison: true only when [param saved] names a supported renderer
+## (never for "" / Default, or retired/unknown values such as
+## "gl_compatibility") and it differs from [param active].
 static func _rendering_method_needs_relaunch(saved: String, active: String) -> bool:
-	return saved != "" and saved != active
+	var normalized := sanitize_rendering_method(saved)
+	return normalized != "" and normalized != active
 
 
 ## Build a new command-line argument list from [param current_args] with any

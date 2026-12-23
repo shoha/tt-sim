@@ -35,6 +35,15 @@ const SELECTOR_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_grass_mark.gdshader",
 ]
 
+const TREE_STROKE_SHADERS: Array[String] = [
+	"res://painter/shaders/painter_tree_stroke.gdshader",
+	"res://painter/shaders/painter_tree_stroke_bare.gdshader",
+	"res://painter/shaders/painter_tree_stroke_burn.gdshader",
+	"res://painter/shaders/painter_tree_stroke_bare_burn.gdshader",
+	"res://painter/shaders/painter_tree_stroke_glass.gdshader",
+	"res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader",
+]
+
 
 func _count_varyings(path: String) -> int:
 	var count := 0
@@ -113,3 +122,49 @@ func test_packed_varying_budgets_preserve_metal_headroom() -> void:
 		8,
 		"painter_yard user varyings stay <= 8 (23/31 Metal slots)"
 	)
+
+
+## Regression guard for Forward+ depth pre-pass DCE in painter_tree_stroke_body.gdshaderinc:
+## reading v_col anywhere in fragment()'s ALPHA / discard path (as brush == 15 once did) keeps
+## ~400 lines of vertex color/palette/light-pool math alive during Forward+'s depth pre-pass.
+func test_painter_tree_stroke_variants_compile_and_keep_v_col_out_of_depth_prepass() -> void:
+	for path: String in TREE_STROKE_SHADERS:
+		var sh := load(path) as Shader
+		assert_not_null(sh, "%s loads" % path)
+		assert_true(sh.get_rid().is_valid(), "%s compiles" % path)
+	var body_path := "res://painter/shaders/painter_tree_stroke_body.gdshaderinc"
+	assert_lte(
+		_count_varyings(body_path),
+		7,
+		"painter_tree_stroke_body user varyings stay <= 7 (0 new Metal varyings)"
+	)
+	var src := FileAccess.get_file_as_string(body_path)
+	var frag_start := src.find("void fragment()")
+	assert_gt(frag_start, 0, "void fragment() found in painter_tree_stroke_body.gdshaderinc")
+	var frag_end := src.find("void light()", frag_start)
+	assert_gt(frag_end, frag_start, "void light() follows void fragment()")
+	var frag_body := src.substr(frag_start, frag_end - frag_start)
+
+	var v_col_re := RegEx.create_from_string("\\bv_col\\b")
+	var color_only_re := RegEx.create_from_string("^(ALBEDO|EMISSION)\\s*=")
+	for raw_line: String in frag_body.split("\n"):
+		var code := raw_line.split("//")[0].strip_edges()
+		if code.is_empty():
+			continue
+		if v_col_re.search(code) != null:
+			assert_not_null(
+				color_only_re.search(code),
+				"v_col in fragment() may only feed ALBEDO/EMISSION, never ALPHA/discard: %s" % code
+			)
+
+	var brush15_start := frag_body.find("abs(v_brush - 15.0)")
+	assert_gt(brush15_start, 0, "brush == 15 branch found")
+	var brush15_end := frag_body.find("} else {", brush15_start)
+	assert_gt(brush15_end, brush15_start, "brush == 15 branch closes before default else")
+	var brush15_code := ""
+	for raw_line: String in frag_body.substr(brush15_start, brush15_end - brush15_start).split(
+		"\n"
+	):
+		brush15_code += raw_line.split("//")[0] + "\n"
+	assert_true(brush15_code.contains("v_key"), "brush == 15 seeds bristle hash from v_key")
+	assert_null(v_col_re.search(brush15_code), "brush == 15 code never references v_col")
