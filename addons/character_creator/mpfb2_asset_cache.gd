@@ -12,6 +12,11 @@ extends RefCounted
 ## spawns and cleanups leak zero orphan nodes. Call clear_caches() in teardown or tests.
 
 const MASK_THRESHOLD_BYTE := 128
+## Bounded strong hot LRU caps for per-recipe caches. Live tokens beyond the hot window still
+## share exact ArrayMesh RIDs through WeakRef registries, while freed distinct recipes evict
+## automatically without leaking VRAM/RAM; clear_recipe_caches() empties both on map unload.
+const RECIPE_CACHE_MAX_ENTRIES := 16
+const LOD1_CACHE_MAX_ENTRIES := 48
 const TINT_PARAM_NAMES: Array[StringName] = [&"tint_0", &"tint_1", &"tint_2"]
 const TUCK_MORPH_NAMES: PackedStringArray = [
 	"tuck_under_armor",
@@ -22,6 +27,8 @@ const TUCK_MORPH_NAMES: PackedStringArray = [
 
 static var _base_templates: Dictionary = {}  # base_glb_path -> Dictionary
 static var _garment_templates: Dictionary = {}  # glb_path -> Dictionary
+static var _cpu_surface_cache: Dictionary = {}  # key -> CPU base arrays + lazy sparse BS deltas
+static var _proxy_topo_cache: Dictionary = {}  # key -> morph-invariant decimated proxy topology
 static var _neutral_skin_cache: Dictionary = {}  # key -> Skin
 static var _morph_meta_cache: Dictionary = {}  # manifest|deltas -> Dictionary
 static var _anim_catalog_cache: Dictionary = {}  # manifest|glb -> AnimationCatalog
@@ -30,18 +37,22 @@ static var _looped_clip_cache: Dictionary = {}  # key -> Animation
 static var _single_mask_cache: Dictionary = {}  # path|res -> Image
 static var _composite_mask_cache: Dictionary = {}  # res|combo -> Dictionary
 static var _body_strip_plan_cache: Dictionary = {}  # glb|combo -> Dictionary
-static var _baked_mesh_cache: Dictionary = {}  # bake_key -> ArrayMesh
-static var _foot_contacts_cache: Dictionary = {}  # contact_key -> Dictionary
-static var _collapse_contacts_cache: Dictionary = {}  # contact_key -> Array[Dictionary]
+static var _baked_mesh_cache: Dictionary = {}  # bake_key -> ArrayMesh (bounded hot LRU)
+static var _live_baked_refs: Dictionary = {}  # bake_key -> WeakRef(ArrayMesh)
+static var _foot_contacts_cache: Dictionary = {}  # contact_key -> Dictionary (bounded LRU)
+static var _collapse_contacts_cache: Dictionary = {}  # contact_key -> Array[Dictionary] (bounded LRU)
 static var _shared_body_materials: Dictionary = {}  # key -> ShaderMaterial
 static var _shared_garment_materials: Dictionary = {}  # key -> ShaderMaterial
 static var _shared_hair_materials: Dictionary = {}  # key -> ShaderMaterial
 static var _shared_merged_garment_mat: ShaderMaterial = null
 static var _shared_merged_hair_mat: ShaderMaterial = null
 static var _shared_shadow_proxy_mat: StandardMaterial3D = null
-static var _merged_garments_cache: Dictionary = {}  # merge_key -> Dictionary
-static var _lod1_mesh_cache: Dictionary = {}  # lod_key -> ArrayMesh
-static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh
+static var _merged_garments_cache: Dictionary = {}  # merge_key -> Dictionary (bounded hot LRU)
+static var _live_merged_refs: Dictionary = {}  # merge_key -> Dictionary with WeakRef(ArrayMesh)
+static var _lod1_mesh_cache: Dictionary = {}  # lod_key -> ArrayMesh (bounded hot LRU)
+static var _live_lod1_refs: Dictionary = {}  # lod_key -> WeakRef(ArrayMesh)
+static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh (bounded hot LRU)
+static var _live_proxy_refs: Dictionary = {}  # proxy_key -> WeakRef(ArrayMesh)
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -49,10 +60,29 @@ static var _stats_contacts_hits: int = 0
 static var _stats_contacts_misses: int = 0
 
 
+## Releases per-recipe baked, merged, LOD1, proxy, and contact caches on map unload while keeping
+## GLB templates, AnimationCatalog/AnimationLibrary, masks, strip plans, and shared immutable
+## ShaderMaterials warm for instant map reloads.
+static func clear_recipe_caches() -> void:
+	_baked_mesh_cache.clear()
+	_live_baked_refs.clear()
+	_merged_garments_cache.clear()
+	_live_merged_refs.clear()
+	_lod1_mesh_cache.clear()
+	_live_lod1_refs.clear()
+	_proxy_mesh_cache.clear()
+	_live_proxy_refs.clear()
+	_foot_contacts_cache.clear()
+	_collapse_contacts_cache.clear()
+
+
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
 static func clear_caches() -> void:
+	clear_recipe_caches()
 	_base_templates.clear()
 	_garment_templates.clear()
+	_cpu_surface_cache.clear()
+	_proxy_topo_cache.clear()
 	_neutral_skin_cache.clear()
 	_morph_meta_cache.clear()
 	_anim_catalog_cache.clear()
@@ -61,18 +91,12 @@ static func clear_caches() -> void:
 	_single_mask_cache.clear()
 	_composite_mask_cache.clear()
 	_body_strip_plan_cache.clear()
-	_baked_mesh_cache.clear()
-	_foot_contacts_cache.clear()
-	_collapse_contacts_cache.clear()
 	_shared_body_materials.clear()
 	_shared_garment_materials.clear()
 	_shared_hair_materials.clear()
 	_shared_merged_garment_mat = null
 	_shared_merged_hair_mat = null
 	_shared_shadow_proxy_mat = null
-	_merged_garments_cache.clear()
-	_lod1_mesh_cache.clear()
-	_proxy_mesh_cache.clear()
 	MaterialLibrary.clear_caches()
 	if ResourceLoader.has_cached("res://scenes/board_token/mpfb2_token_view.gd"):
 		load("res://scenes/board_token/mpfb2_token_view.gd").call("clear_static_caches")
@@ -244,31 +268,69 @@ static func get_shared_shadow_proxy_material() -> StandardMaterial3D:
 	return _shared_shadow_proxy_mat
 
 
+## Returns cached merged garment & hair ArrayMeshes for `merge_key`, or `{}` on miss.
+static func get_cached_merged_garments(merge_key: String) -> Dictionary:
+	if _merged_garments_cache.has(merge_key):
+		return _lru_get_value(_merged_garments_cache, merge_key) as Dictionary
+	if _live_merged_refs.has(merge_key):
+		var rec := _live_merged_refs[merge_key] as Dictionary
+		var g_mesh: ArrayMesh = null
+		if bool(rec["has_garments"]):
+			var g_ref := rec["garments_ref"] as WeakRef
+			var g_obj: Variant = g_ref.get_ref() if g_ref != null else null
+			if not (g_obj is ArrayMesh):
+				_live_merged_refs.erase(merge_key)
+				return {}
+			g_mesh = g_obj as ArrayMesh
+		var h_mesh: ArrayMesh = null
+		if bool(rec["has_hair"]):
+			var h_ref := rec["hair_ref"] as WeakRef
+			var h_obj: Variant = h_ref.get_ref() if h_ref != null else null
+			if not (h_obj is ArrayMesh):
+				_live_merged_refs.erase(merge_key)
+				return {}
+			h_mesh = h_obj as ArrayMesh
+		var res := {
+			"garments_mesh": g_mesh,
+			"hair_mesh": h_mesh,
+			"garment_slots": rec["garment_slots"],
+			"hair_slots": rec["hair_slots"],
+			"has_flowing_garments": rec["has_flowing_garments"],
+			"tint_colors": rec["tint_colors"],
+		}
+		_lru_put(_merged_garments_cache, merge_key, res, RECIPE_CACHE_MAX_ENTRIES)
+		return res
+	return {}
+
+
 ## Returns or builds cached merged garment & hair ArrayMeshes keyed by recipe merge signature.
 static func get_or_build_merged_garments(
 	merge_key: String, garment_items: Array[Dictionary], bone_map: Dictionary
 ) -> Dictionary:
-	if _merged_garments_cache.has(merge_key):
-		return _merged_garments_cache[merge_key] as Dictionary
+	var cached := get_cached_merged_garments(merge_key)
+	if not cached.is_empty():
+		return cached
 	var res := Mpfb2MeshOptimizer.merge_baked_garments(garment_items, bone_map)
-	_merged_garments_cache[merge_key] = res
+	_store_merged_garments(merge_key, res)
 	return res
 
 
-## Returns or builds a cached vertex-compacted tabletop `LOD1` ArrayMesh for merged garments.
-static func get_or_build_merged_garments_lod1(
-	lod_key: String,
-	garment_items: Array[Dictionary],
-	bone_map: Dictionary,
-	tint_colors: PackedColorArray
-) -> ArrayMesh:
-	if _lod1_mesh_cache.has(lod_key):
-		return _lod1_mesh_cache[lod_key] as ArrayMesh
-	var lod1 := Mpfb2MeshOptimizer.build_merged_garments_lod1(garment_items, bone_map)
-	if lod1 != null and not tint_colors.is_empty():
-		lod1.set_meta(&"mpfb2_tint_colors", tint_colors)
-	_lod1_mesh_cache[lod_key] = lod1
-	return lod1
+static func _store_merged_garments(merge_key: String, res: Dictionary) -> void:
+	_lru_put(_merged_garments_cache, merge_key, res, RECIPE_CACHE_MAX_ENTRIES)
+	var g_mesh := res.get("garments_mesh") as ArrayMesh
+	var h_mesh := res.get("hair_mesh") as ArrayMesh
+	_live_merged_refs[merge_key] = {
+		"has_garments": g_mesh != null,
+		"garments_ref": weakref(g_mesh) if g_mesh != null else null,
+		"has_hair": h_mesh != null,
+		"hair_ref": weakref(h_mesh) if h_mesh != null else null,
+		"garment_slots": res.get("garment_slots", []),
+		"hair_slots": res.get("hair_slots", []),
+		"has_flowing_garments": bool(res.get("has_flowing_garments", false)),
+		"tint_colors": res.get("tint_colors", PackedColorArray()),
+	}
+	if _live_merged_refs.size() > RECIPE_CACHE_MAX_ENTRIES * 4:
+		_prune_dead_merged_refs()
 
 
 ## Returns or builds a cached vertex-compacted tabletop `LOD1` ArrayMesh.
@@ -277,34 +339,247 @@ static func get_or_build_lod1_mesh(
 ) -> ArrayMesh:
 	if src_mesh == null:
 		return null
-	if _lod1_mesh_cache.has(lod_key):
-		return _lod1_mesh_cache[lod_key] as ArrayMesh
+	var cached := _lru_get_mesh(_lod1_mesh_cache, _live_lod1_refs, lod_key, LOD1_CACHE_MAX_ENTRIES)
+	if cached != null:
+		return cached
 	var lod1 := Mpfb2MeshOptimizer.build_lod1_mesh(src_mesh, target_tris, preserve_uv2_face)
-	_lod1_mesh_cache[lod_key] = lod1
+	_lru_put_mesh(_lod1_mesh_cache, _live_lod1_refs, lod_key, lod1, LOD1_CACHE_MAX_ENTRIES)
 	return lod1
 
 
+## Returns a cached ~1.5K-2.4K-tri shadow/ghost proxy mesh for `proxy_key`, or null on miss.
+static func get_cached_shadow_ghost_proxy(proxy_key: String) -> ArrayMesh:
+	return _lru_get_mesh(_proxy_mesh_cache, _live_proxy_refs, proxy_key, RECIPE_CACHE_MAX_ENTRIES)
+
+
+## Returns or builds a morph-invariant decimated proxy topology (`old_verts`, `indices`,
+## `bones`, `weights`) cached once per template surface so distinct recipes build proxies in ~2 ms
+## without re-running `ImporterMesh.generate_lods()` on 25K+ triangles.
+static func get_or_build_proxy_topology(
+	topo_key: String, src_mesh: Mesh, surf_idx: int, target_tris: int, neutral_bones: Array = []
+) -> Dictionary:
+	if _proxy_topo_cache.has(topo_key):
+		return _proxy_topo_cache[topo_key] as Dictionary
+	var cpu := _get_cpu_surface_entry(topo_key, src_mesh, surf_idx)
+	if cpu.is_empty():
+		return {}
+	var base_arr: Array = cpu["arrays"]
+	var topo := Mpfb2MeshOptimizer.build_proxy_topology_from_arrays(
+		base_arr, target_tris, neutral_bones
+	)
+	_proxy_topo_cache[topo_key] = topo
+	return topo
+
+
+## Bakes one surface's blendshape mix purely on CPU using lazily-cached sparse morph deltas
+## (0 GPU ArrayMesh allocations, 0 RenderingServer readbacks, exact vertex parity with Godot).
+static func bake_surface_arrays_cpu(
+	cache_key: String,
+	src_mesh: Mesh,
+	surf_idx: int,
+	morph_weights: Dictionary,
+	extra_weights: Dictionary = {}
+) -> Array:
+	var entry := _get_cpu_surface_entry(cache_key, src_mesh, surf_idx)
+	if entry.is_empty():
+		return []
+	var base_arr: Array = entry["arrays"]
+	var bs_names: Dictionary = entry["bs_names"]
+	if bs_names.is_empty():
+		return base_arr
+
+	# Collect active blendshape weights for this surface (extra_weights overrides morph_weights).
+	var active_names: Array[String] = []
+	var active_weights := PackedFloat32Array()
+	for bname_v in bs_names.keys():
+		var bname := String(bname_v)
+		var w := 0.0
+		if extra_weights.has(bname):
+			w = float(extra_weights[bname])
+		elif morph_weights.has(bname):
+			w = float(morph_weights[bname])
+		if absf(w) > 0.0005:
+			active_names.append(bname)
+			active_weights.append(w)
+	if active_names.is_empty():
+		return base_arr
+
+	var base_v: PackedVector3Array = base_arr[Mesh.ARRAY_VERTEX]
+	var out_v := base_v.duplicate()
+	var base_n_v: Variant = base_arr[Mesh.ARRAY_NORMAL]
+	var has_n := (
+		base_n_v is PackedVector3Array and (base_n_v as PackedVector3Array).size() == base_v.size()
+	)
+	var out_n: PackedVector3Array = (
+		(base_n_v as PackedVector3Array).duplicate() if has_n else PackedVector3Array()
+	)
+	var moved_any := false
+
+	for ai in active_names.size():
+		var bname := active_names[ai]
+		var w := active_weights[ai]
+		var sp := _get_or_build_sparse_delta(entry, bname)
+		var idxs: PackedInt32Array = sp["idx"]
+		if idxs.is_empty():
+			continue
+		moved_any = true
+		var dvs: PackedVector3Array = sp["dv"]
+		if has_n:
+			var dns: PackedVector3Array = sp["dn"]
+			var has_dn := dns.size() == idxs.size()
+			if has_dn:
+				for k in idxs.size():
+					var vi := idxs[k]
+					out_v[vi] += dvs[k] * w
+					out_n[vi] += dns[k] * w
+			else:
+				for k in idxs.size():
+					var vi := idxs[k]
+					out_v[vi] += dvs[k] * w
+		else:
+			for k in idxs.size():
+				var vi := idxs[k]
+				out_v[vi] += dvs[k] * w
+
+	if not moved_any:
+		return base_arr
+	if has_n:
+		for vi in out_n.size():
+			var n := out_n[vi]
+			var l2 := n.length_squared()
+			if l2 > 1e-12 and absf(l2 - 1.0) > 1e-4:
+				out_n[vi] = n / sqrt(l2)
+
+	var out_arr := base_arr.duplicate()
+	out_arr[Mesh.ARRAY_VERTEX] = out_v
+	if has_n:
+		out_arr[Mesh.ARRAY_NORMAL] = out_n
+	return out_arr
+
+
+static func _get_cpu_surface_entry(cache_key: String, src_mesh: Mesh, surf_idx: int) -> Dictionary:
+	if _cpu_surface_cache.has(cache_key):
+		return _cpu_surface_cache[cache_key] as Dictionary
+	if src_mesh == null or surf_idx >= src_mesh.get_surface_count():
+		return {}
+	var base_arr := src_mesh.surface_get_arrays(surf_idx)
+	if base_arr.is_empty():
+		return {}
+	var am := src_mesh as ArrayMesh
+	var bs_count: int = am.get_blend_shape_count() if am != null else 0
+	var bs_names: Dictionary = {}
+	for bi in bs_count:
+		bs_names[String(am.get_blend_shape_name(bi))] = bi
+	var bs_arrs: Array = src_mesh.surface_get_blend_shape_arrays(surf_idx) if bs_count > 0 else []
+	var is_norm := am.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED if am != null else true
+	var entry := {
+		"arrays": base_arr,
+		"bs_arrays": bs_arrs,
+		"bs_names": bs_names,
+		"is_normalized": is_norm,
+		"sparse": {},
+	}
+	_cpu_surface_cache[cache_key] = entry
+	return entry
+
+
+static func _get_or_build_sparse_delta(entry: Dictionary, bname: String) -> Dictionary:
+	var sparse_map: Dictionary = entry["sparse"]
+	if sparse_map.has(bname):
+		return sparse_map[bname] as Dictionary
+	var bs_names: Dictionary = entry["bs_names"]
+	var bi: int = int(bs_names.get(bname, -1))
+	var bs_arrs: Array = entry["bs_arrays"]
+	if bi < 0 or bi >= bs_arrs.size():
+		var empty := {
+			"idx": PackedInt32Array(), "dv": PackedVector3Array(), "dn": PackedVector3Array()
+		}
+		sparse_map[bname] = empty
+		return empty
+	var base_arr: Array = entry["arrays"]
+	var base_v: PackedVector3Array = base_arr[Mesh.ARRAY_VERTEX]
+	var base_n_v: Variant = base_arr[Mesh.ARRAY_NORMAL]
+	var has_base_n := (
+		base_n_v is PackedVector3Array and (base_n_v as PackedVector3Array).size() == base_v.size()
+	)
+	var base_n: PackedVector3Array = (
+		base_n_v as PackedVector3Array if has_base_n else PackedVector3Array()
+	)
+	var bsa: Array = bs_arrs[bi]
+	var bv_v: Variant = bsa[Mesh.ARRAY_VERTEX]
+	if not (bv_v is PackedVector3Array) or (bv_v as PackedVector3Array).size() != base_v.size():
+		var empty := {
+			"idx": PackedInt32Array(), "dv": PackedVector3Array(), "dn": PackedVector3Array()
+		}
+		sparse_map[bname] = empty
+		return empty
+	var bv: PackedVector3Array = bv_v
+	var bn_v: Variant = bsa[Mesh.ARRAY_NORMAL] if bsa.size() > Mesh.ARRAY_NORMAL else null
+	var has_bn := (
+		has_base_n
+		and bn_v is PackedVector3Array
+		and (bn_v as PackedVector3Array).size() == base_v.size()
+	)
+	var bn: PackedVector3Array = bn_v as PackedVector3Array if has_bn else PackedVector3Array()
+	var is_norm := bool(entry["is_normalized"])
+
+	var idxs := PackedInt32Array()
+	var dvs := PackedVector3Array()
+	var dns := PackedVector3Array()
+	if has_bn:
+		for vi in base_v.size():
+			var dv := (bv[vi] - base_v[vi]) if is_norm else bv[vi]
+			var dn := (bn[vi] - base_n[vi]) if is_norm else bn[vi]
+			if dv.length_squared() > 1e-10 or dn.length_squared() > 1e-10:
+				idxs.append(vi)
+				dvs.append(dv)
+				dns.append(dn)
+	else:
+		for vi in base_v.size():
+			var dv := (bv[vi] - base_v[vi]) if is_norm else bv[vi]
+			if dv.length_squared() > 1e-10:
+				idxs.append(vi)
+				dvs.append(dv)
+	var sp := {"idx": idxs, "dv": dvs, "dn": dns}
+	sparse_map[bname] = sp
+	return sp
+
+
 ## Returns or builds a cached ~1.5K-2.4K-tri smooth-normal skinned proxy mesh for shadow + ghost.
+## Uses morph-invariant cached proxy topologies and CPU baked vertex arrays (never caches the
+## temporary unstripped watertight BaseBody in `_baked_mesh_cache`).
 static func get_or_build_shadow_ghost_proxy(
 	proxy_key: String,
 	base_glb_path: String,
 	src_body_mesh: Mesh,
 	morph_weights: Dictionary,
-	morph_sig: String,
+	_morph_sig: String,
 	garment_items: Array[Dictionary],
 	bone_map: Dictionary,
-	skeleton: Skeleton3D = null
+	skeleton: Skeleton3D = null,
+	unstripped_body_arrays: Array = []
 ) -> ArrayMesh:
-	if _proxy_mesh_cache.has(proxy_key):
-		return _proxy_mesh_cache[proxy_key] as ArrayMesh
-	# Use unstripped watertight baked BaseBody so shadow/ghost silhouette has zero cutout holes.
-	var watertight_body := get_or_bake_body_mesh(
-		base_glb_path, src_body_mesh, morph_weights, morph_sig, "", null, false
+	var cached := get_cached_shadow_ghost_proxy(proxy_key)
+	if cached != null:
+		return cached
+	var body_arr := (
+		unstripped_body_arrays
+		if not unstripped_body_arrays.is_empty()
+		else bake_surface_arrays_cpu("b|%s|0|0" % base_glb_path, src_body_mesh, 0, morph_weights)
 	)
-	var proxy := Mpfb2MeshOptimizer.build_shadow_ghost_proxy(
-		watertight_body, garment_items, bone_map, skeleton
+	var base_tpl := get_base_template(base_glb_path)
+	var neutral_bones: Array = base_tpl.get("bones", [])
+	var body_topo := get_or_build_proxy_topology(
+		"b|%s|0|0" % base_glb_path,
+		src_body_mesh,
+		0,
+		Mpfb2MeshOptimizer.PROXY_BODY_TARGET_TRIS,
+		neutral_bones
 	)
-	_proxy_mesh_cache[proxy_key] = proxy
+	var proxy := Mpfb2MeshOptimizer.build_shadow_ghost_proxy_fast(
+		body_arr, body_topo, garment_items, bone_map
+	)
+	_lru_put_mesh(_proxy_mesh_cache, _live_proxy_refs, proxy_key, proxy, RECIPE_CACHE_MAX_ENTRIES)
 	return proxy
 
 
@@ -722,7 +997,15 @@ static func tuck_signature(src_mesh: Mesh, tuck_weights: Dictionary) -> String:
 	return ";".join(parts)
 
 
-## Returns a cached 0-blendshape baked ArrayMesh for a garment surface, baking on first miss.
+## Bakes a 0-blendshape ArrayMesh ephemerally without inserting it into `_baked_mesh_cache`.
+## Used for intermediate unmerged garment & watertight proxy inputs under `use_merged == true`.
+static func bake_mesh_ephemeral(
+	src_mesh: Mesh, morph_weights: Dictionary, extra_weights: Dictionary = {}
+) -> ArrayMesh:
+	return _bake_mesh_zero_bs(src_mesh, morph_weights, extra_weights)
+
+
+## Returns a cached 0-blendshape baked ArrayMesh for an unmerged garment surface (bounded LRU).
 static func get_or_bake_garment_mesh(
 	glb_path: String,
 	mesh_idx: int,
@@ -733,14 +1016,75 @@ static func get_or_bake_garment_mesh(
 ) -> ArrayMesh:
 	var t_sig := tuck_signature(src_mesh, tuck_weights)
 	var key := "g|%s|%d|%s|%s" % [glb_path, mesh_idx, morph_sig, t_sig]
-	if _baked_mesh_cache.has(key):
+	var cached := _lru_get_mesh(_baked_mesh_cache, _live_baked_refs, key, RECIPE_CACHE_MAX_ENTRIES)
+	if cached != null:
 		_stats_baked_hits += 1
-		return _baked_mesh_cache[key] as ArrayMesh
+		return cached
 
 	_stats_baked_misses += 1
 	var baked := _bake_mesh_zero_bs(src_mesh, morph_weights, tuck_weights)
-	_baked_mesh_cache[key] = baked
+	_lru_put_mesh(_baked_mesh_cache, _live_baked_refs, key, baked, RECIPE_CACHE_MAX_ENTRIES)
 	return baked
+
+
+## Returns a cached baked BaseBody ArrayMesh, or null on miss.
+static func get_cached_body_mesh(
+	base_glb_path: String, morph_sig: String, mask_combo: String, strip_hidden: bool = true
+) -> ArrayMesh:
+	var effective_combo := mask_combo if strip_hidden else ""
+	var key := "b|%s|%s|%s" % [base_glb_path, morph_sig, effective_combo]
+	var cached := _lru_get_mesh(_baked_mesh_cache, _live_baked_refs, key, RECIPE_CACHE_MAX_ENTRIES)
+	if cached != null:
+		_stats_baked_hits += 1
+	return cached
+
+
+## Strips hidden triangles directly from CPU-baked BaseBody surface arrays and uploads/caches
+## only the final attached stripped ArrayMesh under bounded LRU (0 unstripped GPU uploads).
+static func strip_and_cache_body_from_arrays(
+	base_glb_path: String,
+	src_mesh: Mesh,
+	baked_body_arrays: Array,
+	morph_sig: String,
+	mask_combo: String,
+	mask_image: Image,
+	strip_hidden: bool = true
+) -> ArrayMesh:
+	var effective_combo := mask_combo if (strip_hidden and mask_image != null) else ""
+	var key := "b|%s|%s|%s" % [base_glb_path, morph_sig, effective_combo]
+	_stats_baked_misses += 1
+	var final_body: ArrayMesh = null
+	if not effective_combo.is_empty():
+		var plan := get_body_strip_plan(base_glb_path, src_mesh, effective_combo, mask_image)
+		if int(plan.get("stripped_tri_count", 0)) > 0:
+			final_body = _apply_strip_plan_arrays(baked_body_arrays, src_mesh, plan)
+	if final_body == null:
+		final_body = _mesh_from_single_surface_arrays(baked_body_arrays, src_mesh, 0)
+	_lru_put_mesh(_baked_mesh_cache, _live_baked_refs, key, final_body, RECIPE_CACHE_MAX_ENTRIES)
+	return final_body
+
+
+## Strips hidden triangles from an already-baked unstripped BaseBody and caches only the final
+## attached mesh under bounded LRU (avoids baking BaseBody twice when proxy also needs it).
+static func strip_and_cache_body_mesh(
+	base_glb_path: String,
+	src_mesh: Mesh,
+	unstripped_baked: ArrayMesh,
+	morph_sig: String,
+	mask_combo: String,
+	mask_image: Image,
+	strip_hidden: bool = true
+) -> ArrayMesh:
+	var effective_combo := mask_combo if (strip_hidden and mask_image != null) else ""
+	var key := "b|%s|%s|%s" % [base_glb_path, morph_sig, effective_combo]
+	_stats_baked_misses += 1
+	var final_body := unstripped_baked
+	if not effective_combo.is_empty():
+		var plan := get_body_strip_plan(base_glb_path, src_mesh, effective_combo, mask_image)
+		if int(plan.get("stripped_tri_count", 0)) > 0:
+			final_body = _apply_strip_plan(unstripped_baked, plan)
+	_lru_put_mesh(_baked_mesh_cache, _live_baked_refs, key, final_body, RECIPE_CACHE_MAX_ENTRIES)
+	return final_body
 
 
 ## Returns a cached 0-blendshape baked BaseBody ArrayMesh with optional UV-masked hidden
@@ -756,19 +1100,15 @@ static func get_or_bake_body_mesh(
 ) -> ArrayMesh:
 	var effective_combo := mask_combo if (strip_hidden and mask_image != null) else ""
 	var key := "b|%s|%s|%s" % [base_glb_path, morph_sig, effective_combo]
-	if _baked_mesh_cache.has(key):
+	var cached := _lru_get_mesh(_baked_mesh_cache, _live_baked_refs, key, RECIPE_CACHE_MAX_ENTRIES)
+	if cached != null:
 		_stats_baked_hits += 1
-		return _baked_mesh_cache[key] as ArrayMesh
+		return cached
 
-	_stats_baked_misses += 1
 	var baked := _bake_mesh_zero_bs(src_mesh, morph_weights, {})
-	if not effective_combo.is_empty():
-		var plan := get_body_strip_plan(base_glb_path, src_mesh, effective_combo, mask_image)
-		if int(plan.get("stripped_tri_count", 0)) > 0:
-			baked = _apply_strip_plan(baked, plan)
-
-	_baked_mesh_cache[key] = baked
-	return baked
+	return strip_and_cache_body_mesh(
+		base_glb_path, src_mesh, baked, morph_sig, mask_combo, mask_image, strip_hidden
+	)
 
 
 ## Computes and caches the morph-invariant BaseBody hidden-triangle strip & vertex compaction plan.
@@ -917,28 +1257,99 @@ static func get_body_strip_plan(
 static func get_cached_foot_contacts(contact_key: String) -> Dictionary:
 	if _foot_contacts_cache.has(contact_key):
 		_stats_contacts_hits += 1
-		return _foot_contacts_cache[contact_key] as Dictionary
+		return _lru_get_value(_foot_contacts_cache, contact_key) as Dictionary
 	_stats_contacts_misses += 1
 	return {}
 
 
-## Stores extracted rest foot-sole contact data under `contact_key`.
+## Stores extracted rest foot-sole contact data under `contact_key` (bounded LRU).
 static func store_cached_foot_contacts(contact_key: String, foot_data: Dictionary) -> void:
-	_foot_contacts_cache[contact_key] = foot_data
+	_lru_put(_foot_contacts_cache, contact_key, foot_data, RECIPE_CACHE_MAX_ENTRIES)
 
 
 ## Returns cached collapse clearance contact points, or null on miss.
 static func get_cached_collapse_contacts(contact_key: String) -> Variant:
 	if _collapse_contacts_cache.has(contact_key):
-		return _collapse_contacts_cache[contact_key]
+		return _lru_get_value(_collapse_contacts_cache, contact_key)
 	return null
 
 
-## Stores extracted collapse clearance contact points under `contact_key`.
+## Stores extracted collapse clearance contact points under `contact_key` (bounded LRU).
 static func store_cached_collapse_contacts(
 	contact_key: String, collapse_pts: Array[Dictionary]
 ) -> void:
-	_collapse_contacts_cache[contact_key] = collapse_pts
+	_lru_put(_collapse_contacts_cache, contact_key, collapse_pts, RECIPE_CACHE_MAX_ENTRIES)
+
+
+static func _lru_get_value(cache: Dictionary, key: String) -> Variant:
+	var val: Variant = cache[key]
+	cache.erase(key)
+	cache[key] = val
+	return val
+
+
+static func _lru_put(cache: Dictionary, key: String, value: Variant, max_entries: int) -> void:
+	if cache.has(key):
+		cache.erase(key)
+	cache[key] = value
+	while cache.size() > max_entries:
+		var oldest: Variant = cache.keys()[0]
+		cache.erase(oldest)
+
+
+static func _lru_get_mesh(
+	strong_cache: Dictionary, weak_cache: Dictionary, key: String, max_entries: int
+) -> ArrayMesh:
+	if strong_cache.has(key):
+		return _lru_get_value(strong_cache, key) as ArrayMesh
+	if weak_cache.has(key):
+		var ref := weak_cache[key] as WeakRef
+		var obj: Variant = ref.get_ref() if ref != null else null
+		if obj is ArrayMesh:
+			var mesh := obj as ArrayMesh
+			_lru_put(strong_cache, key, mesh, max_entries)
+			return mesh
+		weak_cache.erase(key)
+	return null
+
+
+static func _lru_put_mesh(
+	strong_cache: Dictionary, weak_cache: Dictionary, key: String, mesh: ArrayMesh, max_entries: int
+) -> void:
+	_lru_put(strong_cache, key, mesh, max_entries)
+	if mesh != null:
+		weak_cache[key] = weakref(mesh)
+		if weak_cache.size() > max_entries * 4:
+			_prune_dead_mesh_refs(weak_cache)
+
+
+static func _prune_dead_mesh_refs(weak_cache: Dictionary) -> void:
+	var dead: Array = []
+	for k in weak_cache.keys():
+		var ref := weak_cache[k] as WeakRef
+		if ref == null or ref.get_ref() == null:
+			dead.append(k)
+	for k in dead:
+		weak_cache.erase(k)
+
+
+static func _prune_dead_merged_refs() -> void:
+	var dead: Array = []
+	for k in _live_merged_refs.keys():
+		var rec := _live_merged_refs[k] as Dictionary
+		var alive := true
+		if bool(rec["has_garments"]):
+			var g_ref := rec["garments_ref"] as WeakRef
+			if g_ref == null or g_ref.get_ref() == null:
+				alive = false
+		if alive and bool(rec["has_hair"]):
+			var h_ref := rec["hair_ref"] as WeakRef
+			if h_ref == null or h_ref.get_ref() == null:
+				alive = false
+		if not alive:
+			dead.append(k)
+	for k in dead:
+		_live_merged_refs.erase(k)
 
 
 static func _bake_mesh_zero_bs(
@@ -975,6 +1386,127 @@ static func _bake_mesh_zero_bs(
 				out_mesh.surface_set_name(s, sname)
 
 	return out_mesh
+
+
+static func _mesh_from_single_surface_arrays(
+	src_arrays: Array, src_mesh: Mesh, surf_idx: int
+) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	if src_arrays.is_empty():
+		return out
+	var flags := 0
+	var b_v: Variant = src_arrays[Mesh.ARRAY_BONES]
+	var v_v: Variant = src_arrays[Mesh.ARRAY_VERTEX]
+	if (
+		b_v is PackedInt32Array
+		and v_v is PackedVector3Array
+		and not (v_v as PackedVector3Array).is_empty()
+	):
+		if (b_v as PackedInt32Array).size() / (v_v as PackedVector3Array).size() == 8:
+			flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src_arrays, [], {}, flags)
+	if src_mesh != null and surf_idx < src_mesh.get_surface_count():
+		var mat := src_mesh.surface_get_material(surf_idx)
+		if mat != null:
+			out.surface_set_material(0, mat)
+		if src_mesh is ArrayMesh:
+			var sname := (src_mesh as ArrayMesh).surface_get_name(surf_idx)
+			if not sname.is_empty():
+				out.surface_set_name(0, sname)
+	return out
+
+
+static func _apply_strip_plan_arrays(
+	src_arrays: Array, src_mesh: Mesh, plan: Dictionary
+) -> ArrayMesh:
+	if src_arrays.is_empty():
+		return ArrayMesh.new()
+	var src_verts: PackedVector3Array = src_arrays[Mesh.ARRAY_VERTEX]
+	var vert_len := src_verts.size()
+	var old_indices: PackedInt32Array = plan["old_vert_indices"]
+	var kept_v_count := old_indices.size()
+
+	var dst_verts := PackedVector3Array()
+	dst_verts.resize(kept_v_count)
+
+	var src_norms_v: Variant = src_arrays[Mesh.ARRAY_NORMAL]
+	var has_norms := (
+		src_norms_v is PackedVector3Array and (src_norms_v as PackedVector3Array).size() == vert_len
+	)
+	var src_norms: PackedVector3Array = (
+		src_norms_v as PackedVector3Array if has_norms else PackedVector3Array()
+	)
+	var dst_norms := PackedVector3Array()
+	if has_norms:
+		dst_norms.resize(kept_v_count)
+
+	var src_tangs_v: Variant = src_arrays[Mesh.ARRAY_TANGENT]
+	var has_tangs := (
+		src_tangs_v is PackedFloat32Array
+		and (src_tangs_v as PackedFloat32Array).size() == vert_len * 4
+	)
+	var src_tangs: PackedFloat32Array = (
+		src_tangs_v as PackedFloat32Array if has_tangs else PackedFloat32Array()
+	)
+	var dst_tangs := PackedFloat32Array()
+	if has_tangs:
+		dst_tangs.resize(kept_v_count * 4)
+
+	if has_norms and has_tangs:
+		for ni in kept_v_count:
+			var oi := old_indices[ni]
+			dst_verts[ni] = src_verts[oi]
+			dst_norms[ni] = src_norms[oi]
+			var o4 := oi * 4
+			var d4 := ni * 4
+			dst_tangs[d4] = src_tangs[o4]
+			dst_tangs[d4 + 1] = src_tangs[o4 + 1]
+			dst_tangs[d4 + 2] = src_tangs[o4 + 2]
+			dst_tangs[d4 + 3] = src_tangs[o4 + 3]
+	else:
+		for ni in kept_v_count:
+			var oi := old_indices[ni]
+			dst_verts[ni] = src_verts[oi]
+			if has_norms:
+				dst_norms[ni] = src_norms[oi]
+			if has_tangs:
+				var o4 := oi * 4
+				var d4 := ni * 4
+				dst_tangs[d4] = src_tangs[o4]
+				dst_tangs[d4 + 1] = src_tangs[o4 + 1]
+				dst_tangs[d4 + 2] = src_tangs[o4 + 2]
+				dst_tangs[d4 + 3] = src_tangs[o4 + 3]
+
+	var dst_arrays: Array = []
+	dst_arrays.resize(Mesh.ARRAY_MAX)
+	dst_arrays[Mesh.ARRAY_VERTEX] = dst_verts
+	if has_norms:
+		dst_arrays[Mesh.ARRAY_NORMAL] = dst_norms
+	if has_tangs:
+		dst_arrays[Mesh.ARRAY_TANGENT] = dst_tangs
+
+	dst_arrays[Mesh.ARRAY_TEX_UV] = plan["uv0"]
+	if bool(plan["has_uv2"]):
+		dst_arrays[Mesh.ARRAY_TEX_UV2] = plan["uv2"]
+	if bool(plan["has_color"]):
+		dst_arrays[Mesh.ARRAY_COLOR] = plan["color"]
+	if int(plan["stride"]) > 0:
+		dst_arrays[Mesh.ARRAY_BONES] = plan["bones"]
+		dst_arrays[Mesh.ARRAY_WEIGHTS] = plan["weights"]
+	dst_arrays[Mesh.ARRAY_INDEX] = plan["kept_indices"]
+
+	var stripped := ArrayMesh.new()
+	var flags := int(plan.get("format_flags", 0))
+	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arrays, [], {}, flags)
+	if src_mesh != null and src_mesh.get_surface_count() > 0:
+		var mat := src_mesh.surface_get_material(0)
+		if mat != null:
+			stripped.surface_set_material(0, mat)
+		if src_mesh is ArrayMesh:
+			var sname := (src_mesh as ArrayMesh).surface_get_name(0)
+			if not sname.is_empty():
+				stripped.surface_set_name(0, sname)
+	return stripped
 
 
 static func _apply_strip_plan(baked_body: ArrayMesh, plan: Dictionary) -> ArrayMesh:

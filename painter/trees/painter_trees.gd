@@ -461,8 +461,8 @@ func tables_host() -> PainterTreeTables:
 	return _tables_host
 
 
-## Whether the world-space segment `from -> to` intersects any drawn painted tree or bush AABB
-## (spatial-cell culled against `cells` and `bush_cells`).
+## Whether the world-space segment `from -> to` intersects any drawn painted tree or bush volume
+## (trunk cylinder + tight crown ellipsoid, spatial-cell culled against `cells` and `bush_cells`).
 func occluder_hit(from: Vector3, to: Vector3) -> bool:
 	if (
 		trees.is_empty()
@@ -491,11 +491,7 @@ func occluder_hit(from: Vector3, to: Vector3) -> bool:
 					var t: Dictionary = trees[key]
 					if _settle.shrinking(int(t["row"])):
 						continue
-					var box: AABB = (t["d"] as Dictionary).get("aabb", AABB())
-					if not box.has_volume():
-						continue
-					var pos: Vector3 = t["pos"]
-					if AABB(box.position + pos, box.size).intersects_segment(lf, lt) != null:
+					if PainterTreeRows.occluder_hit_tree(t["d"], t["pos"], bush, lf, lt):
 						return true
 	return false
 

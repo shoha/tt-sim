@@ -85,6 +85,8 @@ static var _trimmed := false
 static var _last_seen := PackedFloat64Array()
 ## BoardToken instance id -> expiry tick msec for OCCLUSION_HYSTERESIS_S off-delay.
 static var _occluded_until: Dictionary = {}
+## BoardToken instance id -> expiry tick msec for deep (chest+head) occlusion off-delay.
+static var _deep_occluded_until: Dictionary = {}
 ## BoardToken instance id -> {"color": Color, "highlighted": bool} for Option D pin+ring fallback.
 static var _fallbacks: Dictionary = {}
 
@@ -95,6 +97,7 @@ static func set_enabled(on: bool, tree: SceneTree) -> void:
 	_trimmed = false
 	_last_seen = PackedFloat64Array()
 	_occluded_until.clear()
+	_deep_occluded_until.clear()
 	_fallbacks.clear()
 	if tree != null:
 		for node in tree.get_nodes_in_group(BoardToken.GROUP_NAME):
@@ -120,6 +123,7 @@ static func reset_budget_state() -> void:
 	_trimmed = false
 	_last_seen = PackedFloat64Array()
 	_occluded_until.clear()
+	_deep_occluded_until.clear()
 	_fallbacks.clear()
 
 
@@ -148,7 +152,7 @@ static func refresh_all(tree: SceneTree) -> void:
 
 ## Whether `token` gets no 3D ghost right now.
 static func suppressed(token: BoardToken) -> bool:
-	if not token.is_visible_to_players or token.has_meta(TRIMMED_META):
+	if low_tier or not token.is_visible_to_players or token.has_meta(TRIMMED_META):
 		return true
 	if token.has_meta(UNOCCLUDED_META) and not token.is_highlighted and not _is_dragging(token):
 		return true
@@ -404,6 +408,18 @@ static func stroke_colors(vivid: Color, highlighted: bool) -> Dictionary:
 	return {"line": dark, "inner": base.lerp(Color.WHITE, 0.85 if leafy else 0.6)}
 
 
+## Soft storybook chalk ring colors for Option D occluded ground rings: muted warm character
+## tint inside a gentle dark-ink border (never loud neon white).
+static func ring_colors(vivid: Color, highlighted: bool) -> Dictionary:
+	var base := SELECTED_RIM if highlighted else readable(vivid)
+	var warm_chalk := Color(0.95, 0.92, 0.85)
+	var inner := Color.from_hsv(base.h, clampf(base.s * 0.72, 0.0, 0.75), 0.84).lerp(
+		warm_chalk, 0.30
+	)
+	var dark := Color.from_hsv(base.h, minf(base.s * 0.85, 0.70), 0.24)
+	return {"line": dark, "inner": inner}
+
+
 static func _set_instance_stroke(mi: MeshInstance3D, highlighted: bool, vivid: Color) -> void:
 	var colors := stroke_colors(vivid, highlighted)
 	var width := SELECTED_WIDTH if highlighted else 1.0
@@ -438,6 +454,7 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 	if tokens.is_empty():
 		_fallbacks.clear()
 		_occluded_until.clear()
+		_deep_occluded_until.clear()
 		return
 	var now_msec := Time.get_ticks_msec()
 	var seen := _seen_by_budget(tokens, camera)
@@ -458,6 +475,7 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 	var candidates: Array[Dictionary] = []
 	var by_id: Dictionary = {}
 	var occluded_map: Dictionary = {}
+	var deep_map: Dictionary = {}
 
 	for node in tokens:
 		var token := node as BoardToken
@@ -468,26 +486,37 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 		var chest := token.rigid_body.global_position + Vector3.UP * CHEST_HEIGHT_M
 		if not camera.is_position_in_frustum(chest):
 			_occluded_until.erase(id)
+			_deep_occluded_until.erase(id)
 			occluded_map[id] = false
+			deep_map[id] = false
 			continue
 
 		var active_drag := _is_dragging(token)
-		var raw_occluded := (
-			token.is_highlighted
-			or active_drag
-			or _is_token_occluded(token, camera, space_state, shade_cache, painted_trees)
+		var occ_hits := _token_occlusion_hits(
+			token, camera, space_state, shade_cache, painted_trees
 		)
-		var eff_occluded := false
-		if raw_occluded:
+		var eff_phys := false
+		if occ_hits > 0:
 			_occluded_until[id] = now_msec + int(OCCLUSION_HYSTERESIS_S * 1000.0)
-			eff_occluded = true
+			eff_phys = true
 		elif _occluded_until.has(id) and now_msec < int(_occluded_until[id]):
-			eff_occluded = true
+			eff_phys = true
 		else:
 			_occluded_until.erase(id)
 
-		occluded_map[id] = eff_occluded
-		if eff_occluded:
+		var eff_deep := false
+		if occ_hits >= 2:
+			_deep_occluded_until[id] = now_msec + int(OCCLUSION_HYSTERESIS_S * 1000.0)
+			eff_deep = true
+		elif _deep_occluded_until.has(id) and now_msec < int(_deep_occluded_until[id]):
+			eff_deep = true
+		else:
+			_deep_occluded_until.erase(id)
+
+		var want_3d := (not low_tier) and (eff_phys or token.is_highlighted or active_drag)
+		occluded_map[id] = want_3d
+		deep_map[id] = eff_deep
+		if want_3d:
 			(
 				candidates
 				. append(
@@ -505,11 +534,12 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 
 	for id in by_id:
 		var token: BoardToken = by_id[id]
-		var is_occ := bool(occluded_map.get(id, false))
-		var want_unocc := not is_occ
-		var want_trim := is_occ and not keep.has(id)
+		var want_3d := bool(occluded_map.get(id, false))
+		var is_deep := bool(deep_map.get(id, false))
+		var want_unocc := not want_3d and not is_deep
+		var want_trim := (want_3d and not keep.has(id)) or (low_tier and is_deep)
 		_trimmed = _trimmed or want_trim
-		if want_trim and token.is_visible_to_players:
+		if want_trim and is_deep and token.is_visible_to_players:
 			var vivid := TokenColors.vivid_of_meshes(meshes_of(token.rigid_body), true)
 			_fallbacks[id] = {"color": vivid, "highlighted": token.is_highlighted}
 
@@ -526,13 +556,16 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 			else:
 				token.remove_meta(TRIMMED_META)
 			changed = true
-		if changed or (is_occ and not want_trim and not is_active_on(token)):
+		if changed or (want_3d and not want_trim and not is_active_on(token)):
 			dress(token)
 
 
 static func _has_expiring_hysteresis(now_msec: int) -> bool:
 	for id in _occluded_until.keys():
 		if now_msec >= int(_occluded_until[id]):
+			return true
+	for id in _deep_occluded_until.keys():
+		if now_msec >= int(_deep_occluded_until[id]):
 			return true
 	return false
 
@@ -558,20 +591,22 @@ static func _collect_painted_trees(tree: SceneTree) -> Array[PaintedTreesView]:
 	return out
 
 
-## Tests chest & head sample points along the camera ray against Layer-1 physics (walls,
-## buildings, terrain), PaintedTreesView AABBs (painted trees & bushes), and AvatarShadeCache
-## visual occluders (GLB trees, bushes, boulders, props).
-static func _is_token_occluded(
+## Counts how many of the token's vertical sample points (chest and head) are occluded along
+## the camera ray by Layer-1 physics (walls, buildings, terrain), PaintedTreesView (trunk
+## cylinder + tight crown ellipsoid), or AvatarShadeCache visual occluders (0 = clear,
+## 1 = partial, 2 = deep chest+head occlusion required for Option D fallback rings).
+static func _token_occlusion_hits(
 	token: BoardToken,
 	camera: Camera3D,
 	space_state: PhysicsDirectSpaceState3D,
 	shade_cache: AvatarShadeCache,
 	painted_trees: Array[PaintedTreesView]
-) -> bool:
+) -> int:
 	var base := token.rigid_body.global_position
 	var is_ortho := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	var cam_fwd := -camera.global_basis.z.normalized()
 	var cam_pos := camera.global_position
+	var hits := 0
 
 	for h: float in [CHEST_HEIGHT_M, HEAD_HEIGHT_M]:
 		var pt := base + Vector3.UP * h
@@ -588,16 +623,21 @@ static func _is_token_occluded(
 			from = cam_pos
 			to = pt - (delta / dist) * RAY_BODY_MARGIN_M
 
+		var hit := false
 		if space_state != null:
 			var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 			if not space_state.intersect_ray(query).is_empty():
-				return true
-		for pt_view in painted_trees:
-			if pt_view.occluder_hit(from, to):
-				return true
-		if shade_cache != null and shade_cache.occluder_hit(from, to):
-			return true
-	return false
+				hit = true
+		if not hit:
+			for pt_view in painted_trees:
+				if pt_view.occluder_hit(from, to):
+					hit = true
+					break
+		if not hit and shade_cache != null and shade_cache.occluder_hit(from, to):
+			hit = true
+		if hit:
+			hits += 1
+	return hits
 
 
 ## Numeric fingerprint of everything a budget/occlusion pass depends on.

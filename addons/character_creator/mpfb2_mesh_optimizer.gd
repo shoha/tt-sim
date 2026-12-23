@@ -34,20 +34,15 @@ const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950
 
 const LOD1_BODY_NONFACE_TARGET_TRIS := 2600
-const LOD1_GARMENT_RATIO := 0.50
+const LOD1_GARMENT_RATIO := 0.45
 const LOD1_GARMENT_MIN_TRIS := 6000
-const LOD1_GARMENT_MAX_TRIS := 16500
+const LOD1_GARMENT_MAX_TRIS := 14250
 ## Keep beards (3.9K tris) 100% lossless so disconnected alpha beard cards never thin out;
 ## full hairstyles (> 5K tris) take one clean 50% step.
 const LOD1_HAIR_DECIMATE_MIN_TRIS := 5000
 const LOD1_HAIR_RATIO := 0.50
 const LOD1_HAIR_MIN_TRIS := 3000
 const LOD1_HAIR_MAX_TRIS := 6000
-## Simple fitted lower/inner garments that simplify cleanly to 25% without silhouette loss.
-const LOD1_COMPACT_GARMENTS: PackedStringArray = [
-	"trousers_basic",
-	"boots_leather",
-]
 
 const NORMAL_WELD_QUANT := 2000.0  # 0.5 mm position quantization for smooth proxy normals
 
@@ -99,23 +94,41 @@ static func merge_baked_garments(
 		var gid := String(item["id"])
 		var slot := String(item["slot"])
 		var manifest: Dictionary = item["manifest"]
-		var baked_meshes: Array = item["baked_meshes"]
+		var baked_meshes: Array = item.get("baked_meshes", [])
+		var baked_surfaces: Array = item.get("baked_surfaces", [])
+		var use_cpu_surfaces := not baked_surfaces.is_empty()
 		var tpl_entries: Array = item["tpl_entries"]
 		var mat_tints: Dictionary = item.get("mat_tints", {})
 		var fallback_tint: Variant = item.get("garment_tint", null)
 		var tint_names: Array = manifest.get("tint_materials", [])
 		var hem_w := 0.85 if FLOWING_GARMENT_IDS.has(gid) else 0.0
+		var mi_count := (
+			mini(baked_surfaces.size(), tpl_entries.size())
+			if use_cpu_surfaces
+			else mini(baked_meshes.size(), tpl_entries.size())
+		)
 
-		for mi_idx in mini(baked_meshes.size(), tpl_entries.size()):
-			var mesh := baked_meshes[mi_idx] as Mesh
-			if mesh == null:
-				continue
+		for mi_idx in mi_count:
 			var entry := tpl_entries[mi_idx] as Dictionary
 			var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
 			var tpl_mats: Array = entry.get("materials", [])
+			var src_tpl_mesh := entry.get("mesh") as Mesh
+			var mesh: Mesh = null if use_cpu_surfaces else (baked_meshes[mi_idx] as Mesh)
+			if not use_cpu_surfaces and mesh == null:
+				continue
+			var surf_list: Array = baked_surfaces[mi_idx] if use_cpu_surfaces else []
+			var surf_count := surf_list.size() if use_cpu_surfaces else mesh.get_surface_count()
 
-			for s in mesh.get_surface_count():
-				var src_mat: Material = mesh.surface_get_material(s)
+			for s in surf_count:
+				var src_mat: Material = (
+					(
+						src_tpl_mesh.surface_get_material(s)
+						if src_tpl_mesh != null and s < src_tpl_mesh.get_surface_count()
+						else null
+					)
+					if use_cpu_surfaces
+					else mesh.surface_get_material(s)
+				)
 				if src_mat == null and s < tpl_mats.size():
 					src_mat = tpl_mats[s] as Material
 				var mname := src_mat.resource_name if src_mat != null else ""
@@ -125,7 +138,9 @@ static func merge_baked_garments(
 				)
 				var lin := col.srgb_to_linear()
 
-				var arr := mesh.surface_get_arrays(s)
+				var arr: Array = (
+					(surf_list[s] as Array) if use_cpu_surfaces else mesh.surface_get_arrays(s)
+				)
 				if arr.is_empty():
 					continue
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -244,87 +259,261 @@ static func lod1_hair_target(orig_tris: int) -> int:
 	)
 
 
-## Builds a vertex-compacted `LOD1` `MergedGarments` mesh by decimating each garment surface
-## cleanly to ~50% (`lod 0`) BEFORE merging (with inner `tunic_basic` under plate armor inset
-## slightly and at 25% so no inner cloth vertex pokes through simplified cuirass steel).
-static func build_merged_garments_lod1(
-	garment_items: Array[Dictionary], bone_map: Dictionary
-) -> ArrayMesh:
-	var has_armor := false
-	for item in garment_items:
-		if String(item["slot"]) == "armor":
-			has_armor = true
-			break
+## Computes a morph-invariant decimated proxy topology (`old_verts`, `indices`, `bones`,
+## `weights`) once per neutral template surface. When `neutral_bones` (from base template) is
+## provided, ensures every triangle winds outward away from its governing neutral bone segment.
+static func build_proxy_topology_from_arrays(
+	src_arr: Array, target_tris: int, neutral_bones: Array = []
+) -> Dictionary:
+	if src_arr.is_empty():
+		return {}
+	var part_indices := _decimate_indices_importer(src_arr, target_tris)
+	if part_indices.is_empty():
+		return {}
+	var src_verts: PackedVector3Array = src_arr[Mesh.ARRAY_VERTEX]
+	var src_bones: PackedInt32Array = src_arr[Mesh.ARRAY_BONES]
+	var src_weights: PackedFloat32Array = src_arr[Mesh.ARRAY_WEIGHTS]
+	var vcount := src_verts.size()
+	var local_remap := PackedInt32Array()
+	local_remap.resize(vcount)
+	local_remap.fill(-1)
 
-	var g_buf := _make_merge_buf(true)
+	var old_verts := PackedInt32Array()
+	var new_indices := PackedInt32Array()
+	new_indices.resize(part_indices.size())
+	for i in part_indices.size():
+		var oi := part_indices[i]
+		var ni := local_remap[oi]
+		if ni < 0:
+			ni = old_verts.size()
+			local_remap[oi] = ni
+			old_verts.append(oi)
+		new_indices[i] = ni
+
+	var nv := old_verts.size()
+	var comp_verts := PackedVector3Array()
+	comp_verts.resize(nv)
+	var comp_bones := PackedInt32Array()
+	comp_bones.resize(nv * 4)
+	var comp_weights := PackedFloat32Array()
+	comp_weights.resize(nv * 4)
+	for ni in nv:
+		var oi := old_verts[ni]
+		comp_verts[ni] = src_verts[oi]
+		var ob := oi * 4
+		var db := ni * 4
+		for k in 4:
+			comp_bones[db + k] = src_bones[ob + k]
+			comp_weights[db + k] = src_weights[ob + k]
+
+	if not neutral_bones.is_empty():
+		_fix_body_proxy_winding_outward_bones(
+			comp_verts, comp_bones, comp_weights, new_indices, neutral_bones
+		)
+
+	return {
+		"old_verts": old_verts,
+		"indices": new_indices,
+		"bones": comp_bones,
+		"weights": comp_weights,
+	}
+
+
+static func _fix_body_proxy_winding_outward_bones(
+	verts: PackedVector3Array,
+	bones: PackedInt32Array,
+	weights: PackedFloat32Array,
+	indices: PackedInt32Array,
+	neutral_bones: Array
+) -> void:
+	var bc := neutral_bones.size()
+	if bc == 0:
+		return
+	var global_xfs: Array[Transform3D] = []
+	global_xfs.resize(bc)
+	var computed := PackedByteArray()
+	computed.resize(bc)
+	computed.fill(0)
+	for bi in bc:
+		_resolve_bone_global_rest(bi, neutral_bones, global_xfs, computed)
+
+	var bone_pos := PackedVector3Array()
+	var bone_child_pos := PackedVector3Array()
+	var has_child := PackedByteArray()
+	bone_pos.resize(bc)
+	bone_child_pos.resize(bc)
+	has_child.resize(bc)
+	has_child.fill(0)
+	for bi in bc:
+		bone_pos[bi] = global_xfs[bi].origin
+		bone_child_pos[bi] = bone_pos[bi]
+	for bi in bc:
+		var p := int((neutral_bones[bi] as Dictionary)["parent"])
+		if p >= 0 and p < bc and has_child[p] == 0:
+			bone_child_pos[p] = bone_pos[bi]
+			has_child[p] = 1
+	for bi in bc:
+		if has_child[bi] == 0:
+			var p := int((neutral_bones[bi] as Dictionary)["parent"])
+			if p >= 0 and p < bc:
+				bone_child_pos[bi] = bone_pos[p]
+
+	_flip_inward_triangles(verts, bones, weights, indices, bone_pos, bone_child_pos)
+
+
+static func _resolve_bone_global_rest(
+	bi: int, neutral_bones: Array, out_xfs: Array[Transform3D], computed: PackedByteArray
+) -> Transform3D:
+	if computed[bi] != 0:
+		return out_xfs[bi]
+	var b := neutral_bones[bi] as Dictionary
+	var rest := b["rest"] as Transform3D
+	var p := int(b["parent"])
+	var g := (
+		_resolve_bone_global_rest(p, neutral_bones, out_xfs, computed) * rest
+		if (p >= 0 and p < neutral_bones.size() and p != bi)
+		else rest
+	)
+	out_xfs[bi] = g
+	computed[bi] = 1
+	return g
+
+
+## Fast proxy builder reusing morph-invariant cached proxy topologies (`BaseBody` + silhouette
+## garments): gathers baked CPU vertex positions directly in ~2 ms with zero `ImporterMesh` work.
+static func build_shadow_ghost_proxy_fast(
+	unstripped_body_arrays: Array,
+	body_topo: Dictionary,
+	garment_items: Array[Dictionary],
+	bone_map: Dictionary
+) -> ArrayMesh:
+	var p_verts := PackedVector3Array()
+	var p_src_norms := PackedVector3Array()
+	var p_bones := PackedInt32Array()
+	var p_weights := PackedFloat32Array()
+	var p_indices := PackedInt32Array()
+
+	if not unstripped_body_arrays.is_empty() and not body_topo.is_empty():
+		_append_proxy_from_topo(
+			unstripped_body_arrays,
+			body_topo,
+			PackedInt32Array(),
+			p_verts,
+			p_src_norms,
+			p_bones,
+			p_weights,
+			p_indices
+		)
 
 	for item in garment_items:
 		var gid := String(item["id"])
-		var manifest: Dictionary = item["manifest"]
-		var baked_meshes: Array = item["baked_meshes"]
-		var tpl_entries: Array = item["tpl_entries"]
-		var mat_tints: Dictionary = item.get("mat_tints", {})
-		var fallback_tint: Variant = item.get("garment_tint", null)
-		var tint_names: Array = manifest.get("tint_materials", [])
-		var hem_w := 0.85 if FLOWING_GARMENT_IDS.has(gid) else 0.0
-		var under_armor := has_armor and gid == "tunic_basic"
+		if not PROXY_SILHOUETTE_GARMENTS.has(gid):
+			continue
+		var target_tris := int(PROXY_SILHOUETTE_GARMENTS[gid])
+		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
+		if rem < 80:
+			break
+		target_tris = mini(target_tris, rem)
+		var tpl_entries: Array = item.get("tpl_entries", [])
+		if tpl_entries.is_empty():
+			continue
+		var entry := tpl_entries[0] as Dictionary
+		var src_tpl_mesh := entry.get("mesh") as Mesh
+		var arr: Array = []
+		var baked_surfaces: Array = item.get("baked_surfaces", [])
+		if not baked_surfaces.is_empty() and not (baked_surfaces[0] as Array).is_empty():
+			arr = (baked_surfaces[0] as Array)[0] as Array
+		else:
+			var baked_meshes: Array = item.get("baked_meshes", [])
+			if not baked_meshes.is_empty() and baked_meshes[0] is Mesh:
+				var bm := baked_meshes[0] as Mesh
+				if bm.get_surface_count() > 0:
+					arr = bm.surface_get_arrays(0)
+		if arr.is_empty():
+			continue
+		var glb_path := String(item.get("glb_path", gid))
+		var g_topo := Mpfb2AssetCache.get_or_build_proxy_topology(
+			"g|%s|0|0|%d" % [glb_path, target_tris], src_tpl_mesh, 0, target_tris, []
+		)
+		if g_topo.is_empty():
+			continue
+		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
+		_append_proxy_from_topo(
+			arr, g_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
+		)
 
-		for mi_idx in mini(baked_meshes.size(), tpl_entries.size()):
-			var mesh := baked_meshes[mi_idx] as Mesh
-			if mesh == null:
-				continue
-			var entry := tpl_entries[mi_idx] as Dictionary
-			var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
-			var tpl_mats: Array = entry.get("materials", [])
+	if p_verts.is_empty() or p_indices.is_empty():
+		return ArrayMesh.new()
 
-			for s in mesh.get_surface_count():
-				var src_mat: Material = mesh.surface_get_material(s)
-				if src_mat == null and s < tpl_mats.size():
-					src_mat = tpl_mats[s] as Material
-				var mname := src_mat.resource_name if src_mat != null else ""
-				var preset := MaterialLibrary.resolve_preset_id(mname, manifest)
-				if preset == MaterialLibrary.PRESET_HAIR_CARDS:
-					continue
-				var col := _resolve_surface_tint(
-					src_mat, mname, tint_names, mat_tints, fallback_tint
-				)
-				var lin := col.srgb_to_linear()
-				var arr := mesh.surface_get_arrays(s)
-				if arr.is_empty():
-					continue
-				var orig_idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-				var orig_tris := orig_idx.size() / 3
-				var ratio := 0.25 if (under_armor or LOD1_COMPACT_GARMENTS.has(gid)) else 0.48
-				var target := maxi(int(round(float(orig_tris) * ratio)), 40)
-				var kept_idx := (
-					_decimate_indices_importer(arr, target) if orig_tris > 120 else orig_idx
-				)
-				var dec_mesh := _compact_surface_to_mesh(arr, kept_idx, mesh as ArrayMesh, s)
-				var dec_arr := dec_mesh.surface_get_arrays(0)
-				if under_armor and dec_arr[Mesh.ARRAY_NORMAL] is PackedVector3Array:
-					var dv: PackedVector3Array = (
-						(dec_arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
-					)
-					var dn: PackedVector3Array = dec_arr[Mesh.ARRAY_NORMAL]
-					for vi in dv.size():
-						dv[vi] -= dn[vi] * 0.004
-					dec_arr[Mesh.ARRAY_VERTEX] = dv
-				var pidx := MaterialLibrary.merged_preset_index(preset)
-				var nmm := MaterialLibrary.nmm_metalness_for_preset(preset)
-				_append_surface(
-					dec_arr,
-					remap,
-					Color(lin.r, lin.g, lin.b, nmm),
-					Vector2(float(pidx), hem_w),
-					g_buf
-				)
+	var p_norms := _compute_welded_smooth_normals(p_verts, p_src_norms, p_indices)
+	var out_arr: Array = []
+	out_arr.resize(Mesh.ARRAY_MAX)
+	out_arr[Mesh.ARRAY_VERTEX] = p_verts
+	out_arr[Mesh.ARRAY_NORMAL] = p_norms
+	out_arr[Mesh.ARRAY_BONES] = p_bones
+	out_arr[Mesh.ARRAY_WEIGHTS] = p_weights
+	out_arr[Mesh.ARRAY_INDEX] = p_indices
 
-	var out := _finalize_merge_buf(
-		g_buf, "MergedGarments", Mpfb2AssetCache.get_shared_merged_garment_material()
+	var proxy_mesh := ArrayMesh.new()
+	proxy_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
+	proxy_mesh.surface_set_name(0, "ShadowGhostProxy")
+	return proxy_mesh
+
+
+static func _append_proxy_from_topo(
+	src_arr: Array,
+	topo: Dictionary,
+	bone_remap: PackedInt32Array,
+	dst_verts: PackedVector3Array,
+	dst_src_norms: PackedVector3Array,
+	dst_bones: PackedInt32Array,
+	dst_weights: PackedFloat32Array,
+	dst_indices: PackedInt32Array
+) -> void:
+	var old_verts: PackedInt32Array = topo["old_verts"]
+	var part_indices: PackedInt32Array = topo["indices"]
+	var topo_bones: PackedInt32Array = topo["bones"]
+	var topo_weights: PackedFloat32Array = topo["weights"]
+	var nv := old_verts.size()
+	if nv == 0 or part_indices.is_empty():
+		return
+
+	var src_verts: PackedVector3Array = src_arr[Mesh.ARRAY_VERTEX]
+	var src_norms_v: Variant = src_arr[Mesh.ARRAY_NORMAL]
+	var has_sn := (
+		src_norms_v is PackedVector3Array
+		and (src_norms_v as PackedVector3Array).size() == src_verts.size()
 	)
-	if out != null:
-		out.set_meta(&"merged_garments", true)
-	return out
+	var src_norms: PackedVector3Array = (
+		src_norms_v as PackedVector3Array if has_sn else PackedVector3Array()
+	)
+
+	var base_v := dst_verts.size()
+	dst_verts.resize(base_v + nv)
+	dst_src_norms.resize(base_v + nv)
+	for ni in nv:
+		var oi := old_verts[ni]
+		dst_verts[base_v + ni] = src_verts[oi]
+		dst_src_norms[base_v + ni] = src_norms[oi] if has_sn else Vector3.UP
+
+	var b_off := dst_bones.size()
+	dst_bones.resize(b_off + nv * 4)
+	dst_weights.resize(b_off + nv * 4)
+	var remap_len := bone_remap.size()
+	if remap_len > 0:
+		for i in nv * 4:
+			var bid := topo_bones[i]
+			dst_bones[b_off + i] = bone_remap[bid] if (bid >= 0 and bid < remap_len) else bid
+			dst_weights[b_off + i] = topo_weights[i]
+	else:
+		for i in nv * 4:
+			dst_bones[b_off + i] = topo_bones[i]
+			dst_weights[b_off + i] = topo_weights[i]
+
+	var i_off := dst_indices.size()
+	dst_indices.resize(i_off + part_indices.size())
+	for i in part_indices.size():
+		dst_indices[i_off + i] = base_v + part_indices[i]
 
 
 ## Builds one ~1.5K-2.4K-tri smooth-normal skinned proxy mesh combining watertight unstripped
@@ -576,17 +765,22 @@ static func _decimate_indices_importer(arr: Array, target_tris: int) -> PackedIn
 
 	var best_idx := orig_idx
 	var best_diff := absi(orig_idx.size() / 3 - target_tris)
+	var best_within_cap := false
+	var cap_tris := float(target_tris) * 1.18
 	for li in lod_count:
 		var cand := im.get_surface_lod_indices(0, li)
 		var cand_tris := cand.size() / 3
 		if cand_tris <= 0:
 			continue
 		var diff := absi(cand_tris - target_tris)
-		# Prefer the closest LOD not wildly exceeding target_tris.
-		if cand_tris <= target_tris * 1.18 and diff < best_diff:
-			best_diff = diff
-			best_idx = cand
-		elif best_idx == orig_idx and cand_tris < orig_idx.size() / 3:
+		# Prefer the closest LOD within the 1.18x target cap; only keep an over-cap LOD if
+		# no within-cap LOD exists.
+		if float(cand_tris) <= cap_tris:
+			if not best_within_cap or diff < best_diff:
+				best_within_cap = true
+				best_diff = diff
+				best_idx = cand
+		elif not best_within_cap and best_idx == orig_idx and cand_tris < orig_idx.size() / 3:
 			best_diff = diff
 			best_idx = cand
 	return best_idx
@@ -848,6 +1042,18 @@ static func _fix_body_proxy_winding_outward(
 			if p >= 0 and p < bc:
 				bone_child_pos[bi] = bone_pos[p]
 
+	_flip_inward_triangles(verts, bones, weights, indices, bone_pos, bone_child_pos)
+
+
+static func _flip_inward_triangles(
+	verts: PackedVector3Array,
+	bones: PackedInt32Array,
+	weights: PackedFloat32Array,
+	indices: PackedInt32Array,
+	bone_pos: PackedVector3Array,
+	bone_child_pos: PackedVector3Array
+) -> void:
+	var bc := bone_pos.size()
 	for ti in range(0, indices.size(), 3):
 		var i0 := indices[ti]
 		var i1 := indices[ti + 1]

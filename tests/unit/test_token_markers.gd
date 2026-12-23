@@ -79,13 +79,17 @@ func test_the_old_rule_and_the_eye_keep_the_full_pin() -> void:
 	var top_down := TokenMarkers.PinMode.TOP_DOWN
 	assert_eq(TokenMarkers.head_px_for(0.0, false, top_down), TokenMarkers.HEAD_PX)
 	assert_eq(TokenMarkers.alpha_scale_for(0.0, false, top_down), 1.0)
-	assert_eq(TokenMarkers.head_px_for(0.0, true, TokenMarkers.PinMode.ALWAYS), TokenMarkers.HEAD_PX)
+	assert_eq(
+		TokenMarkers.head_px_for(0.0, true, TokenMarkers.PinMode.ALWAYS), TokenMarkers.HEAD_PX
+	)
 	assert_eq(TokenMarkers.alpha_scale_for(0.0, true, TokenMarkers.PinMode.ALWAYS), 1.0)
 
 
 func test_a_quiet_pin_is_still_a_target_and_a_hidden_token_still_has_none() -> void:
 	var alpha := TokenMarkers.pin_alpha(1.0, true, true, false)
-	assert_true(TokenMarkers.is_hittable(1.0, alpha * TokenMarkers.QUIET_ALPHA), "quiet but hittable")
+	assert_true(
+		TokenMarkers.is_hittable(1.0, alpha * TokenMarkers.QUIET_ALPHA), "quiet but hittable"
+	)
 	assert_eq(TokenMarkers.pin_alpha(1.0, false, true, false), 0.0, "hidden for a player: no pin")
 	var hidden := TokenMarkers.pin_alpha(1.0, false, true, false) * TokenMarkers.QUIET_ALPHA
 	assert_false(TokenMarkers.is_hittable(1.0, hidden), "and no target")
@@ -137,7 +141,9 @@ func test_the_pointer_picks_the_pin_head_it_is_inside() -> void:
 	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(110, 105)), 0)
 	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(400, 120)), 1)
 	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(250, 100)), -1, "between: none")
-	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(100, 123)), -1, "just outside the circle")
+	assert_eq(
+		TokenMarkers.pick_pin(centers, radii, Vector2(100, 123)), -1, "just outside the circle"
+	)
 	# The quad's corner is not the pin: a click there is not a pin click.
 	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(100 + 21, 100 + 21)), -1)
 	assert_eq(TokenMarkers.pick_pin(PackedVector2Array(), PackedFloat32Array(), Vector2.ZERO), -1)
@@ -302,7 +308,9 @@ func test_the_visible_rect_ignores_faint_pixels_and_scales_back() -> void:
 	assert_almost_eq(float(rect.position.y), 20.0, 8.0)
 	assert_almost_eq(float(rect.size.x), 80.0, 10.0, "the faint floor is not the figure")
 	assert_almost_eq(float(rect.size.y), 240.0, 10.0)
-	assert_eq(TokenPortraits.visible_rect(Image.create(20, 20, false, Image.FORMAT_RGBA8)), Rect2i())
+	assert_eq(
+		TokenPortraits.visible_rect(Image.create(20, 20, false, Image.FORMAT_RGBA8)), Rect2i()
+	)
 
 
 func test_a_standing_figure_is_cropped_to_head_and_chest_and_an_animal_kept_whole() -> void:
@@ -412,3 +420,58 @@ func test_a_full_atlas_fails_instead_of_overwriting() -> void:
 	assert_eq(portraits._queue.size(), 0, "and it is not even queued")
 	assert_eq(portraits.cell_of("k255"), 255)
 	portraits.free()
+
+
+func test_fallback_pin_uses_full_head_px_hitbox_and_non_overlapping_ring_radius() -> void:
+	assert_eq(
+		TokenMarkers.hit_head_px_for(TokenMarkers.QUIET_HEAD_PX, true),
+		TokenMarkers.HEAD_PX,
+		"Option D fallback pin hit size matches full drawn HEAD_PX (44 px)"
+	)
+	assert_eq(
+		TokenMarkers.hit_head_px_for(TokenMarkers.QUIET_HEAD_PX, false),
+		TokenMarkers.QUIET_HEAD_PX,
+		"normal quiet pin keeps QUIET_HEAD_PX (30 px)"
+	)
+	assert_almost_eq(
+		TokenMarkers.fallback_ring_radius(0.51),
+		0.51 * 0.92,
+		0.001,
+		"Option D ring radius shrinks to 0.92x footprint (~0.47 m, zero crowd overlap)"
+	)
+	assert_almost_eq(
+		TokenMarkers.fallback_ring_radius(0.20),
+		TokenMarkers.FALLBACK_RING_MIN_RADIUS_M,
+		0.001,
+		"tiny tokens keep minimum readable ring radius"
+	)
+
+	# Verify live _update_hits() gives fallback pins HEAD_PX/2 (22 px) even at quiet low pitch!
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child_autofree(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 13.85
+	vp.add_child(cam)
+	cam.look_at_from_position(Vector3(0.0, 12.0, 12.0), Vector3.ZERO)
+	var markers := TokenMarkers.attach(vp, cam)
+	markers._head_px = TokenMarkers.QUIET_HEAD_PX
+	var pins: Array[Array] = [
+		[0.0, Vector3(-1.0, 1.0, 0.0), Color(0.3, 0.5, 0.9, 0.8), 0, 101, 1.0, 1.0, false],
+		[0.0, Vector3(1.0, 1.0, 0.0), Color(0.9, 0.3, 0.3, 1.0), 1, 202, 1.0, 1.0, true],
+	]
+	markers._update_hits(pins, 1.0, true)
+	assert_eq(markers._hit_ids, [101, 202])
+	assert_almost_eq(
+		markers._hit_radii[0],
+		TokenMarkers.QUIET_HEAD_PX * 0.5,
+		0.001,
+		"quiet pin keeps 15 px hit radius"
+	)
+	assert_almost_eq(
+		markers._hit_radii[1],
+		TokenMarkers.HEAD_PX * 0.5,
+		0.001,
+		"Option D fallback pin hit radius matches drawn 44 px HEAD_PX (22 px radius)"
+	)

@@ -547,3 +547,22 @@ func test_the_option_has_a_tooltip_and_the_menu_row_label() -> void:
 	add_child_autofree(menu)
 	assert_ne(menu.token_ghost_check.tooltip_text, "")
 	assert_eq(menu.layout.card_of("TokenGhost").title_label.text, "Token ghost")
+
+
+func test_option_d_ring_shader_uses_inverted_depth_stencil_and_muted_chalk_stroke() -> void:
+	var ring_code: String = TokenMarkers.FALLBACK_RING_SHADER.code
+	assert_true(
+		ring_code.contains("depth_test_inverted"),
+		"Option D ring shader uses depth_test_inverted (never paints over visible avatars/ground)"
+	)
+	assert_false(
+		ring_code.contains("depth_test_disabled"),
+		"Option D ring shader does not use depth_test_disabled"
+	)
+	var stencil := "stencil_mode read, compare_not_equal, %d;" % TokenGhost.GROUND_STENCIL
+	assert_true(ring_code.contains(stencil), "Option D ring skips ground/grass stencil 1")
+	assert_true(ring_code.contains("0.80"), "Option D ring uses thin chalk inner edge 0.80")
+	assert_true(ring_code.contains("0.94"), "Option D ring uses thin chalk outer edge 0.94")
+	var cols := TokenGhost.ring_colors(Color(0.2, 0.4, 0.85), false)
+	assert_lt((cols.inner as Color).v, 0.93, "muted warm chalk stays softer than neon white")
+	assert_lt((cols.line as Color).v, 0.35, "outer ink stays dark and grounded")

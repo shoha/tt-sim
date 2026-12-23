@@ -401,3 +401,126 @@ func test_tabletop_lod1_cuts_home_ortho_tris_while_close_and_eye_view_keep_full_
 		0,
 		"Eye View at 2.5 m uses full LOD0"
 	)
+
+
+# --- (g): Tight PainterTree occlusion bounds, Low-tier hover & deep-occlusion gating ----------
+
+
+func test_painter_tree_tight_occlusion_bounds_ignore_distant_open_clearing_tokens() -> void:
+	# Realistic 9.9 m tall painted tree standing 12 m toward the camera from an open clearing:
+	# raw AABB is 6.0 x 9.9 x 7.6 m, trunk radius is 0.35 m, crown sits at y = 3.2..9.8 m.
+	var tree_pos := Vector3(0.0, 0.0, 12.0)
+	var tree_d := {
+		"aabb": AABB(Vector3(-3.0, 0.0, -3.8), Vector3(6.0, 9.9, 7.6)),
+		"has_crown": true,
+		"crown_c": Vector3(0.0, 6.5, 0.0),
+		"crown_r": Vector3(3.0, 3.3, 3.8),
+		"foot": Vector3(0.0, 0.0, 0.35),
+	}
+	# Ray from open-clearing avatar (x = 1.6, z = 0) at 21.6 deg pitch passes 1.6 m off trunk axis
+	# at y = 5.6 m (under/outside the tight crown edge) or at y = 1.8 m (open air under canopy):
+	# old AABB flagged BOTH as occluded; tight trunk cylinder + crown ellipsoid rejects them!
+	var under_canopy_from := Vector3(1.6, 2.2, 22.0)
+	var under_canopy_to := Vector3(1.6, 1.0, 0.0)
+	assert_false(
+		PainterTreeRows.occluder_hit_tree(
+			tree_d, tree_pos, false, under_canopy_from, under_canopy_to
+		),
+		"ray through open air below canopy 1.6 m off trunk is never a false tree hit"
+	)
+	var corner_from := Vector3(2.7, 9.5, 22.0)
+	var corner_to := Vector3(2.7, 9.5, 0.0)
+	assert_false(
+		PainterTreeRows.occluder_hit_tree(tree_d, tree_pos, false, corner_from, corner_to),
+		"ray clipping empty upper AABB corner outside tight crown ellipsoid is rejected"
+	)
+	# Genuine hits: directly through the trunk cylinder AND directly through the crown center!
+	assert_true(
+		PainterTreeRows.occluder_hit_tree(
+			tree_d, tree_pos, false, Vector3(0.1, 1.8, 22.0), Vector3(0.1, 1.2, 0.0)
+		),
+		"ray through trunk cylinder hits cleanly"
+	)
+	assert_true(
+		PainterTreeRows.occluder_hit_tree(
+			tree_d, tree_pos, false, Vector3(0.0, 8.0, 22.0), Vector3(0.0, 5.0, 0.0)
+		),
+		"ray through tight crown ellipsoid core hits cleanly"
+	)
+
+
+func test_low_tier_hover_and_partial_occlusion_do_not_emit_option_d_rings() -> void:
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 13.85
+	_scene.add_child(cam)
+	cam.look_at_from_position(Vector3(0.0, 12.4, 12.4), Vector3.ZERO)
+	cam.make_current()
+
+	var map_root := Node3D.new()
+	map_root.name = "MapContainer"
+	_scene.add_child(map_root)
+
+	var tok_open := _spawn_mpfb2("paladin", "OpenHoverLow")
+	tok_open.rigid_body.position = Vector3(-3.0, 0.0, 0.0)
+
+	# Low wall at z = 1.0, y = 0..2.1 m: at 45 deg cam ray, chest (0.85 + 1.0 = 1.85 m) hits,
+	# while head (1.40 + 1.0 = 2.40 m) clears the wall -> partial occlusion only (1/2 hits).
+	var tok_partial := _spawn_mpfb2("tavern_bard", "PartialWall")
+	tok_partial.rigid_body.position = Vector3(0.0, 0.0, 0.0)
+	var low_wall := StaticBody3D.new()
+	low_wall.collision_layer = 1
+	var lw_col := CollisionShape3D.new()
+	var lw_box := BoxShape3D.new()
+	lw_box.size = Vector3(1.6, 2.1, 0.3)
+	lw_col.shape = lw_box
+	low_wall.add_child(lw_col)
+	low_wall.position = Vector3(0.0, 1.05, 1.0)
+	map_root.add_child(low_wall)
+
+	# Tall wall blocking BOTH chest (1.85 m) and head (2.40 m) -> deep occlusion (2/2 hits).
+	var tok_deep := _spawn_mpfb2("archmage", "DeepWall")
+	tok_deep.rigid_body.position = Vector3(3.0, 0.0, 0.0)
+	var tall_wall := StaticBody3D.new()
+	tall_wall.collision_layer = 1
+	var tw_col := CollisionShape3D.new()
+	var tw_box := BoxShape3D.new()
+	tw_box.size = Vector3(1.6, 3.6, 0.3)
+	tw_col.shape = tw_box
+	tall_wall.add_child(tw_col)
+	tall_wall.position = Vector3(3.0, 1.8, 1.0)
+	map_root.add_child(tall_wall)
+
+	await get_tree().physics_frame
+
+	# On High tier, partial occlusion activates crisp A2 3D ghost cleanly.
+	TokenGhost.set_low_tier(false, get_tree())
+	TokenGhost.reset_budget_state()
+	TokenGhost.apply_budget(get_tree(), cam, map_root)
+	assert_true(
+		TokenGhost.is_active_on(tok_partial),
+		"High tier activates per-pixel A2 3D ghost on partially occluded token"
+	)
+
+	# On Low tier, hovering an unoccluded token NEVER emits an Option D ring or 3D ghost,
+	# partial occlusion does NOT emit an Option D ring, and deep occlusion DOES emit Option D.
+	TokenGhost.set_low_tier(true, get_tree())
+	tok_open.add_highlight()
+	TokenGhost.reset_budget_state()
+	TokenGhost.apply_budget(get_tree(), cam, map_root)
+	assert_false(
+		TokenGhost.is_active_on(tok_open), "Low tier suppresses 3D ghost even when highlighted"
+	)
+	assert_false(
+		TokenGhost.is_fallback(tok_open.get_instance_id()),
+		"hovering unoccluded token on Low tier NEVER emits an Option D ground ring"
+	)
+	assert_false(
+		TokenGhost.is_fallback(tok_partial.get_instance_id()),
+		"partial (chest-only) occlusion does NOT emit an Option D fallback ring"
+	)
+	assert_true(
+		TokenGhost.is_fallback(tok_deep.get_instance_id()),
+		"deep (chest+head) occlusion emits an Option D fallback ring on Low tier"
+	)
+	tok_open.remove_highlight()

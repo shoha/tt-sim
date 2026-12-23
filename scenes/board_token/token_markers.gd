@@ -58,6 +58,9 @@ const SHADER := preload("res://shaders/token_marker.gdshader")
 const FALLBACK_RING_SHADER := preload("res://shaders/token_ghost_ring.gdshader")
 const FALLBACK_RING_PRIORITY := 19
 const FALLBACK_RING_ELEV_M := 0.03
+const FALLBACK_RING_RADIUS_SCALE := 0.92
+const FALLBACK_RING_MIN_RADIUS_M := 0.42
+const FALLBACK_RING_ALPHA := 0.55
 ## The pin head's diameter on screen, in pixels, whatever the zoom or the token's size.
 const HEAD_PX := 44.0
 ## The pin's quad in head diameters, and the height of the tip above its bottom edge; the same
@@ -91,6 +94,8 @@ const EYE_PIN_FULL_M := 18.0
 const PIN_FADE := 5
 ## The pin's alpha before the quiet scaling (the hovered pin is drawn at it), in the pin arrays.
 const PIN_FULL_ALPHA := 6
+## Whether this pin is an Option D occluded fallback (drawn and hit-tested at full HEAD_PX).
+const PIN_IS_FALLBACK := 7
 ## The saved key (graphics/token_pins, the PinMode value) and the default mode.
 const SETTINGS_KEY := "token_pins"
 const DEFAULT_MODE := PinMode.ALWAYS
@@ -239,6 +244,18 @@ static func alpha_scale_for(pitch_strength: float, perspective: bool, pin_mode: 
 	if pin_mode != PinMode.ALWAYS or perspective:
 		return 1.0
 	return lerpf(QUIET_ALPHA, 1.0, pitch_strength)
+
+
+## The drawn and hit-test head diameter in pixels for one pin: full HEAD_PX when it is an
+## Option D occluded fallback, otherwise this frame's `base_head_px` (which may be QUIET_HEAD_PX).
+static func hit_head_px_for(base_head_px: float, is_fallback: bool) -> float:
+	return HEAD_PX if is_fallback else base_head_px
+
+
+## The Option D occluded ground ring radius in meters for a token with footprint `look_radius`:
+## strictly tighter than the token's grid cell so dense crowds never overlap.
+static func fallback_ring_radius(look_radius: float) -> float:
+	return maxf(look_radius * FALLBACK_RING_RADIUS_SCALE, FALLBACK_RING_MIN_RADIUS_M)
 
 
 ## Whether the edge arrows are shown: only in the eye view (a perspective camera), when on.
@@ -466,29 +483,29 @@ func _draw(strength: float, refresh: bool, has_fallbacks: bool = false) -> void:
 			var fb_info := TokenGhost.fallback_info(id)
 			var fb_col: Color = fb_info.get("color", color)
 			var fb_hi := bool(fb_info.get("highlighted", token.is_highlighted))
-			var strokes := TokenGhost.stroke_colors(fb_col, fb_hi)
+			var ring_cols := TokenGhost.ring_colors(fb_col, fb_hi)
 			(
 				ring_entries
 				. append(
 					{
 						"pos": token.rigid_body.global_position + Vector3.UP * FALLBACK_RING_ELEV_M,
-						"radius": maxf(float(look.radius) * 1.25 + 0.12, 0.55),
-						"inner": strokes.inner,
-						"outer": strokes.line,
-						"alpha": alpha,
+						"radius": fallback_ring_radius(float(look.radius)),
+						"inner": ring_cols.inner,
+						"outer": ring_cols.line,
+						"alpha": alpha * FALLBACK_RING_ALPHA,
 					}
 				)
 			)
 	# Higher on the screen first, so a lower pin lies over the one above it.
 	pins.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	_update_hits(pins, 1.0 if has_fallbacks else strength)
+	_update_hits(pins, strength, has_fallbacks)
 	# The pin under the pointer is drawn last: in front of every pin it overlaps.
 	pins = bring_to_front(pins, _hovered, PIN_ID)
 	for i in pins.size():
 		var pin: Array = pins[i]
 		var hover: bool = _hovered != 0 and pin[PIN_ID] == _hovered
-		var is_fb: bool = bool(pin[7])
-		var pin_head_px := HEAD_PX if is_fb else _head_px
+		var is_fb: bool = bool(pin[PIN_IS_FALLBACK])
+		var pin_head_px := hit_head_px_for(_head_px, is_fb)
 		var scale := _head_at_px(pin[1], pin_head_px) * (HOVER_SCALE if hover else 1.0)
 		multi.set_instance_transform(i, pin_transform(pin[1], scale, camera_basis))
 		var color: Color = pin[2]
@@ -565,23 +582,26 @@ func _draw_fallback_rings(entries: Array[Dictionary]) -> void:
 ## Build this frame's pin targets from `pins` (in the sorted pin arrays) and find the hovered
 ## one. Nothing is a target below HIT_MIN_STRENGTH, with the pointer outside the window or over
 ## interface, or while a token is held.
-func _update_hits(pins: Array[Array], strength: float) -> void:
+func _update_hits(pins: Array[Array], strength: float, has_fallbacks: bool = false) -> void:
 	var was := _hovered
 	_clear_hits()
-	if strength < HIT_MIN_STRENGTH:
+	if strength < HIT_MIN_STRENGTH and not has_fallbacks:
 		return
 	for pin in pins:
-		if not is_hittable(strength, (pin[2] as Color).a) or pin[PIN_FADE] < HIT_MIN_STRENGTH:
+		var is_fb := pin.size() > PIN_IS_FALLBACK and bool(pin[PIN_IS_FALLBACK])
+		var eff_strength := 1.0 if is_fb else strength
+		if not is_hittable(eff_strength, (pin[2] as Color).a) or pin[PIN_FADE] < HIT_MIN_STRENGTH:
 			continue
 		var id: int = pin[PIN_ID]
+		var pin_head_px := hit_head_px_for(_head_px, is_fb)
 		# The hovered pin is tested at its enlarged size, so the pointer on its rim does not
 		# make it flicker between the two sizes.
 		var scale := HOVER_SCALE if id == was else 1.0
 		var tip_px: Variant = CameraRig.screen_of(_camera, pin[1])
 		if tip_px == null:
 			continue  # behind the eye: not a target
-		_hit_centers.append(pin_head_center(tip_px, _head_px * scale))
-		_hit_radii.append(_head_px * 0.5 * scale)
+		_hit_centers.append(pin_head_center(tip_px, pin_head_px * scale))
+		_hit_radii.append(pin_head_px * 0.5 * scale)
 		_hit_ids.append(id)
 	if not _pointer_in or _is_blocked():
 		return

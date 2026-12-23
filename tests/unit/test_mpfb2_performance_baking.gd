@@ -410,3 +410,132 @@ func test_all_mpfb2_material_textures_are_vram_compressed_with_mipmaps() -> void
 	assert_lt(
 		total_mb, 30.0, "all 41 compressed textures total < 30 MB (was 74.83 MB uncompressed)"
 	)
+
+
+# --- (h): Bounded LRU cap, zero ephemeral garment caching, WeakRef sharing & clear_recipe ----
+
+
+func test_distinct_100_recipes_enforce_bounded_lru_live_weakref_sharing_and_clear_recipe() -> void:
+	# Warm shared templates once, then clear per-recipe caches cleanly.
+	for arch_id in ARCHETYPES:
+		var w := AvatarTokenFactory.create(CharacterCreatorRecipe.from_archetype(arch_id), "W")
+		w.free()
+	Mpfb2AssetCache.clear_recipe_caches()
+
+	var spawned: Array[BoardToken] = []
+	var first_recipe: Dictionary = {}
+	for i in 100:
+		var r := CharacterCreatorRecipe.from_archetype(ARCHETYPES[i % ARCHETYPES.size()])
+		r["sliders"]["height"] = -0.46 + float(i) * 0.0092
+		r["sliders"]["build"] = -0.44 + float((i * 11) % 100) * 0.0088
+		if i == 0:
+			first_recipe = r.duplicate(true)
+		var tok := AvatarTokenFactory.create(r, "Distinct_%d" % i)
+		_scene.add_child(tok)
+		spawned.append(tok)
+
+	var stats := Mpfb2AssetCache.get_cache_stats()
+	var cap := Mpfb2AssetCache.RECIPE_CACHE_MAX_ENTRIES
+	assert_lte(
+		int(stats["baked_meshes"]),
+		cap,
+		"baked_meshes stays bounded <= %d after 100 distinct recipes" % cap
+	)
+	assert_lte(
+		int(stats["merged_garments"]),
+		cap,
+		"merged_garments stays bounded <= %d after 100 distinct recipes" % cap
+	)
+	assert_lte(
+		int(stats["proxy_meshes"]),
+		cap,
+		"proxy_meshes stays bounded <= %d after 100 distinct recipes" % cap
+	)
+	assert_lte(
+		int(stats["foot_contacts"]),
+		cap,
+		"foot_contacts stays bounded <= %d after 100 distinct recipes" % cap
+	)
+	# Verify zero throwaway unmerged garment meshes ("g|...") entered _baked_mesh_cache.
+	for k in Mpfb2AssetCache._baked_mesh_cache.keys():
+		assert_false(
+			String(k).begins_with("g|"),
+			"merged board tokens never cache ephemeral unmerged garment mesh: %s" % String(k)
+		)
+
+	# Recipe #0 was evicted from the 16-entry strong hot LRU, yet spawned[0] is still alive ->
+	# spawning a duplicate of recipe #0 must still share exact ArrayMesh RIDs via WeakRef!
+	var dup0 := AvatarTokenFactory.create(first_recipe, "DupDistinct0")
+	_scene.add_child(dup0)
+	var v0 := AvatarTokenFactory.mpfb2_view_of(spawned[0])
+	var vd := AvatarTokenFactory.mpfb2_view_of(dup0)
+	assert_same(
+		v0.assembler.body_mesh.mesh,
+		vd.assembler.body_mesh.mesh,
+		"live WeakRef registry preserves BaseBody sharing past LRU cap"
+	)
+	assert_same(
+		v0.assembler._merged_garments_mesh.mesh,
+		vd.assembler._merged_garments_mesh.mesh,
+		"live WeakRef registry preserves MergedGarments sharing past LRU cap"
+	)
+	assert_same(
+		v0.shadow_proxy().mesh,
+		vd.shadow_proxy().mesh,
+		"live WeakRef registry preserves ShadowProxy sharing past LRU cap"
+	)
+
+	dup0.free()
+	for tok in spawned:
+		tok.free()
+	spawned.clear()
+
+	# clear_recipe_caches() empties all per-recipe buckets while keeping templates & materials warm!
+	Mpfb2AssetCache.clear_recipe_caches()
+	var after := Mpfb2AssetCache.get_cache_stats()
+	assert_eq(int(after["baked_meshes"]), 0, "baked_meshes emptied by clear_recipe_caches")
+	assert_eq(int(after["merged_garments"]), 0, "merged_garments emptied by clear_recipe_caches")
+	assert_eq(int(after["lod1_meshes"]), 0, "lod1_meshes emptied by clear_recipe_caches")
+	assert_eq(int(after["proxy_meshes"]), 0, "proxy_meshes emptied by clear_recipe_caches")
+	assert_eq(int(after["foot_contacts"]), 0, "foot_contacts emptied by clear_recipe_caches")
+	assert_eq(int(after["base_templates"]), 1, "base_templates stay warm across map unload")
+	assert_gt(int(after["garment_templates"]), 0, "garment_templates stay warm across map unload")
+	assert_eq(int(after["anim_catalogs"]), 1, "anim_catalogs stay warm across map unload")
+	assert_gt(
+		int(after["shared_body_materials"]), 0, "shared_body_materials stay warm across map unload"
+	)
+
+
+# --- (i): Distinct unseen recipe warm spawn stays fast (< 180 ms TimingBudget-scaled) ---------
+
+
+func test_distinct_unseen_recipe_warm_spawn_latency_stays_fast() -> void:
+	for arch_id in ARCHETYPES:
+		var w := AvatarTokenFactory.create(CharacterCreatorRecipe.from_archetype(arch_id), "W")
+		w.free()
+
+	var times_ms := PackedFloat64Array()
+	for i in ARCHETYPES.size():
+		var r := CharacterCreatorRecipe.from_archetype(ARCHETYPES[i])
+		r["sliders"]["height"] = -0.31 + float(i) * 0.13
+		r["sliders"]["build"] = 0.28 - float(i) * 0.11
+		var t0 := Time.get_ticks_usec()
+		var tok := AvatarTokenFactory.create(r, "Unseen_%d" % i)
+		times_ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+		assert_not_null(tok)
+		tok.free()
+
+	times_ms.sort()
+	var median_ms := times_ms[times_ms.size() / 2]
+	var limit_ms := TimingBudget.limit(180.0)
+	gut.p(
+		(
+			"Warm distinct unseen recipe spawn median = %.2f ms (limit %.1f ms, %s)"
+			% [median_ms, limit_ms, TimingBudget.describe(180.0)]
+		)
+	)
+	assert_lt(
+		median_ms,
+		limit_ms,
+		"warm distinct unseen spawn (%.2f ms) stays strictly under %.1f ms" % [median_ms, limit_ms]
+	)
