@@ -32,6 +32,9 @@ const LOOK_NECK_YAW_DEG := 10.0
 const LOOK_NECK_PITCH_DEG := 6.0
 const LOOK_DURATION_S := 0.25
 const LOOK_DIST_M := 2.4
+## Disable subtle head look-at beyond close-up camera distance (not readable at tabletop zoom).
+const LOOK_LOD_DISTANCE_M := 8.0
+const LOOK_LOD_DISTANCE_SQ := LOOK_LOD_DISTANCE_M * LOOK_LOD_DISTANCE_M
 
 const IDLE_SWAY_CLIPS: Array[String] = [
 	"",
@@ -254,7 +257,11 @@ func _restore_planted_feet(skel: Skeleton3D) -> void:
 func _step_look_at(skel: Skeleton3D, dt: float) -> void:
 	if _look_marker == null or not is_instance_valid(_look_marker):
 		return
-	if is_dragging or SUPPRESS_LOOK_CLIPS.has(current_clip_id):
+	if (
+		is_dragging
+		or SUPPRESS_LOOK_CLIPS.has(current_clip_id)
+		or not _is_within_look_distance(skel)
+	):
 		_sync_look_active(false)
 		return
 
@@ -290,10 +297,24 @@ func _step_look_at(skel: Skeleton3D, dt: float) -> void:
 	_sync_look_active(true)
 
 
+func _is_within_look_distance(skel: Skeleton3D) -> bool:
+	if use_external_look_target:
+		return true
+	var vp := skel.get_viewport()
+	if vp == null:
+		return false
+	var cam := vp.get_camera_3d()
+	if cam == null:
+		return false
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL and cam.size > LOOK_LOD_DISTANCE_M:
+		return false
+	return cam.global_position.distance_squared_to(skel.global_position) <= LOOK_LOD_DISTANCE_SQ
+
+
 func _sync_look_active(enabled: bool) -> void:
-	if neck_look_at != null and is_instance_valid(neck_look_at):
+	if neck_look_at != null and is_instance_valid(neck_look_at) and neck_look_at.active != enabled:
 		neck_look_at.active = enabled
-	if head_look_at != null and is_instance_valid(head_look_at):
+	if head_look_at != null and is_instance_valid(head_look_at) and head_look_at.active != enabled:
 		head_look_at.active = enabled
 
 

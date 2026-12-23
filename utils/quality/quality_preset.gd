@@ -126,6 +126,13 @@ static func apply_rows(rows: Dictionary, game_map: Node3D, config: ConfigFile) -
 	SunShadowQuality.set_quality(int(rows.shadow_quality))
 	ShadowCascades.current = ShadowCascades.sanitize(int(rows.shadow_cascades))
 	RenderScale.current = RenderScale.sanitize(int(rows.render_scale))
+	var is_low_tier := (
+		ShadowCascades.current == ShadowCascades.UNBLENDED and not bool(rows.ssao_enabled)
+	)
+	if ResourceLoader.has_cached("res://scenes/board_token/token_ghost.gd"):
+		load("res://scenes/board_token/token_ghost.gd").call(
+			"set_low_tier", is_low_tier, game_map.get_tree() if game_map != null else null
+		)
 	if game_map == null:
 		return
 	if game_map.world_viewport:
@@ -134,10 +141,14 @@ static func apply_rows(rows: Dictionary, game_map: Node3D, config: ConfigFile) -
 	var controller: Node = game_map.get_level_play_controller()
 	if controller:
 		var defaults := Constants.RENDERING_TOGGLES_DEFAULTS
-		controller.get_environment_manager().apply_rendering_toggles(
-			bool(rows.ssao_enabled),
-			bool(config.get_value("graphics", "ssr_enabled", defaults["ssr_enabled"])),
-			bool(config.get_value("graphics", "sdfgi_enabled", defaults["sdfgi_enabled"])),
+		(
+			controller
+			. get_environment_manager()
+			. apply_rendering_toggles(
+				bool(rows.ssao_enabled),
+				bool(config.get_value("graphics", "ssr_enabled", defaults["ssr_enabled"])),
+				bool(config.get_value("graphics", "sdfgi_enabled", defaults["sdfgi_enabled"])),
+			)
 		)
 
 

@@ -212,8 +212,8 @@ func test_the_ghost_reads_the_original_material_of_a_painted_mesh() -> void:
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(_part(token))
 	assert_not_null(ghost, "dressed")
-	assert_same(ghost.get_meta(TokenGhost.SOURCE_META), source, "the original, not the painted one")
-	var line: Color = ghost.get_shader_parameter("line_color")
+	assert_same(TokenGhost.source_of(_part(token)), source, "the original, not the painted one")
+	var line: Color = _part(token).get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR)
 	assert_almost_eq(line.h, source.albedo_color.h, 0.08, "the line takes the source's blue")
 
 

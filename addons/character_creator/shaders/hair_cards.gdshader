@@ -9,7 +9,7 @@ render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, specular_disabl
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
-uniform vec4 hair_color : source_color = vec4(0.28, 0.16, 0.09, 1.0);
+uniform vec4 hair_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 root_color_tint : source_color = vec4(0.82, 0.76, 0.72, 1.0);
 uniform vec4 tip_color_tint : source_color = vec4(1.10, 1.06, 1.00, 1.0);
 
@@ -25,15 +25,15 @@ uniform bool use_root_tip_gradient = true;
 // True for bold tabletop eyebrows/eyelashes (extra face shadow protection & thicker alpha fill).
 uniform bool is_facial_hair_card = false;
 uniform float fold_ink_strength : hint_range(0.0, 0.6) = 0.16;
+uniform bool use_vertex_color = false;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
-// Strictly clamped secondary hair-tip inertia offset (disabled on eyebrows & eyelashes).
-instance uniform vec3 inertia_offset = vec3(0.0);
+// Per-instance dynamic motion & tint (slots 5..7 -> 8/16 total; matches garment_painted.gdshader).
+instance uniform vec4 instance_inertia = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform vec4 instance_floor_clamp = vec4(0.0, 0.004, 0.0, 0.0);
+instance uniform vec4 tint_0 : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float inertia_tip_weight : hint_range(0.0, 1.0) = 0.0;
-// Smooth world-space ground-plane resting clamp for long hair during supine collapse.
-instance uniform float floor_clamp_weight : hint_range(0.0, 1.0) = 0.0;
-instance uniform float floor_clamp_y = 0.004;
 
 group_uniforms painted_look;
 uniform float saturation : hint_range(0.6, 1.6) = 1.08;
@@ -50,9 +50,11 @@ varying float f_ribbon;
 void vertex() {
 	if (inertia_tip_weight > 0.001) {
 		float tip_w = smoothstep(0.25, 0.95, UV.y) * inertia_tip_weight;
-		vec3 clamped = clamp(inertia_offset, vec3(-0.024), vec3(0.024));
+		vec3 clamped = clamp(instance_inertia.xyz, vec3(-0.024), vec3(0.024));
 		VERTEX += clamped * (tip_w * tip_w);
 	}
+	float floor_clamp_weight = instance_floor_clamp.x;
+	float floor_clamp_y = instance_floor_clamp.y;
 	if (floor_clamp_weight > 0.001) {
 		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 		float clamp_knee = 0.008;
@@ -94,7 +96,8 @@ void fragment() {
 		grad = mix(root_color_tint.rgb, tip_color_tint.rgb, smoothstep(0.06, 0.90, UV.y));
 	}
 	vec3 card_alb = mix(vec3(1.0), texture(hair_albedo_tex, UV).rgb, is_facial_hair_card ? 0.35 : 0.65);
-	vec3 col = hair_color.rgb * card_alb * grad * strand_var * mix(0.80, 1.0, ao);
+	vec3 base_tint = use_vertex_color ? (COLOR.rgb * tint_0.rgb) : (hair_color.rgb * tint_0.rgb);
+	vec3 col = base_tint * card_alb * grad * strand_var * mix(0.80, 1.0, ao);
 
 	// Bind/UV-space gouache brushstroke clumps + subtle clump crease ink.
 	float pn = p_noise(vec3(UV * vec2(7.0, 3.5), 2.1));

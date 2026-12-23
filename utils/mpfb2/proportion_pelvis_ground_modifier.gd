@@ -24,8 +24,12 @@ const GROUND_DOWN_RATE := 34.0
 const DECAY_RATE := 16.0
 const MAX_PENETRATION_SLOP_M := 0.0025
 const MAX_HOVER_SLOP_M := 0.0045
-const IK_LOD_DISTANCE_M := 18.0
+const IK_LOD_DISTANCE_M := 10.0
+const IK_LOD_DISTANCE_SQ := IK_LOD_DISTANCE_M * IK_LOD_DISTANCE_M
 const SLOPE_RAY_INTERVAL_S := 0.12
+const SLOPE_POS_THRESHOLD_M := 0.001
+const SLOPE_POS_THRESHOLD_SQ := SLOPE_POS_THRESHOLD_M * SLOPE_POS_THRESHOLD_M
+const SLOPE_YAW_THRESHOLD_RAD := 0.00872665  # 0.5 deg
 const SLOPE_MAX_OFFSET_M := 0.12
 const TERRAIN_COLLISION_MASK := 1
 const LEG_ANGULAR_LIMIT_RAD_S := 12.0
@@ -148,6 +152,7 @@ var last_raw_sole_y: float = 0.0
 var last_grounded_sole_y: float = 0.0
 var last_pelvis_y_offset: float = 0.0
 var last_hip_ratio: float = 1.0
+var slope_raycast_count: int = 0
 
 var _pelvis_idx: int = -1
 var _pelvis_parent_idx: int = -1
@@ -164,6 +169,8 @@ var _samples_l: Array[Dictionary] = []
 var _samples_r: Array[Dictionary] = []
 var _collapse_samples: Array[Dictionary] = []
 var _fallback_collapse_bones: Array[Dictionary] = []
+var _collapse_provider: Callable = Callable()
+var _collapse_ready: bool = false
 var _sole_bottom_y: float = 0.0
 var _morphed_pelvis_y: float = DEFAULT_NEUTRAL_PELVIS_Y
 var _contacts_ready: bool = false
@@ -173,6 +180,12 @@ var _snap_next: bool = true
 var _slope_timer: float = 0.0
 var _slope_dy_l: float = 0.0
 var _slope_dy_r: float = 0.0
+var _slope_cache_valid: bool = false
+var _slope_dirty: bool = true
+var _slope_cached_pos: Vector3 = Vector3.ZERO
+var _slope_cached_yaw: float = 0.0
+var _slope_cached_pos_q: Vector3i = Vector3i.ZERO
+var _slope_cached_yaw_q: int = 0
 var _prev_ik_active: bool = false
 
 var _foot_target_l: Marker3D = null
@@ -241,13 +254,46 @@ func setup_leg_ik(skel: Skeleton3D) -> void:
 		leg_vel_limit.active = false
 
 
+## Extracts true morphed rest-mesh sole extremities (from `foot_meshes`: BaseBody + footwear).
+static func extract_foot_sole_contacts(
+	skel: Skeleton3D, foot_meshes: Array[MeshInstance3D]
+) -> Dictionary:
+	return _extract_foot_sole_contacts(skel, foot_meshes)
+
+
+## Extracts collapse body clearance extremities (from `collapse_items`).
+static func extract_collapse_clearances(
+	skel: Skeleton3D, collapse_items: Array[Dictionary]
+) -> Array[Dictionary]:
+	return _extract_collapse_clearances(skel, collapse_items)
+
+
+## Extracts true morphed rest-mesh sole extremities (from `foot_meshes`: BaseBody + footwear)
+## and collapse body clearance extremities (from `collapse_items`) into a cacheable dictionary.
+static func extract_rest_contacts(
+	skel: Skeleton3D, foot_meshes: Array[MeshInstance3D], collapse_items: Array[Dictionary]
+) -> Dictionary:
+	var foot_data := _extract_foot_sole_contacts(skel, foot_meshes)
+	var collapse_pts := _extract_collapse_clearances(skel, collapse_items)
+	return {"foot_data": foot_data, "collapse_pts": collapse_pts}
+
+
+## Registers a lazy provider Callable() -> Array[Dictionary] invoked on the first collapse
+## clip (`down01_start` / `down01`) or `measure_lowest_body_or_sole_y()` call so standing
+## spawns skip scanning all body/garment collapse vertices until needed.
+func set_lazy_collapse_provider(provider: Callable) -> void:
+	_collapse_provider = provider
+	_collapse_ready = false
+
+
 ## Extracts true morphed rest-mesh sole extremities (from `foot_meshes`: BaseBody + footwear)
 ## and collapse body clearance extremities (from `collapse_items`) and refreshes rest contacts.
 func refresh_rest_contacts_from_meshes(
 	skel: Skeleton3D, foot_meshes: Array[MeshInstance3D], collapse_items: Array[Dictionary]
 ) -> void:
-	var foot_data := _extract_foot_sole_contacts(skel, foot_meshes)
-	var collapse_pts := _extract_collapse_clearances(skel, collapse_items)
+	var data := extract_rest_contacts(skel, foot_meshes, collapse_items)
+	var foot_data := data["foot_data"] as Dictionary
+	var collapse_pts := data["collapse_pts"] as Array
 	refresh_rest_contacts(skel, float(foot_data["sole_bottom_y"]), foot_data, collapse_pts)
 
 
@@ -293,6 +339,9 @@ func refresh_rest_contacts(
 		fr_rest, br_rest, sole_bottom_y, foot_contacts.get("right", []) as Array
 	)
 	_build_collapse_samples(skel, collapse_points)
+	_collapse_ready = not collapse_points.is_empty()
+	if _collapse_ready:
+		_collapse_provider = Callable()
 
 	_contacts_ready = true
 	_snap_next = true
@@ -301,6 +350,13 @@ func refresh_rest_contacts(
 ## Requests an immediate ground snap on the next evaluation (e.g. stance change or pose apply).
 func request_snap() -> void:
 	_snap_next = true
+
+
+## Marks the cached terrain ground-slope sample dirty so the next grounded evaluation re-casts.
+func invalidate_slope_cache() -> void:
+	_slope_dirty = true
+	_slope_cache_valid = false
+	_slope_timer = 0.0
 
 
 ## Measures the exact lowest sole contact Y in skeleton space for the current pose of `skel`.
@@ -533,6 +589,12 @@ func _foot_sole_y(
 
 
 func _measure_lowest_collapse_y(skel: Skeleton3D) -> float:
+	if not _collapse_ready and _collapse_provider.is_valid():
+		var lazy_pts: Variant = _collapse_provider.call()
+		_collapse_provider = Callable()
+		if lazy_pts is Array and not (lazy_pts as Array).is_empty():
+			_build_collapse_samples(skel, lazy_pts as Array)
+		_collapse_ready = true
 	var min_y := 999.0
 	if not _collapse_samples.is_empty():
 		var pose_cache: Dictionary = {}
@@ -597,8 +659,17 @@ static func _extract_foot_sole_contacts(
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			var stride := bones.size() / maxi(1, mverts.size()) if not bones.is_empty() else 0
+			var is_merged := mesh.has_meta(&"merged_garments")
+			var uv2: PackedVector2Array = (
+				arrays[Mesh.ARRAY_TEX_UV2]
+				if is_merged and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				else PackedVector2Array()
+			)
+			var check_flow := is_merged and uv2.size() == mverts.size()
 
 			for vi in mverts.size():
+				if check_flow and uv2[vi].y > 0.001:
+					continue
 				var v := mverts[vi]
 				if v.y < min_y:
 					min_y = v.y
@@ -654,27 +725,29 @@ static func _extract_collapse_clearances(
 	var out: Array[Dictionary] = []
 	if skel == null:
 		return out
-	var tracked_idx_to_name: Dictionary = {}
+	var bone_count := skel.get_bone_count()
+	var skel_to_slot := PackedInt32Array()
+	skel_to_slot.resize(bone_count)
+	skel_to_slot.fill(-1)
+	var slot_names: PackedStringArray = PackedStringArray()
 	for bname in COLLAPSE_BONES:
 		var bi := skel.find_bone(bname)
-		if bi >= 0:
-			tracked_idx_to_name[bi] = bname
-	if tracked_idx_to_name.is_empty():
+		if bi >= 0 and bi < bone_count:
+			skel_to_slot[bi] = slot_names.size()
+			slot_names.append(bname)
+	var slot_count := slot_names.size()
+	if slot_count == 0:
 		return out
 
 	var pel_idx := skel.find_bone("pelvis")
 	var pel_y := skel.get_bone_global_rest(pel_idx).origin.y if pel_idx >= 0 else 0.85
-	var dir_count := COLLAPSE_EXTREMITY_DIRS.size()
-	var best_scores: Dictionary = {}
-	var best_pts: Dictionary = {}
-	for bi_v in tracked_idx_to_name.keys():
-		var sc := PackedFloat32Array()
-		sc.resize(dir_count)
-		sc.fill(-1.0e9)
-		best_scores[bi_v] = sc
-		var pts: Array[Vector3] = []
-		pts.resize(dir_count)
-		best_pts[bi_v] = pts
+	var dir_count := 26
+	var total_entries := slot_count * dir_count
+	var scores := PackedFloat32Array()
+	scores.resize(total_entries)
+	scores.fill(-1.0e9)
+	var pts := PackedVector3Array()
+	pts.resize(total_entries)
 
 	for item in items:
 		var mi := item["mi"] as MeshInstance3D
@@ -684,6 +757,12 @@ static func _extract_collapse_clearances(
 		var bind_map := _skin_bind_to_skel(mi.skin, skel)
 		if bind_map.is_empty():
 			continue
+		var bind_to_slot := PackedInt32Array()
+		bind_to_slot.resize(bind_map.size())
+		for bk in bind_map.size():
+			var sbi := bind_map[bk]
+			bind_to_slot[bk] = skel_to_slot[sbi] if (sbi >= 0 and sbi < bone_count) else -1
+		var bind_len := bind_to_slot.size()
 		var mesh := mi.mesh
 		for surf in mesh.get_surface_count():
 			var arrays := mesh.surface_get_arrays(surf)
@@ -694,42 +773,139 @@ static func _extract_collapse_clearances(
 			if bones.is_empty() or weights.is_empty():
 				continue
 			var mverts := _eval_morphed_verts(mi, mesh, surf, arrays[Mesh.ARRAY_VERTEX])
-			var stride := bones.size() / maxi(1, mverts.size())
-			for vi in mverts.size():
-				var v := mverts[vi]
-				if skip_skirt and v.y < pel_y - 0.05:
+			var vcount := mverts.size()
+			var stride := bones.size() / maxi(1, vcount)
+			var j_lim := mini(stride, 4)
+			var skirt_cut := pel_y - 0.05
+			var is_merged := mesh.has_meta(&"merged_garments")
+			var uv2: PackedVector2Array = (
+				arrays[Mesh.ARRAY_TEX_UV2]
+				if is_merged and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				else PackedVector2Array()
+			)
+			var check_flow := is_merged and uv2.size() == vcount
+			for vi in vcount:
+				if check_flow and uv2[vi].y > 0.001:
 					continue
-				var dom_bi := -1
+				var v := mverts[vi]
+				var vy := v.y
+				if not check_flow and skip_skirt and vy < skirt_cut:
+					continue
+				var base := vi * stride
+				var dom_slot := -1
 				var dom_w := 0.25
-				for j in mini(stride, 4):
-					var wj := weights[vi * stride + j]
+				for j in j_lim:
+					var wj := weights[base + j]
 					if wj <= dom_w:
 						continue
-					var bk := bones[vi * stride + j]
-					if bk >= 0 and bk < bind_map.size():
-						var sbi := bind_map[bk]
-						if tracked_idx_to_name.has(sbi):
+					var bk := bones[base + j]
+					if bk >= 0 and bk < bind_len:
+						var sl := bind_to_slot[bk]
+						if sl >= 0:
 							dom_w = wj
-							dom_bi = sbi
-				if dom_bi < 0:
+							dom_slot = sl
+				if dom_slot < 0:
 					continue
-				var sc: PackedFloat32Array = best_scores[dom_bi]
-				var pts: Array = best_pts[dom_bi]
-				for di in dir_count:
-					var dval := v.dot(COLLAPSE_EXTREMITY_DIRS[di])
-					if dval > sc[di]:
-						sc[di] = dval
-						pts[di] = v
+				var o := dom_slot * 26
+				var vx := v.x
+				var vz := v.z
+				if -vz > scores[o]:
+					scores[o] = -vz
+					pts[o] = v
+				if vz > scores[o + 1]:
+					scores[o + 1] = vz
+					pts[o + 1] = v
+				if vx > scores[o + 2]:
+					scores[o + 2] = vx
+					pts[o + 2] = v
+				if -vx > scores[o + 3]:
+					scores[o + 3] = -vx
+					pts[o + 3] = v
+				if -vy > scores[o + 4]:
+					scores[o + 4] = -vy
+					pts[o + 4] = v
+				if vy > scores[o + 5]:
+					scores[o + 5] = vy
+					pts[o + 5] = v
+				var d := vy + vz
+				if d > scores[o + 6]:
+					scores[o + 6] = d
+					pts[o + 6] = v
+				if -d > scores[o + 9]:
+					scores[o + 9] = -d
+					pts[o + 9] = v
+				d = vy - vz
+				if d > scores[o + 7]:
+					scores[o + 7] = d
+					pts[o + 7] = v
+				if -d > scores[o + 8]:
+					scores[o + 8] = -d
+					pts[o + 8] = v
+				d = vx + vz
+				if d > scores[o + 10]:
+					scores[o + 10] = d
+					pts[o + 10] = v
+				if -d > scores[o + 13]:
+					scores[o + 13] = -d
+					pts[o + 13] = v
+				d = vx - vz
+				if d > scores[o + 11]:
+					scores[o + 11] = d
+					pts[o + 11] = v
+				if -d > scores[o + 12]:
+					scores[o + 12] = -d
+					pts[o + 12] = v
+				d = vx + vy
+				if d > scores[o + 14]:
+					scores[o + 14] = d
+					pts[o + 14] = v
+				if -d > scores[o + 17]:
+					scores[o + 17] = -d
+					pts[o + 17] = v
+				d = vx - vy
+				if d > scores[o + 15]:
+					scores[o + 15] = d
+					pts[o + 15] = v
+				if -d > scores[o + 16]:
+					scores[o + 16] = -d
+					pts[o + 16] = v
+				d = vx + vy + vz
+				if d > scores[o + 18]:
+					scores[o + 18] = d
+					pts[o + 18] = v
+				if -d > scores[o + 25]:
+					scores[o + 25] = -d
+					pts[o + 25] = v
+				d = -vx + vy + vz
+				if d > scores[o + 19]:
+					scores[o + 19] = d
+					pts[o + 19] = v
+				if -d > scores[o + 24]:
+					scores[o + 24] = -d
+					pts[o + 24] = v
+				d = vx - vy + vz
+				if d > scores[o + 20]:
+					scores[o + 20] = d
+					pts[o + 20] = v
+				if -d > scores[o + 23]:
+					scores[o + 23] = -d
+					pts[o + 23] = v
+				d = vx + vy - vz
+				if d > scores[o + 22]:
+					scores[o + 22] = d
+					pts[o + 22] = v
+				if -d > scores[o + 21]:
+					scores[o + 21] = -d
+					pts[o + 21] = v
 
-	for bi_v in tracked_idx_to_name.keys():
-		var bname := String(tracked_idx_to_name[bi_v])
-		var sc: PackedFloat32Array = best_scores[bi_v]
-		var pts: Array = best_pts[bi_v]
+	for si in slot_count:
+		var bname := slot_names[si]
+		var o := si * 26
 		var kept: Array[Vector3] = []
 		for di in dir_count:
-			if sc[di] < -1.0e8:
+			if scores[o + di] < -1.0e8:
 				continue
-			var p: Vector3 = pts[di]
+			var p := pts[o + di]
 			var dup := false
 			for prev in kept:
 				if prev.distance_squared_to(p) < 0.000025:
@@ -801,21 +977,52 @@ func _update_leg_ik(skel: Skeleton3D, grounded: bool, dt: float) -> void:
 
 	var wants_slope := grounded and not has_base_disc and _is_near_or_focused(skel)
 	if wants_slope:
-		_slope_timer -= dt
-		if _slope_timer <= 0.0:
-			_slope_timer = SLOPE_RAY_INTERVAL_S
-			_sample_terrain_slope(skel)
+		if _slope_timer > 0.0:
+			_slope_timer = maxf(0.0, _slope_timer - dt)
+		var cur_pos := skel.global_position
+		var fwd := skel.global_transform.basis.z
+		var cur_yaw := atan2(fwd.x, fwd.z)
+		var pos_q := Vector3i(
+			roundi(cur_pos.x * 1000.0), roundi(cur_pos.y * 1000.0), roundi(cur_pos.z * 1000.0)
+		)
+		var yaw_q := roundi(cur_yaw / SLOPE_YAW_THRESHOLD_RAD)
+		var dist_sq := cur_pos.distance_squared_to(_slope_cached_pos)
+		var dyaw := absf(angle_difference(_slope_cached_yaw, cur_yaw))
+		var moved := (
+			not _slope_cache_valid
+			or _slope_dirty
+			or (pos_q != _slope_cached_pos_q and dist_sq > SLOPE_POS_THRESHOLD_SQ)
+			or (yaw_q != _slope_cached_yaw_q and dyaw > SLOPE_YAW_THRESHOLD_RAD)
+		)
+		if moved:
+			var snapped_move := dist_sq > 0.01 or dyaw > 0.1
+			if _slope_dirty or not _slope_cache_valid or snapped_move or _slope_timer <= 0.0:
+				_slope_timer = SLOPE_RAY_INTERVAL_S
+				_sample_terrain_slope(skel)
+				_slope_cached_pos = cur_pos
+				_slope_cached_yaw = cur_yaw
+				_slope_cached_pos_q = pos_q
+				_slope_cached_yaw_q = yaw_q
+				_slope_cache_valid = true
+				_slope_dirty = false
 	else:
-		_slope_dy_l = lerpf(_slope_dy_l, 0.0, 1.0 - exp(-12.0 * dt))
-		_slope_dy_r = lerpf(_slope_dy_r, 0.0, 1.0 - exp(-12.0 * dt))
+		_slope_cache_valid = false
+		if absf(_slope_dy_l) > 1.0e-5 or absf(_slope_dy_r) > 1.0e-5:
+			var decay := 1.0 - exp(-12.0 * dt)
+			_slope_dy_l = lerpf(_slope_dy_l, 0.0, decay)
+			_slope_dy_r = lerpf(_slope_dy_r, 0.0, decay)
+		else:
+			_slope_dy_l = 0.0
+			_slope_dy_r = 0.0
 
 	var has_squash := absf(external_pelvis_drop_y) > 0.0015
 	var has_slope := absf(_slope_dy_l) > 0.003 or absf(_slope_dy_r) > 0.003
 	var enable_ik := grounded and (has_squash or has_slope or force_ik_enabled)
 
 	if not enable_ik:
-		leg_ik.active = false
-		if leg_vel_limit != null and is_instance_valid(leg_vel_limit):
+		if leg_ik.active:
+			leg_ik.active = false
+		if leg_vel_limit != null and is_instance_valid(leg_vel_limit) and leg_vel_limit.active:
 			leg_vel_limit.active = false
 		ik_planted_active = false
 		ik_planted_weight = 0.0
@@ -879,7 +1086,9 @@ func _is_near_or_focused(skel: Skeleton3D) -> bool:
 	var cam := vp.get_camera_3d()
 	if cam == null:
 		return false
-	return cam.global_position.distance_to(skel.global_position) <= IK_LOD_DISTANCE_M
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL and cam.size > IK_LOD_DISTANCE_M:
+		return false
+	return cam.global_position.distance_squared_to(skel.global_position) <= IK_LOD_DISTANCE_SQ
 
 
 func _sample_terrain_slope(skel: Skeleton3D) -> void:
@@ -899,6 +1108,7 @@ func _sample_terrain_slope(skel: Skeleton3D) -> void:
 func _raycast_foot_dy(
 	space: PhysicsDirectSpaceState3D, foot_world: Vector3, base_y: float
 ) -> float:
+	slope_raycast_count += 1
 	var from := Vector3(foot_world.x, base_y + 0.45, foot_world.z)
 	var to := Vector3(foot_world.x, base_y - 0.35, foot_world.z)
 	var query := PhysicsRayQueryParameters3D.create(from, to, TERRAIN_COLLISION_MASK)

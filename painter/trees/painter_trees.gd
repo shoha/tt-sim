@@ -505,6 +505,24 @@ func tables_host() -> PainterTreeTables:
 	return _tables_host
 
 
+## Whether the world-space segment `from -> to` intersects any drawn painted tree or bush volume
+## (trunk cylinder + tight crown ellipsoid, spatial-cell culled against `cells` and `bush_cells`).
+func occluder_hit(from: Vector3, to: Vector3) -> bool:
+	if trees.is_empty() or not is_instance_valid(_root) or not _root.is_inside_tree():
+		return false
+	var inv := _root.global_transform.affine_inverse()
+	var lf := inv * from
+	var lt := inv * to
+	return (
+		PainterTreeRows.occluder_hit_store(
+			trees, cells, _cell_m, BOUND_GROW, false, lf, lt, _settle.shrinking
+		)
+		or PainterTreeRows.occluder_hit_store(
+			trees, bush_cells, _bush_cell_m, BOUND_GROW, true, lf, lt, _settle.shrinking
+		)
+	)
+
+
 ## The materials every cell node draws with (0, 1 block-in; 2..4 the stroke levels).
 func materials() -> Array[ShaderMaterial]:
 	return _materials

@@ -7,6 +7,135 @@ extends RefCounted
 ## and the TABLES of the drawn trees (the row map's role rows and eight
 ## nearest crowns, and the occluder table). Nothing here holds state; PainterTrees uploads.
 
+## Tight crown ellipsoid shrink against raw leaf-box half-extents (trims empty box corners and
+## wispy outer stroke tips so open-clearing avatars near a tree are never falsely occluded).
+const OCCLUDER_CROWN_SCALE_XZ := 0.75
+const OCCLUDER_CROWN_SCALE_Y := 0.80
+## Trunk cylinder radius scale & bounds (meters).
+const OCCLUDER_TRUNK_SCALE := 1.10
+const OCCLUDER_TRUNK_MIN_R := 0.14
+const OCCLUDER_TRUNK_MAX_R := 0.70
+
+
+## Spatial-cell segment occlusion query over a tree or bush cell store (`cells` / `bush_cells`).
+static func occluder_hit_store(
+	trees: Dictionary,
+	store: Dictionary,
+	cell_m: float,
+	pad: float,
+	bush: bool,
+	lf: Vector3,
+	lt: Vector3,
+	is_shrinking: Callable = Callable()
+) -> bool:
+	if store.is_empty():
+		return false
+	var min_x := minf(lf.x, lt.x) - pad
+	var max_x := maxf(lf.x, lt.x) + pad
+	var min_z := minf(lf.z, lt.z) - pad
+	var max_z := maxf(lf.z, lt.z) + pad
+	var c0 := Vector2i(floori(min_x / cell_m), floori(min_z / cell_m))
+	var c1 := Vector2i(floori(max_x / cell_m), floori(max_z / cell_m))
+	var has_shrink := is_shrinking.is_valid()
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			var cell: Dictionary = store.get(Vector2i(cx, cz), {})
+			for key: Vector3i in cell.get("keys", {}):
+				var t: Dictionary = trees[key]
+				if has_shrink and bool(is_shrinking.call(int(t["row"]))):
+					continue
+				var bval: Variant = t.get("basis")
+				var basis: Basis = bval if bval is Basis else Basis.IDENTITY
+				if occluder_hit_tree(t["d"], t["pos"], bush, lf, lt, basis):
+					return true
+	return false
+
+
+## Whether local-space segment `lf -> lt` hits a drawn painted tree or bush's real volume:
+## tight crown ellipsoid plus (for trees) vertical trunk cylinder, rejecting empty AABB corners
+## and open air below the canopy. Supports per-instance archetype `basis` (yaw, lean, uniform
+## scale). Pure.
+static func occluder_hit_tree(
+	d: Dictionary, pos: Vector3, bush: bool, lf: Vector3, lt: Vector3, basis: Basis = Basis.IDENTITY
+) -> bool:
+	var box: AABB = d.get("aabb", AABB())
+	if not box.has_volume():
+		return false
+	var af := lf - pos
+	var at := lt - pos
+	if basis != Basis.IDENTITY:
+		var inv_b := basis.inverse()
+		af = inv_b * af
+		at = inv_b * at
+	if box.intersects_segment(af, at) == null:
+		return false
+	var has_crown := bool(d.get("has_crown", false))
+	var crown_c: Vector3 = d.get("crown_c", Vector3.ZERO)
+	if has_crown:
+		var crown_r: Vector3 = d.get("crown_r", Vector3.ZERO)
+		if crown_r.x > 0.01 and crown_r.y > 0.01 and crown_r.z > 0.01:
+			var tight_r := Vector3(
+				crown_r.x * OCCLUDER_CROWN_SCALE_XZ,
+				crown_r.y * OCCLUDER_CROWN_SCALE_Y,
+				crown_r.z * OCCLUDER_CROWN_SCALE_XZ
+			)
+			if _segment_hits_ellipsoid(af, at, crown_c, tight_r):
+				return true
+	if not bush:
+		var foot: Vector3 = d.get("foot", Vector3.ZERO)
+		var has_foot := foot.z > 0.0
+		var trunk_r := (
+			clampf(foot.z * OCCLUDER_TRUNK_SCALE, OCCLUDER_TRUNK_MIN_R, OCCLUDER_TRUNK_MAX_R)
+			if has_foot
+			else OCCLUDER_TRUNK_MIN_R
+		)
+		var trunk_x := foot.x if has_foot else 0.0
+		var trunk_z := foot.y if has_foot else 0.0
+		var y_min := box.position.y
+		var y_max := crown_c.y if has_crown else box.end.y
+		if (
+			y_max > y_min
+			and _segment_hits_cylinder_y(af, at, trunk_x, trunk_z, y_min, y_max, trunk_r)
+		):
+			return true
+	return false
+
+
+static func _segment_hits_ellipsoid(
+	lf: Vector3, lt: Vector3, center: Vector3, radii: Vector3
+) -> bool:
+	var inv_r := Vector3(
+		1.0 / maxf(radii.x, 0.05), 1.0 / maxf(radii.y, 0.05), 1.0 / maxf(radii.z, 0.05)
+	)
+	var o := (lf - center) * inv_r
+	var v := (lt - lf) * inv_r
+	var vv := v.length_squared()
+	var t := clampf(-o.dot(v) / vv, 0.0, 1.0) if vv > 1e-8 else 0.0
+	return (o + v * t).length_squared() <= 1.0
+
+
+static func _segment_hits_cylinder_y(
+	lf: Vector3, lt: Vector3, cx: float, cz: float, y_min: float, y_max: float, radius: float
+) -> bool:
+	var d := lt - lf
+	var t0 := 0.0
+	var t1 := 1.0
+	if absf(d.y) < 1e-6:
+		if lf.y < y_min or lf.y > y_max:
+			return false
+	else:
+		var ta := (y_min - lf.y) / d.y
+		var tb := (y_max - lf.y) / d.y
+		t0 = maxf(0.0, minf(ta, tb))
+		t1 = minf(1.0, maxf(ta, tb))
+		if t0 > t1:
+			return false
+	var o := Vector2(lf.x - cx, lf.z - cz)
+	var v := Vector2(d.x, d.z)
+	var vv := v.length_squared()
+	var tc := clampf(-o.dot(v) / vv, t0, t1) if vv > 1e-8 else t0
+	return (o + v * tc).length_squared() <= radius * radius
+
 
 ## Every mapped tree row of `scatters` as key -> {"pos", "species", "asset", "cx", "seed"}, and a
 ## bush's also "box" (PainterTreeBush.box_of; a bush whose asset has not resolved is left out)

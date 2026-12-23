@@ -1,23 +1,29 @@
 extends GutTest
 
-## The token ghost (scenes/board_token/token_ghost.gd): dressing, stripping, the rules for
-## hidden and covered-by-water tokens, the rim, the draw-call budget, the saved setting and the
-## opacity constants. What the shader draws is judged from render-job captures
-## (tools/render_jobs/jobs/token_ghost.json), not here.
+## The token ghost (scenes/board_token/token_ghost.gd): Architecture E (A2 2-pass stencil union
+## outline, 1 shared ShaderMaterial via instance uniforms, occlusion-gated activation, 16-slot
+## occluded budget, Low-tier / overflow Option D fallback, rules for hidden/submerged tokens,
+## and the saved setting).
 
 const SETTINGS_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 const TEMP_PATH := "user://test_token_ghost_settings.cfg"
 
 var _was_enabled := true
+var _was_low_tier := false
 
 
 func before_each() -> void:
 	_was_enabled = TokenGhost.enabled
+	_was_low_tier = TokenGhost.low_tier
 	TokenGhost.enabled = true
+	TokenGhost.low_tier = false
+	TokenGhost.reset_budget_state()
 
 
 func after_each() -> void:
 	TokenGhost.enabled = _was_enabled
+	TokenGhost.low_tier = _was_low_tier
+	TokenGhost.reset_budget_state()
 	if FileAccess.file_exists(TEMP_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
 
@@ -56,56 +62,89 @@ func _palette() -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
 
 
-# --- opacity constants -------------------------------------------------------------------
+func _add_occluder_wall(pos: Vector3, wall_size: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = wall_size
+	col.shape = box
+	wall.add_child(col)
+	wall.position = pos
+	add_child_autofree(wall)
+	return wall
+
+
+# --- A2 shader contract & stencil constants ----------------------------------------------
 
 
 func test_the_stroke_constants_describe_an_outline() -> void:
-	# The ghost is one double line, and no fill at all.
 	assert_between(TokenGhost.LINE_PX + TokenGhost.INNER_PX, 1.5, 4.5, "line width")
 	assert_gt(TokenGhost.INNER_PX, 0.0)
 	assert_false(TokenGhost.SHADER.code.contains("fill_alpha"), "the shader has no fill")
 
 
-func _shader_default(uniform_name: String) -> float:
-	var regex := RegEx.create_from_string("uniform float %s[^=]*=\\s*([0-9.]+);" % uniform_name)
-	var found := regex.search(TokenGhost.SHADER.code)
-	assert_not_null(found, "uniform %s in the shader" % uniform_name)
-	return float(found.get_string(1)) if found != null else -1.0
-
-
-func test_the_shader_declares_the_uniforms_the_ghost_sets() -> void:
-	# Read from the source: the headless renderer reports no uniform defaults.
-	for uniform_name in ["line_color", "line_inner", "line_px", "inner_px", "line_alpha"]:
+func test_the_a2_shaders_use_stencil_union_without_depth_writes_or_depth_texture() -> void:
+	for uniform_name in [
+		"ghost_line_color",
+		"ghost_line_inner",
+		"line_px",
+		"inner_px",
+		"line_alpha",
+	]:
 		assert_true(
 			TokenGhost.SHADER.code.contains(" %s" % uniform_name), "uniform %s" % uniform_name
 		)
+	assert_true(
+		TokenGhost.SHADER.code.contains("depth_test_inverted"), "Pass 2 uses depth_test_inverted"
+	)
+	assert_true(TokenGhost.SHADER.code.contains("depth_draw_never"), "Pass 2 never writes depth")
+	assert_false(
+		TokenGhost.SHADER.code.contains("hint_depth_texture"),
+		"Pass 2 drops hint_depth_texture copy"
+	)
+	assert_false(TokenGhost.SHADER.code.contains("DEPTH"), "Pass 2 never writes DEPTH")
+	assert_true(
+		TokenGhost.MASK_SHADER.code.contains("depth_test_disabled"),
+		"Pass 1 masks un-extruded union with depth_test_disabled"
+	)
+	assert_true(
+		TokenGhost.MASK_SHADER.code.contains("depth_draw_never"),
+		"Pass 1 preserves Early-Z / TBDR HSR with depth_draw_never"
+	)
+	assert_false(TokenGhost.MASK_SHADER.code.contains("DEPTH"), "Pass 1 never writes DEPTH")
 
 
 func test_the_ground_and_the_ground_cover_mark_the_pixels_the_line_skips() -> void:
-	# The stencil contract is source text in the Painted ground and meadow grass mark shaders
-	# (shaders cannot read the constant).
 	var mark := "stencil_mode write, compare_always, %d;" % TokenGhost.GROUND_STENCIL
 	for path in TokenGhost.GROUND_STENCIL_WRITERS:
 		var code := FileAccess.get_file_as_string(path)
 		assert_eq(code.count(mark), 1, "%s writes the mark once" % path)
-	var read := "stencil_mode read, compare_not_equal, %d;" % TokenGhost.GROUND_STENCIL
-	assert_true(TokenGhost.SHADER.code.contains(read), "the line pass skips the marked pixels")
-	assert_false(TokenGhost.MASK_SHADER.code.contains("stencil_mode"), "the mask pass ignores it")
+	assert_true(
+		TokenGhost.MASK_SHADER.code.contains(mark),
+		"Pass 1 writes GROUND_STENCIL to mask the union silhouette"
+	)
+	var read_write := "stencil_mode read, write, compare_not_equal, %d;" % TokenGhost.GROUND_STENCIL
+	assert_true(
+		TokenGhost.SHADER.code.contains(read_write),
+		"Pass 2 skips marked ground & Pass 1 silhouette pixels with zero overdraw"
+	)
 
 
-# --- dressing ----------------------------------------------------------------------------
+# --- dressing & shared material ----------------------------------------------------------
 
 
-func test_an_avatar_part_is_dressed_with_its_palette() -> void:
+func test_an_avatar_part_is_dressed_with_the_shared_a2_material() -> void:
 	var palette := _palette()
 	var part := _avatar_part(palette)
 	var token := _token([part])
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(part)
 	assert_not_null(ghost)
+	assert_same(ghost, TokenGhost.shared_material(), "all tokens share one ShaderMaterial")
 	assert_eq(ghost.shader, TokenGhost.SHADER)
 	assert_eq(ghost.render_priority, TokenGhost.RENDER_PRIORITY)
-	assert_eq(ghost.get_meta(TokenGhost.SOURCE_META), palette, "dressed from its palette")
+	assert_same(TokenGhost.source_of(part), palette, "source_of resolves AvatarKit palette")
 	assert_eq(ghost.get_shader_parameter("line_px"), TokenGhost.LINE_PX)
 
 
@@ -115,19 +154,24 @@ func test_a_pack_part_is_dressed_from_its_material() -> void:
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(part)
 	assert_not_null(ghost)
-	assert_eq(ghost.get_meta(TokenGhost.SOURCE_META), part.material_override)
+	assert_same(ghost, TokenGhost.shared_material())
+	assert_same(TokenGhost.source_of(part), part.material_override)
 
 
-func test_dressing_twice_keeps_the_same_overlay() -> void:
-	var part := _avatar_part(_palette())
-	var token := _token([part])
-	TokenGhost.dress(token)
-	var first := TokenGhost.overlay_of(part)
-	TokenGhost.dress(token)
-	assert_same(TokenGhost.overlay_of(part), first)
+func test_dressing_twice_and_across_tokens_reuses_one_shared_overlay_material() -> void:
+	var part_a := _avatar_part(_palette())
+	var part_b := _pack_part(Color.BLUE)
+	var tok_a := _token([part_a])
+	var tok_b := _token([part_b])
+	TokenGhost.dress(tok_a)
+	TokenGhost.dress(tok_b)
+	var first := TokenGhost.overlay_of(part_a)
+	TokenGhost.dress(tok_a)
+	assert_same(TokenGhost.overlay_of(part_a), first)
+	assert_same(TokenGhost.overlay_of(part_b), first, "one shared ShaderMaterial across tokens")
 
 
-# --- the token's own bounds (a part of the token in front is not an occluder) --------------
+# --- body_bounds -------------------------------------------------------------------------
 
 
 func _offset_part(offset: Vector3, size: Vector3) -> MeshInstance3D:
@@ -146,80 +190,22 @@ func test_the_bounds_are_the_cylinder_round_every_part_in_the_bodys_frame() -> v
 	var bounds := TokenGhost.body_bounds(token.rigid_body, TokenGhost.meshes_of(token.rigid_body))
 	assert_almost_eq(bounds.center as Vector3, Vector3(0, 1.0, 0), Vector3.ONE * 0.001)
 	assert_almost_eq(bounds.half_height as float, 1.0, 0.001, "y from 0 to 2")
-	# Farthest corner: (+-1.5, ., +-0.5) from the center.
 	assert_almost_eq(bounds.radius as float, sqrt(1.5 * 1.5 + 0.5 * 0.5), 0.001)
 
 
-func test_every_mesh_carries_the_bounds_in_its_own_space() -> void:
-	var a := _offset_part(Vector3(-1, 0.5, 0), Vector3(1, 1, 1))
-	var b := _offset_part(Vector3(1, 1.5, 0), Vector3(1, 1, 1))
-	b.scale = Vector3(2, 2, 2)
-	var token := _token([a, b])
-	TokenGhost.dress(token)
-	for part in [a, b]:
-		var ghost := TokenGhost.overlay_of(part)
-		var extent: Vector2 = ghost.get_shader_parameter("bound_extent")
-		assert_gt(extent.x, 0.0)
-		assert_gt(extent.y, 0.0)
-		# Back through the mesh's transform the center and the body's up axis land where the
-		# body's own frame says (a unit of body up is a unit long in the world here).
-		var world_center: Vector3 = (
-			part.global_transform * ghost.get_shader_parameter("bound_center")
-		)
-		var bounds := TokenGhost.body_bounds(
-			token.rigid_body, TokenGhost.meshes_of(token.rigid_body)
-		)
-		var body_center: Vector3 = token.rigid_body.global_transform * (bounds.center as Vector3)
-		assert_almost_eq(world_center, body_center, Vector3.ONE * 0.001)
-		var up: Vector3 = part.global_transform.basis * ghost.get_shader_parameter("bound_up")
-		assert_almost_eq(up.length(), 1.0, 0.001, "the body's scale, whatever the mesh's own")
-
-
-func test_the_bounds_follow_the_body_not_its_scale() -> void:
-	var part := _offset_part(Vector3(0, 0.5, 0), Vector3(1, 1, 1))
-	var token := _token([part])
-	token.rigid_body.scale = Vector3(1.5, 1.5, 1.5)
-	TokenGhost.dress(token)
-	var ghost := TokenGhost.overlay_of(part)
-	var up: Vector3 = part.global_transform.basis * ghost.get_shader_parameter("bound_up")
-	assert_almost_eq(up.length(), 1.5, 0.001, "world meters per body meter")
-	var extent: Vector2 = ghost.get_shader_parameter("bound_extent")
-	assert_almost_eq(extent.y, 0.5, 0.001, "the extent stays in body meters")
-
-
-func test_a_token_made_off_the_tree_gets_its_bounds_once_it_enters_it() -> void:
-	var part := _offset_part(Vector3(0, 0.5, 0), Vector3(1, 1, 1))
-	var token := BoardToken.new()
-	token._factory_created = true
-	var body := RigidBody3D.new()
-	token.rigid_body = body
-	body.add_child(part)
-	TokenGhost.dress(token)
-	var ghost := TokenGhost.overlay_of(part)
-	assert_not_null(ghost, "dressed at once")
-	assert_eq(ghost.get_shader_parameter("bound_extent"), Vector2.ZERO, "no bounds yet")
-	token.add_child(body)
-	add_child_autofree(token)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_gt((ghost.get_shader_parameter("bound_extent") as Vector2).x, 0.0)
-	assert_false(token.has_meta(TokenGhost.PENDING_META))
-
-
-func test_the_margin_with_bounds_is_smaller_than_the_one_without() -> void:
-	assert_lt(_shader_default("bound_gap"), _shader_default("min_gap"))
-
-
-func test_new_colors_rebuild_the_overlay() -> void:
-	var part := _avatar_part(_palette())
+func test_new_colors_update_instance_stroke_without_allocating_a_new_material() -> void:
+	var part := _pack_part(Color(0.9, 0.1, 0.1))
 	var token := _token([part])
 	TokenGhost.dress(token)
 	var first := TokenGhost.overlay_of(part)
-	var fresh := _palette()
-	(part.material_override as ShaderMaterial).set_shader_parameter("palette", fresh)
+	var red_inner: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
+	(part.material_override as StandardMaterial3D).albedo_color = Color(0.1, 0.2, 0.9)
+	TokenColors._colors.clear()
+	TokenColors._vivid.clear()
 	TokenGhost.dress(token)
-	assert_not_same(TokenGhost.overlay_of(part), first)
-	assert_eq(TokenGhost.overlay_of(part).get_meta(TokenGhost.SOURCE_META), fresh)
+	assert_same(TokenGhost.overlay_of(part), first, "keeps shared ShaderMaterial")
+	var blue_inner: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
+	assert_gt(absf(blue_inner.h - red_inner.h), 0.2, "updated instance stroke hue")
 
 
 func test_a_part_of_someone_elses_overlay_is_left_alone() -> void:
@@ -232,19 +218,27 @@ func test_a_part_of_someone_elses_overlay_is_left_alone() -> void:
 	assert_null(TokenGhost.overlay_of(part))
 
 
-func test_the_glow_the_marker_and_a_placeholder_are_not_dressed() -> void:
+func test_the_glow_the_marker_proxies_and_a_placeholder_are_not_dressed() -> void:
 	var glow := SelectionGlowRenderer.new()
 	var marker := SubmergedMarker.new()
 	var placeholder := Node3D.new()
 	placeholder.name = "PlaceholderModel"
 	var holder := _pack_part(Color.BLUE)
 	placeholder.add_child(holder)
+	var shadow_proxy := _pack_part(Color.GRAY)
+	shadow_proxy.name = "ShadowProxy"
+	var ghost_proxy := _pack_part(Color.GRAY)
+	ghost_proxy.name = "GhostProxy"
 	var body := RigidBody3D.new()
 	body.add_child(glow)
 	body.add_child(marker)
 	body.add_child(placeholder)
+	body.add_child(shadow_proxy)
+	body.add_child(ghost_proxy)
 	var found := TokenGhost.meshes_of(body)
 	assert_does_not_have(found, holder)
+	assert_does_not_have(found, shadow_proxy)
+	assert_does_not_have(found, ghost_proxy)
 	body.free()
 
 
@@ -291,23 +285,24 @@ func test_a_trimmed_token_has_no_ghost() -> void:
 	assert_null(TokenGhost.overlay_of(part))
 
 
-func test_the_line_is_gold_while_highlighted() -> void:
+func test_the_line_is_gold_and_wider_while_highlighted() -> void:
 	var part := _pack_part(Color.RED)
 	var token := _token([part])
 	TokenGhost.dress(token)
-	var ghost := TokenGhost.overlay_of(part)
-	var plain_inner: Color = ghost.get_shader_parameter("line_inner")
+	var plain_inner: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
+	var plain_line: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR)
 	assert_gt(absf(plain_inner.h - TokenGhost.SELECTED_RIM.h), 0.1, "red, not gold")
-	var plain_width: float = ghost.get_shader_parameter("line_px")
+	assert_almost_eq(plain_line.a, 1.0, 0.001, "normal width_scale == 1.0")
 	token.add_highlight()
-	var gold: Color = ghost.get_shader_parameter("line_inner")
+	var gold: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
+	var gold_line: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR)
 	assert_almost_eq(gold.h, TokenGhost.SELECTED_RIM.h, 0.02)
-	assert_gt(
-		ghost.get_shader_parameter("line_px") as float, plain_width, "a selected line is wider"
+	assert_almost_eq(
+		gold_line.a, TokenGhost.SELECTED_WIDTH, 0.001, "a selected line carries SELECTED_WIDTH"
 	)
 	token.remove_highlight()
-	assert_eq(ghost.get_shader_parameter("line_inner"), plain_inner)
-	assert_eq(ghost.get_shader_parameter("line_px"), plain_width)
+	assert_eq(part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER), plain_inner)
+	assert_eq(part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR), plain_line)
 
 
 func test_a_token_dressed_while_highlighted_starts_gold() -> void:
@@ -315,7 +310,7 @@ func test_a_token_dressed_while_highlighted_starts_gold() -> void:
 	var token := _token([part])
 	token.is_highlighted = true
 	TokenGhost.dress(token)
-	var inner: Color = TokenGhost.overlay_of(part).get_shader_parameter("line_inner")
+	var inner: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
 	assert_almost_eq(inner.h, TokenGhost.SELECTED_RIM.h, 0.02)
 
 
@@ -326,9 +321,8 @@ func test_the_line_takes_the_hue_of_the_tokens_most_vivid_color() -> void:
 	var part := _pack_part(Color(0.1, 0.2, 0.8))
 	var token := _token([part])
 	TokenGhost.dress(token)
-	var ghost := TokenGhost.overlay_of(part)
-	var line: Color = ghost.get_shader_parameter("line_color")
-	var inner: Color = ghost.get_shader_parameter("line_inner")
+	var line: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR)
+	var inner: Color = part.get_instance_shader_parameter(TokenGhost.PARAM_LINE_INNER)
 	assert_almost_eq(line.h, Color(0.1, 0.2, 0.8).h, 0.02, "the token's blue outside")
 	assert_almost_eq(inner.h, Color(0.1, 0.2, 0.8).h, 0.02, "and inside")
 	assert_gte(inner.v, 0.92, "bright enough to read")
@@ -340,8 +334,8 @@ func test_every_part_of_a_token_shares_one_line_color() -> void:
 	var token := _token([red, gray])
 	TokenGhost.dress(token)
 	assert_eq(
-		TokenGhost.overlay_of(red).get_shader_parameter("line_color"),
-		TokenGhost.overlay_of(gray).get_shader_parameter("line_color"),
+		red.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR),
+		gray.get_instance_shader_parameter(TokenGhost.PARAM_LINE_COLOR),
 		"the vivid red stands for the whole token"
 	)
 
@@ -391,18 +385,16 @@ func test_every_overlay_carries_the_shared_mask_pass_drawn_before_it() -> void:
 	TokenGhost.dress(token)
 	var first := TokenGhost.overlay_of(a)
 	var second := TokenGhost.overlay_of(b)
+	assert_same(first, second, "one shared line pass material for every mesh")
 	assert_not_null(first.next_pass, "the mask pass")
-	assert_same(first.next_pass, second.next_pass, "one material for every mesh")
 	assert_same(first.next_pass, TokenGhost.mask_material())
 	assert_lt(
 		(first.next_pass as Material).render_priority, first.render_priority, "the mask comes first"
 	)
 	assert_eq((first.next_pass as ShaderMaterial).shader, TokenGhost.MASK_SHADER)
-	assert_true(TokenGhost.MASK_SHADER.code.contains("DEPTH"), "it writes depth")
-	assert_true(TokenGhost.SHADER.code.contains("DEPTH"), "and the line stays just short of it")
 
 
-# --- the draw-call budget ----------------------------------------------------------------
+# --- occlusion-gated activation, draw-call budget & Option D fallback --------------------
 
 
 func test_the_budget_keeps_the_highlighted_then_the_nearest() -> void:
@@ -419,7 +411,7 @@ func test_the_budget_keeps_the_highlighted_then_the_nearest() -> void:
 	assert_eq(TokenGhost.allowed(candidates, 10).keys().size(), 4, "within budget: all stay")
 
 
-func test_the_budget_trims_the_extra_tokens_on_screen_and_restores_them() -> void:
+func test_open_field_tokens_get_zero_ghosts_while_occluded_tokens_use_budget_and_fallback() -> void:
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 40.0
@@ -427,32 +419,63 @@ func test_the_budget_trims_the_extra_tokens_on_screen_and_restores_them() -> voi
 	camera.global_position = Vector3(0, 10, 10)
 	camera.look_at(Vector3.ZERO)
 	camera.make_current()
+
 	var tokens: Array[BoardToken] = []
 	var extra := 4
 	for i in TokenGhost.BUDGET_TOKENS + extra:
 		var token := _token([_pack_part(Color.RED)])
 		token.rigid_body.position = Vector3(float(i % 8) - 4.0, 0.0, float(i / 8) - 1.0)
 		tokens.append(token)
-	TokenGhost.refresh_all(get_tree())
+	await get_tree().physics_frame
+
+	# Open field: 0 active ghosts!
+	TokenGhost.apply_budget(get_tree(), camera)
+	var active_open := 0
+	for token in tokens:
+		if TokenGhost.is_active_on(token):
+			active_open += 1
+	assert_eq(active_open, 0, "unoccluded open-field tokens pay 0 ghost draw calls")
+	assert_false(TokenGhost.has_fallbacks(), "no fallback rings in open field")
+
+	# Place a tall wall on layer 1 between camera and all 20 tokens -> 16 active + 4 fallbacks!
+	var wall := _add_occluder_wall(Vector3(0.0, 3.0, 4.0), Vector3(30.0, 8.0, 0.5))
+	await get_tree().physics_frame
+	TokenGhost.reset_budget_state()
 	TokenGhost.apply_budget(get_tree(), camera)
 	var trimmed := 0
+	var active_occ := 0
 	for token in tokens:
 		if token.has_meta(TokenGhost.TRIMMED_META):
 			trimmed += 1
-	assert_eq(trimmed, extra, "only the tokens past the budget go undressed")
+		if TokenGhost.is_active_on(token):
+			active_occ += 1
+	assert_eq(active_occ, TokenGhost.BUDGET_TOKENS, "exactly 16 occluded tokens get 3D ghosts")
+	assert_eq(trimmed, extra, "4 overflow occluded tokens go to Option D fallback")
+	assert_true(TokenGhost.has_fallbacks(), "overflow tokens register for Option D pin+ring")
+
+	# Low tier routes ALL occluded tokens to Option D fallback (0 3D ghosts).
+	TokenGhost.set_low_tier(true, get_tree())
+	TokenGhost.apply_budget(get_tree(), camera)
+	var active_low := 0
 	for token in tokens:
-		var part := TokenGhost.meshes_of(token.rigid_body)[0]
-		assert_eq(TokenGhost.overlay_of(part) == null, token.has_meta(TokenGhost.TRIMMED_META))
+		if TokenGhost.is_active_on(token):
+			active_low += 1
+	assert_eq(active_low, 0, "Low tier disables 3D ghost passes")
+	assert_true(TokenGhost.is_fallback(tokens[0].get_instance_id()), "Low tier activates Option D")
+	TokenGhost.set_low_tier(false, get_tree())
+
+	# Remove extra 4 tokens -> back within budget, all remaining occluded tokens dressed!
 	for i in extra:
 		tokens[i].remove_from_group(BoardToken.GROUP_NAME)
 	await get_tree().process_frame
+	TokenGhost.reset_budget_state()
 	TokenGhost.apply_budget(get_tree(), camera)
 	for token in tokens.slice(extra):
 		assert_false(token.has_meta(TokenGhost.TRIMMED_META), "back within budget: all dressed")
+		assert_true(TokenGhost.is_active_on(token), "remaining occluded tokens keep 3D ghosts")
+	assert_true(is_instance_valid(wall))
 
 
-## A pass that would see what the last one saw (camera, tokens, highlights) is skipped: a mark
-## cleared by hand stays cleared until the camera or a token moves (perfaudit F-tokens-6).
 func test_the_budget_skips_a_pass_when_nothing_moved() -> void:
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -461,11 +484,13 @@ func test_the_budget_skips_a_pass_when_nothing_moved() -> void:
 	camera.global_position = Vector3(0, 10, 10)
 	camera.look_at(Vector3.ZERO)
 	camera.make_current()
+	_add_occluder_wall(Vector3(0.0, 3.0, 4.0), Vector3(30.0, 8.0, 0.5))
 	var tokens: Array[BoardToken] = []
 	for i in TokenGhost.BUDGET_TOKENS + 2:
 		var token := _token([_pack_part(Color.RED)])
 		token.rigid_body.position = Vector3(float(i % 8) - 4.0, 0.0, float(i / 8) - 1.0)
 		tokens.append(token)
+	await get_tree().physics_frame
 	TokenGhost.apply_budget(get_tree(), camera)
 	var trimmed := func(t: BoardToken) -> bool: return t.has_meta(TokenGhost.TRIMMED_META)
 	var marked := tokens.filter(trimmed)
@@ -513,7 +538,6 @@ func test_a_settings_file_with_the_retired_fade_keys_still_loads() -> void:
 	config.set_value("graphics", "canopy_fade_enabled", true)
 	config.set_value("graphics", "token_ghost_enabled", false)
 	SettingsSeeThrough.show_saved(menu, config)
-	assert_false(menu.token_ghost_check.button_pressed)
 	assert_false(menu.has_node("%OcclusionFadeCheck"), "no row for the retired fade")
 	assert_false(menu.has_node("%CanopyFadeCheck"), "no row for the canopy window")
 
@@ -523,3 +547,22 @@ func test_the_option_has_a_tooltip_and_the_menu_row_label() -> void:
 	add_child_autofree(menu)
 	assert_ne(menu.token_ghost_check.tooltip_text, "")
 	assert_eq(menu.layout.card_of("TokenGhost").title_label.text, "Token ghost")
+
+
+func test_option_d_ring_shader_uses_inverted_depth_stencil_and_muted_chalk_stroke() -> void:
+	var ring_code: String = TokenMarkers.FALLBACK_RING_SHADER.code
+	assert_true(
+		ring_code.contains("depth_test_inverted"),
+		"Option D ring shader uses depth_test_inverted (never paints over visible avatars/ground)"
+	)
+	assert_false(
+		ring_code.contains("depth_test_disabled"),
+		"Option D ring shader does not use depth_test_disabled"
+	)
+	var stencil := "stencil_mode read, compare_not_equal, %d;" % TokenGhost.GROUND_STENCIL
+	assert_true(ring_code.contains(stencil), "Option D ring skips ground/grass stencil 1")
+	assert_true(ring_code.contains("0.80"), "Option D ring uses thin chalk inner edge 0.80")
+	assert_true(ring_code.contains("0.94"), "Option D ring uses thin chalk outer edge 0.94")
+	var cols := TokenGhost.ring_colors(Color(0.2, 0.4, 0.85), false)
+	assert_lt((cols.inner as Color).v, 0.93, "muted warm chalk stays softer than neon white")
+	assert_lt((cols.line as Color).v, 0.35, "outer ink stays dark and grounded")

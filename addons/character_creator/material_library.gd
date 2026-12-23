@@ -39,7 +39,118 @@ const ALL_PRESETS: PackedStringArray = [
 	PRESET_VISOR_GLASS,
 ]
 
+const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
+	PRESET_CLOTH_LINEN,
+	PRESET_CLOTH_VELVET,
+	PRESET_LEATHER,
+	PRESET_METAL_STEEL,
+	PRESET_METAL_GOLD,
+	PRESET_SCIFI_TECH,
+	PRESET_VISOR_GLASS,
+]
+
 static var _tex_cache: Dictionary = {}  # res_path (String) -> Texture2D
+static var _shader_cache: Dictionary = {}  # res_path (String) -> Shader
+static var _merged_albedo_array: Texture2DArray = null
+static var _merged_normal_array: Texture2DArray = null
+
+
+static func load_shader(res_path: String) -> Shader:
+	if res_path.is_empty():
+		return null
+	if _shader_cache.has(res_path):
+		return _shader_cache[res_path] as Shader
+	var shader := load(res_path) as Shader
+	if shader != null:
+		_shader_cache[res_path] = shader
+	return shader
+
+
+static func clear_caches() -> void:
+	_tex_cache.clear()
+	_shader_cache.clear()
+	_merged_albedo_array = null
+	_merged_normal_array = null
+
+
+## Maps a garment material preset to its merged Texture2DArray layer / shader index (0..6).
+static func merged_preset_index(preset_id: String) -> int:
+	var idx := MERGED_GARMENT_PRESET_ORDER.find(preset_id)
+	return idx if idx >= 0 else 0
+
+
+## Painted NMM metalness matching create_garment_painted_material() for per-vertex baking.
+static func nmm_metalness_for_preset(preset_id: String) -> float:
+	match preset_id:
+		PRESET_LEATHER, PRESET_SCIFI_TECH:
+			return 0.16
+		PRESET_METAL_STEEL:
+			return 0.80
+		PRESET_METAL_GOLD:
+			return 0.86
+		_:
+			return 0.0
+
+
+## Shared 6-layer VRAM-compressed albedo Texture2DArray for merged opaque garments.
+static func get_merged_albedo_array() -> Texture2DArray:
+	if _merged_albedo_array != null:
+		return _merged_albedo_array
+	var imgs: Array[Image] = []
+	for i in 6:
+		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
+		var tex := load_texture(str(cfg.get("albedo", "")))
+		if tex != null:
+			var img := tex.get_image()
+			if img != null:
+				imgs.append(img)
+	if imgs.size() == 6:
+		var arr := Texture2DArray.new()
+		if arr.create_from_images(imgs) == OK:
+			_merged_albedo_array = arr
+	return _merged_albedo_array
+
+
+## Shared 6-layer VRAM-compressed normal Texture2DArray for merged opaque garments.
+static func get_merged_normal_array() -> Texture2DArray:
+	if _merged_normal_array != null:
+		return _merged_normal_array
+	var imgs: Array[Image] = []
+	for i in 6:
+		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
+		var tex := load_texture(str(cfg.get("normal", "")))
+		if tex != null:
+			var img := tex.get_image()
+			if img != null:
+				imgs.append(img)
+	if imgs.size() == 6:
+		var arr := Texture2DArray.new()
+		if arr.create_from_images(imgs) == OK:
+			_merged_normal_array = arr
+	return _merged_normal_array
+
+
+## Builds one shared ShaderMaterial for merged opaque garments (`use_merged_attributes = true`).
+static func create_merged_garment_painted_material() -> ShaderMaterial:
+	var shader := load_shader(GARMENT_PAINTED_SHADER_PATH)
+	var smat := ShaderMaterial.new()
+	smat.shader = shader
+	smat.resource_name = "MergedGarments"
+	smat.set_shader_parameter("albedo_color", Color.WHITE)
+	smat.set_shader_parameter("tint_slot", 0)
+	smat.set_shader_parameter("stylized_shading", true)
+	smat.set_shader_parameter("ttsim_painted", true)
+	smat.set_shader_parameter("use_merged_attributes", true)
+	var alb_arr := get_merged_albedo_array()
+	if alb_arr != null:
+		smat.set_shader_parameter("merged_albedo_array", alb_arr)
+	var nrm_arr := get_merged_normal_array()
+	if nrm_arr != null:
+		smat.set_shader_parameter("merged_normal_array", nrm_arr)
+	smat.set_meta("material_preset", "merged_garments")
+	smat.set_meta("merged_garments", true)
+	smat.set_meta("shared_immutable", true)
+	return smat
 
 
 static func get_preset_config(preset_id: String) -> Dictionary:
@@ -336,7 +447,7 @@ static func create_garment_painted_material(
 	base_albedo_tex: Texture2D = null,
 	overrides: Dictionary = {}
 ) -> ShaderMaterial:
-	var shader := load(GARMENT_PAINTED_SHADER_PATH) as Shader
+	var shader := load_shader(GARMENT_PAINTED_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.set_shader_parameter("albedo_color", albedo_color)
@@ -465,12 +576,42 @@ static func apply_garment_materials(
 	var count := 0
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
+		var src_mat := mat if mat != null else mi.mesh.surface_get_material(surf_idx)
+		if src_mat == null:
+			continue
+		if is_painted and src_mat is StandardMaterial3D:
+			var std := src_mat as StandardMaterial3D
+			var preset := resolve_preset_id(std.resource_name, manifest)
+			if preset == PRESET_HAIR_CARDS:
+				var smat := Mpfb2AssetCache.get_shared_hair_cards_material(
+					std.resource_name, is_stylized, "hair", true
+				)
+				mi.set_surface_override_material(surf_idx, smat)
+				mi.set_instance_shader_parameter(&"tint_0", std.albedo_color)
+				count += 1
+				continue
+			if not preset.is_empty():
+				var gid := str(manifest.get("id", ""))
+				var hem_w := (
+					0.85
+					if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]
+					else 0.0
+				)
+				var slot_idx := clampi(surf_idx, 0, 2)
+				var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
+					preset, std.resource_name, slot_idx, hem_w, std.albedo_texture
+				)
+				mi.set_surface_override_material(surf_idx, pmat)
+				mi.set_instance_shader_parameter(
+					Mpfb2AssetCache.tint_param_name(slot_idx), std.albedo_color
+				)
+				count += 1
+				continue
+
 		if mat == null:
-			mat = mi.mesh.surface_get_material(surf_idx)
-			if mat != null:
-				mat = mat.duplicate() as Material
-				mat.resource_name = mi.mesh.surface_get_material(surf_idx).resource_name
-				mi.set_surface_override_material(surf_idx, mat)
+			mat = src_mat.duplicate() as Material
+			mat.resource_name = src_mat.resource_name
+			mi.set_surface_override_material(surf_idx, mat)
 		if mat is StandardMaterial3D:
 			var std := mat as StandardMaterial3D
 			var preset := resolve_preset_id(std.resource_name, manifest)
@@ -480,16 +621,6 @@ static func apply_garment_materials(
 				)
 				smat.resource_name = std.resource_name
 				mi.set_surface_override_material(surf_idx, smat)
-				count += 1
-			elif is_painted and not preset.is_empty():
-				var pmat := create_garment_painted_material(
-					preset, std.albedo_color, std.albedo_texture
-				)
-				pmat.resource_name = std.resource_name
-				var gid := str(manifest.get("id", ""))
-				if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]:
-					pmat.set_shader_parameter("inertia_hem_weight", 0.85)
-				mi.set_surface_override_material(surf_idx, pmat)
 				count += 1
 			elif not preset.is_empty():
 				if apply_preset_to_material(std, preset, is_stylized):
@@ -502,7 +633,7 @@ static func create_eye_living_material(
 	stylized: bool = true,
 	ttsim_painted: bool = true
 ) -> ShaderMaterial:
-	var shader := load(EYE_LIVING_SHADER_PATH) as Shader
+	var shader := load_shader(EYE_LIVING_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.resource_name = "EyeLiving"
@@ -515,7 +646,7 @@ static func create_eye_living_material(
 
 
 static func create_eye_tearline_material(ttsim_painted: bool = true) -> ShaderMaterial:
-	var shader := load(EYE_TEARLINE_SHADER_PATH) as Shader
+	var shader := load_shader(EYE_TEARLINE_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.resource_name = "EyeTearLine"
@@ -530,7 +661,7 @@ static func create_hair_cards_material(
 	card_kind: String = "hair",
 	ttsim_painted: bool = true
 ) -> ShaderMaterial:
-	var shader := load(HAIR_CARDS_SHADER_PATH) as Shader
+	var shader := load_shader(HAIR_CARDS_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.set_shader_parameter("hair_color", hair_color)

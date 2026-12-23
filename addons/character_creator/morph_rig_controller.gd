@@ -9,70 +9,38 @@ var skeleton: Skeleton3D
 var morph_manifest: Dictionary = {}
 var rig_deltas: Dictionary = {}
 
-var _morph_defs: Dictionary = {}        # morph_id -> Dictionary manifest entry
+var _morph_defs: Dictionary = {}  # morph_id -> Dictionary manifest entry
 var _rig_morph_deltas: Dictionary = {}  # morph_id -> Dictionary (bone_name -> { "origin": Vector3, "head": Vector3, "quat": Quaternion })
 var _neutral_rests: Array[Transform3D] = []
 var _neutral_global_heads: Array[Vector3] = []
+var _bone_name_to_idx: Dictionary = {}
 var _bone_topo_order: PackedInt32Array = PackedInt32Array()
 var _pelvis_bone_idx: int = -1
 var _neutral_pelvis_y: float = 0.0
-var _morph_weights: Dictionary = {}     # morph_id -> float
+var _morph_weights: Dictionary = {}  # morph_id -> float
 var _bound_meshes: Array[MeshInstance3D] = []
 
 
 func load_metadata(morph_manifest_path: String, rig_deltas_path: String) -> Error:
-	_morph_defs.clear()
-	_rig_morph_deltas.clear()
-
-	var manifest_v := _read_json(morph_manifest_path)
-	if not (manifest_v is Dictionary):
-		push_error("MorphRigController: failed to load morph manifest: %s" % morph_manifest_path)
+	var cached := Mpfb2AssetCache.get_morph_metadata(morph_manifest_path, rig_deltas_path)
+	if cached.is_empty():
+		_morph_defs = {}
+		_rig_morph_deltas = {}
+		morph_manifest = {}
+		rig_deltas = {}
+		push_error(
+			(
+				"MorphRigController: failed to load morph metadata: %s / %s"
+				% [morph_manifest_path, rig_deltas_path]
+			)
+		)
 		return ERR_CANT_OPEN
-	morph_manifest = manifest_v as Dictionary
 
-	for entry_v in morph_manifest.get("morphs", []):
-		if entry_v is Dictionary:
-			var entry := entry_v as Dictionary
-			var mid := str(entry.get("id", ""))
-			if not mid.is_empty():
-				_morph_defs[mid] = entry
-
-	var deltas_v := _read_json(rig_deltas_path)
-	if not (deltas_v is Dictionary):
-		push_error("MorphRigController: failed to load rig deltas: %s" % rig_deltas_path)
-		return ERR_CANT_OPEN
-	rig_deltas = deltas_v as Dictionary
-
-	var raw_morphs: Variant = rig_deltas.get("morphs", {})
-	if raw_morphs is Dictionary:
-		for mid in (raw_morphs as Dictionary).keys():
-			var bone_map_v: Variant = raw_morphs[mid]
-			if not (bone_map_v is Dictionary):
-				continue
-			var parsed_bones: Dictionary = {}
-			for bname in (bone_map_v as Dictionary).keys():
-				var binfo: Variant = bone_map_v[bname]
-				if not (binfo is Dictionary):
-					continue
-				var bdict := binfo as Dictionary
-				var entry_d: Dictionary = {}
-				if bdict.has("rest_origin_delta"):
-					var arr: Array = bdict["rest_origin_delta"]
-					if arr.size() >= 3:
-						entry_d["origin"] = Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
-				if bdict.has("head_delta"):
-					var harr: Array = bdict["head_delta"]
-					if harr.size() >= 3:
-						entry_d["head"] = Vector3(float(harr[0]), float(harr[1]), float(harr[2]))
-				if bdict.has("rest_quat_delta"):
-					var qarr: Array = bdict["rest_quat_delta"]
-					if qarr.size() >= 4:
-						entry_d["quat"] = Quaternion(float(qarr[0]), float(qarr[1]), float(qarr[2]), float(qarr[3])).normalized()
-				if not entry_d.is_empty():
-					parsed_bones[str(bname)] = entry_d
-			if not parsed_bones.is_empty():
-				_rig_morph_deltas[str(mid)] = parsed_bones
-
+	# Share immutable parsed lookup tables across tokens (never mutated after load).
+	morph_manifest = cached["morph_manifest"] as Dictionary
+	rig_deltas = cached["rig_deltas"] as Dictionary
+	_morph_defs = cached["morph_defs"] as Dictionary
+	_rig_morph_deltas = cached["rig_morph_deltas"] as Dictionary
 	return OK
 
 
@@ -80,6 +48,7 @@ func bind_skeleton(p_skeleton: Skeleton3D) -> void:
 	skeleton = p_skeleton
 	_neutral_rests.clear()
 	_neutral_global_heads.clear()
+	_bone_name_to_idx.clear()
 	_bone_topo_order = PackedInt32Array()
 	if skeleton == null:
 		return
@@ -89,6 +58,7 @@ func bind_skeleton(p_skeleton: Skeleton3D) -> void:
 	for bi in range(bone_count):
 		_neutral_rests[bi] = skeleton.get_bone_rest(bi)
 		_neutral_global_heads[bi] = skeleton.get_bone_global_rest(bi).origin
+		_bone_name_to_idx[skeleton.get_bone_name(bi)] = bi
 
 	_pelvis_bone_idx = skeleton.find_bone("pelvis")
 	_neutral_pelvis_y = (
@@ -160,6 +130,17 @@ func set_morph(morph_id: String, weight: float) -> void:
 		update_rig()
 
 
+func resolve_weights(weights: Dictionary, reset_unspecified: bool = true) -> Dictionary:
+	var out: Dictionary = {} if reset_unspecified else _morph_weights.duplicate()
+	if reset_unspecified:
+		for mid in _morph_defs.keys():
+			out[mid] = float((_morph_defs[mid] as Dictionary).get("default", 0.0))
+	for mid in weights.keys():
+		var key := str(mid)
+		out[key] = _clamp_weight(key, float(weights[mid]))
+	return out
+
+
 func set_morphs(weights: Dictionary, reset_unspecified: bool = false) -> void:
 	if reset_unspecified:
 		for mid in _morph_weights.keys():
@@ -214,7 +195,7 @@ func update_rig() -> void:
 			continue
 		var bmap: Dictionary = _rig_morph_deltas[mid]
 		for bname in bmap.keys():
-			var bi := skeleton.find_bone(str(bname))
+			var bi := int(_bone_name_to_idx.get(bname, -1))
 			if bi < 0 or bi >= bone_count:
 				continue
 			var entry: Dictionary = bmap[bname]
@@ -243,7 +224,9 @@ func update_rig() -> void:
 		if has_head_delta[bi] and _neutral_global_heads.size() == bone_count:
 			var target_global_head := _neutral_global_heads[bi] + bone_head_deltas[bi]
 			if parent_idx >= 0 and parent_idx < bone_count:
-				updated_origin = updated_global_rests[parent_idx].affine_inverse() * target_global_head
+				updated_origin = (
+					updated_global_rests[parent_idx].affine_inverse() * target_global_head
+				)
 			else:
 				updated_origin = target_global_head
 		else:
@@ -321,7 +304,7 @@ func _update_skin_inverse_binds_for_mesh(mesh_inst: MeshInstance3D) -> void:
 		var bi := -1
 		var bname := skin.get_bind_name(k)
 		if bname != &"":
-			bi = skeleton.find_bone(String(bname))
+			bi = int(_bone_name_to_idx.get(String(bname), -1))
 		else:
 			bi = skin.get_bind_bone(k)
 		if bi >= 0 and bi < skeleton.get_bone_count():

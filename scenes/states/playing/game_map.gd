@@ -895,9 +895,21 @@ static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
 func notify_map_clearing() -> void:
 	cutaway_view = false
 	AvatarShadeCache.clear()
+	_clear_mpfb2_recipe_caches()
 
 	# The camera's soft bounds and ground top belong to the map being cleared
 	_camera_controller.notify_map_clearing()
+
+
+func _exit_tree() -> void:
+	_clear_mpfb2_recipe_caches()
+
+
+## Releases per-recipe MPFB2 mesh caches on map unload without adding addons/character_creator/
+## to the startup script graph (keeps GLB templates, AnimationLibraries & shared materials warm).
+static func _clear_mpfb2_recipe_caches() -> void:
+	if ResourceLoader.has_cached("res://addons/character_creator/mpfb2_asset_cache.gd"):
+		load("res://addons/character_creator/mpfb2_asset_cache.gd").call("clear_recipe_caches")
 
 
 ## Override lo-fi shader parameters from map data
