@@ -36,29 +36,42 @@ inline double ridge_stamp_profile(double t2, double prof) {
 static bool ridge_bounds(const Prim &p, double &x0, double &z0, double &x1, double &z1) {
 	x0 = z0 = 1e30;
 	x1 = z1 = -1e30;
-	double w = p.d.size() >= 2 ? p.d[1] : 0.0;
+	if (p.d.size() < 7 || !std::isfinite(p.d[1]) || !(p.d[1] > 0.0f)) {
+		return true;
+	}
+	double w = double(p.d[1]);
 	for (size_t k = 3; k + 1 < p.d.size(); k += 2) {
-		x0 = std::min(x0, p.d[k] - w);
-		z0 = std::min(z0, p.d[k + 1] - w);
-		x1 = std::max(x1, p.d[k] + w);
-		z1 = std::max(z1, p.d[k + 1] + w);
+		if (!std::isfinite(p.d[k]) || !std::isfinite(p.d[k + 1])) {
+			continue;
+		}
+		x0 = std::min(x0, double(p.d[k]) - w);
+		z0 = std::min(z0, double(p.d[k + 1]) - w);
+		x1 = std::max(x1, double(p.d[k]) + w);
+		z1 = std::max(z1, double(p.d[k + 1]) + w);
 	}
 	return true;
 }
 
 static void ridge_apply(const Prim &p, const Grid &g, const Rect &r, const StampOut &out) {
-	if (p.d.size() < 7) {
+	if (out.H == nullptr || p.d.size() < 7 || !(g.sx > 0.0) || !(g.sz > 0.0) || !std::isfinite(g.sx) ||
+			!std::isfinite(g.sz)) {
 		return;
 	}
 	float *H = out.H;
-	double hgt = p.d[0], wid = p.d[1], prof = p.d[2];
-	if (wid <= 0.0) {
+	double hgt = double(p.d[0]), wid = double(p.d[1]), prof = double(p.d[2]);
+	if (!std::isfinite(hgt) || !std::isfinite(wid) || !std::isfinite(prof) || !(wid > 0.0)) {
 		return;
 	}
 	Line l;
 	for (size_t k = 3; k + 1 < p.d.size(); k += 2) {
-		l.x.push_back(p.d[k]);
-		l.z.push_back(p.d[k + 1]);
+		if (!std::isfinite(p.d[k]) || !std::isfinite(p.d[k + 1])) {
+			continue;
+		}
+		l.x.push_back(double(p.d[k]));
+		l.z.push_back(double(p.d[k + 1]));
+	}
+	if (l.n() < 2) {
+		return;
 	}
 	double bx0, bz0, bx1, bz1;
 	rect_world_box(g, r, bx0, bz0, bx1, bz1);

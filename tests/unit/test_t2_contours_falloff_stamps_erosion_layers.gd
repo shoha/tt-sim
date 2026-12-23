@@ -108,6 +108,11 @@ func test_gpu_contour_overlay_varyings_sibling_parity_play_off_and_teardown_rese
 	)
 	assert_string_contains(body, "uniform int contour_overlay_mode = 0;")
 	assert_string_contains(body, "uniform float contour_step_m = 1.5;")
+	assert_string_contains(
+		body,
+		"smoothstep(0.0005, 0.004, raw_fw)",
+		"contour opacity is gated on fwidth(v_wy) so flat plateaus never flood solid charcoal"
+	)
 	var varying_count := 0
 	for line: String in body.split("\n"):
 		if line.begins_with("varying "):
@@ -533,5 +538,87 @@ func test_terrain_layers_panel_mute_reorder_delete_bake_undo_and_zero_before_lea
 	_assert_no_ground_before_leak(history, "All Terrain Layers operations")
 	layers.unbind()
 	assert_eq(layers.entries().size(), 0, "unbind() clears layer rows cleanly")
+	rig.root.free()
+	await get_tree().process_frame
+
+
+func test_terrain_layers_async_queued_undo_landed_refresh_and_bake_drains_work() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await _make_live_editor()
+	assert_not_null(rig, "live rig opens for async layers race test")
+	var editor: AuthoringEditor = rig.editor
+	var history: AuthoringHistory = rig.history
+	var terra: TerraDoc = editor.terra.session().terra
+
+	var mesa_id := editor.terra.sculpt.add_stamp(
+		TerraSculpt.STAMP_MESA, Vector3.ZERO, 5.0, 4.0, 0.0
+	)
+	var ramp_id := editor.terra.sculpt.add_ramp(
+		Vector3(-4.0, 1.0, 0.0), Vector3(4.0, 5.0, 0.0), 3.0, 1.5, 0
+	)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "initial layers settle")
+	assert_true(editor.begin_height_stroke(HeightBrush.RAISE, 0.0))
+	editor.height_dab(Vector3(-6.0, 0.0, -6.0), Vector3(-5.0, 0.0, -6.0), 2.5, 0.4)
+	editor.flush()
+	editor.end_stroke()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "stroke settles")
+
+	var layers := TerraLayersPane.new()
+	add_child_autofree(layers)
+	layers.bind(editor.terra)
+
+	# Wire landed -> layers.refresh() as AuthoringController does, and verify queued Undo refreshes
+	# the pane once the async derive lands (even when history.undo() queued into _waiting).
+	var landed_refreshes := [0]
+	var on_landed := func(_redo: bool) -> void:
+		landed_refreshes[0] += 1
+		layers.refresh()
+	editor.terra.landed.connect(on_landed)
+
+	# Issue mute then immediately queue undo BEFORE settling (simulating rapid Ctrl+Z mid-derive).
+	assert_true(layers.toggle_mute(mesa_id), "mute starts landing")
+	history.undo()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "queued undo finishes landing")
+	assert_gt(landed_refreshes[0], 0, "landed signal fired and refreshed TerraLayersPane")
+	assert_false(TerraDoc.is_muted(terra.find(mesa_id)), "Mesa unmuted after queued undo landed")
+	assert_false(bool(layers.entries()[0]["muted"]), "Layers UI reflects unmuted state post-landed")
+
+	# Issue mute then immediately queue undo, then immediately call toggle_mute() BEFORE settling:
+	# toggle_mute() calls begin_gesture() FIRST, draining the queued undo so it sees unmuted Mesa
+	# and mutes it cleanly instead of reading stale pre-undo muted state.
+	assert_true(layers.toggle_mute(mesa_id), "second mute starts landing")
+	history.undo()
+	assert_true(layers.toggle_mute(mesa_id), "toggle_mute drains queued undo before reading terra")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "drained toggle_mute settles")
+	assert_true(
+		TerraDoc.is_muted(terra.find(mesa_id)),
+		"Mesa is muted (draining queued undo prevented stale unmute)"
+	)
+	history.undo()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "restore unmuted Mesa")
+
+	# Start an async mute then immediately call bake_older_strokes() BEFORE settling:
+	# bake_older_strokes() calls terra.finish_work() so it settles and bakes instead of no-oping.
+	assert_true(layers.toggle_mute(ramp_id), "async mute starts derive in flight")
+	assert_true(
+		layers.bake_older_strokes(0),
+		"bake_older_strokes drains pending derive via finish_work() instead of no-oping"
+	)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "bake settles")
+	assert_eq(TerraLayersPane.foldable_count(terra), 0, "live stroke baked cleanly")
+
+	# Verify AuthoringController wires editor.terra.landed on install and disconnects on teardown.
+	editor.terra.landed.disconnect(on_landed)
+	assert_false(editor.terra.landed.is_connected(on_landed))
+	var ctrl_src := FileAccess.get_file_as_string(
+		"res://scenes/states/authoring/authoring_controller.gd"
+	)
+	assert_string_contains(ctrl_src, "editor.terra.landed.connect(_on_terra_landed)")
+	assert_string_contains(ctrl_src, "editor.terra.landed.disconnect(_on_terra_landed)")
+
+	_assert_no_ground_before_leak(history, "Async queued layers & bake")
+	layers.unbind()
 	rig.root.free()
 	await get_tree().process_frame

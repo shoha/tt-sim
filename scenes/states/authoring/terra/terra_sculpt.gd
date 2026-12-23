@@ -510,6 +510,8 @@ func bake_older_strokes(keep_live: int = 0) -> bool:
 	if terra == null or not terra.active():
 		return false
 	finish_end()
+	# Settle any queued undo/redo and in-flight async derive before inspecting `s.terra` and baking.
+	terra.finish_work()
 	var s := terra.session()
 	if s == null or not s.is_ready():
 		return false

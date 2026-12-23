@@ -987,8 +987,88 @@ static void test_t2_falloff_stamps_and_erode() {
 	constexpr double ERODE_BUDGET_MS = 1.0;
 #endif
 	check(best_ms < ERODE_BUDGET_MS, "Erosion 3.5m brush window runs under budget");
+
+	// 4. Hostile float regression suite (NaN, +-Inf, 1e20f mode/coord overflow, zero grid steps).
+	// Verified cleanly under ASan + UBSan + libc++ extensive hardening.
+	const float qnan = std::numeric_limits<float>::quiet_NaN();
+	const float pinf = std::numeric_limits<float>::infinity();
+	const float ninf = -std::numeric_limits<float>::infinity();
+	std::vector<float> h_hostile(n, 1.0f);
+	std::vector<float> sw_hostile(n, 0.0f);
+	terra::StampOut hout;
+	hout.H = h_hostile.data();
+	hout.SW = sw_hostile.data();
+
+	const std::vector<terra::Prim> hostile_strokes = {
+		{ 40, 3, { 0.0f, 0.0f, 2.0f, 1.0f, 1e20f } },
+		{ 41, 3, { 0.0f, 0.0f, 2.0f, 1.0f, -1e20f } },
+		{ 42, 3, { 0.0f, 0.0f, qnan, 1.0f, 0.0f } },
+		{ 43, 3, { qnan, 0.0f, 2.0f, 1.0f, 0.0f } },
+		{ 44, 3, { 0.0f, 0.0f, 2.0f, pinf, qnan } },
+		{ 45, 3, { 1e20f, 0.0f, 1e20f, 1.0f, 0.0f } },
+	};
+	for (const terra::Prim &hp : hostile_strokes) {
+		double x0, z0, x1, z1;
+		stroke_def->bounds(hp, x0, z0, x1, z1);
+		stroke_def->apply(hp, g, g.all(), hout);
+	}
+
+	const std::vector<terra::Prim> hostile_erodes = {
+		{ 50, terra::KIND_ERODE, { 0.0f, 0.0f, qnan, 1.0f, 36.0f, 0.5f } },
+		{ 51, terra::KIND_ERODE, { 0.0f, 0.0f, 3.0f, qnan, 36.0f, 0.5f } },
+		{ 52, terra::KIND_ERODE, { 0.0f, 0.0f, 3.0f, 1.0f, qnan, 0.5f } },
+		{ 53, terra::KIND_ERODE, { 0.0f, 0.0f, 3.0f, 1.0f, 36.0f, pinf } },
+		{ 54, terra::KIND_ERODE, { ninf, pinf, 3.0f, 1.0f, 36.0f, 0.5f } },
+		{ 55, terra::KIND_ERODE, { 1e20f, 0.0f, 1e20f, 1.0f, 36.0f, 0.5f } },
+	};
+	for (const terra::Prim &hp : hostile_erodes) {
+		double x0, z0, x1, z1;
+		erode_def->bounds(hp, x0, z0, x1, z1);
+		erode_def->apply(hp, g, g.all(), hout);
+	}
+
+	const std::vector<terra::Prim> hostile_hills = {
+		{ 60, 1, { 0.0f, 0.0f, 3.0f, qnan, 2.0f } },
+		{ 61, 1, { qnan, 0.0f, 3.0f, 4.0f, -1.0f } },
+		{ 62, 1, { 0.0f, 0.0f, pinf, 4.0f, -2.0f } },
+		{ 63, 1, { 0.0f, 0.0f, 3.0f, 4.0f, qnan } },
+		{ 64, 1, { 1e20f, 0.0f, 3.0f, 1e20f, -1.0f } },
+	};
+	for (const terra::Prim &hp : hostile_hills) {
+		double x0, z0, x1, z1;
+		hill_def->bounds(hp, x0, z0, x1, z1);
+		hill_def->apply(hp, g, g.all(), hout);
+	}
+
+	const std::vector<terra::Prim> hostile_ridges = {
+		{ 70, 2, { 3.0f, qnan, -1.0f, -2.0f, 0.0f, 2.0f, 0.0f } },
+		{ 71, 2, { 3.0f, 2.0f, qnan, -2.0f, 0.0f, 2.0f, 0.0f } },
+		{ 72, 2, { pinf, 2.0f, -2.0f, -2.0f, 0.0f, 2.0f, 0.0f } },
+		{ 73, 2, { 3.0f, 2.0f, -2.0f, qnan, 0.0f, 2.0f, ninf } },
+	};
+	for (const terra::Prim &hp : hostile_ridges) {
+		double x0, z0, x1, z1;
+		ridge_def->bounds(hp, x0, z0, x1, z1);
+		ridge_def->apply(hp, g, g.all(), hout);
+	}
+
+	// Degenerate zero grid spacing must no-op cleanly with zero div-by-zero.
+	terra::Grid bad_g = g;
+	bad_g.sx = 0.0;
+	bad_g.sz = 0.0;
+	erode_def->apply(erode_bench, bad_g, g.all(), hout);
+	stroke_def->apply(s_soft, bad_g, g.all(), hout);
+	hill_def->apply(mesa, bad_g, g.all(), hout);
+	ridge_def->apply(ravine, bad_g, g.all(), hout);
+	check(g.rect_world(qnan, 0.0, 1.0, 1.0).empty(), "rect_world rejects NaN");
+	check(g.rect_world(ninf, 0.0, pinf, 1.0).empty(), "rect_world rejects Inf");
+	for (size_t i = 0; i < n; ++i) {
+		check(std::isfinite(h_hostile[i]) && std::isfinite(sw_hostile[i]),
+				"hostile inputs never corrupt heights or smooth weights with NaN/Inf");
+	}
+
 	std::printf("[PASS] t2_falloff_stamps_erode (falloff+FBM, 5 stamps, kind 23 TILE=128 bit-exact, "
-				"erode=%.3f ms)\n",
+				"hostile NaN/Inf/1e20f safe, erode=%.3f ms)\n",
 			best_ms);
 }
 

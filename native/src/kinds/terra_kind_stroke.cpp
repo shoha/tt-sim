@@ -83,19 +83,36 @@ static bool stroke_bounds(const Prim &p, double &x0, double &z0, double &x1, dou
 
 static void stroke_apply(const Prim &p, const Grid &g, const Rect &r, const StampOut &out) {
 	float *H = out.H, *SW = out.SW;
+	if (!(g.sx > 0.0) || !(g.sz > 0.0) || !std::isfinite(g.sx) || !std::isfinite(g.sz)) {
+		return;
+	}
 	double bx0, bz0, bx1, bz1;
 	rect_world_box(g, r, bx0, bz0, bx1, bz1);
 	for (size_t k = 0; k + 5 <= p.d.size(); k += 5) {
-		double cx = p.d[k], cz = p.d[k + 1], rad = p.d[k + 2], str = p.d[k + 3];
-		if (rad <= 0.0) {
+		const double cx = double(p.d[k]);
+		const double cz = double(p.d[k + 1]);
+		const double rad = double(p.d[k + 2]);
+		double str = double(p.d[k + 3]);
+		const double raw_mode = double(p.d[k + 4]);
+		if (!std::isfinite(cx) || !std::isfinite(cz) || !std::isfinite(rad) || !std::isfinite(str) ||
+				!std::isfinite(raw_mode) || !(rad > 0.0)) {
 			continue;
 		}
-		const int packed = int(std::floor(double(p.d[k + 4]) + 0.5));
+		if (raw_mode < -0.5 || raw_mode > 131071.5) {
+			continue;
+		}
+		const int packed = int(std::floor(raw_mode + 0.5));
 		if (packed < 0) {
 			continue;
 		}
 		const int mode = packed & 3;
 		if (mode > 2) {
+			continue;
+		}
+		if ((mode == 0 || mode == 1) && H == nullptr) {
+			continue;
+		}
+		if (mode == 2 && SW == nullptr) {
 			continue;
 		}
 		const int falloff = (packed >> 2) & 3;

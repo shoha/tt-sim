@@ -524,6 +524,10 @@ func reopen_async(replacement: MapDocument = null) -> bool:
 		tool_id = brush.tool.id
 	brush.deactivate()
 	brush.editor = null
+	if panel != null and panel.terra_layers_pane != null:
+		panel.terra_layers_pane.unbind()
+	if editor.terra.landed.is_connected(_on_terra_landed):
+		editor.terra.landed.disconnect(_on_terra_landed)
 	editor.terra.release_water()
 	editor.rock_keeper.release()
 	tokens.clear()
@@ -649,6 +653,8 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	editor.edited.connect(func() -> void: _bounds_stale = true)
 	editor.edited.connect(_refresh_tools)
 	editor.edited.connect(_refresh_layers_pane)
+	if not editor.terra.landed.is_connected(_on_terra_landed):
+		editor.terra.landed.connect(_on_terra_landed)
 	if panel != null and panel.terra_layers_pane != null:
 		panel.terra_layers_pane.bind(editor.terra)
 	_set_contour_overlay(0)
@@ -813,6 +819,10 @@ func _on_history_changed() -> void:
 			history.next_undo_label(),
 			history.next_redo_label()
 		)
+	_refresh_layers_pane()
+
+
+func _on_terra_landed(_redo: bool) -> void:
 	_refresh_layers_pane()
 
 
@@ -1379,6 +1389,8 @@ func teardown() -> void:
 	if panel != null and panel.terra_layers_pane != null:
 		panel.terra_layers_pane.unbind()
 	if editor:
+		if editor.terra.landed.is_connected(_on_terra_landed):
+			editor.terra.landed.disconnect(_on_terra_landed)
 		editor.terra.release_water()
 		editor.rock_keeper.release()
 	if tokens:

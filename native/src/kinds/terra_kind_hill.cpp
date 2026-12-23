@@ -40,21 +40,29 @@ inline double hill_stamp_profile(double t2, double prof) {
 } // namespace
 
 static bool hill_bounds(const Prim &p, double &x0, double &z0, double &x1, double &z1) {
-	double r = p.d.size() >= 4 ? p.d[3] : 0.0;
-	x0 = p.d[0] - r;
-	z0 = p.d[1] - r;
-	x1 = p.d[0] + r;
-	z1 = p.d[1] + r;
+	if (p.d.size() < 4 || !std::isfinite(p.d[0]) || !std::isfinite(p.d[1]) || !std::isfinite(p.d[3]) || !(p.d[3] > 0.0f)) {
+		x0 = z0 = 1.0;
+		x1 = z1 = -1.0;
+		return true;
+	}
+	double r = double(p.d[3]);
+	x0 = double(p.d[0]) - r;
+	z0 = double(p.d[1]) - r;
+	x1 = double(p.d[0]) + r;
+	z1 = double(p.d[1]) + r;
 	return true;
 }
 
 static void hill_apply(const Prim &p, const Grid &g, const Rect &r, const StampOut &out) {
-	if (p.d.size() < 5) {
+	if (out.H == nullptr || p.d.size() < 5 || !(g.sx > 0.0) || !(g.sz > 0.0) || !std::isfinite(g.sx) ||
+			!std::isfinite(g.sz)) {
 		return;
 	}
 	float *H = out.H;
-	double cx = p.d[0], cz = p.d[1], hgt = p.d[2], rad = p.d[3], prof = p.d[4];
-	if (rad <= 0.0) {
+	double cx = double(p.d[0]), cz = double(p.d[1]), hgt = double(p.d[2]), rad = double(p.d[3]),
+		   prof = double(p.d[4]);
+	if (!std::isfinite(cx) || !std::isfinite(cz) || !std::isfinite(hgt) || !std::isfinite(rad) ||
+			!std::isfinite(prof) || !(rad > 0.0)) {
 		return;
 	}
 	Rect b = g.rect_world(cx - rad, cz - rad, cx + rad, cz + rad).inter(r);

@@ -80,10 +80,18 @@ struct Grid {
 	/// The smaller step: the meters a sample halo is at least.
 	double step_min() const { return std::min(sx, sz); }
 	/// The samples whose positions fall inside a world box, one sample of margin, clipped.
+	/// Rejects non-finite bounds and clamps continuous sample coordinates before int conversion
+	/// so extreme floats (e.g. 1e20f) never trigger float-cast-overflow UB.
 	Rect rect_world(double minx, double minz, double maxx, double maxz) const {
-		Rect r{ int(std::floor(fx(minx))) - 1, int(std::floor(fz(minz))) - 1, int(std::floor(fx(maxx))) + 2,
-			int(std::floor(fz(maxz))) + 2 };
-		return r.clip(w, h);
+		if (!std::isfinite(minx) || !std::isfinite(minz) || !std::isfinite(maxx) || !std::isfinite(maxz) ||
+				!(sx > 0.0) || !(sz > 0.0) || !std::isfinite(sx) || !std::isfinite(sz)) {
+			return {};
+		}
+		const double lo_x = std::clamp(std::floor(fx(minx)) - 1.0, 0.0, double(w));
+		const double lo_z = std::clamp(std::floor(fz(minz)) - 1.0, 0.0, double(h));
+		const double hi_x = std::clamp(std::floor(fx(maxx)) + 2.0, 0.0, double(w));
+		const double hi_z = std::clamp(std::floor(fz(maxz)) + 2.0, 0.0, double(h));
+		return Rect{ int(lo_x), int(lo_z), int(hi_x), int(hi_z) }.clip(w, h);
 	}
 	/// Bilinear read of a whole-map array at a world point (clamped to the grid).
 	float bilinear(const float *a, double x, double z) const {

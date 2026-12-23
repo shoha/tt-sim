@@ -2854,14 +2854,19 @@ void light() {
 			}
 			if ((contour_overlay_mode & 1) != 0) {
 				// Iso-height contours: major at contour_step_m, minor at 0.5 * contour_step_m.
+				// Gate opacity on fwidth(v_wy) so flat plateaus sitting on k * contour_step_m
+				// (such as flat y = 0 maps and Tier tops) never flood solid charcoal.
 				float step_m = max(contour_step_m, 0.1);
 				float half_step = step_m * 0.5;
-				float fw = max(fwidth(v_wy), 0.004);
+				float raw_fw = fwidth(v_wy);
+				float slope_vis = smoothstep(0.0005, 0.004, raw_fw);
+				float fw = max(raw_fw, 0.004);
 				float major_d = abs(fract(v_wy / step_m + 0.5) - 0.5) * step_m;
 				float minor_d = abs(fract(v_wy / half_step + 0.5) - 0.5) * half_step;
 				float major_line = 1.0 - smoothstep(fw * 0.65, fw * 1.65, major_d);
 				float minor_line = (1.0 - smoothstep(fw * 0.45, fw * 1.25, minor_d)) * (1.0 - major_line);
-				col = mix(col, vec3(0.06, 0.05, 0.04), clamp(major_line * 0.68 + minor_line * 0.28, 0.0, 0.72));
+				float contour_a = clamp(major_line * 0.68 + minor_line * 0.28, 0.0, 0.72) * slope_vis;
+				col = mix(col, vec3(0.06, 0.05, 0.04), contour_a);
 			}
 		}
 		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);

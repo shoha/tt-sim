@@ -29,7 +29,8 @@ static bool erode_bounds(const Prim &p, double &x0, double &z0, double &x1, doub
 }
 
 static void erode_apply(const Prim &p, const Grid &g, const Rect &r, const StampOut &out) {
-	if (out.H == nullptr || p.d.size() < size_t(ERODE_STRIDE) || r.empty()) {
+	if (out.H == nullptr || p.d.size() < size_t(ERODE_STRIDE) || r.empty() || !(g.sx > 0.0) || !(g.sz > 0.0) ||
+			!std::isfinite(g.sx) || !std::isfinite(g.sz)) {
 		return;
 	}
 	Rect src = r.grow(ERODE_HALO).clip(g.w, g.h);
@@ -60,19 +61,23 @@ static void erode_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 		const double cx = double(p.d[k]);
 		const double cz = double(p.d[k + 1]);
 		const double rad = double(p.d[k + 2]);
-		if (rad <= 0.0) {
+		const double raw_str = double(p.d[k + 3]);
+		const double raw_tdeg = double(p.d[k + 4]);
+		const double raw_hy = double(p.d[k + 5]);
+		if (!std::isfinite(cx) || !std::isfinite(cz) || !std::isfinite(rad) || !std::isfinite(raw_str) ||
+				!std::isfinite(raw_tdeg) || !std::isfinite(raw_hy) || !(rad > 0.0)) {
 			continue;
 		}
 		if (cx + rad < sbx0 || cx - rad > sbx1 || cz + rad < sbz0 || cz - rad > sbz1) {
 			continue;
 		}
-		const double str = std::clamp(double(p.d[k + 3]), 0.0, 4.0);
+		const double str = std::clamp(raw_str, 0.0, 4.0);
 		if (str <= 0.0) {
 			continue;
 		}
-		const double tdeg = std::clamp(double(p.d[k + 4]), 15.0, 65.0);
+		const double tdeg = std::clamp(raw_tdeg, 15.0, 65.0);
 		const double ttan = det_tan(tdeg * DEG_TO_RAD);
-		const double hy = std::clamp(double(p.d[k + 5]), 0.0, 1.0);
+		const double hy = std::clamp(raw_hy, 0.0, 1.0);
 		if (hy > 0.0) {
 			any_hydro = true;
 		}

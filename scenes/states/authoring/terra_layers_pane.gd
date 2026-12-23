@@ -171,18 +171,20 @@ func toggle_mute(id: int) -> bool:
 	var te := _terra()
 	if te == null or not te.active():
 		return false
+	# Drain any queued undo/redo before inspecting live `s.terra` state.
+	te.begin_gesture()
 	var s := te.session()
-	if s == null or s.terra == null:
-		return false
-	var p := s.terra.find(id)
+	var p := s.terra.find(id) if s != null and s.terra != null else {}
 	if p.is_empty():
+		te.abandon_gesture()
+		refresh()
 		return false
 	var muted := TerraDoc.is_muted(p)
 	var op := "unmute" if muted else "mute"
 	var label := "Unmute layer" if muted else "Mute layer"
-	te.begin_gesture()
 	if te.edit({"op": op, "id": id}) < 0:
 		te.abandon_gesture()
+		refresh()
 		return false
 	var g := te.end_gesture(label, {}, true)
 	refresh()
@@ -195,8 +197,12 @@ func move_layer(id: int, delta: int) -> bool:
 	var te := _terra()
 	if te == null or not te.active() or delta == 0:
 		return false
+	# Drain any queued undo/redo before inspecting macro indices in `s.terra`.
+	te.begin_gesture()
 	var s := te.session()
 	if s == null or s.terra == null:
+		te.abandon_gesture()
+		refresh()
 		return false
 	var rows := macro_entries(s.terra)
 	var pos := -1
@@ -206,11 +212,13 @@ func move_layer(id: int, delta: int) -> bool:
 			break
 	var target_pos := pos + (-1 if delta < 0 else 1)
 	if pos < 0 or target_pos < 0 or target_pos >= rows.size():
+		te.abandon_gesture()
+		refresh()
 		return false
 	var to_idx := int(rows[target_pos]["doc_index"])
-	te.begin_gesture()
 	if te.edit({"op": "move", "id": id, "to": to_idx}) < 0:
 		te.abandon_gesture()
+		refresh()
 		return false
 	var g := te.end_gesture("Reorder layer", {}, true)
 	refresh()
@@ -222,12 +230,16 @@ func delete_layer(id: int) -> bool:
 	var te := _terra()
 	if te == null or not te.active():
 		return false
+	# Drain any queued undo/redo before validating `id` against `s.terra`.
+	te.begin_gesture()
 	var s := te.session()
 	if s == null or s.terra == null or s.terra.find(id).is_empty():
+		te.abandon_gesture()
+		refresh()
 		return false
-	te.begin_gesture()
 	if te.edit({"op": "remove", "id": id}) < 0:
 		te.abandon_gesture()
+		refresh()
 		return false
 	var g := te.end_gesture("Delete layer", {}, true)
 	refresh()
