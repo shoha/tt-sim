@@ -110,12 +110,12 @@ static func height_function(game_map: Node3D) -> Callable:
 
 
 ## The view center on the ground at the eye (eye_point of the screen-center ray), or null when
-## the camera is not perspective: the orbit view keeps its own plane maths.
+## the camera is not a street-level perspective view: both tabletop orbit modes keep plane maths.
 static func eye_center(game_map: Node3D) -> Variant:
 	if game_map == null or game_map.camera_node == null or game_map.world_viewport == null:
 		return null
 	var camera: Camera3D = game_map.camera_node
-	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+	if not CameraRig.is_street_perspective(camera):
 		return null
 	# Canvas units (the visible rect), not the viewport's output pixels (WorldView.canvas_size).
 	var center: Vector2 = game_map.world_viewport.get_visible_rect().size * 0.5

@@ -235,7 +235,7 @@ func _viewport_center_ground_point() -> Vector3:
 	if not _camera or not _world_viewport:
 		return Vector3.INF
 	var center_px := WorldView.canvas_size(_world_viewport) * 0.5
-	if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+	if CameraRig.is_street_perspective(_camera):
 		return ViewGround.eye_point(
 			_camera.project_ray_origin(center_px),
 			_camera.project_ray_normal(center_px),

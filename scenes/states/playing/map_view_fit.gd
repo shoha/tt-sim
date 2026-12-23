@@ -156,10 +156,10 @@ func follow() -> void:
 	var ground := ground_range()
 	_game_map.set_ground_top(ground.y)
 	var camera := _game_map.camera_node
-	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+	if CameraRig.is_street_perspective(camera):
 		# The eye sees to the horizon: fit to how far the map reaches from where it stands (the
 		# top-edge fit below finds no ground at most pitches). Leaving the eye needs no restore:
-		# the first orthographic frame after fits the orthographic way.
+		# the first tabletop frame after fits to the view.
 		_environment.fit_shadow_distance_for_eye(
 			camera.global_position, shadow_bounds, _map_root.global_transform.basis.get_scale().x
 		)

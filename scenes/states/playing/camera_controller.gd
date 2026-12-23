@@ -47,6 +47,8 @@ extends Node
 signal view_turned(yaw_deg: float)
 ## Emitted whenever the pitch (or an orbit's yaw) moved the view's basis, every frame it moves.
 signal view_tilted(pitch_deg: float)
+## Emitted whenever the active ViewMode changes (OrbitView, PerspectiveOrbitView, EyeView).
+signal view_mode_changed(mode: ViewMode)
 
 # RMB pan thresholds (short-click vs. drag detection)
 const RMB_PAN_CLICK_THRESHOLD_MS: int = 150  # Max ms for a short-click (not a drag)
@@ -71,17 +73,19 @@ var compass: CameraCompass = null
 ## The eye-level view (always there, active or not); set_view_mode(eye) or F9 makes it active.
 var eye: EyeView = EyeView.new()
 
-## The orbit view's zoom range (the 16:9 reference height of the camera's size).
+## The tabletop orbit views' zoom range (the 16:9 reference height of the camera's size).
 var min_zoom: float:
 	get:
 		return _orbit.min_zoom
 	set(value):
 		_orbit.min_zoom = value
+		_perspective_orbit.min_zoom = value
 var max_zoom: float:
 	get:
 		return _orbit.max_zoom
 	set(value):
 		_orbit.max_zoom = value
+		_perspective_orbit.max_zoom = value
 
 var _game_map: GameMap = null
 var _measure_tool: MeasureTool = null
@@ -89,6 +93,10 @@ var _sun_gizmo: SunGizmoTool = null
 var _brush_tool: BrushTool = null
 
 var _orbit: OrbitView = OrbitView.new()
+var _perspective_orbit: PerspectiveOrbitView = PerspectiveOrbitView.new()
+var _tabletop_mode: ViewMode = null  # _orbit (default) or _perspective_orbit
+var _return_from_eye_to: ViewMode = null  # scoped EyeView glide-out target
+var _home_after_eye_return: bool = false
 var _active: ViewMode = null  # the view mode in charge: _orbit, or the one set_view_mode gave
 # RMB press (short-click vs. drag detection); the pan itself is the active view's
 var _rmb_press_time: int = 0  # Timestamp (msec) of RMB press for short-click detection
@@ -105,7 +113,7 @@ var _target_zoom: float:
 		_orbit.target_zoom = value
 var _home_zoom: float:
 	get:
-		return _orbit.home_zoom
+		return _perspective_orbit.home_zoom if _active == _perspective_orbit else _orbit.home_zoom
 var _camera_velocity: Vector3:
 	get:
 		return _orbit.camera_velocity
@@ -142,6 +150,7 @@ var _last_mouse_position: Vector2:
 ## size, and the controller starts listening for viewport resizes.
 func setup(game_map: GameMap) -> void:
 	_game_map = game_map
+	_tabletop_mode = _orbit
 	set_view_mode(_orbit)
 	# React to viewport resizes (e.g. window resize) so aspect correction stays current
 	game_map.world_viewport.size_changed.connect(_on_viewport_size_changed)
@@ -155,6 +164,8 @@ func setup(game_map: GameMap) -> void:
 	compass.turn_requested.connect(turn_view)
 	compass.tilt_requested.connect(_view.tilt_by)
 	compass.top_down_requested.connect(_toggle_top_down)
+	compass.perspective_requested.connect(toggle_perspective_orbit)
+	compass.set_perspective(_active == _perspective_orbit)
 
 
 ## The view mode in charge of the camera now (OrbitView unless set_view_mode gave another).
@@ -167,31 +178,123 @@ func orbit_view() -> OrbitView:
 	return _orbit
 
 
+## The elevated perspective tabletop view (always there, active or not).
+func perspective_orbit_view() -> PerspectiveOrbitView:
+	return _perspective_orbit
+
+
+## The tabletop view mode currently preferred: OrbitView (default) or PerspectiveOrbitView.
+func tabletop_view() -> ViewMode:
+	return _tabletop_mode if _tabletop_mode != null else _orbit
+
+
+## True while either tabletop orbit mode (orthographic or elevated perspective) is active.
+func is_tabletop_mode() -> bool:
+	return _active == _orbit or _active == _perspective_orbit
+
+
+## True while the elevated perspective tabletop view is active.
+func is_perspective_orbit() -> bool:
+	return _active == _perspective_orbit
+
+
+## Toggle between Orthographic OrbitView and Elevated Perspective PerspectiveOrbitView.
+## From EyeView, leaves the street directly into PerspectiveOrbitView.
+func toggle_perspective_orbit() -> void:
+	if _active == eye:
+		if eye.is_view_gliding():
+			eye.skip_view_glide()
+		set_view_mode(_perspective_orbit)
+		return
+	if _active == _perspective_orbit:
+		set_view_mode(_orbit)
+	else:
+		set_view_mode(_perspective_orbit)
+
+
+## Arm the scoped return target when leaving EyeView via its glide (EyeView._leave_now calls
+## set_view_mode(orbit_view()), which redirects back to PerspectiveOrbitView when it was entered
+## from there). Explicit set_view_mode(orbit_view()) calls never set this and still reach OrbitView.
+func prepare_eye_return() -> void:
+	_return_from_eye_to = _perspective_orbit if _tabletop_mode == _perspective_orbit else null
+	_home_after_eye_return = false
+
+
 ## Make `mode` the active view mode: the current one is deactivated (an Alt + drag orbit ends, held
 ## keys, pans and glides stop) and `mode` takes over the Camera3D. Null or the active mode: no-op.
 func set_view_mode(mode: ViewMode) -> void:
-	if mode == null or mode == _active:
+	if mode == null:
+		return
+	var target := mode
+	var run_home := false
+	if _active == eye and mode == _orbit and _return_from_eye_to != null:
+		target = _return_from_eye_to
+		run_home = _home_after_eye_return
+	_return_from_eye_to = null
+	_home_after_eye_return = false
+	if target == _active:
 		return
 	if _view != null and _view.orbiting:
 		_view.end_orbit()
 	if _active != null:
 		_active.deactivate()
-	_active = mode
+	_active = target
+	if _active == _orbit or _active == _perspective_orbit:
+		_tabletop_mode = _active
 	_active.activate(self, _game_map)
+	if compass != null:
+		compass.set_perspective(_active == _perspective_orbit)
+	view_mode_changed.emit(_active)
+	if run_home:
+		_active.reset_home()
 
 
-## Leave the eye view for the orbit rig (its pose restored, EyeView.deactivate), or do nothing
-## when another view is active. Authoring is an orbit-only tool (its brushes and rings assume a
-## steep orthographic view), so GameMap.setup_authoring calls this.
+## Leave the eye view for the active tabletop orbit rig (OrbitView by default, or
+## PerspectiveOrbitView when entered from there), or do nothing when another view is active.
 func leave_eye() -> void:
 	if eye != null and _active == eye:
-		set_view_mode(_orbit)
+		set_view_mode(tabletop_view())
 
 
 ## Store the current camera position/zoom as "home" for the Home-key reset.
 ## Called by GameMap.setup() once the level play controller is wired up.
 func capture_home_position() -> void:
 	_active.capture_home()
+	if _active == _orbit and _view != null:
+		_perspective_orbit.set_home(_view.pivot(), _orbit.home_zoom)
+	elif _active == _perspective_orbit:
+		var pivot := _perspective_orbit.home_position
+		var height_fn := ViewGround.height_function(_game_map)
+		if height_fn.is_valid():
+			pivot.y = float(height_fn.call(Vector2(pivot.x, pivot.z)))
+		_sync_orbit_home_for_pivot(pivot, _perspective_orbit.home_zoom)
+
+
+## Compute the OrbitView CameraHolder position that frames `pivot_world` at the home yaw, pitch
+## and `zoom` so switching from PerspectiveOrbitView back to OrbitView and pressing Home lands on
+## the same ground point instead of a stale holder position.
+func _sync_orbit_home_for_pivot(pivot_world: Vector3, zoom: float) -> void:
+	_orbit.home_zoom = zoom
+	var holder_y := _game_map.cameraholder_node.global_position.y
+	if not _orbit._initialized or _orbit.base_camera_size <= 0.0:
+		_orbit.home_position = Vector3(pivot_world.x, holder_y, pivot_world.z)
+		return
+	var basis: Basis = _orbit._home_basis
+	var dir := -basis.z
+	if absf(dir.y) < 0.001:
+		_orbit.home_position = Vector3(pivot_world.x, holder_y, pivot_world.z)
+		return
+	var size := _orbit.corrected_size(zoom)
+	var offset_scale := size / _orbit.base_camera_size
+	var pos: Vector3 = _orbit._home_offset * offset_scale
+	var min_y := pos.y - basis.y.y * size * 0.5 - basis.z.y * _orbit.base_camera_near
+	if min_y < OrbitView.NEAR_PLANE_GROUND_MARGIN and _orbit._home_offset.y > 0.001:
+		offset_scale += (OrbitView.NEAR_PLANE_GROUND_MARGIN - min_y) / _orbit._home_offset.y
+		pos = _orbit._home_offset * offset_scale
+	var t := (pivot_world.y - pos.y) / dir.y
+	var off_x := pos.x + dir.x * t
+	var off_z := pos.z + dir.z * t
+	_orbit.home_position = Vector3(pivot_world.x - off_x, holder_y, pivot_world.z - off_z)
 
 
 ## The view's yaw as drawn now (CameraRig: 45 is home, a snap is 90), unwrapped mid-turn.
@@ -337,6 +440,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	# Shift+V: toggle elevated perspective tabletop view (works in both play and authoring)
+	if CameraRig.is_perspective_orbit_key(event):
+		toggle_perspective_orbit()
+		get_viewport().set_input_as_handled()
+		return
+
 	# V: step down to the street and back up (not while authoring: an orbit-only tool)
 	if CameraRig.is_street_key(event) and (_active == eye or not _game_map.authoring_mode):
 		_view.toggle_street()
@@ -476,9 +585,10 @@ func adjust_zoom(delta: float) -> void:
 ## a map is fit; MapViewFit (play and authoring alike) raises the upper limit so a whole map
 ## fits.
 func set_zoom_limits(low: float, high: float) -> void:
-	# The orbit view keeps up while another mode is in charge, so it returns with a current range.
+	# Both tabletop views keep up while another mode is in charge, so returning keeps the range.
 	_orbit.set_zoom_limits(low, high)
-	if _active != _orbit:
+	_perspective_orbit.set_zoom_limits(low, high)
+	if _active != _orbit and _active != _perspective_orbit:
 		_active.set_zoom_limits(low, high)
 
 
@@ -518,6 +628,21 @@ func focus_camera_on(world_position: Vector3) -> void:
 
 ## Reset camera to the home position and zoom stored on level load (the active view's Home).
 func _reset_camera_to_home() -> void:
+	if _active == eye and _tabletop_mode == _perspective_orbit:
+		if eye.is_leaving():
+			return
+		if eye.is_view_gliding():
+			eye.skip_view_glide()
+			if _active != eye:
+				return
+		if EyeGlide.allowed():
+			_return_from_eye_to = _perspective_orbit
+			_home_after_eye_return = true
+			eye.begin_glide_out(false)
+			return
+		set_view_mode(_perspective_orbit)
+		_perspective_orbit.reset_home()
+		return
 	_active.reset_home()
 
 
@@ -531,10 +656,11 @@ func is_mouse_over_token(screen_pos: Vector2) -> bool:
 	var world: World3D = world_viewport.find_world_3d()
 	if not world:
 		return false
-	var from = camera_node.project_ray_origin(screen_pos)
-	# Rays start on the near plane, which stands well behind the camera (see
-	# OrbitView's near-plane hold), so this must reach past it to the far ground.
-	var to = from + camera_node.project_ray_normal(screen_pos) * 1000.0
+	var from := camera_node.project_ray_origin(screen_pos)
+	# Rays start on the near plane, which stands well behind the camera in OrbitView (near-plane
+	# hold) and can exceed 1000 m on zoomed-out 512 m maps in PerspectiveOrbitView.
+	var reach := maxf(1000.0, camera_node.far)
+	var to := from + camera_node.project_ray_normal(screen_pos) * reach
 	var space_state = world.direct_space_state
 	if not space_state:
 		return false
@@ -577,6 +703,12 @@ func _on_viewport_size_changed() -> void:
 ## range immediately. Called after a new map finishes loading.
 func notify_map_loaded() -> void:
 	_active.map_loaded()
+	if _active == _orbit and _orbit.has_map_bounds:
+		_perspective_orbit.set_map_bounds(_orbit.map_bounds)
+	elif _active == _perspective_orbit and _perspective_orbit.has_map_bounds:
+		_orbit.map_bounds = _perspective_orbit.map_bounds
+		_orbit.has_map_bounds = true
+		_orbit.fit_size = _orbit.fit_size_for_bounds(_perspective_orbit.map_bounds)
 
 
 ## Use `bounds` (world space) as the map's extent for pan clamping instead of the mesh walk
@@ -584,13 +716,19 @@ func notify_map_loaded() -> void:
 ## extent, which is the map whatever has been painted on it so far.
 func set_map_bounds(bounds: AABB) -> void:
 	_active.set_map_bounds(bounds)
+	if _active != _perspective_orbit:
+		_perspective_orbit.set_map_bounds(bounds)
+	if _active != _orbit:
+		_orbit.map_bounds = bounds
+		_orbit.has_map_bounds = bounds.size.x > 0.0 or bounds.size.z > 0.0
+		_orbit.fit_size = _orbit.fit_size_for_bounds(bounds) if _orbit.has_map_bounds else INF
 
 
-## O (and the compass's top-down button): from the eye, leave it for the orbit view first (which
-## restores the orbit pose), then toggle top-down there.
+## O (and the compass's top-down button): from the eye, leave it for the tabletop view first
+## (which restores the tabletop pose), then toggle top-down there.
 func _toggle_top_down() -> void:
 	if _active == eye:
-		set_view_mode(_orbit)
+		set_view_mode(tabletop_view())
 	_view.toggle_top_down()
 
 
@@ -604,7 +742,8 @@ static func recenter_weight(size: float, fit_size: float) -> float:
 ## state from the previous level doesn't leak into the next one.
 func notify_map_clearing() -> void:
 	_orbit.map_clearing()
-	if _active != _orbit:
+	_perspective_orbit.map_clearing()
+	if _active != _orbit and _active != _perspective_orbit:
 		_active.map_clearing()
 	ground_top_y = 0.0
 

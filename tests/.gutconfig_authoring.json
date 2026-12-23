@@ -2,6 +2,7 @@
 	"dirs": [],
 	"tests": [
 		"res://tests/unit/test_authored_load_prep.gd",
+		"res://tests/unit/test_at2_perspective_tabletop_view.gd",
 		"res://tests/unit/test_authored_scatter.gd",
 		"res://tests/unit/test_authored_terrain.gd",
 		"res://tests/unit/test_authored_water.gd",

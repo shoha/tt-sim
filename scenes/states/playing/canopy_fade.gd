@@ -340,7 +340,7 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		_last_cut = cut
 		RenderingServer.global_shader_parameter_set(GLOBAL_CUT, cut)
 	var back := camera.global_basis.z.normalized()
-	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+	if CameraRig.is_street_perspective(camera):
 		_publish_eye(camera)
 	else:
 		_push_eye(Vector4.ZERO)

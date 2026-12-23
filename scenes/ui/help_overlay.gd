@@ -174,6 +174,10 @@ func _get_shortcut_data() -> Array:
 					"Tilt and orbit the view (up and down tilts, sideways turns freely)"
 				],
 				["O", "Top-down view; press again to go back (also the gauge in the compass card)"],
+				[
+					"Shift + V",
+					"Perspective tabletop view; press again for orthographic (also in the compass card)"
+				],
 				["V", "Step down to street view and back (play only)"],
 				[
 					InputProfile.label(&"reset_camera"),

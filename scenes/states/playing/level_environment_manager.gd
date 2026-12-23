@@ -682,7 +682,8 @@ func fit_shadow_distance_to_view(
 		return 0.0
 	var depth := far_ground_depth(camera, viewport_size, ground_y)
 	if map_bounds.has_volume() or map_bounds.has_surface():
-		depth = minf(depth, far_bounds_depth(camera, map_bounds))
+		var bounds_depth := far_bounds_depth(camera, map_bounds)
+		depth = bounds_depth if depth <= 0.0 else minf(depth, bounds_depth)
 	var wanted := shadow_distance_for_depth(depth)
 	if absf(_sun_light.directional_shadow_max_distance - wanted) >= 1.0:
 		_sun_light.directional_shadow_max_distance = wanted

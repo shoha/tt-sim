@@ -78,14 +78,14 @@ func tilt_by(degrees: float) -> void:
 	set_pitch_target(pitch.target + degrees)
 
 
-## Step down from the orbit view into the eye (the street): the glide of EyeGlide (a dolly zoom,
-## 1.3 s), or at once when `smooth` is false, the system asks for reduced motion or the setting is
-## off. The last orbit frame is held as a veil first and the switch comes the frame after (advance),
-## once the veil has been drawn; a headless run has no veil and switches at once. No-op unless the
-## orbit view is the view.
+## Step down from a tabletop orbit view into the eye (the street): the glide of EyeGlide (a dolly
+## zoom, 1.3 s), or at once when `smooth` is false, the system asks for reduced motion or the
+## setting is off. The last tabletop frame is held as a veil first and the switch comes the frame
+## after (advance), once the veil has been drawn; a headless run has no veil and switches at once.
+## No-op unless a tabletop orbit view is active.
 func enter_street(smooth: bool = true) -> void:
 	var eye := _c.eye
-	if _c.view_mode() != _c.orbit_view() or _enter_after_frame >= 0:
+	if not _c.is_tabletop_mode() or _enter_after_frame >= 0:
 		return
 	if smooth and EyeGlide.allowed():
 		if EyeGlide.freeze_veil(_game_map.viewport_container.get_parent()):
@@ -97,18 +97,19 @@ func enter_street(smooth: bool = true) -> void:
 	_c.set_view_mode(eye)
 
 
-## Climb from the eye back to the orbit view the eye remembered: the glide in reverse, or at once.
-## No-op when the eye is not the view.
+## Climb from the eye back to the tabletop orbit view the eye remembered: the glide in reverse, or
+## at once. No-op when the eye is not the view.
 func leave_street(smooth: bool = true) -> void:
 	if _c.view_mode() != _c.eye:
 		return
 	if smooth and EyeGlide.allowed():
+		_c.prepare_eye_return()
 		_c.eye.begin_glide_out()
 	else:
-		_c.set_view_mode(_c.orbit_view())
+		_c.set_view_mode(_c.tabletop_view())
 
 
-## V and F9: the street if the orbit is the view, the orbit if the street is.
+## V and F9: the street if a tabletop view is active, the tabletop view if the street is.
 func toggle_street() -> void:
 	if _c.view_mode() == _c.eye:
 		leave_street()
@@ -116,11 +117,11 @@ func toggle_street() -> void:
 		enter_street()
 
 
-## Whether a flatter tilt from here goes past home: the orbit view is at (or easing to) its
-## flattest, so the next flatter step goes down to the street.
+## Whether a flatter tilt from here goes past home: the tabletop orbit view is at (or easing to)
+## its flattest, so the next flatter step goes down to the street.
 func _tilts_past_home() -> bool:
 	return (
-		_c.view_mode() == _c.orbit_view()
+		_c.is_tabletop_mode()
 		and not _game_map.authoring_mode
 		and pitch.target <= CameraRig.MIN_PITCH + 0.01
 	)
@@ -166,7 +167,7 @@ func go_home() -> bool:
 func advance(delta: float) -> void:
 	if _enter_after_frame >= 0 and Engine.get_process_frames() > _enter_after_frame:
 		_enter_after_frame = -1
-		if _c.view_mode() == _c.orbit_view():
+		if _c.is_tabletop_mode():
 			_c.set_view_mode(_c.eye)
 			_c.eye.begin_glide_in()
 	var tilted := pitch.step(delta)

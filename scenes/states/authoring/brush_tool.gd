@@ -640,7 +640,7 @@ func _resolve_hit() -> void:
 		# stroke started from instead, so its own carve never moves the pen; the height
 		# follows the drawn ground, as for a still pointer.
 		var own := _live_water()
-		var ground := editor.raycast_ground(origin, direction, 1000.0, not own)
+		var ground := editor.raycast_ground(origin, direction, _ray_reach(1000.0), not own)
 		if not ground.is_empty():
 			hit = ground.position
 			hit_normal = ground.normal
@@ -656,7 +656,7 @@ func _resolve_hit() -> void:
 	var space := _world_viewport.find_world_3d().direct_space_state
 	if space == null:
 		return
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * RAY_LENGTH)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * _ray_reach())
 	query.collision_mask = TERRAIN_LAYER
 	# Every brush edits the ground under a bridge or its stones, never their tops; the Bridge
 	# tool picks a crossing where it is drawn (a deck stands well above the bed under it).
@@ -753,7 +753,9 @@ func building_under_pointer() -> bool:
 	if space == null:
 		return false
 	var origin := _camera.project_ray_origin(pointer)
-	return _building_between(space, origin, origin + _camera.project_ray_normal(pointer) * RAY_LENGTH)
+	return _building_between(
+		space, origin, origin + _camera.project_ray_normal(pointer) * _ray_reach()
+	)
 
 
 ## True when the first thing the segment meets (bridges skipped) is a structure's body or a wall's.
@@ -783,7 +785,7 @@ func _structure_ray() -> Dictionary:
 		return {}
 	var origin := _camera.project_ray_origin(pointer)
 	var direction := _camera.project_ray_normal(pointer)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * RAY_LENGTH)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * _ray_reach())
 	query.collision_mask = TERRAIN_LAYER
 	if editor != null:
 		var excluded := AuthoredCrossings.exclude_of(editor.map_root)
@@ -791,6 +793,12 @@ func _structure_ray() -> Dictionary:
 		excluded.append_array(AuthoredSettlements.exclude_of(editor.map_root))
 		query.exclude = excluded
 	return space.intersect_ray(query)
+
+
+## Ray reach in meters: at least `floor_m`, extended to the active camera's far plane so zoomed-out
+## 512 m perspective tabletop views still pick ground and structures across the whole map.
+func _ray_reach(floor_m: float = RAY_LENGTH) -> float:
+	return maxf(floor_m, _camera.far) if _camera != null else floor_m
 
 
 ## A mode that `fades` makes the cursor the canopy fade's brush window (BrushMode.fade_focus),
