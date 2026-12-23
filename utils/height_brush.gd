@@ -57,6 +57,18 @@ const FLATTEN := 3
 const TIER := 4
 const TIER_CUT := 5
 
+## Brush falloff profiles in stroke dab `mode` (bits 2..3; Soft=0 matches legacy bit-for-bit).
+const FALLOFF_SOFT := 0
+const FALLOFF_DOME := 1
+const FALLOFF_PLATEAU := 2
+const FALLOFF_SHARP := 3
+const MAX_FALLOFF := 3
+const MAX_NOISE_PCT := 100
+const MAX_SEED_TAG := 47
+const MAX_PACKED_STROKE_MODE := (
+	2 | (MAX_FALLOFF << 2) | (MAX_NOISE_PCT << 4) | (MAX_SEED_TAG << 11)
+)
+
 ## Meters per second of exposure at full weight for raise and lower, per meter of brush
 ## radius (at least RAISE_MIN_M_PER_S): a hill keeps its proportions whatever the brush
 ## size, so a few seconds of dwell make a rounded hill about half as high as it is wide
@@ -96,12 +108,73 @@ const TIER_ON_TOLERANCE_M := 0.05
 const TIER_SNAP_M := 0.002
 
 
-## Weight of a sample at `t` = distance / radius for operation `op`. Tiers are at full
-## weight everywhere inside the ring (their shape is tier_goal()'s, not a falloff's).
-static func weight(op: int, t: float) -> float:
+## Weight of a sample at `t` = distance / radius for operation `op` and `falloff` profile.
+## Tiers are at full weight everywhere inside the ring (their shape is tier_goal()'s, not a
+## falloff's). Default `falloff = FALLOFF_SOFT` matches MaskBrush.falloff(t) bit-for-bit.
+static func weight(op: int, t: float, falloff: int = FALLOFF_SOFT) -> float:
 	if op == TIER or op == TIER_CUT:
 		return 1.0 if t < 1.0 else 0.0
-	return MaskBrush.falloff(t)
+	return falloff_curve(t, falloff)
+
+
+## Evaluates one of the four brush falloff curves at normalized radius `t` in [0, 1]. Pure.
+static func falloff_curve(t: float, profile: int = FALLOFF_SOFT) -> float:
+	if t >= 1.0:
+		return 0.0
+	if t <= 0.0:
+		return 1.0
+	var t2 := t * t
+	match profile:
+		FALLOFF_DOME:
+			return sqrt(maxf(0.0, 1.0 - t2))
+		FALLOFF_PLATEAU:
+			if t <= 0.55:
+				return 1.0
+			var u := clampf((t - 0.55) / 0.45, 0.0, 1.0)
+			return 1.0 - u * u * (3.0 - 2.0 * u)
+		FALLOFF_SHARP:
+			var u := 1.0 - t
+			return u * u
+		_:
+			return MaskBrush.falloff(t)
+
+
+## Packs (base_mode 0..2, falloff 0..3, noise 0..1, seed_tag 0..47) into one exact integer stored
+## in stroke dab `mode`. Default (Soft, noise=0, seed_tag=0) returns exact legacy 0, 1 or 2. Pure.
+static func pack_stroke_mode(
+	base_mode: int, falloff: int = FALLOFF_SOFT, noise: float = 0.0, seed_tag: int = 0
+) -> int:
+	var bm := clampi(base_mode, 0, 2)
+	var fo := clampi(falloff, 0, MAX_FALLOFF)
+	var nq := clampi(roundi(noise * 100.0), 0, MAX_NOISE_PCT)
+	var st := clampi(seed_tag, 0, MAX_SEED_TAG) if nq > 0 else 0
+	return bm | (fo << 2) | (nq << 4) | (st << 11)
+
+
+## Unpacks a stroke dab's `mode` float into {"mode", "falloff", "noise", "seed_tag"}. Pure.
+static func unpack_stroke_mode(packed: float) -> Dictionary:
+	var v := int(floorf(packed + 0.5))
+	return {
+		"mode": v & 3,
+		"falloff": (v >> 2) & 3,
+		"noise": float(clampi((v >> 4) & 127, 0, MAX_NOISE_PCT)) * 0.01,
+		"seed_tag": (v >> 11) & 63,
+	}
+
+
+## True when `packed` is a valid packed stroke mode integer (rejects base_mode 3, non-integers,
+## negative values, noise > 100, and seed_tag > 47). Pure.
+static func is_valid_stroke_mode(packed: float) -> bool:
+	if packed != floorf(packed) or packed < 0.0 or packed > float(MAX_PACKED_STROKE_MODE):
+		return false
+	var v := int(packed)
+	if (v & 3) > 2:
+		return false
+	if ((v >> 4) & 127) > MAX_NOISE_PCT:
+		return false
+	if (v >> 11) > MAX_SEED_TAG:
+		return false
+	return true
 
 
 ## True for the two tier operations.

@@ -13,22 +13,96 @@ namespace terra {
 
 void stamp_rect(const std::vector<const Prim *> &prims, const std::vector<const KindDef *> &kinds,
 		const std::vector<Rect> &bounds, const Grid &g, const Rect &r, const StampOut &out) {
-	for (int j = r.y0; j < r.y1; j++) {
-		int64_t o = int64_t(j) * g.w + r.x0;
-		size_t n = size_t(r.x1 - r.x0);
-		for (float *a : { out.H, out.SW }) {
-			if (a) {
-				std::memset(a + o, 0, n * sizeof(float));
-			}
-		}
-		if (out.HM) {
-			std::memset(out.HM + o, 0, n);
+	if (r.empty()) {
+		return;
+	}
+	bool has_erode = false;
+	for (size_t k = 0; k < prims.size(); k++) {
+		if (kinds[k]->id == KIND_ERODE && !bounds[k].inter(r).empty()) {
+			has_erode = true;
+			break;
 		}
 	}
+	if (!has_erode) {
+		for (int j = r.y0; j < r.y1; j++) {
+			int64_t o = out.idx(r.x0, j, g.w);
+			size_t n = size_t(r.x1 - r.x0);
+			for (float *a : { out.H, out.SW }) {
+				if (a) {
+					std::memset(a + o, 0, n * sizeof(float));
+				}
+			}
+			if (out.HM) {
+				std::memset(out.HM + o, 0, n);
+			}
+		}
+		for (size_t k = 0; k < prims.size(); k++) {
+			Rect b = bounds[k].inter(r);
+			if (!b.empty()) {
+				kinds[k]->apply(*prims[k], g, b, out);
+			}
+		}
+		return;
+	}
+
+	// Backward pass: grow needed rects through every overlapping kind 23 (erode) halo so each
+	// erosion window sees exact pre-erosion heights across TILE=128 seams without racing siblings.
+	std::vector<Rect> need(prims.size());
+	Rect active = r;
+	for (int k = int(prims.size()) - 1; k >= 0; k--) {
+		const size_t ku = size_t(k);
+		need[ku] = bounds[ku].inter(active);
+		if (kinds[ku]->id == KIND_ERODE && !need[ku].empty()) {
+			active = active.unite(need[ku].grow(ERODE_HALO).clip(g.w, g.h));
+		}
+	}
+	const Rect work_r = active;
+	const bool use_local = (work_r.x0 < r.x0 || work_r.y0 < r.y0 || work_r.x1 > r.x1 || work_r.y1 > r.y1);
+	if (!use_local) {
+		for (int j = r.y0; j < r.y1; j++) {
+			int64_t o = out.idx(r.x0, j, g.w);
+			size_t n = size_t(r.x1 - r.x0);
+			for (float *a : { out.H, out.SW }) {
+				if (a) {
+					std::memset(a + o, 0, n * sizeof(float));
+				}
+			}
+			if (out.HM) {
+				std::memset(out.HM + o, 0, n);
+			}
+		}
+		for (size_t k = 0; k < prims.size(); k++) {
+			if (!need[k].empty()) {
+				kinds[k]->apply(*prims[k], g, need[k], out);
+			}
+		}
+		return;
+	}
+
+	const int lw = work_r.x1 - work_r.x0;
+	const int lh = work_r.y1 - work_r.y0;
+	const size_t ln = size_t(lw) * size_t(lh);
+	std::vector<float> loc_h(out.H ? ln : 0, 0.0f);
+	std::vector<float> loc_sw(out.SW ? ln : 0, 0.0f);
+	StampOut loc;
+	loc.H = out.H ? loc_h.data() : nullptr;
+	loc.SW = out.SW ? loc_sw.data() : nullptr;
+	loc.pitch = lw;
+	loc.rows = lh;
+	loc.x0 = work_r.x0;
+	loc.y0 = work_r.y0;
 	for (size_t k = 0; k < prims.size(); k++) {
-		Rect b = bounds[k].inter(r);
-		if (!b.empty()) {
-			kinds[k]->apply(*prims[k], g, b, out);
+		if (!need[k].empty()) {
+			kinds[k]->apply(*prims[k], g, need[k], loc);
+		}
+	}
+	const size_t row_bytes = size_t(r.x1 - r.x0) * sizeof(float);
+	for (int j = r.y0; j < r.y1; j++) {
+		if (out.H) {
+			std::memcpy(out.H + out.idx(r.x0, j, g.w), loc.H + loc.idx(r.x0, j, g.w), row_bytes);
+		}
+		if (out.SW) {
+			std::memcpy(out.SW + out.idx(r.x0, j, g.w), loc.SW + loc.idx(r.x0, j, g.w), row_bytes);
 		}
 	}
 }

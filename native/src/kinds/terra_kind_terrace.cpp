@@ -31,7 +31,7 @@ static void terrace_apply(const Prim &p, const Grid &g, const Rect &r, const Sta
 					continue;
 				}
 				double w = (1.0 - t2) * (1.0 - t2);
-				int64_t o = int64_t(j) * g.w + i;
+				int64_t o = out.idx(i, j, g.w);
 				double h = H[o], q = h / tier, fl = std::floor(q);
 				double snapped = tier * (fl + smoothstep(1.0 - soft, 1.0, q - fl));
 				H[o] = float(h + (snapped - h) * w);

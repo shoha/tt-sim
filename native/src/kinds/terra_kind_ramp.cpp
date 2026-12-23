@@ -93,7 +93,7 @@ static void ramp_apply(const Prim &p, const Grid &g, const Rect &r, const StampO
 			const double u = std::clamp(s / len, 0.0, 1.0);
 			const double f = s_curve ? (u * u * (3.0 - 2.0 * u)) : u;
 			const double target_y = y0 + (y1 - y0) * f;
-			const int64_t o = int64_t(j) * g.w + i;
+			const int64_t o = out.idx(i, j, g.w);
 			H[o] = float(double(H[o]) + (target_y - double(H[o])) * w);
 		}
 	}

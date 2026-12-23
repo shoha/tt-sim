@@ -154,6 +154,9 @@ var _paint_version := 0
 var _water_level_tex: ImageTexture = null
 ## PainterWaterField currently connected for live TerraSession water_level_map refreshes.
 var _water_field_bound: PainterWaterField = null
+## Authoring-only live contour & slope overlay state (0 off; reset on release, always 0 in Play).
+var _contour_mode: int = 0
+var _contour_step_m: float = 1.5
 
 
 ## Follows `manager`'s painted_look_changed for the map under `map_container`; called again with
@@ -260,6 +263,7 @@ func release() -> void:
 	if _glb != null:
 		_glb.release()
 	_clear_wet_bindings()
+	set_contour_overlay(0, 1.5)
 	_glb_ground.clear()
 	_grid_bound = -1
 	_marks.release()
@@ -1291,7 +1295,21 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		material.set_shader_parameter(
 			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))
 		)
+		material.set_shader_parameter(&"contour_overlay_mode", _contour_mode)
+		material.set_shader_parameter(&"contour_step_m", _contour_step_m)
 	_paint_version += 1
+
+
+## Sets the authoring-only GPU contour/slope overlay (0 off, 1 contours, 2 slope, 3 both) on every
+## ground sibling material with zero CPU/RAM cost and zero new Metal varyings.
+func set_contour_overlay(mode: int, step_m: float = 1.5) -> void:
+	_contour_mode = clampi(mode, 0, 3)
+	_contour_step_m = maxf(step_m, 0.1)
+	if _ground == null and _glb_ground.is_empty():
+		return
+	for material in ground_materials():
+		material.set_shader_parameter(&"contour_overlay_mode", _contour_mode)
+		material.set_shader_parameter(&"contour_step_m", _contour_step_m)
 
 
 ## Attaches (when enabled and unsuppressed) and retargets the terrain's single GroundClipmap onto

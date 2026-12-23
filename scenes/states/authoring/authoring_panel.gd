@@ -58,6 +58,7 @@ signal leave_pressed
 signal undo_pressed
 signal redo_pressed
 signal atmosphere_pressed
+signal contours_pressed
 signal cutaway_pressed
 signal measure_pressed
 signal settings_pressed
@@ -76,6 +77,12 @@ signal ramp_params_changed(width: float, bank: float, curve: int)
 signal cliff_params_changed(
 	drop_height: float, width: float, drop_side: float, crispness: float, scree: float
 )
+## Sculpt Advanced falloff curve (HeightBrush.FALLOFF_*) and noise jitter (0..1) changed.
+signal sculpt_falloff_changed(falloff: int, noise: float)
+## Sculpt Stamp options changed: kind (TerraSculpt.STAMP_*), radius (m), height (m).
+signal stamp_params_changed(stamp_kind: int, radius: float, height: float)
+## Sculpt Erosion options changed: talus angle (deg), hydraulic rill share (0..1).
+signal erode_params_changed(talus_deg: float, hydraulic: float)
 ## A Paint tile was picked: palette surface `surface`.
 signal paint_selected(surface: String)
 ## An Advanced row moved: brush radius (meters) or strength (flow multiplier).
@@ -176,6 +183,16 @@ var cliff_height_row: PropertyRow
 var cliff_crispness_row: PropertyRow
 var cliff_scree_row: PropertyRow
 var cliff_width_row: PropertyRow
+var sculpt_falloff_tabs: SegmentedTabs
+var sculpt_noise_row: PropertyRow
+var sculpt_stamp_options: VBoxContainer
+var stamp_kind_tabs: SegmentedTabs
+var stamp_height_row: PropertyRow
+var stamp_radius_row: PropertyRow
+var sculpt_erode_options: VBoxContainer
+var erode_talus_row: PropertyRow
+var erode_hydraulic_row: PropertyRow
+var terra_layers_pane: TerraLayersPane
 ## Place tiles, one TileRow per biome group; ids are "<biome id>|<species key>".
 var place_rows: Dictionary = {}
 ## The Place pane's note over its groups, shown on an enclosed map (offer_place).
@@ -195,6 +212,7 @@ var _stack: PaneStack
 var _actions: AuthoringActions
 var _utilities: HBoxContainer
 var _atmosphere_pebble: Pebble
+var _contour_pebble: Pebble
 var _cutaway_pebble: Pebble
 var _measure_pebble: Pebble
 var _settings_pebble: Pebble
@@ -352,6 +370,10 @@ func _build_utilities() -> void:
 			pebble.name = "AtmospherePebble"
 			_atmosphere_pebble = pebble
 			pebble.pressed.connect(func() -> void: atmosphere_pressed.emit())
+		elif id == AuthoringChrome.ACTION_CONTOURS:
+			pebble.name = "ContoursPebble"
+			_contour_pebble = pebble
+			pebble.pressed.connect(func() -> void: contours_pressed.emit())
 		elif id == AuthoringChrome.ACTION_CUTAWAY:
 			pebble.name = "CutawayPebble"
 			_cutaway_pebble = pebble
@@ -942,6 +964,29 @@ func utilities() -> HBoxContainer:
 	return _utilities
 
 
+## The live GPU Contours / Slope overlay pebble bottom right.
+func contour_pebble() -> Pebble:
+	return _contour_pebble
+
+
+## Updates the Contours pebble label and picked tint for overlay mode (0 off, 1 contours,
+## 2 slope, 3 contours + slope).
+func set_contour_mode(mode: int) -> void:
+	if _contour_pebble == null:
+		return
+	var clamped := clampi(mode, 0, 3)
+	_contour_pebble.kind = Pebble.Kind.PICKED if clamped > 0 else Pebble.Kind.QUIET
+	match clamped:
+		1:
+			_contour_pebble.words = "Contours"
+		2:
+			_contour_pebble.words = "Slope"
+		3:
+			_contour_pebble.words = "Contours+"
+		_:
+			_contour_pebble.words = "Contours"
+
+
 ## The Cutaway View toggle pebble bottom right.
 func cutaway_pebble() -> Pebble:
 	return _cutaway_pebble
@@ -1093,16 +1138,20 @@ func get_active_tool() -> StringName:
 	return _active_tool
 
 
-## Shows contextual Ramp or Cliff option rows under the Sculpt tiles and hides them for other ops.
+## Shows contextual Ramp, Cliff, Stamp or Erode rows under Sculpt tiles and hides the others.
 func show_sculpt_options(op: int) -> void:
 	if sculpt_ramp_options != null:
 		sculpt_ramp_options.visible = op == TerraSculpt.RAMP
 	if sculpt_cliff_options != null:
 		sculpt_cliff_options.visible = op == TerraSculpt.CLIFF
+	if sculpt_stamp_options != null:
+		sculpt_stamp_options.visible = op == TerraSculpt.STAMP
+	if sculpt_erode_options != null:
+		sculpt_erode_options.visible = op == TerraSculpt.ERODE
 	_queue_fit()
 
 
-## Syncs Sculpt Ramp and Cliff controls from SculptBrush without emitting signals.
+## Syncs Sculpt Ramp, Cliff, Stamp, Erode and Falloff/Noise controls from SculptBrush cleanly.
 func set_sculpt_params(brush: SculptBrush) -> void:
 	if brush == null:
 		return
@@ -1122,6 +1171,22 @@ func set_sculpt_params(brush: SculptBrush) -> void:
 		cliff_scree_row.set_value_no_signal(brush.cliff_scree)
 	if cliff_drop_side_tabs != null:
 		cliff_drop_side_tabs.select(&"left" if brush.cliff_drop_side >= 0.0 else &"right")
+	if sculpt_falloff_tabs != null:
+		var f_ids: Array[StringName] = [&"soft", &"dome", &"plateau", &"sharp"]
+		sculpt_falloff_tabs.select(f_ids[clampi(brush.falloff_profile, 0, f_ids.size() - 1)])
+	if sculpt_noise_row != null:
+		sculpt_noise_row.set_value_no_signal(brush.noise_amount)
+	if stamp_kind_tabs != null:
+		var s_ids: Array[StringName] = [&"knoll", &"mesa", &"crater", &"ridge", &"ravine"]
+		stamp_kind_tabs.select(s_ids[clampi(brush.stamp_kind, 0, s_ids.size() - 1)])
+	if stamp_height_row != null:
+		stamp_height_row.set_value_no_signal(brush.stamp_height)
+	if stamp_radius_row != null:
+		stamp_radius_row.set_value_no_signal(brush.stamp_radius)
+	if erode_talus_row != null:
+		erode_talus_row.set_value_no_signal(brush.erode_talus_deg)
+	if erode_hydraulic_row != null:
+		erode_hydraulic_row.set_value_no_signal(brush.erode_hydraulic)
 
 
 ## Shows the brush's size and strength in every Advanced foldout, without signals.

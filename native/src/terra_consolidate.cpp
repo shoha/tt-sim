@@ -64,6 +64,21 @@ Array TerraDerive::consolidate(const PackedInt32Array &ids) const {
 	std::vector<const Prim *> before_p(cp.begin(), cp.begin() + first);
 	std::vector<const KindDef *> before_k(ck.begin(), ck.begin() + first);
 	std::vector<Rect> before_r(cr.begin(), cr.begin() + first);
+	bool run_has_erode = false;
+	for (int k = first; k < first + n; k++) {
+		if (ck[k]->id == KIND_ERODE) {
+			run_has_erode = true;
+			break;
+		}
+	}
+	std::vector<const Prim *> after_p;
+	std::vector<const KindDef *> after_k;
+	std::vector<Rect> after_r;
+	if (run_has_erode) {
+		after_p.assign(cp.begin(), cp.begin() + first + n);
+		after_k.assign(ck.begin(), ck.begin() + first + n);
+		after_r.assign(cr.begin(), cr.begin() + first + n);
+	}
 	size_t total = size_t(g.w) * g.h;
 	std::vector<float> Hb(total), SWb(total), Hw(total), SWw(total);
 	std::vector<PackedFloat32Array> rasters(tiles.size());
@@ -75,16 +90,20 @@ Array TerraDerive::consolidate(const PackedInt32Array &ids) const {
 		sw.H = Hw.data();
 		sw.SW = SWw.data();
 		stamp_rect(before_p, before_k, before_r, g, r, sb);
-		for (int j = r.y0; j < r.y1; j++) {
-			int64_t o = int64_t(j) * g.w + r.x0;
-			size_t bytes = size_t(r.x1 - r.x0) * sizeof(float);
-			std::memcpy(&Hw[o], &Hb[o], bytes);
-			std::memcpy(&SWw[o], &SWb[o], bytes);
-		}
-		for (int k = first; k < first + n; k++) {
-			Rect b = cr[k].inter(r);
-			if (!b.empty()) {
-				ck[k]->apply(*cp[k], g, b, sw);
+		if (run_has_erode) {
+			stamp_rect(after_p, after_k, after_r, g, r, sw);
+		} else {
+			for (int j = r.y0; j < r.y1; j++) {
+				int64_t o = int64_t(j) * g.w + r.x0;
+				size_t bytes = size_t(r.x1 - r.x0) * sizeof(float);
+				std::memcpy(&Hw[o], &Hb[o], bytes);
+				std::memcpy(&SWw[o], &SWb[o], bytes);
+			}
+			for (int k = first; k < first + n; k++) {
+				Rect b = cr[k].inter(r);
+				if (!b.empty()) {
+					ck[k]->apply(*cp[k], g, b, sw);
+				}
 			}
 		}
 		int nx = r.x1 - r.x0, nz = r.y1 - r.y0;

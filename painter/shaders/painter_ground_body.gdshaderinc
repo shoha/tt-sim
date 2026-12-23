@@ -515,6 +515,10 @@ vec3 grid_z2_at(vec2 s) {
 // between and past. On by default since look-relief read it from the landform map (form_map) in
 // place of averaged field taps, whose ghosts were the dark ovals, the bands and the dusk wedge.
 uniform float relief_on = 1.0;
+// Authoring-only zero-CPU live contour & slope overlay (0 off, 1 contours, 2 slope tint, 3 both).
+// Always 0 in Playing mode, reset on teardown, excluded from PAINTER_BAKE_OUT, 0 new varyings.
+uniform int contour_overlay_mode = 0;
+uniform float contour_step_m = 1.5;
 // The share of the lit step's warm hue that a sun-facing slope of grass takes under a high sun (card
 // bank-lime). The full warm multiply (RELIEF_WARM: red up, blue down) swung the lime meadow's hue
 // toward lemon on every sunlit bank (OKLab h 119 to 107, chroma up); a share of it keeps the grass's
@@ -2832,6 +2836,32 @@ void light() {
 					float caust = shallow_caustics(v_xz, TIME);
 					col += col * vec3(0.38, 0.46, 0.42) * (caust * caust_k);
 				}
+			}
+		}
+		// Authoring-only zero-CPU live GPU contour & slope overlay (always 0 in Playing mode,
+		// excluded from PAINTER_BAKE_OUT, 0 new Metal varyings).
+		if (contour_overlay_mode > 0 && !skirt) {
+			if ((contour_overlay_mode & 2) != 0) {
+				// Slope walkability tint: < 35 deg (cos > 0.819) green, 35..50 deg amber, > 50 deg (cos < 0.643) cliff red.
+				float ny = clamp(normalize(f_n).y, 0.0, 1.0);
+				float cliff_k = 1.0 - smoothstep(0.60, 0.67, ny);
+				float steep_k = (1.0 - smoothstep(0.79, 0.85, ny)) * (1.0 - cliff_k);
+				float walk_k = smoothstep(0.79, 0.85, ny);
+				vec3 slope_tint = walk_k * vec3(0.18, 0.62, 0.28)
+					+ steep_k * vec3(0.86, 0.62, 0.14)
+					+ cliff_k * vec3(0.82, 0.20, 0.16);
+				col = mix(col, slope_tint, 0.34);
+			}
+			if ((contour_overlay_mode & 1) != 0) {
+				// Iso-height contours: major at contour_step_m, minor at 0.5 * contour_step_m.
+				float step_m = max(contour_step_m, 0.1);
+				float half_step = step_m * 0.5;
+				float fw = max(fwidth(v_wy), 0.004);
+				float major_d = abs(fract(v_wy / step_m + 0.5) - 0.5) * step_m;
+				float minor_d = abs(fract(v_wy / half_step + 0.5) - 0.5) * half_step;
+				float major_line = 1.0 - smoothstep(fw * 0.65, fw * 1.65, major_d);
+				float minor_line = (1.0 - smoothstep(fw * 0.45, fw * 1.25, minor_d)) * (1.0 - major_line);
+				col = mix(col, vec3(0.06, 0.05, 0.04), clamp(major_line * 0.68 + minor_line * 0.28, 0.0, 0.72));
 			}
 		}
 		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);

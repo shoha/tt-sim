@@ -25,8 +25,9 @@ class_name VersionGate
 ## 4: per-primitive TerraDoc.digest() and incremental per-tile TerraDerive.checked_digests() in
 ## LiveEditCodec "terra" and "terra_check" ops; 5: TerraDerive TILE=128 changes per-tile
 ## checked_digests() output in LiveEditCodec; 6: TerraDerive kind 21 (Ramp) and kind 22 (Cliff)
-## primitives and cave live edits.
-const PROTOCOL := 6
+## primitives and cave live edits; 7: TerraDerive kind 23 (Erode), brush falloff/noise stroke
+## encoding, and hill/ridge stamp profile flags.
+const PROTOCOL := 7
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

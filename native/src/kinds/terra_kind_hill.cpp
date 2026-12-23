@@ -1,8 +1,43 @@
-// The hill (built-in kind 1; utils/terraform/kinds/hill/): [cx, cz, height, radius, profile], a
-// round rise added to the composed height, height * (1 - d^2 / r^2)^profile inside the radius.
+// The hill (built-in kind 1; utils/terraform/kinds/hill/): [cx, cz, height, radius, profile].
+//   profile >= 0: legacy Knoll/hill power curve, height * (1 - d^2 / r^2)^profile (bit-exact legacy)
+//   profile == -1: Mesa stamp (flat plateau top, rock-triggering cliff shoulder, concave talus toe)
+//   profile == -2: Crater stamp (recessed circular bowl, raised rim crest, outer ejecta slope)
+#include <cmath>
+
 #include "terra_kinds.h"
 
 namespace terra {
+
+namespace {
+
+inline double hill_stamp_profile(double t2, double prof) {
+	if (prof >= 0.0) {
+		return det_pow(1.0 - t2, prof);
+	}
+	const double t = std::sqrt(std::max(0.0, t2));
+	if (prof > -1.5) {
+		// Mesa (-1.0): flat plateau (0..0.55), steep cliff scarp (0.55..0.85), concave talus (0.85..1.0).
+		if (t <= 0.55) {
+			return 1.0;
+		}
+		if (t < 0.85) {
+			return 1.0 - 0.88 * smoothstep(0.55, 0.85, t);
+		}
+		const double q = (t - 0.85) / 0.15;
+		return 0.12 * (1.0 - q) * (1.0 - q);
+	}
+	// Crater (-2.0): depressed bowl (-1.0 at center) rising to raised rim (+0.32 at t=0.72), tapering out.
+	constexpr double RIM_T = 0.72;
+	constexpr double RIM_H = 0.32;
+	if (t < RIM_T) {
+		const double u = t / RIM_T;
+		return -1.0 + (1.0 + RIM_H) * smoothstep(0.0, 1.0, u * u);
+	}
+	const double v = (t - RIM_T) / (1.0 - RIM_T);
+	return RIM_H * (1.0 - smoothstep(0.0, 1.0, v));
+}
+
+} // namespace
 
 static bool hill_bounds(const Prim &p, double &x0, double &z0, double &x1, double &z1) {
 	double r = p.d.size() >= 4 ? p.d[3] : 0.0;
@@ -19,6 +54,9 @@ static void hill_apply(const Prim &p, const Grid &g, const Rect &r, const StampO
 	}
 	float *H = out.H;
 	double cx = p.d[0], cz = p.d[1], hgt = p.d[2], rad = p.d[3], prof = p.d[4];
+	if (rad <= 0.0) {
+		return;
+	}
 	Rect b = g.rect_world(cx - rad, cz - rad, cx + rad, cz + rad).inter(r);
 	for (int j = b.y0; j < b.y1; j++) {
 		for (int i = b.x0; i < b.x1; i++) {
@@ -27,8 +65,8 @@ static void hill_apply(const Prim &p, const Grid &g, const Rect &r, const StampO
 			if (t2 >= 1.0) {
 				continue;
 			}
-			float &h = H[int64_t(j) * g.w + i];
-			h = float(h + hgt * det_pow(1.0 - t2, prof));
+			float &h = H[out.idx(i, j, g.w)];
+			h = float(h + hgt * hill_stamp_profile(t2, prof));
 		}
 	}
 }

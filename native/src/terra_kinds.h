@@ -52,9 +52,13 @@ constexpr int KIND_PAINT = 8;
 constexpr int KIND_STROKE = 3;
 // The terrain hole polygon cutout.
 constexpr int KIND_HOLE = 20;
-// Two-point ramp / slope primitive and cliff / escarpment spline primitive.
+// Two-point ramp / slope primitive, cliff / escarpment spline primitive, and thermal/hydraulic erosion brush.
 constexpr int KIND_RAMP = 21;
 constexpr int KIND_CLIFF = 22;
+constexpr int KIND_ERODE = 23;
+// Erosion passes per kind 23 primitive; hydraulic multi-flow reads neighbor inv_down (radius 2/pass).
+constexpr int ERODE_PASSES = 6;
+constexpr int ERODE_HALO = 2 * ERODE_PASSES;
 
 enum KindShape : int {
 	KIND_STAMP = 0, // per sample, in document order (a rect stage)
@@ -63,13 +67,22 @@ enum KindShape : int {
 };
 
 /// What a stamp writes over a rect: its stage's arrays (compose: H, the composed height, and SW, the
-/// smoothing weight; paint: PI and PW, four surface ids and four weights a sample). Whole-map arrays.
+/// smoothing weight; paint: PI and PW, four surface ids and four weights a sample). When `pitch > 0`,
+/// H and SW hold a thread-local scratch window rooted at (x0, y0) of stride `pitch` and `rows` height,
+/// letting compose evaluate neighbor-reading stamps (kind 23 Erosion) cleanly across TILE=128 seams.
 struct StampOut {
 	float *H = nullptr;
 	float *SW = nullptr;
 	uint8_t *PI = nullptr;
 	uint8_t *PW = nullptr;
 	uint8_t *HM = nullptr;
+	int pitch = 0;
+	int rows = 0;
+	int x0 = 0;
+	int y0 = 0;
+	inline int64_t idx(int i, int j, int gw) const {
+		return pitch > 0 ? int64_t(j - y0) * int64_t(pitch) + int64_t(i - x0) : int64_t(j) * int64_t(gw) + int64_t(i);
+	}
 };
 
 struct KindDef {

@@ -134,7 +134,8 @@ static bool level_bounds(const Prim &p, double &x0, double &z0, double &x1, doub
 }
 
 // Flatten dab k over the samples of r.
-static void flatten_dab(const Prim &p, size_t k, const Grid &g, const Rect &r, float *H) {
+static void flatten_dab(const Prim &p, size_t k, const Grid &g, const Rect &r, const StampOut &out) {
+	float *H = out.H;
 	double rad = p.d[k + 4], target = p.d[k + 5], sec = p.d[k + 6];
 	Rect b = dab_rect(p, k, rad, g, r);
 	for (int j = b.y0; j < b.y1; j++) {
@@ -145,14 +146,15 @@ static void flatten_dab(const Prim &p, size_t k, const Grid &g, const Rect &r, f
 			}
 			double w = (1.0 - t2) * (1.0 - t2);
 			double a = 1.0 - det_exp(-FLATTEN_RATE * w * sec);
-			int64_t o = int64_t(j) * g.w + i;
+			int64_t o = out.idx(i, j, g.w);
 			H[o] = float(H[o] + (target - H[o]) * a);
 		}
 	}
 }
 
 // The tier run of dabs [k0, k1) over the samples of r (see the header).
-static void tier_run(const Prim &p, size_t k0, size_t k1, const Grid &g, const Rect &r, float *H) {
+static void tier_run(const Prim &p, size_t k0, size_t k1, const Grid &g, const Rect &r, const StampOut &out) {
+	float *H = out.H;
 	double target = p.d[k0 + 5];
 	bool up = p.d[k0 + 7] == 1.0f;
 	Rect box;
@@ -165,23 +167,23 @@ static void tier_run(const Prim &p, size_t k0, size_t k1, const Grid &g, const R
 	int bw = box.x1 - box.x0;
 	std::vector<double> inset(size_t(box.area()), 0.0);
 	for (size_t k = k0; k < k1; k += STRIDE) {
-		double out = reach(p, k);
-		Rect b = dab_rect(p, k, out, g, box);
+		double reach_m = reach(p, k);
+		Rect b = dab_rect(p, k, reach_m, g, box);
 		for (int j = b.y0; j < b.y1; j++) {
 			for (int i = b.x0; i < b.x1; i++) {
 				double d2 = seg_d2(p, k, g, i, j);
-				if (d2 >= out * out) {
+				if (d2 >= reach_m * reach_m) {
 					continue;
 				}
 				double &v = inset[size_t(j - box.y0) * bw + (i - box.x0)];
-				v = std::max(v, out - std::sqrt(d2));
+				v = std::max(v, reach_m - std::sqrt(d2));
 			}
 		}
 	}
 	for (int j = box.y0; j < box.y1; j++) {
 		for (int i = box.x0; i < box.x1; i++) {
 			double in = inset[size_t(j - box.y0) * bw + (i - box.x0)];
-			int64_t o = int64_t(j) * g.w + i;
+			int64_t o = out.idx(i, j, g.w);
 			double start = H[o];
 			if (in <= 0.0 || (up && start >= target) || (!up && start <= target)) {
 				continue;
@@ -196,7 +198,7 @@ static void level_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 	size_t k = 0;
 	while (k < n) {
 		if (p.d[k + 7] == 0.0f) {
-			flatten_dab(p, k, g, r, out.H);
+			flatten_dab(p, k, g, r, out);
 			k += STRIDE;
 			continue;
 		}
@@ -204,7 +206,7 @@ static void level_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 		while (e < n && p.d[e + 7] == p.d[k + 7] && p.d[e + 5] == p.d[k + 5]) {
 			e += STRIDE;
 		}
-		tier_run(p, k, e, g, r, out.H);
+		tier_run(p, k, e, g, r, out);
 		k = e;
 	}
 }

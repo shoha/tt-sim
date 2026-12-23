@@ -1347,10 +1347,15 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 55 ramp cliff`
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 56 erode stamp`
 (`test_terra_golden` checks it). The log below lists the strings newest first.
 
-`terra 55 ramp cliff`: adds kind 21 (`ramp`, two-point linear / S-curve slope with soft embankments)
+`terra 56 erode stamp`: adds kind 23 (`erode`, deterministic C++17 thermal talus relaxation and
+localized hydraulic rill carving with backward-halo `TILE = 128` seam parity), brush falloff curves
+(`Soft`/`Dome`/`Plateau`/`Sharp`) and deterministic hash-FBM noise jitter packed backward-compatibly
+in `stroke` `mode`, and backward-compatible Landform Stamp profile flags (`Mesa`/`Crater` on `hill`,
+`Crested Ridge`/`Ravine` on `ridge`) in `S_COMPOSE` (`VersionGate.PROTOCOL` bumped `6 -> 7`). Before
+it, `terra 55 ramp cliff`: adds kind 21 (`ramp`, two-point linear / S-curve slope with soft embankments)
 and kind 22 (`cliff`, directional Chaikin escarpment spline with steep rock face and concave scree
 foot) in `S_COMPOSE` (`VersionGate.PROTOCOL` bumped `5 -> 6`). Before it, `terra 54 tile128`: raised
 `TILE` from 64 to 128 and lifted the `MAX_GRID_SIDE` clamp to 8193 (`512 m` ceiling, tiled SHD/ZN).

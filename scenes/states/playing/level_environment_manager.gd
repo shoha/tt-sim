@@ -964,8 +964,16 @@ func get_map_sky_resource() -> Sky:
 # ============================================================================
 
 
+## Authoring-only live GPU contour & slope overlay (0 off, 1 contours, 2 slope, 3 both).
+## Always kept 0 in Playing mode and reset on clear().
+func set_contour_overlay(mode: int, step_m: float = 1.5) -> void:
+	if _painted != null:
+		_painted.set_contour_overlay(mode, step_m)
+
+
 ## Clear environment state (called when level is unloaded).
 func clear() -> void:
+	set_contour_overlay(0, 1.5)
 	_cancel_warmup_hold()
 	_release_painter()
 	_publish_painted({})

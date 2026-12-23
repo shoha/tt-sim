@@ -47,6 +47,10 @@ static void test_terra_math_and_sha256() {
 	check(std::fabs(terra::det_log(terra::det_exp(2.5)) - 2.5) < 1e-14, "det_log(det_exp(2.5))");
 	check(std::fabs(terra::det_pow(0.5, 2.2) - std::pow(0.5, 2.2)) < 1e-14, "det_pow(0.5, 2.2)");
 	check(std::fabs(terra::det_atan(1.0) - terra::PI * 0.25) < 1e-14, "det_atan(1) ~ pi/4");
+	check(std::fabs(terra::det_tan(36.0 * terra::PI / 180.0) - std::tan(36.0 * terra::PI / 180.0)) < 1e-12,
+			"det_tan(36 deg) accurate");
+	check(std::fabs(terra::det_tan(65.0 * terra::PI / 180.0) - std::tan(65.0 * terra::PI / 180.0)) < 1e-11,
+			"det_tan(65 deg) accurate");
 
 	// NIST FIPS 180-4 test vector: SHA-256("abc")
 	uint8_t digest[32] = {};
@@ -818,11 +822,182 @@ static void test_terra_ramp_and_cliff() {
 			face_slope);
 }
 
+static void test_t2_falloff_stamps_and_erode() {
+	const terra::KindDef *plane_def = terra::kind_def(0);
+	const terra::KindDef *hill_def = terra::kind_def(1);
+	const terra::KindDef *ridge_def = terra::kind_def(2);
+	const terra::KindDef *stroke_def = terra::kind_def(3);
+	const terra::KindDef *erode_def = terra::kind_def(terra::KIND_ERODE);
+	check(erode_def != nullptr && std::strcmp(erode_def->name, "erode") == 0, "kind 23 is erode");
+	check(erode_def->stage == terra::STAGE_COMPOSE && erode_def->header == 0 && erode_def->stride == 6,
+			"erode KindDef layout");
+
+	// 257x257 grid (32m x 32m, 0.125m step) spans TILE=128 seams across x=0 and z=0.
+	terra::Grid g;
+	g.init(257, 257, 32.0, 32.0);
+	const size_t n = size_t(g.w) * size_t(g.h);
+
+	auto eval_all_and_tiles = [&](const std::vector<const terra::Prim *> &prims,
+									  const std::vector<const terra::KindDef *> &kinds,
+									  std::vector<float> &full_h) {
+		std::vector<terra::Rect> bounds;
+		for (size_t k = 0; k < prims.size(); ++k) {
+			double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+			if (kinds[k]->bounds(*prims[k], x0, z0, x1, z1)) {
+				bounds.push_back(g.rect_world(x0, z0, x1, z1));
+			} else {
+				bounds.push_back(g.all());
+			}
+		}
+		full_h.assign(n, 0.0f);
+		std::vector<float> full_sw(n, 0.0f);
+		terra::StampOut full_out;
+		full_out.H = full_h.data();
+		full_out.SW = full_sw.data();
+		terra::stamp_rect(prims, kinds, bounds, g, g.all(), full_out);
+
+		std::vector<float> tiled_h(n, 0.0f);
+		std::vector<float> tiled_sw(n, 0.0f);
+		terra::StampOut tiled_out;
+		tiled_out.H = tiled_h.data();
+		tiled_out.SW = tiled_sw.data();
+		for (int t = 0; t < g.ntiles(); ++t) {
+			terra::stamp_rect(prims, kinds, bounds, g, g.tile_rect(t), tiled_out);
+		}
+		check(std::memcmp(full_h.data(), tiled_h.data(), n * sizeof(float)) == 0,
+				"T2 tile-by-tile TILE=128 compose equals full-map compose bit-for-bit");
+	};
+	auto at = [&](const std::vector<float> &h, double wx, double wz) -> float {
+		return g.bilinear(h.data(), wx, wz);
+	};
+
+	// 1. Brush falloff profiles (Soft/Dome/Plateau/Sharp) & deterministic FBM noise.
+	terra::Prim s_soft, s_dome, s_plat, s_sharp, s_noise, s_noise2;
+	s_soft.id = 10;
+	s_soft.type = 3;
+	s_soft.d = { 0.0f, 0.0f, 4.0f, 2.0f, 0.0f }; // mode=0, falloff=0 (Soft), noise=0
+	s_dome = s_soft;
+	s_dome.id = 11;
+	s_dome.d[4] = float(0 | (1 << 2)); // Dome
+	s_plat = s_soft;
+	s_plat.id = 12;
+	s_plat.d[4] = float(0 | (2 << 2)); // Plateau
+	s_sharp = s_soft;
+	s_sharp.id = 13;
+	s_sharp.d[4] = float(0 | (3 << 2)); // Sharp
+	s_noise = s_soft;
+	s_noise.id = 14;
+	s_noise.d[4] = float(0 | (0 << 2) | (80 << 4) | (7 << 11)); // Soft + 80% noise + seed 7
+	s_noise2 = s_soft;
+	s_noise2.id = 15;
+	s_noise2.d[4] = float(0 | (0 << 2) | (80 << 4) | (19 << 11)); // different seed
+
+	std::vector<float> h_soft, h_dome, h_plat, h_sharp, h_noise, h_noise2;
+	eval_all_and_tiles({ &s_soft }, { stroke_def }, h_soft);
+	eval_all_and_tiles({ &s_dome }, { stroke_def }, h_dome);
+	eval_all_and_tiles({ &s_plat }, { stroke_def }, h_plat);
+	eval_all_and_tiles({ &s_sharp }, { stroke_def }, h_sharp);
+	eval_all_and_tiles({ &s_noise }, { stroke_def }, h_noise);
+	eval_all_and_tiles({ &s_noise2 }, { stroke_def }, h_noise2);
+
+	// At mid-radius r=2.0 (t=0.5): Plateau=2.0 > Dome=1.732 > Soft=1.125 > Sharp=0.5.
+	check(std::fabs(at(h_plat, 2.0, 0.0) - 2.0f) < 1e-4f, "Plateau flat at t=0.5");
+	check(at(h_dome, 2.0, 0.0) > at(h_soft, 2.0, 0.0) + 0.4f, "Dome fuller than Soft at t=0.5");
+	check(at(h_soft, 2.0, 0.0) > at(h_sharp, 2.0, 0.0) + 0.4f, "Sharp tighter than Soft at t=0.5");
+	check(std::memcmp(h_noise.data(), h_soft.data(), n * sizeof(float)) != 0, "Noise modulates height");
+	check(std::memcmp(h_noise.data(), h_noise2.data(), n * sizeof(float)) != 0, "Noise seed changes pattern");
+
+	// 2. Landform Stamp profiles (Knoll, Mesa, Crater, Ridge, Ravine) across TILE=128 seams.
+	terra::Prim knoll{ 20, 1, { 0.0f, 0.0f, 4.0f, 6.0f, 2.0f } };
+	terra::Prim mesa{ 21, 1, { 0.0f, 0.0f, 4.0f, 6.0f, -1.0f } };
+	terra::Prim crater{ 22, 1, { 0.0f, 0.0f, 4.0f, 6.0f, -2.0f } };
+	terra::Prim crest{ 23, 2, { 4.0f, 4.0f, -1.0f, -6.0f, 0.0f, 6.0f, 0.0f } };
+	terra::Prim ravine{ 24, 2, { -4.0f, 4.0f, -2.0f, -6.0f, 0.0f, 6.0f, 0.0f } };
+	std::vector<float> h_knoll, h_mesa, h_crater, h_crest, h_ravine;
+	eval_all_and_tiles({ &knoll }, { hill_def }, h_knoll);
+	eval_all_and_tiles({ &mesa }, { hill_def }, h_mesa);
+	eval_all_and_tiles({ &crater }, { hill_def }, h_crater);
+	eval_all_and_tiles({ &crest }, { ridge_def }, h_crest);
+	eval_all_and_tiles({ &ravine }, { ridge_def }, h_ravine);
+
+	check(std::fabs(at(h_knoll, 0.0, 0.0) - 4.0f) < 1e-4f, "Knoll summit == height");
+	check(std::fabs(at(h_mesa, 0.0, 0.0) - 4.0f) < 1e-4f && std::fabs(at(h_mesa, 3.0, 0.0) - 4.0f) < 1e-4f,
+			"Mesa holds flat plateau top to 50% radius");
+	check(at(h_crater, 0.0, 0.0) < -3.9f && at(h_crater, 4.32, 0.0) > 1.1f,
+			"Crater depresses bowl and raises ejecta rim");
+	check(std::fabs(at(h_crest, 0.0, 0.0) - 4.0f) < 1e-4f && at(h_crest, 0.0, 2.0) < 1.6f,
+			"Crested ridge sharp peak");
+	check(std::fabs(at(h_ravine, 0.0, 0.0) + 4.0f) < 1e-4f && std::fabs(at(h_ravine, 0.0, 1.0) + 4.0f) < 1e-4f,
+			"Ravine carves flat canyon floor");
+
+	// 3. Kind 23 Erosion (thermal talus + hydraulic rills) across TILE=128 seams + timing < 1 ms.
+	terra::Prim base{ 30, 0, { 1.0f, 0.0f, 0.0f } };
+	// Steep Mesa centered on origin (TILE=128 seam), then eroded across its scarp edge!
+	terra::Prim steep_mesa{ 31, 1, { 0.0f, 0.0f, 5.0f, 5.0f, -1.0f } };
+	terra::Prim erode_th{ 32, terra::KIND_ERODE, { 0.0f, 0.0f, 4.0f, 1.5f, 36.0f, 0.0f, 3.5f, 0.0f, 3.5f, 1.5f, 36.0f, 0.0f } };
+	terra::Prim erode_hy{ 33, terra::KIND_ERODE, { 0.0f, 0.0f, 4.0f, 1.5f, 36.0f, 0.8f, 3.5f, 0.0f, 3.5f, 1.5f, 36.0f, 0.8f } };
+	// Extreme-bound edge case for libc++ hardening (zero/negative/huge clamps).
+	terra::Prim erode_edge{ 34, terra::KIND_ERODE, { 0.0f, 0.0f, 2.0f, 99.0f, 5.0f, 5.0f } };
+
+	std::vector<float> h_pre, h_eth, h_ehy, h_edge;
+	eval_all_and_tiles({ &base, &steep_mesa }, { plane_def, hill_def }, h_pre);
+	eval_all_and_tiles({ &base, &steep_mesa, &erode_th }, { plane_def, hill_def, erode_def }, h_eth);
+	eval_all_and_tiles({ &base, &steep_mesa, &erode_hy }, { plane_def, hill_def, erode_def }, h_ehy);
+	eval_all_and_tiles({ &base, &steep_mesa, &erode_edge }, { plane_def, hill_def, erode_def }, h_edge);
+
+	// Verify thermal relaxation lowers cliff crest and raises scree toe (mass conservation + softening).
+	check(std::memcmp(h_eth.data(), h_pre.data(), n * sizeof(float)) != 0, "Thermal erosion modifies steep cliff");
+	check(std::memcmp(h_ehy.data(), h_eth.data(), n * sizeof(float)) != 0, "Hydraulic rills add distinct carving");
+	double sum_pre = 0.0, sum_th = 0.0;
+	for (size_t i = 0; i < n; ++i) {
+		check(std::isfinite(h_eth[i]) && std::isfinite(h_ehy[i]) && std::isfinite(h_edge[i]), "eroded heights finite");
+		sum_pre += double(h_pre[i]);
+		sum_th += double(h_eth[i]);
+	}
+	check(std::fabs(sum_th - sum_pre) < 0.05, "Pure thermal erosion conserves volume");
+
+	// Benchmark single 4 m brush window (64x64 derive samples) — must be < 1.0 ms.
+	terra::Prim erode_bench{ 35, terra::KIND_ERODE, { 3.5f, 0.0f, 3.5f, 1.2f, 36.0f, 0.5f } };
+	std::vector<float> h_bench = h_pre;
+	terra::StampOut bout;
+	bout.H = h_bench.data();
+	double bx0, bz0, bx1, bz1;
+	erode_def->bounds(erode_bench, bx0, bz0, bx1, bz1);
+	const terra::Rect brect = g.rect_world(bx0, bz0, bx1, bz1);
+	double best_ms = 1e9;
+	for (int iter = 0; iter < 5; ++iter) {
+		h_bench = h_pre;
+		auto t0 = std::chrono::steady_clock::now();
+		erode_def->apply(erode_bench, g, brect, bout);
+		auto t1 = std::chrono::steady_clock::now();
+		const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+		if (ms < best_ms) {
+			best_ms = ms;
+		}
+	}
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_UNDEFINED__)
+	constexpr double ERODE_BUDGET_MS = 10.0;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer)
+	constexpr double ERODE_BUDGET_MS = 10.0;
+#else
+	constexpr double ERODE_BUDGET_MS = 1.0;
+#endif
+#else
+	constexpr double ERODE_BUDGET_MS = 1.0;
+#endif
+	check(best_ms < ERODE_BUDGET_MS, "Erosion 3.5m brush window runs under budget");
+	std::printf("[PASS] t2_falloff_stamps_erode (falloff+FBM, 5 stamps, kind 23 TILE=128 bit-exact, "
+				"erode=%.3f ms)\n",
+			best_ms);
+}
+
 int main() {
 	test_terra_math_and_sha256();
 	test_terra_kinds_and_compose_and_fields();
 	test_terra_hole_core();
 	test_terra_ramp_and_cliff();
+	test_t2_falloff_stamps_and_erode();
 	test_terra_tile_hash();
 	test_manner_fit_core();
 	test_fastnoiselite();

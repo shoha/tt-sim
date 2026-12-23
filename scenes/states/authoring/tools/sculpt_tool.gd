@@ -55,18 +55,32 @@ const CLIFF_TILE := {
 	"icon": "landform-gorge",
 	"tooltip": "Draw a cliff spline; Q / E flips the drop side, Shift+scroll sets width",
 }
+## Landform Stamp tile (TerraSculpt.STAMP: Knoll, Mesa, Crater, Ridge, Ravine).
+const STAMP_TILE := {
+	"label": "Stamp",
+	"icon": "landform-hilltop",
+	"tooltip":
+	"Stamp a Knoll, Mesa, Crater, Ridge or Ravine; drag or Q / E rotates, Shift+scroll scales",
+}
+## Thermal & hydraulic Erosion brush tile (TerraSculpt.ERODE, kind 23).
+const ERODE_TILE := {
+	"label": "Erode",
+	"icon": "ripple",
+	"tooltip": "Relax steep slopes into natural talus scree and carve shallow hydraulic rills",
+}
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 
 
-## Every Sculpt tile, the pane's: TILES, then Terrace, Soften, Ramp and Cliff, which shape terrain
-## primitives only (TerraSculpt).
+## Every Sculpt tile, the pane's: TILES, then Terrace, Soften, Ramp, Cliff, Stamp and Erode.
 static func all_tiles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = TILES.duplicate()
 	out.append(TerraceTool.TILE.merged({"op": TerraSculpt.TERRACE}))
 	out.append(SOFTEN_TILE.merged({"op": TerraSculpt.SOFTEN}))
 	out.append(RAMP_TILE.merged({"op": TerraSculpt.RAMP}))
 	out.append(CLIFF_TILE.merged({"op": TerraSculpt.CLIFF}))
+	out.append(STAMP_TILE.merged({"op": TerraSculpt.STAMP}))
+	out.append(ERODE_TILE.merged({"op": TerraSculpt.ERODE}))
 	return out
 
 
@@ -101,6 +115,7 @@ func _init() -> void:
 			"Left Drag (Cliff)",
 			"Draw a cliff spline; Q / E flips drop side, Shift + scroll sets width"
 		],
+		["Click / Drag (Stamp)", "Stamp a landform; drag or Q / E rotates, Shift + scroll scales"],
 	]
 
 

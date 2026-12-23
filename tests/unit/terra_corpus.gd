@@ -134,6 +134,8 @@ static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	)
 	var cliff_pts := c.line([5.0, 3.0, 4.5, 1.0, 0.8, 0.5], [8.0, 6.0, 15.0, 8.0, 22.0, 6.0])
 	c.add(TerraCore.CLIFF, cliff_pts)
+	var erode_c := c.at(14.0, 8.0)
+	c.add(TerraCore.ERODE, PackedFloat32Array([erode_c.x, erode_c.y, 3.5, 1.2, 36.0, 0.5]))
 	return c
 
 

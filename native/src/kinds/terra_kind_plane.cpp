@@ -16,7 +16,7 @@ static void plane_apply(const Prim &p, const Grid &g, const Rect &r, const Stamp
 	double base = p.d[0], sx = p.d[1], sz = p.d[2];
 	for (int j = r.y0; j < r.y1; j++) {
 		for (int i = r.x0; i < r.x1; i++) {
-			float &h = H[int64_t(j) * g.w + i];
+			float &h = H[out.idx(i, j, g.w)];
 			h = float(h + (base + sx * g.wx(i) + sz * g.wz(j)));
 		}
 	}

@@ -20,6 +20,8 @@ const LOWER_TINT := Color(0.66, 0.78, 1.0)
 const SMOOTH_TINT := Color(0.86, 0.96, 0.9)
 const RAMP_TINT := ThemeColors.OCHRE_LIGHT
 const CLIFF_TINT := ThemeColors.EMBER
+const STAMP_TINT := Color(0.95, 0.80, 0.48)
+const ERODE_TINT := Color(0.76, 0.86, 0.96)
 const RAMP_HUE := {"tint": ThemeColors.OCHRE_DEEP, "glow": ThemeColors.OCHRE_LIGHT}
 const CLIFF_HUE := {"tint": ThemeColors.PERSIMMON, "glow": ThemeColors.EMBER}
 
@@ -33,8 +35,19 @@ const MAX_CLIFF_WIDTH := 12.0
 const CLIFF_WIDTH_STEP := 0.5
 const DROP_TICK_SPACING_M := 2.0
 
-## The tile picked: HeightBrush ops, TerraSculpt.TERRACE, SOFTEN, RAMP or CLIFF.
+const MIN_STAMP_RADIUS := 2.0
+const MAX_STAMP_RADIUS := 28.0
+const STAMP_RADIUS_STEP := 1.0
+const STAMP_ROTATE_STEP := PI / 12.0
+const STAMP_DRAG_ROTATE_M := 0.35
+const STAMP_LABELS := ["Knoll", "Mesa", "Crater", "Ridge", "Ravine"]
+
+## The tile picked: HeightBrush ops, Terrace, Soften, Ramp, Cliff, Stamp or Erode.
 var tile: int = HeightBrush.RAISE
+
+## Brush falloff curve (HeightBrush.FALLOFF_*) and deterministic FBM noise jitter (0..1).
+var falloff_profile: int = HeightBrush.FALLOFF_SOFT
+var noise_amount: float = 0.0
 
 ## Ramp parameters (world meters; curve 0 = Linear, 1 = S-curve).
 var ramp_width: float = 3.0
@@ -47,6 +60,16 @@ var cliff_width: float = 5.0
 var cliff_drop_side: float = 1.0
 var cliff_crispness: float = 0.75
 var cliff_scree: float = 0.5
+
+## Landform Stamp parameters (TerraSculpt.STAMP_*).
+var stamp_kind: int = TerraSculpt.STAMP_KNOLL
+var stamp_radius: float = 8.0
+var stamp_height: float = 3.5
+var stamp_angle: float = 0.0
+
+## Erosion brush parameters (kind 23).
+var erode_talus_deg: float = 36.0
+var erode_hydraulic: float = 0.5
 
 ## The dab stroke in progress: its operation (-1: none) and target (world Y; tier level for Tier).
 var _stroke_op: int = -1
@@ -64,6 +87,10 @@ var _ramp_end: Vector3 = Vector3.ZERO
 var _cliff_gesture := LineGesture.new()
 var _cliff_high_y: float = 0.0
 
+## Active click-drag-rotate Landform Stamp state.
+var _stamp_dragging: bool = false
+var _stamp_center: Vector3 = Vector3.ZERO
+
 
 func _init() -> void:
 	fades = true
@@ -73,7 +100,7 @@ func _init() -> void:
 ## press: Shift smooths from dab tiles; Ctrl lowers with Raise and cuts with Tier; Ramp and Cliff
 ## keep their own line gestures. Pure.
 static func sculpt_op(tile_op: int, ctrl: bool, shift: bool) -> int:
-	if tile_op == TerraSculpt.RAMP or tile_op == TerraSculpt.CLIFF:
+	if tile_op == TerraSculpt.RAMP or tile_op == TerraSculpt.CLIFF or tile_op == TerraSculpt.STAMP:
 		return tile_op
 	if shift:
 		return HeightBrush.SMOOTH
@@ -84,7 +111,7 @@ static func sculpt_op(tile_op: int, ctrl: bool, shift: bool) -> int:
 			return HeightBrush.TIER_CUT if ctrl else HeightBrush.TIER
 		HeightBrush.FLATTEN:
 			return HeightBrush.FLATTEN
-		TerraSculpt.TERRACE, TerraSculpt.SOFTEN:
+		TerraSculpt.TERRACE, TerraSculpt.SOFTEN, TerraSculpt.ERODE:
 			return tile_op
 	return HeightBrush.SMOOTH
 
@@ -166,11 +193,41 @@ static func stepped_cliff_width(from: float, steps: int) -> float:
 	return clampf(snappedf(from + CLIFF_WIDTH_STEP * steps, 0.1), MIN_CLIFF_WIDTH, MAX_CLIFF_WIDTH)
 
 
+## Stepped Landform Stamp radius (clamped). Pure.
+static func stepped_stamp_radius(from: float, steps: int) -> float:
+	return clampf(
+		snappedf(from + STAMP_RADIUS_STEP * steps, 0.25), MIN_STAMP_RADIUS, MAX_STAMP_RADIUS
+	)
+
+
+## Stamp preview readout showing landform preset, radius, height and rotation angle. Pure.
+static func stamp_readout(
+	kind: int,
+	radius_m: float,
+	height_m: float,
+	angle_rad: float,
+	cell_m: float,
+	per_cell: float,
+	label: String
+) -> String:
+	var name_str: String = STAMP_LABELS[clampi(kind, 0, STAMP_LABELS.size() - 1)]
+	var signed_h := -absf(height_m) if kind == TerraSculpt.STAMP_RAVINE else absf(height_m)
+	var deg := roundi(rad_to_deg(angle_rad))
+	return (
+		"%s  %.1f m  %s  %d° (Q/E)"
+		% [name_str, radius_m, format_elevation(signed_h, cell_m, per_cell, label), deg]
+	)
+
+
 ## Starts the stroke or line gesture of the picked tile and modifiers.
 func press(brush: BrushTool) -> bool:
 	var editor := brush.editor
 	var op := sculpt_op(tile, brush.press_ctrl, brush.press_shift)
 	editor.terra.sculpt.finish_end()
+	editor.terra.sculpt.falloff_profile = falloff_profile
+	editor.terra.sculpt.noise_amount = noise_amount
+	editor.terra.sculpt.erode_talus_deg = erode_talus_deg
+	editor.terra.sculpt.erode_hydraulic = erode_hydraulic
 	if op == TerraSculpt.RAMP:
 		var reason := editor.terra.refusal()
 		if reason != "":
@@ -188,6 +245,14 @@ func press(brush: BrushTool) -> bool:
 			return false
 		_cliff_high_y = editor.ground_height_at(brush.hit)
 		_cliff_gesture.begin(brush.hit)
+		return false
+	if op == TerraSculpt.STAMP:
+		var reason := editor.terra.refusal()
+		if reason != "":
+			brush.refused.emit(reason)
+			return false
+		_stamp_center = brush.hit
+		_stamp_dragging = true
 		return false
 	var target_y := 0.0
 	_stroke_level = 0
@@ -207,7 +272,7 @@ func press(brush: BrushTool) -> bool:
 
 
 func took_press() -> bool:
-	return _ramp_dragging or _cliff_gesture.drawing
+	return _ramp_dragging or _cliff_gesture.drawing or _stamp_dragging
 
 
 func frame(brush: BrushTool) -> void:
@@ -216,6 +281,11 @@ func frame(brush: BrushTool) -> void:
 		_ramp_end = Vector3(brush.hit.x, y1, brush.hit.z)
 	elif _cliff_gesture.drawing:
 		_cliff_gesture.track(brush.hit, cliff_width * 0.5)
+	elif _stamp_dragging and brush.hit != Vector3.INF:
+		var d := Vector2(brush.hit.x - _stamp_center.x, brush.hit.z - _stamp_center.z)
+		if d.length() >= STAMP_DRAG_ROTATE_M:
+			stamp_angle = atan2(d.y, d.x)
+			params_changed.emit()
 
 
 func end(brush: BrushTool) -> void:
@@ -241,12 +311,19 @@ func end(brush: BrushTool) -> void:
 				cliff_crispness,
 				cliff_scree
 			)
+	if _stamp_dragging:
+		_stamp_dragging = false
+		if brush.editor != null:
+			brush.editor.terra.sculpt.add_stamp(
+				stamp_kind, _stamp_center, stamp_radius, stamp_height, stamp_angle
+			)
 
 
 func cancel(_brush: BrushTool) -> void:
 	_stroke_op = -1
 	_ramp_dragging = false
 	_cliff_gesture.reset()
+	_stamp_dragging = false
 
 
 func step(brush: BrushTool, steps: int) -> void:
@@ -260,19 +337,28 @@ func step(brush: BrushTool, steps: int) -> void:
 		params_changed.emit()
 		brush.redraw()
 		return
+	if tile == TerraSculpt.STAMP:
+		stamp_radius = stepped_stamp_radius(stamp_radius, steps)
+		params_changed.emit()
+		brush.redraw()
+		return
 	super.step(brush, steps)
 
 
 func rotates() -> bool:
-	return tile == TerraSculpt.CLIFF
+	return tile == TerraSculpt.CLIFF or tile == TerraSculpt.STAMP
 
 
-func rotate(brush: BrushTool, _steps: int) -> void:
-	if tile != TerraSculpt.CLIFF:
+func rotate(brush: BrushTool, steps: int) -> void:
+	if tile == TerraSculpt.CLIFF:
+		cliff_drop_side = -cliff_drop_side
+		params_changed.emit()
+		brush.redraw()
 		return
-	cliff_drop_side = -cliff_drop_side
-	params_changed.emit()
-	brush.redraw()
+	if tile == TerraSculpt.STAMP:
+		stamp_angle = wrapf(stamp_angle + STAMP_ROTATE_STEP * float(steps), -PI, PI)
+		params_changed.emit()
+		brush.redraw()
 
 
 func stroke_radius(brush: BrushTool) -> float:
@@ -280,6 +366,8 @@ func stroke_radius(brush: BrushTool) -> float:
 		return ramp_width * 0.5
 	if tile == TerraSculpt.CLIFF:
 		return cliff_width * 0.5
+	if tile == TerraSculpt.STAMP:
+		return stamp_radius
 	return super.stroke_radius(brush)
 
 
@@ -299,6 +387,10 @@ func cursor_tint(brush: BrushTool) -> Color:
 			return RAMP_TINT
 		TerraSculpt.CLIFF:
 			return CLIFF_TINT
+		TerraSculpt.STAMP:
+			return STAMP_TINT
+		TerraSculpt.ERODE:
+			return ERODE_TINT
 	return SMOOTH_TINT
 
 
@@ -324,6 +416,18 @@ func cursor_text(brush: BrushTool) -> String:
 			brush.unit_per_cell,
 			brush.unit_label
 		)
+	if op == TerraSculpt.STAMP:
+		return stamp_readout(
+			stamp_kind,
+			stamp_radius,
+			stamp_height,
+			stamp_angle,
+			brush.unit_cell_m,
+			brush.unit_per_cell,
+			brush.unit_label
+		)
+	if op == TerraSculpt.ERODE:
+		return "Erode  %d°  %d%% rills" % [roundi(erode_talus_deg), roundi(erode_hydraulic * 100.0)]
 	if HeightBrush.is_tier(op):
 		var level := _stroke_level if _stroke_op >= 0 else _hover_tier_level(brush, op)
 		var tier_m := (
@@ -362,6 +466,17 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 			var style := LineRibbon.lay_style(CLIFF_HUE, LineRibbon.FILL)
 			LineRibbon.draw(cursor, ground, line, cliff_width * 0.35, style)
 			_draw_drop_side_ticks(cursor, ground, line, cliff_width * 0.65, cliff_drop_side)
+	elif tile == TerraSculpt.STAMP and brush.editor != null and brush.hit != Vector3.INF:
+		var center := _stamp_center if _stamp_dragging else brush.hit
+		var ground := LineRibbon.on_ground(cursor.camera, brush.editor)
+		var dir := Vector2(cos(stamp_angle), sin(stamp_angle)) * (stamp_radius * 0.9)
+		var c2 := Vector2(center.x, center.z)
+		var a := ground.call(c2 - dir) as Vector2
+		var b := ground.call(c2 + dir) as Vector2
+		var ink := ThemeColors.INK
+		ink.a = BrushCursor.INK_ALPHA
+		cursor.canvas.draw_line(a, b, ink, 5.0, true)
+		cursor.canvas.draw_line(a, b, STAMP_TINT, 2.4, true)
 	cursor.draw_ring(brush, cursor_tint(brush), cursor_text(brush), live)
 
 
