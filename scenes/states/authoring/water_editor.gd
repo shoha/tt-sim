@@ -621,9 +621,13 @@ func remove_ballistic_waterfall_near(world_pos: Vector3, max_dist_m: float = 3.0
 
 
 ## Runs deterministic Priority-Flood spring/basin filling from `world_pos` on the document's
-## heightfield, stamps the flooded basin into `doc.water_bodies` & `doc.pond_mask`, refreshes the
-## water dressing and surface, and records one undo/redo step in AuthoringHistory.
-## Returns the full WaterHydrology result dict augmented with `body_id` (> 0 when flooded, else -1).
+## heightfield. On active TerraSession maps, commits the flooded basin contour as a TerraCore.POND
+## (or POND_DABS for sub-1 m^2 pits) gesture through TerraEditor so PainterWaterField renders live
+## water tiles, TerraBridge.swap_water() persists it across subsequent edits & reloads, and
+## AuthoringHistory records a 0 B ground.before undo/redo step. On legacy non-TerraSession maps,
+## writes directly to `doc.water_bodies` & `doc.pond_mask` with WaterEdit undo/redo.
+## Returns the full WaterHydrology result dict augmented with `body_id` (> 0 when flooded, else -1)
+## and `prim_id` (> 0 on TerraSession).
 func fill_spring_basin(
 	world_pos: Vector3,
 	max_depth_m: float = 0.0,
@@ -635,14 +639,44 @@ func fill_spring_basin(
 		return {"valid": false, "has_basin": false, "body_id": -1}
 	finish_work()
 	var doc := e.document
+	var te := e.terra
+	var use_terra := te != null and te.active()
+	if use_terra:
+		te.prepare_gesture()
 	var seed_xz := e.to_map_xz(world_pos)
 	var solved := WaterHydrology.solve_on_document(doc, seed_xz, max_depth_m, max_area_cells)
 	solved["body_id"] = -1
-	if (
-		not bool(solved.get("valid", false))
-		or not bool(solved.get("has_basin", false))
-		or doc.water_bodies.size() >= MapDocument.MAX_WATER_BODIES
-	):
+	solved["prim_id"] = -1
+	if not bool(solved.get("valid", false)) or not bool(solved.get("has_basin", false)):
+		return solved
+
+	if use_terra:
+		if not TerraWaterTools.fits(doc, 0, 1):
+			return solved
+		var depth_m: float = WaterBody.DEPTH_M[clampi(depth_class, 0, WaterBody.DEPTH_M.size() - 1)]
+		var outline := _trace_flooded_outline(doc, solved)
+		var kind := TerraCore.POND
+		var data := PackedFloat32Array()
+		if outline.size() >= 3 and absf(PondOutline.area(outline)) >= PondOutline.MIN_AREA_M2:
+			data = PackedFloat32Array([depth_m]) + PondOutline.floats(outline)
+		else:
+			var bounds: Rect2i = solved.get("bounds", Rect2i())
+			var world_rect := MaskBrush.sample_rect_to_world(doc, bounds)
+			var center := world_rect.get_center()
+			var rad := maxf(maxf(world_rect.size.x, world_rect.size.y) * 0.5, 0.5)
+			kind = TerraCore.POND_DABS
+			data = PackedFloat32Array([depth_m, center.x, center.y, center.x, center.y, rad])
+		te.begin_gesture()
+		var prim_id := te.edit({"op": "add", "kind": kind, "data": data})
+		if prim_id < 0:
+			te.end_gesture("Fill spring basin")
+			return solved
+		te.end_gesture("Fill spring basin")
+		solved["prim_id"] = prim_id
+		solved["body_id"] = prim_id
+		return solved
+
+	if doc.water_bodies.size() >= MapDocument.MAX_WATER_BODIES:
 		return solved
 	var body_id := doc.next_water_id()
 	if body_id < 1 or body_id > WaterBody.MAX_ID:
@@ -695,6 +729,133 @@ func fill_spring_basin(
 	e.edited.emit()
 	solved["body_id"] = body_id
 	return solved
+
+
+## Traces the outer CCW contour polygon (map-frame XZ) of `solved["flooded_mask"]` at
+## `surface_y - h == 0` via Marching Squares + Douglas-Peucker simplification for TerraCore.POND.
+static func _trace_flooded_outline(doc: MapDocument, solved: Dictionary) -> PackedVector2Array:
+	var bounds: Rect2i = solved.get("bounds", Rect2i())
+	var flooded: PackedByteArray = solved.get("flooded_mask", PackedByteArray())
+	var nx := doc.samples_x()
+	var nz := doc.samples_z()
+	if not bounds.has_area() or flooded.size() < nx * nz or doc.heights.size() < nx * nz:
+		return PackedVector2Array()
+	var x0 := maxi(bounds.position.x - 1, 0)
+	var z0 := maxi(bounds.position.y - 1, 0)
+	var x1 := mini(bounds.end.x + 1, nx)
+	var z1 := mini(bounds.end.y + 1, nz)
+	var w := x1 - x0
+	var h := z1 - z0
+	if w < 2 or h < 2:
+		return PackedVector2Array()
+	var surface_y := float(solved.get("surface_y", 0.0))
+	var field := PackedFloat32Array()
+	field.resize(w * h)
+	var heights := doc.heights
+	for lz in h:
+		var gz := z0 + lz
+		var g_row := gz * nx
+		var l_row := lz * w
+		for lx in w:
+			var idx := g_row + x0 + lx
+			var d := surface_y - heights[idx]
+			field[l_row + lx] = maxf(d, 1e-4) if flooded[idx] != 0 else minf(d, -1e-4)
+
+	var links := {}
+	var points := {}
+	for j in h - 1:
+		for i in w - 1:
+			var c := j * w + i
+			var v := [field[c], field[c + 1], field[c + w + 1], field[c + w]]
+			var case_id := 0
+			for k in 4:
+				if float(v[k]) > 0.0:
+					case_id |= 1 << k
+			if case_id == 0 or case_id == 15:
+				continue
+			var keys := [2 * c, 2 * (c + 1) + 1, 2 * (c + w), 2 * c + 1]
+			var pairs := _ms_case_pairs(
+				case_id, (float(v[0]) + float(v[1]) + float(v[2]) + float(v[3])) * 0.25 > 0.0
+			)
+			for pair: Vector2i in pairs:
+				for edge: int in [pair.x, pair.y]:
+					if not points.has(keys[edge]):
+						points[keys[edge]] = _ms_edge_world(doc, x0, z0, edge, i, j, v)
+				if not links.has(keys[pair.x]):
+					links[keys[pair.x]] = []
+				if not links.has(keys[pair.y]):
+					links[keys[pair.y]] = []
+				(links[keys[pair.x]] as Array).append(keys[pair.y])
+				(links[keys[pair.y]] as Array).append(keys[pair.x])
+
+	var loops: Array = []
+	var seen := {}
+	for start: int in links:
+		if seen.has(start):
+			continue
+		var loop := PackedVector2Array()
+		var prev := -1
+		var at := start
+		while not seen.has(at):
+			seen[at] = true
+			loop.append(points[at])
+			var next := -1
+			for nb: int in links[at]:
+				if nb != prev and not seen.has(nb):
+					next = nb
+					break
+			if next < 0:
+				break
+			prev = at
+			at = next
+		if loop.size() >= 3:
+			loops.append(loop)
+
+	var best := PondOutline.largest(loops)
+	if best.is_empty():
+		return best
+	if PondOutline.area(best) < 0.0:
+		best.reverse()
+	return PondOutline.simplify(best, PondOutline.SIMPLIFY_M)
+
+
+static func _ms_case_pairs(case_id: int, center_in: bool) -> Array[Vector2i]:
+	match case_id:
+		1, 14:
+			return [Vector2i(3, 0)]
+		2, 13:
+			return [Vector2i(0, 1)]
+		3, 12:
+			return [Vector2i(3, 1)]
+		4, 11:
+			return [Vector2i(1, 2)]
+		6, 9:
+			return [Vector2i(0, 2)]
+		7, 8:
+			return [Vector2i(3, 2)]
+		5:
+			return (
+				[Vector2i(3, 2), Vector2i(0, 1)] if center_in else [Vector2i(3, 0), Vector2i(1, 2)]
+			)
+		10:
+			return (
+				[Vector2i(3, 0), Vector2i(1, 2)] if center_in else [Vector2i(3, 2), Vector2i(0, 1)]
+			)
+	return []
+
+
+static func _ms_edge_world(
+	doc: MapDocument, x0: int, z0: int, edge: int, i: int, j: int, v: Array
+) -> Vector2:
+	var corners := [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)]
+	var ends := [[0, 1], [1, 2], [3, 2], [0, 3]]
+	var a: int = ends[edge][0]
+	var b: int = ends[edge][1]
+	var fa: float = v[a]
+	var fb: float = v[b]
+	var t := clampf(fa / (fa - fb), 0.0, 1.0) if absf(fa - fb) > 1e-9 else 0.5
+	var p := (corners[a] as Vector2).lerp(corners[b] as Vector2, t)
+	return doc.sample_to_world(Vector2(float(x0) + p.x, float(z0) + p.y))
 
 
 func _apply_water_layers(layers: Array[Dictionary]) -> void:

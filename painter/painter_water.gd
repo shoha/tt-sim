@@ -429,18 +429,20 @@ func _sync_elevated_nodes() -> void:
 func _apply_elevated_tones() -> void:
 	if _last_tones.is_empty():
 		return
-	var ws := _wave_speed()
+	# Elevated shaders read speed-integrated `wave_clock_t` through `p_clock`; leave their
+	# shader `wave_speed` uniform fixed at WAVE_SPEED_DEFAULT so speed scales linearly with zero
+	# phase jump on re-tone.
 	for layer in _elevated_layers:
 		if is_instance_valid(layer):
 			layer.apply_tones(_last_tones)
 			if layer.material != null:
-				layer.material.set_shader_parameter(WAVE_SPEED_UNIFORM, ws)
+				layer.material.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
 	for wf in _elevated_waterfalls:
 		if is_instance_valid(wf):
 			wf.apply_tones(_last_tones)
 			for mat: ShaderMaterial in [wf.curtain_material, wf.plunge_material]:
 				if mat != null:
-					mat.set_shader_parameter(WAVE_SPEED_UNIFORM, ws)
+					mat.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
 
 
 func _sync_elevated_clock() -> void:
@@ -481,11 +483,18 @@ func _tick_tile_lod() -> void:
 	if _field == null or _field_map == null or not is_instance_valid(_field_map):
 		return
 	var tiles := _field.tiles()
-	if tiles == null or tiles.holder == null:
+	if tiles == null or tiles.holder == null or not is_instance_valid(tiles.holder):
 		return
 	var vp := _field_map.get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
 	if cam == null:
 		return
-	var ortho := cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
-	tiles.update_lod(cam.global_position, ortho)
+	var holder := tiles.holder
+	var local_cam := (
+		holder.to_local(cam.global_position) if holder.is_inside_tree() else cam.global_position
+	)
+	var map_scale := (
+		maxf(holder.global_transform.basis.get_scale().x, 1e-4) if holder.is_inside_tree() else 1.0
+	)
+	var ortho := cam.size / map_scale if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
+	tiles.update_lod(local_cam, ortho)

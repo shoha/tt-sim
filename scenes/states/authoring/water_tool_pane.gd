@@ -166,6 +166,9 @@ func _init(with_shapes: bool = false) -> void:
 	select_depth(WaterBody.Depth.WAIST)
 	add_child(_advanced())
 	add_child(_features())
+	if with_shapes:
+		# Play-mode EventsPane wires River/Pond only; hide authoring-only Springs & Elevated controls.
+		features_foldout.visible = false
 	select_feature_mode(WaterBrush.FeatureMode.STANDARD)
 
 

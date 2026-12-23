@@ -907,7 +907,12 @@ func _erasing(brush: BrushTool) -> bool:
 func _place_elevated_layer(editor: AuthoringEditor, half_width: float) -> void:
 	var raw_pts := gesture.points.duplicate()
 	var line := gesture.finish()
-	var base_y := gesture.height / maxf(editor.map_scale(), 1e-4)
+	var anchor := (
+		Vector3(raw_pts[0].x, gesture.height, raw_pts[0].y)
+		if not raw_pts.is_empty()
+		else Vector3(0.0, gesture.height, 0.0)
+	)
+	var base_y := editor.to_map(anchor).y
 	var level_y := base_y + elevation_offset_m
 	var depth_m: float = WaterBody.DEPTH_M[clampi(depth, 0, WaterBody.DEPTH_M.size() - 1)]
 	if line.size() >= 2:
@@ -978,7 +983,8 @@ func _place_ballistic_waterfall(editor: AuthoringEditor, half_width: float) -> v
 		if delta.length_squared() > 1e-4:
 			launch_dir = delta.normalized()
 	var scale := maxf(editor.map_scale(), 1e-4)
-	var ground_y := gesture.height / scale
+	var start_world := Vector3(raw_pts[0].x, gesture.height, raw_pts[0].y)
+	var ground_y := editor.to_map(start_world).y
 	var brink_y := ground_y + elevation_offset_m
 	for item: Dictionary in MapWaterIO.water_layers_of(editor.document):
 		if WaterEditor._layer_distance_xz(item, start_xz) <= 1.5:
@@ -987,9 +993,9 @@ func _place_ballistic_waterfall(editor: AuthoringEditor, half_width: float) -> v
 	var plunge_world := editor.to_world(
 		Vector3(start_xz.x + launch_dir.x * 2.0, 0.0, start_xz.y + launch_dir.y * 2.0)
 	)
+	var plunge_hit := Vector3(plunge_world.x, editor.ground_height_at(plunge_world), plunge_world.z)
 	var plunge_y := minf(
-		editor.ground_height_at(plunge_world) / scale,
-		brink_y - MapWaterIO.MIN_WATERFALL_DROP_M - 0.1
+		editor.to_map(plunge_hit).y, brink_y - MapWaterIO.MIN_WATERFALL_DROP_M - 0.1
 	)
 	(
 		editor

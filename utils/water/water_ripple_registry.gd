@@ -111,13 +111,17 @@ static func build_disturbance_array(surface_y: float = NAN) -> Array:
 
 ## Build the fixed-size 4-entry disturbance array for one detached elevated WaterLayer: includes
 ## only submerged tokens within ELEVATION_BAND_M (1.2 m) vertically of `layer.level_y` and within
-## its horizontal footprint, so tokens wading in a lower Layer 0 river never ripple an overhead
-## aqueduct.
+## its horizontal footprint (evaluated in `layer`'s local map frame so map_scale / map_offset stay
+## exact, while emitting world XZ for painter_water_layer.gdshader's `world_pos.xz`).
 static func build_disturbance_array_for_layer(layer: Node3D) -> Array[Vector4]:
 	var points: Array[Vector4] = []
 	if layer != null and is_instance_valid(layer):
 		var level_y := float(layer.get(&"level_y"))
 		var has_footprint := layer.has_method(&"contains_xz")
+		var in_tree := layer.is_inside_tree()
+		var world_radius := DEFAULT_LAYER_TOKEN_RADIUS_M
+		if in_tree:
+			world_radius *= maxf(layer.global_transform.basis.get_scale().x, 1e-4)
 		for id in _submerged:
 			if points.size() >= MAX_LAYER_DISTURBANCE_POINTS:
 				break
@@ -125,16 +129,19 @@ static func build_disturbance_array_for_layer(layer: Node3D) -> Array[Vector4]:
 				continue
 			var body: Node3D = _submerged[id]
 			var pos := body.global_position
-			if absf(pos.y - level_y) >= ELEVATION_BAND_M:
+			var local_pos := layer.to_local(pos) if in_tree else pos
+			if absf(local_pos.y - level_y) >= ELEVATION_BAND_M:
 				continue
 			if (
 				has_footprint
 				and not bool(
-					layer.call(&"contains_xz", Vector2(pos.x, pos.z), LAYER_FOOTPRINT_MARGIN_M)
+					layer.call(
+						&"contains_xz", Vector2(local_pos.x, local_pos.z), LAYER_FOOTPRINT_MARGIN_M
+					)
 				)
 			):
 				continue
-			points.append(Vector4(pos.x, pos.z, DEFAULT_LAYER_TOKEN_RADIUS_M, 1.0))
+			points.append(Vector4(pos.x, pos.z, world_radius, 1.0))
 	while points.size() < MAX_LAYER_DISTURBANCE_POINTS:
 		points.append(Vector4.ZERO)
 	return points
@@ -144,17 +151,18 @@ static func build_disturbance_array_for_layer(layer: Node3D) -> Array[Vector4]:
 static func _claimed_by_elevated_layer(pos: Vector3) -> bool:
 	if _layers.is_empty():
 		return false
-	var xz := Vector2(pos.x, pos.z)
 	for layer_id in _layers:
 		var layer: Node3D = _layers[layer_id]
 		if not is_instance_valid(layer):
 			continue
 		var level_y := float(layer.get(&"level_y"))
-		if absf(pos.y - level_y) >= ELEVATION_BAND_M:
+		var local_pos := layer.to_local(pos) if layer.is_inside_tree() else pos
+		if absf(local_pos.y - level_y) >= ELEVATION_BAND_M:
 			continue
+		var local_xz := Vector2(local_pos.x, local_pos.z)
 		if (
 			not layer.has_method(&"contains_xz")
-			or bool(layer.call(&"contains_xz", xz, LAYER_FOOTPRINT_MARGIN_M))
+			or bool(layer.call(&"contains_xz", local_xz, LAYER_FOOTPRINT_MARGIN_M))
 		):
 			return true
 	return false

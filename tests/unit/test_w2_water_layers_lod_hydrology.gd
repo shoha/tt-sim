@@ -109,66 +109,13 @@ func _make_synthetic_tile_built(tx: int, tz: int, tile_size_m: float = 8.0) -> D
 	var uvs := PackedVector2Array(
 		[Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0)]
 	)
-	var c0 := PackedFloat32Array(
-		[
-			0.8,
-			0.2,
-			2.0,
-			0.0,
-			0.8,
-			0.2,
-			2.0,
-			0.0,
-			0.8,
-			0.2,
-			2.0,
-			0.0,
-			0.8,
-			0.2,
-			2.0,
-			0.0,
-		]
-	)
-	var c1 := PackedFloat32Array(
-		[
-			0.0,
-			WaterFieldMesh.FIELD_FLAG,
-			0.0,
-			0.0,
-			0.0,
-			WaterFieldMesh.FIELD_FLAG,
-			0.0,
-			0.0,
-			0.0,
-			WaterFieldMesh.FIELD_FLAG,
-			0.0,
-			0.0,
-			0.0,
-			WaterFieldMesh.FIELD_FLAG,
-			0.0,
-			0.0,
-		]
-	)
-	var c2 := PackedFloat32Array(
-		[
-			0.8,
-			0.0,
-			0.0,
-			0.0,
-			0.8,
-			0.0,
-			0.0,
-			0.0,
-			0.8,
-			0.0,
-			0.0,
-			0.0,
-			0.8,
-			0.0,
-			0.0,
-			0.0,
-		]
-	)
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var c2 := PackedFloat32Array()
+	for _k in 4:
+		c0.append_array([0.8, 0.2, 2.0, 0.0])
+		c1.append_array([0.0, WaterFieldMesh.FIELD_FLAG, 0.0, 0.0])
+		c2.append_array([0.8, 0.0, 0.0, 0.0])
 	var indices := PackedInt32Array([0, 1, 2, 1, 3, 2])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -438,99 +385,53 @@ func test_elevated_water_persistence_round_trip_and_legacy_compat() -> void:
 	assert_true(MapWaterIO.ballistic_waterfalls_of(parsed["document"]).is_empty())
 
 
+func _basin_json(overrides: Dictionary = {}) -> Dictionary:
+	var d := {
+		"id": 1,
+		"kind": "basin",
+		"layer_index": 1,
+		"level_y": 3.0,
+		"depth_m": 0.5,
+		"flow_speed": 0.5,
+		"energy": 0.25,
+		"center": [0, 0],
+		"radius_x": 1.5,
+		"radius_z": 1.5,
+		"outflow_dir": [0, 1],
+	}
+	d.merge(overrides, true)
+	return d
+
+
+func _fall_json(overrides: Dictionary = {}) -> Dictionary:
+	var d := {
+		"id": 1,
+		"brink": [0, 4, 0],
+		"launch_dir": [0, 1],
+		"launch_speed": 2.0,
+		"brink_width": 2.0,
+		"plunge_y": 0.0,
+		"energy": 0.8,
+	}
+	d.merge(overrides, true)
+	return d
+
+
 func test_hostile_elevated_water_json_strict_validation_refusal() -> void:
 	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "w2", 3)
 	var base_entries: Dictionary = MapDocumentIO.serialize(doc)["entries"]
 
 	var hostile_layers := [
-		42,  # not an object
-		{
-			"id": true,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [0, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 1.5,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [0, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 2,
-			"kind": "ocean",
-			"layer_index": 1,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3
-		},
-		{
-			"id": 3,
-			"kind": "basin",
-			"layer_index": 99,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [0, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 4,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": "5.0",
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [0, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 5,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 9999.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [0, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 6,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 1.0,
-			"energy": 0.3,
-			"center": [999, 0],
-			"radius_x": 1,
-			"radius_z": 1,
-			"outflow_dir": [0, 1]
-		},
+		42,
+		_basin_json({"id": true}),
+		_basin_json({"id": 1.5}),
+		_basin_json({"id": 2, "kind": "ocean"}),
+		_basin_json({"id": 3, "layer_index": 99}),
+		_basin_json({"id": 4, "level_y": "5.0"}),
+		_basin_json({"id": 5, "level_y": 9999.0}),
+		_basin_json({"id": 6, "center": [999, 0]}),
+		_basin_json({"id": 11, "outflow_dir": [1e40, 0.0]}),
+		_basin_json({"id": 12, "outflow_dir": [1e20, 0.0]}),
 		{
 			"id": 7,
 			"kind": "ribbon",
@@ -540,7 +441,7 @@ func test_hostile_elevated_water_json_strict_validation_refusal() -> void:
 			"half_width_m": 1.0,
 			"flow_speed": 1.0,
 			"energy": 0.3,
-			"points": [[0, 0]]
+			"points": [[0, 0]],
 		},
 		{
 			"id": 8,
@@ -552,83 +453,20 @@ func test_hostile_elevated_water_json_strict_validation_refusal() -> void:
 			"flow_speed": 1.0,
 			"energy": 0.3,
 			"points": [[0, 0], [2, 0]],
-			"with_masonry": "yes"
+			"with_masonry": "yes",
 		},
-		# Valid entry + duplicate id entry -> only first valid survives.
-		{
-			"id": 10,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 3.0,
-			"depth_m": 0.5,
-			"flow_speed": 0.5,
-			"energy": 0.25,
-			"center": [0, 0],
-			"radius_x": 1.5,
-			"radius_z": 1.5,
-			"outflow_dir": [0, 1]
-		},
-		{
-			"id": 10,
-			"kind": "basin",
-			"layer_index": 1,
-			"level_y": 4.0,
-			"depth_m": 0.5,
-			"flow_speed": 0.5,
-			"energy": 0.25,
-			"center": [1, 0],
-			"radius_x": 1.5,
-			"radius_z": 1.5,
-			"outflow_dir": [0, 1]
-		},
+		_basin_json({"id": 10}),
+		_basin_json({"id": 10, "level_y": 4.0}),
 	]
 	var hostile_falls := [
 		"bad",
-		{
-			"id": 0,
-			"brink": [0, 4, 0],
-			"launch_dir": [0, 1],
-			"launch_speed": 2.0,
-			"brink_width": 2.0,
-			"plunge_y": 0.0,
-			"energy": 0.8
-		},
-		{
-			"id": 2,
-			"brink": [0, 2, 0],
-			"launch_dir": [0, 1],
-			"launch_speed": 2.0,
-			"brink_width": 2.0,
-			"plunge_y": 3.0,
-			"energy": 0.8
-		},  # upward waterfall!
-		{
-			"id": 3,
-			"brink": [0, 4, 0],
-			"launch_dir": [0, 0],
-			"launch_speed": 2.0,
-			"brink_width": 2.0,
-			"plunge_y": 0.0,
-			"energy": 0.8
-		},  # zero dir!
-		{
-			"id": 4,
-			"brink": [0, 4, 0],
-			"launch_dir": [0, 1],
-			"launch_speed": true,
-			"brink_width": 2.0,
-			"plunge_y": 0.0,
-			"energy": 0.8
-		},
-		{
-			"id": 9,
-			"brink": [0, 4, 0],
-			"launch_dir": [0, 1],
-			"launch_speed": 2.0,
-			"brink_width": 2.0,
-			"plunge_y": 0.0,
-			"energy": 0.8
-		},
+		_fall_json({"id": 0}),
+		_fall_json({"id": 2, "brink": [0, 2, 0], "plunge_y": 3.0}),
+		_fall_json({"id": 3, "launch_dir": [0, 0]}),
+		_fall_json({"id": 4, "launch_speed": true}),
+		_fall_json({"id": 5, "launch_dir": [1e40, 0.0]}),
+		_fall_json({"id": 6, "launch_dir": [1e20, 0.0]}),
+		_fall_json({"id": 9}),
 	]
 	var entries := base_entries.duplicate()
 	entries[MapWaterIO.SPLINES_ENTRY] = (
@@ -1070,3 +908,259 @@ func test_all_water_shaders_stay_within_21_metal_varying_slots() -> void:
 		assert_lte(
 			total_slots, 21, "%s uses %d/31 Metal varying slots (<= 21)" % [path, total_slots]
 		)
+
+
+# --- 7. Rework Regression Guards (TerraSession Spring, Overflow Dirs, Wave Speed, Basin Bake,
+#        Play EventsPane Visibility & Scaled/Offset Map Coordinates) ---
+
+
+func _settle_terra(editor: AuthoringEditor, session: TerraSession, wf: PainterWaterField) -> void:
+	editor.finish_height_work()
+	for _i in 120:
+		editor.step_height_work()
+		if session.is_ready() and not wf.updating() and not editor.has_height_work():
+			break
+		await get_tree().process_frame
+	wf.finish_update()
+
+
+func test_fill_spring_basin_on_terra_session_renders_persists_and_undoes() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "w2", 19)
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([4.0, 0.0, 0.0]))
+	terra.add(TerraCore.HILL, PackedFloat32Array([0.0, 0.0, -3.5, 8.0, 2.0]))
+	doc.terra = terra
+
+	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
+	add_child_autofree(root)
+	var session := root.get_node("TerraSession") as TerraSession
+	assert_not_null(session, "TerraSession built on section map")
+
+	var pw := PainterWater.new()
+	assert_true(pw.paint(root, {"sheet": "core", "mood": "summer", "elevation": 50.0}))
+	var wf := pw.field()
+	assert_not_null(wf.source, "PainterWaterField draws from TerraSession derive")
+
+	var hist := AuthoringHistory.new()
+	var editor := AuthoringEditor.create(doc, root, hist)
+	assert_true(editor.terra.active(), "TerraEditor active on TerraSession map")
+
+	# Fill spring basin through TerraEditor -> visible PainterWaterField tiles, 0 B ground.before.
+	var res := editor.water.fill_spring_basin(Vector3.ZERO, 0.0, WaterBody.Depth.WAIST)
+	var prim_id := int(res.get("prim_id", -1))
+	assert_gt(prim_id, 0, "spring basin committed as TerraDoc primitive")
+	assert_lt(hist.held_bytes(), 4096, "TerraEditor spring gesture stores 0 B ground.before")
+	await _settle_terra(editor, session, wf)
+	assert_not_null(wf.node, "PainterWaterField rendered visible water tiles on TerraSession")
+	assert_gt(int(wf.counts.get("triangles", 0)), 100, "visible water tile triangles > 100")
+	assert_false(doc.water_bodies.is_empty(), "TerraBridge.swap_water populated doc.water_bodies")
+	assert_gt(doc.pond_mask.size() - doc.pond_mask.count(0), 0, "doc.pond_mask holds wet cells")
+
+	# Subsequent unrelated sculpt stroke does NOT wipe the spring basin.
+	editor.terra.begin_gesture()
+	var stroke_edit := {
+		"op": "add",
+		"kind": TerraCore.STROKE,
+		"data": PackedFloat32Array([10.0, 10.0, 2.0, 0.4, 0.0]),
+	}
+	assert_gt(editor.terra.edit(stroke_edit), 0)
+	editor.terra.end_gesture("Sculpt")
+	await _settle_terra(editor, session, wf)
+	assert_false(doc.water_bodies.is_empty(), "spring basin survives subsequent TerraSession edit")
+	assert_gt(int(wf.counts.get("triangles", 0)), 100, "water tiles stay visible after edit")
+
+	# Save and reload preserves the TerraCore.POND primitive and derived water.
+	var save_path := TEMP_DIR.path_join("terra_spring.ttmap")
+	assert_eq(MapDocumentIO.write(doc, save_path), OK, "TerraSession spring map writes cleanly")
+	var reloaded := MapDocumentIO.read(save_path)
+	assert_eq(reloaded["warnings"], PackedStringArray(), "reload has zero warnings")
+	var rdoc: MapDocument = reloaded["document"]
+	assert_not_null(rdoc.terra)
+	assert_false(
+		(rdoc.terra as TerraDoc).find(prim_id).is_empty(), "POND primitive survived reload"
+	)
+
+	# Undo removes stroke, then second undo removes spring basin and drains PainterWaterField.
+	assert_eq(hist.undo(), "Sculpt")
+	assert_eq(hist.undo(), "Fill spring basin")
+	await _settle_terra(editor, session, wf)
+	assert_true(doc.water_bodies.is_empty(), "undo drains spring basin completely")
+	assert_null(wf.node, "undo removes PainterWaterField tiles cleanly")
+
+	# Redo restores visible PainterWaterField tiles.
+	assert_eq(hist.redo(), "Fill spring basin")
+	await _settle_terra(editor, session, wf)
+	assert_not_null(wf.node, "redo restores visible PainterWaterField tiles")
+	assert_gt(int(wf.counts.get("triangles", 0)), 100)
+	pw.release()
+
+
+func test_hostile_float32_overflow_directions_refused_on_write_and_read() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "w2", 5)
+	for bad_dir: Array in [[1e40, 0.0], [1e20, 0.0], [0.0, -1e25]]:
+		MapWaterIO.set_water_layers(doc, [_basin_json({"outflow_dir": bad_dir})])
+		MapWaterIO.set_ballistic_waterfalls(doc, [])
+		assert_ne(MapDocumentIO.serialize(doc)["error"], "", "writer refuses overflow outflow_dir")
+		MapWaterIO.set_water_layers(doc, [])
+		MapWaterIO.set_ballistic_waterfalls(doc, [_fall_json({"launch_dir": bad_dir})])
+		assert_ne(MapDocumentIO.serialize(doc)["error"], "", "writer refuses overflow launch_dir")
+
+
+func test_elevated_wave_speed_linear_and_basin_from_record_mesh_attributes() -> void:
+	# 1. WaterLayer.from_record bakes custom flow_speed=3.5 & energy=0.9 into basin CUSTOM0/CUSTOM1.
+	var rec := _basin_json({"id": 7, "flow_speed": 3.5, "energy": 0.9})
+	var basin := WaterLayer.from_record(rec)
+	add_child_autofree(basin)
+	var arrays := basin.mesh_node.mesh.surface_get_arrays(0)
+	var c0: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var c1: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+	assert_gt(c0.size(), 16)
+	assert_almost_eq(c0[1], 0.9, 1e-4, "basin center CUSTOM0.y bakes record energy=0.9")
+	assert_almost_eq(c1[2], 3.5, 1e-4, "basin center CUSTOM1.z bakes record flow_speed=3.5")
+	assert_almost_eq(c0[5], 0.9, 1e-4, "basin ring CUSTOM0.y bakes record energy=0.9")
+	assert_almost_eq(c1[6], 3.5, 1e-4, "basin ring CUSTOM1.z bakes record flow_speed=3.5")
+
+	# 2. PainterWater leaves elevated materials' wave_speed at WAVE_SPEED_DEFAULT (0.6) even when
+	#    Layer 0 wave_speed = 1.8 (3x) so p_clock = wave_clock_t scales linearly, never 9x.
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "w2", 6)
+	MapWaterIO.set_water_layers(doc, [rec])
+	MapWaterIO.set_ballistic_waterfalls(doc, [_fall_json({"id": 3})])
+	var map := Node3D.new()
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+	var pw := PainterWater.new()
+	pw.paint(map, {"sheet": "core", "mood": "summer", "elevation": 50.0})
+	pw.water_material().set_shader_parameter(&"wave_speed", 1.8)
+	pw.paint(map, {"sheet": "core", "mood": "dusk", "elevation": 20.0})
+	var layer := pw.elevated_layers()[0]
+	var wf := pw.elevated_waterfalls()[0]
+	assert_almost_eq(
+		float(layer.material.get_shader_parameter(&"wave_speed")),
+		PainterWater.WAVE_SPEED_DEFAULT,
+		1e-5,
+		"WaterLayer keeps default wave_speed (0.6) under 3x slider"
+	)
+	assert_almost_eq(
+		float(wf.curtain_material.get_shader_parameter(&"wave_speed")),
+		PainterWater.WAVE_SPEED_DEFAULT,
+		1e-5,
+		"BallisticWaterfall curtain keeps default wave_speed (0.6)"
+	)
+	assert_almost_eq(
+		float(wf.plunge_material.get_shader_parameter(&"wave_speed")),
+		PainterWater.WAVE_SPEED_DEFAULT,
+		1e-5,
+		"BallisticWaterfall plunge keeps default wave_speed (0.6)"
+	)
+	pw.clock_t = 1.0
+	pw.advance_clock(0.5)
+	assert_almost_eq(
+		float(layer.material.get_shader_parameter(&"p_clock")),
+		2.5,
+		1e-4,
+		"p_clock advances linearly by 0.5 * (1.8 / 0.6) = 1.5 s"
+	)
+	pw.release()
+
+
+func test_play_events_pane_hides_authoring_only_springs_and_elevated_foldout() -> void:
+	var play_pane := WaterToolPane.new(true)
+	var auth_pane := WaterToolPane.new(false)
+	add_child_autofree(play_pane)
+	add_child_autofree(auth_pane)
+	assert_false(
+		play_pane.features_foldout.visible,
+		"Play-mode EventsPane hides authoring-only Springs & Elevated foldout"
+	)
+	assert_true(
+		auth_pane.features_foldout.visible,
+		"Authoring WaterToolPane shows Springs & Elevated foldout"
+	)
+
+
+func test_scaled_and_offset_map_coordinates_for_ripples_lod_and_placement() -> void:
+	# LevelMap placed with non-identity scale (2.0) and offset (10, 5, -10).
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "w2", 8)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	map.position = Vector3(10.0, 5.0, -10.0)
+	map.scale = Vector3(2.0, 2.0, 2.0)
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+
+	# 1. Elevation-filtered WaterRippleRegistry evaluates in layer-local map space, emits world XZ.
+	var aqueduct := WaterLayer.create_ribbon(
+		PackedVector2Array([Vector2(-4.0, 0.0), Vector2(4.0, 0.0)]), 4.0, 1.25, 0.55, 1.2, 0.35, 1
+	)
+	map.add_child(aqueduct)
+	WaterRippleRegistry.register_layer(aqueduct)
+
+	# World (12, 12.9, -10) -> map-local (1.0, 3.95, 0.0): inside aqueduct (level_y=4.0)!
+	var upper := Node3D.new()
+	add_child_autofree(upper)
+	upper.global_position = Vector3(12.0, 12.9, -10.0)
+	WaterRippleRegistry.register(upper.get_instance_id(), upper)
+
+	# World (12, 5.0, -10) -> map-local (1.0, 0.0, 0.0): in Layer 0 river below aqueduct!
+	var lower := Node3D.new()
+	add_child_autofree(lower)
+	lower.global_position = Vector3(12.0, 5.0, -10.0)
+	WaterRippleRegistry.register(lower.get_instance_id(), lower)
+
+	var aq_pts := WaterRippleRegistry.build_disturbance_array_for_layer(aqueduct)
+	assert_eq(aq_pts[0].w, 1.0, "scaled/offset upper token ripples aqueduct")
+	assert_almost_eq(aq_pts[0].x, 12.0, 1e-4, "uniform emits world X for shader world_pos.xz")
+	assert_almost_eq(aq_pts[0].y, -10.0, 1e-4, "uniform emits world Z for shader world_pos.xz")
+	assert_eq(aq_pts[1].w, 0.0, "lower Layer 0 token excluded in local space")
+	var l0_pts := WaterRippleRegistry.build_disturbance_array()
+	assert_eq(l0_pts[0].w, 1.0, "lower token ripples Layer 0")
+	assert_eq(l0_pts[1].w, 0.0, "upper aqueduct token excluded from Layer 0")
+
+	# 2. WaterBrush._place_elevated_layer & _place_ballistic_waterfall honor map_offset & map_scale.
+	var editor := AuthoringEditor.create(doc, map, AuthoringHistory.new())
+	var brush := WaterBrush.new()
+	brush.elevation_offset_m = 3.0
+	# World hit at map-local (1, 1, 0) -> world (12, 7, -10).
+	brush.gesture.begin(Vector3(12.0, 7.0, -10.0))
+	brush._place_elevated_layer(editor, 2.0)
+	var layers := MapWaterIO.water_layers_of(doc)
+	assert_eq(layers.size(), 1)
+	assert_almost_eq(
+		float(layers[0]["level_y"]), 4.0, 1e-4, "elevated level_y uses to_map().y (1 + 3 = 4)"
+	)
+	brush.gesture.begin(Vector3(12.0, 7.0, -10.0))
+	brush._place_ballistic_waterfall(editor, 2.0)
+	var falls := MapWaterIO.ballistic_waterfalls_of(doc)
+	assert_eq(falls.size(), 1)
+	assert_almost_eq(
+		float((falls[0]["brink"] as Array)[1]), 4.0, 1e-4, "waterfall brink.y uses to_map().y"
+	)
+
+	# 3. PainterWater._tick_tile_lod converts camera position & ortho size into holder local space.
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 120.0  # / map_scale(2.0) = 60.0 -> 60 * 0.85 = 51 m >= COARSE_ENTER_M (48 m)!
+	add_child_autofree(cam)
+	cam.make_current()
+	cam.global_position = Vector3(10.0, 15.0, -10.0)  # local (0, 5, 0) -> close, ortho drives LOD
+	var mat := ShaderMaterial.new()
+	mat.shader = load(PainterWater.SHADER) as Shader
+	var pw := PainterWater.new()
+	pw.paint(map, {"sheet": "core", "mood": "summer", "elevation": 45.0})
+	var tiles := PainterWaterTiles.new()
+	var rects: Array[Rect2i] = []
+	var built: Array[Dictionary] = []
+	for tz in 2:
+		for tx in 2:
+			rects.append(Rect2i(tx * 32, tz * 32, 32, 32))
+			built.append(_make_synthetic_tile_built(tx, tz, 8.0))
+	tiles.install(map, rects, built, mat, false, 0.5)
+	pw.field()._tiles = tiles
+	pw._tick_tile_lod()
+	assert_eq(tiles.visible_draw_calls(), 1, "scaled ortho camera engages 2x2 coarse LOD (4 -> 1)")
+	tiles.free_all()
+	pw.field()._tiles = null
+	pw.release()

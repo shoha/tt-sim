@@ -65,7 +65,9 @@ static func create_basin(
 	outflow_dir: Vector2,
 	p_level_y: float,
 	p_depth: float = 0.5,
-	p_layer_index: int = 1
+	p_layer_index: int = 1,
+	p_speed: float = 0.45,
+	p_energy: float = 0.25
 ) -> WaterLayer:
 	var rx := maxf(radius_x, 0.05)
 	var rz := maxf(radius_z, 0.05)
@@ -75,8 +77,8 @@ static func create_basin(
 	node.level_y = p_level_y
 	node.half_width_m = maxf(rx, rz)
 	node.depth_m = maxf(p_depth, 0.05)
-	node.flow_speed = 0.45
-	node.energy = 0.25
+	node.flow_speed = p_speed
+	node.energy = p_energy
 	node.is_basin = true
 	node.basin_center = center_xz
 	node.basin_radius_x = rx
@@ -117,9 +119,7 @@ static func from_record(record: Dictionary) -> WaterLayer:
 		var dir := (
 			Vector2(float(d_arr[0]), float(d_arr[1])) if d_arr.size() == 2 else Vector2(0.0, 1.0)
 		)
-		node = create_basin(center, rx, rz, dir, level, depth, layer_idx)
-		node.flow_speed = spd
-		node.energy = en
+		node = create_basin(center, rx, rz, dir, level, depth, layer_idx, spd, en)
 	var rid := int(record.get("id", 0))
 	if rid > 0:
 		node.name = "WaterLayer_%d" % rid

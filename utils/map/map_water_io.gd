@@ -72,6 +72,7 @@ const MAX_WATERFALL_SPEED := 25.0
 const MIN_WATERFALL_WIDTH_M := 0.4
 const MAX_WATERFALL_WIDTH_M := 30.0
 const MIN_WATERFALL_DROP_M := 0.25
+const MAX_DIR_COMPONENT := 1.0e6
 const LAYER_KINDS: Array[String] = ["ribbon", "basin"]
 
 
@@ -350,8 +351,8 @@ static func layer_problem(value: Variant, extent: Vector2) -> String:
 	):
 		return "basin radius outside %s..%s" % [MIN_BASIN_RADIUS_M, MAX_BASIN_RADIUS_M]
 	var dir := _pair_xz(d.get("outflow_dir"))
-	if dir == Vector2.INF or dir.length_squared() < 1e-8:
-		return "outflow_dir is malformed or zero"
+	if not _dir_ok(dir):
+		return "outflow_dir is malformed, out of range or zero"
 	return ""
 
 
@@ -373,8 +374,8 @@ static func waterfall_problem(value: Variant, extent: Vector2) -> String:
 	):
 		return "brink is off the map or out of height range"
 	var dir := _pair_xz(d.get("launch_dir"))
-	if dir == Vector2.INF or dir.length_squared() < 1e-8:
-		return "launch_dir is malformed or zero"
+	if not _dir_ok(dir):
+		return "launch_dir is malformed, out of range or zero"
 	var spd: Variant = MapDocumentIO._number(d.get("launch_speed"))
 	if spd == null or float(spd) < MIN_WATERFALL_SPEED or float(spd) > MAX_WATERFALL_SPEED:
 		return "launch_speed outside %s..%s" % [MIN_WATERFALL_SPEED, MAX_WATERFALL_SPEED]
@@ -622,6 +623,15 @@ static func parse_ballistic_waterfalls(
 	return out
 
 
+static func _dir_ok(dir: Vector2) -> bool:
+	if not dir.is_finite():
+		return false
+	if absf(dir.x) > MAX_DIR_COMPONENT or absf(dir.y) > MAX_DIR_COMPONENT:
+		return false
+	var len_sq := dir.length_squared()
+	return _finite(len_sq) and len_sq >= 1e-8 and dir.normalized().is_finite()
+
+
 static func _pair_xz(value: Variant) -> Vector2:
 	if not value is Array or (value as Array).size() != 2:
 		return Vector2.INF
@@ -630,7 +640,8 @@ static func _pair_xz(value: Variant) -> Vector2:
 	var z: Variant = MapDocumentIO._number(arr[1])
 	if x == null or z == null:
 		return Vector2.INF
-	return Vector2(float(x), float(z))
+	var v := Vector2(float(x), float(z))
+	return v if v.is_finite() else Vector2.INF
 
 
 static func _triple_xyz(value: Variant) -> Vector3:
@@ -642,7 +653,8 @@ static func _triple_xyz(value: Variant) -> Vector3:
 	var z: Variant = MapDocumentIO._number(arr[2])
 	if x == null or y == null or z == null:
 		return Vector3.INF
-	return Vector3(float(x), float(y), float(z))
+	var v := Vector3(float(x), float(y), float(z))
+	return v if v.is_finite() else Vector3.INF
 
 
 # --- writing ------------------------------------------------------------------------
