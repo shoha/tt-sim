@@ -48,6 +48,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
 #include "res://painter/shaders/painter_air.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 
 uniform int pattern = 0;
 uniform int pick = 0;
@@ -1416,6 +1417,12 @@ void light() {
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
 		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
+		if (light_pool_on <= 0.0 && key_lit > 0.01) {
+			float cs = cloud_shadow_factor(v_wp_h.xz);
+			if (cs > 0.0) {
+				col = mix(col, f_shd, cs * (1.0 - cast * 0.8) * key_lit);
+			}
+		}
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
 		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
 		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a

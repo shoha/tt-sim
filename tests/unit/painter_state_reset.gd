@@ -121,6 +121,7 @@ static func reset() -> void:
 	PainterTreeArchetypes.clear_cache()
 	PainterFields.reset()
 	PainterAir.clear_globals()
+	PainterScene.clear_cloud_shadow()
 	SunShadowQuality.reset()
 
 

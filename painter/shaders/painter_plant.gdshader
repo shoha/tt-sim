@@ -25,6 +25,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
  */
 
 #define FOLIAGE_GROUND_LEAN
+#define PAINTER_PLANT_BACKLIGHT
 #include "res://shaders/wind_foliage_include.gdshaderinc"
 #include "res://shaders/wind_foliage_grow.gdshaderinc"
 #include "res://painter/shaders/painter_selector.gdshaderinc"

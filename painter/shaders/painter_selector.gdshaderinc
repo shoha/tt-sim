@@ -609,6 +609,13 @@ void light() {
 			mul = mix(mul, 1.0, frost_cover);
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
+#ifdef PAINTER_PLANT_BACKLIGHT
+		if (kind != 2 && light_pool_on <= 0.0) {
+			float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
+			float sun_k = key_lit * (1.0 - cast * 0.75) * smoothstep(0.02, 0.18, lw.y);
+			key_c *= vec3(1.0) + vec3(0.16, 0.14, 0.06) * (back * sun_k);
+		}
+#endif
 		// The light pools (light_pool.gdshaderinc). A rock's planes turn to the pool (lp_rock); a
 		// bush or a leaf mass lights as a tree's crown (lp_plant: the pool read at its foot, turned by
 		// its crown's normal, from its form centre f_lpo.w over the foot, so the whole bush has one

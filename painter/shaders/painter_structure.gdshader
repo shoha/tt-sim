@@ -45,6 +45,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
 #include "res://painter/shaders/painter_air.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 
 // 0 plaster, 1 stone, 2 log, 3 boards, 4 timber, 5 tile, 6 slate, 7 shingle, 8 thatch, 9 turf.
 uniform int pattern = 0;
@@ -387,6 +388,12 @@ void light() {
 		col = mix(f_shd, col, key_lit);
 		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount);
+		if (light_pool_on <= 0.0 && key_lit > 0.01) {
+			float cs = cloud_shadow_factor(v_wp.xz);
+			if (cs > 0.0) {
+				col = mix(col, f_shd, cs * (1.0 - cast * 0.8) * key_lit);
+			}
+		}
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
 		// (lp_wall, read as an arch up the face from the height above the foot, v_foot), without
 		// the key's cast shadow: the key gives no light there, and a shadow's straight edge would

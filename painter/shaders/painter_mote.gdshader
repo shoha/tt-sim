@@ -70,13 +70,22 @@ void vertex() {
 	o.z += 0.12 * cos(clock * 0.37 + c.y * 7.0);
 	float size = c.z * c.z;
 	vec4 vp = VIEW_MATRIX * vec4(o, 1.0);
-	vp.xy += VERTEX.xy * mix(small, large, size);
+	bool persp = PROJECTION_MATRIX[3][3] < 0.5;
+	float view_dist = -vp.z;
+	float quad_size = mix(small, large, size);
+	float persp_fade = 1.0;
+	if (persp) {
+		float max_world = 0.018 * max(view_dist, 0.1) / max(abs(PROJECTION_MATRIX[1][1]), 0.5);
+		quad_size = min(quad_size, max_world);
+		persp_fade = smoothstep(1.5, 4.5, view_dist) * (1.0 - smoothstep(32.0, 55.0, view_dist)) * 0.85;
+	}
+	vp.xy += VERTEX.xy * quad_size;
 	POSITION = PROJECTION_MATRIX * vp;
 	float fade = sin(3.14159 * life);
 	float gather = smoothstep(0.3, 0.7, vnoise(origin.xz * patch_scale + vec2(clock * 0.01, 0.0)));
 	float shown = 1.0 - smoothstep(amount - 0.06, amount, c.w);
-	v_alpha = fade * fade * gather * shown * mix(1.0, 0.55, size) * mix(0.6, 1.0, amount);
-	if (PROJECTION_MATRIX[3][3] < 0.5 || v_alpha < 0.002) {
+	v_alpha = fade * fade * gather * shown * mix(1.0, 0.55, size) * mix(0.6, 1.0, amount) * persp_fade;
+	if ((persp && view_dist < 1.5) || v_alpha < 0.002) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	}
 }

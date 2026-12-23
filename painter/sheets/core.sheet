@@ -483,6 +483,8 @@
        stayed olive-yellow and the trees read as summer trees on a violet floor; polish3: at 0.35
        and 1.1 a sulphur yellow, a touch autumn, so a little greener and quieter). */
     crown-lit-pull: 0.3;  crown-lit-lift: 0.1;  crown-lit-chroma: 1.0;
+    valley-air: oklch(0.80 0.080 315);  valley-air-amount: 0.22;  far-air-amount: 0.55;
+    mote-amount: 0.65;  mist-amount: 0.30;  dusk-mist-amount: 0.18;
   }
   /* The last of the sun: deeper and redder, the shade a fuller violet. */
   @key low 4 {
@@ -505,6 +507,8 @@
        dark green, two flat colors; look-dusk-night round 2: a leaf at hue 138 kept the day's
        green and the trees stood on the gold board as if pasted on). */
     crown-lit-pull: 0.65;  crown-lit-lift: 0.15;  crown-lit-chroma: 1.05;
+    valley-air: oklch(0.76 0.090 345);  valley-air-amount: 0.32;  far-air-amount: 0.28;
+    mote-amount: 0.90;  mist-amount: 0.50;  dusk-mist-amount: 0.26;
   }
   /* The low key's grade held down to 1.25 degrees (19:30; round 4), then the blue hour at the
      horizon: the sun is down and the board lies in one darker violet-blue shade before the moon's
@@ -538,6 +542,8 @@
     water-deep: oklch(0.49 0.090 290);  water-lit: oklch(0.64 0.075 320);
     water-shade: oklch(0.38 0.080 292);  water-foam: oklch(0.80 0.035 300);
     water-glint: oklch(0.82 0.070 345);  water-glints: 0.3;  water-strokes: 0.4;
+    valley-air: oklch(0.58 0.075 292);  valley-air-amount: 0.20;  far-air-amount: 0.10;
+    mote-amount: 0.10;  mist-amount: 0.25;  dusk-mist-amount: 0.14;
   }
   /* After sunset: a violet night, warmer than summer's, under the moon: a blue-violet moonlit
      meadow at a night value, the mood's lilac shade. */
@@ -565,6 +571,8 @@
     water-deep: oklch(0.52 0.092 284);  water-lit: oklch(0.68 0.070 295);
     water-shade: oklch(0.38 0.082 292);  water-foam: oklch(0.82 0.035 290);
     water-glint: oklch(0.92 0.045 290);  water-glints: 0.6;  water-strokes: 0.4;
+    valley-air: oklch(0.50 0.068 286);  valley-air-amount: 0.14;  far-air-amount: 0.08;
+    mote-amount: 0;  mist-amount: 0.10;  dusk-mist-amount: 0.08;
   }
 }
 
@@ -616,6 +624,8 @@
     stone: oklch(0.40 0.015 220);  path: oklch(0.50 0.030 75);
     roof-clay: oklch(0.35 0.058 35);  roof-slate: oklch(0.34 0.020 230);  roof-shingle: oklch(0.32 0.030 50);
     roof-turf: oklch(0.34 0.040 160);  roof-thatch: oklch(0.43 0.045 75);
+    valley-air: oklch(0.68 0.040 222);  valley-air-amount: 0.26;  far-air-amount: 0.72;
+    mote-amount: 0.20;  mist-amount: 0.55;  dusk-mist-amount: 0.42;
   }
   /* A low sun under the lid of cloud: rust in the light, the shade gone to slate. */
   @key low 5 {
@@ -630,12 +640,15 @@
     lit-hue: 60;  lit-pull: 0.5;
     /* An overcast shade stays a soft step, not the low sun's deep cut. */
     ground-shade-depth: 0.7;  tree-cast: 0.5;
+    valley-air: oklch(0.62 0.042 232);  valley-air-amount: 0.34;  far-air-amount: 0.50;
+    mote-amount: 0.28;  mist-amount: 0.68;  dusk-mist-amount: 0.52;
   }
   /* The low key held to 19:30, then the night's palette from the horizon (round 4: no day grade
      after sunset; the blue hour shows the night's shade, which in this mood stays slate-teal). */
   @key dusk 1.25 {
   }
   @key blue 0 {
+    valley-air-amount: 0.24;  far-air-amount: 0.25;  mist-amount: 0.42;  dusk-mist-amount: 0.35;
   }
   /* A cold, near-black night that still separates the board's masses: under the moon a dark slate
      blue lit side a small step over a deep shade (the mood's lit lifts of 0.14 to 0.2 would turn
@@ -664,6 +677,8 @@
     water-deep: oklch(0.24 0.055 252);  water-lit: oklch(0.40 0.045 240);
     water-shade: oklch(0.20 0.050 255);  water-foam: oklch(0.72 0.025 235);
     water-glint: oklch(0.82 0.035 240);  water-glints: 0.3;  water-strokes: 0.35;
+    valley-air: oklch(0.46 0.040 242);  valley-air-amount: 0.20;  far-air-amount: 0.18;
+    mote-amount: 0.08;  mist-amount: 0.35;  dusk-mist-amount: 0.30;
   }
 }
 
@@ -752,6 +767,8 @@
     ground-shade-pull: 0.55;  ground-shade-depth: 0.86;
     roof-clay: oklch(0.52 0.110 36);  roof-slate: oklch(0.50 0.030 255);  roof-shingle: oklch(0.48 0.050 45);
     roof-turf: oklch(0.60 0.060 140);  roof-thatch: oklch(0.66 0.060 85);
+    valley-air: oklch(0.90 0.042 238);  valley-air-amount: 0.14;  far-air-amount: 0.65;
+    mote-amount: 0.30;  mist-amount: 0.20;  dusk-mist-amount: 0.08;
   }
   /* Rose-gold light on the snow, lilac shade. */
   @key low 4 {
@@ -764,12 +781,15 @@
     roof-clay: oklch(0.52 0.110 34);  roof-slate: oklch(0.48 0.030 270);  roof-shingle: oklch(0.46 0.050 40);
     roof-turf: oklch(0.56 0.055 135);  roof-thatch: oklch(0.65 0.065 75);
     floor: oklch(0.80 0.035 300);  lit-hue: 55;  lit-pull: 0.45;
+    valley-air: oklch(0.86 0.050 285);  valley-air-amount: 0.26;  far-air-amount: 0.35;
+    mote-amount: 0.50;  mist-amount: 0.45;  dusk-mist-amount: 0.18;
   }
   /* The rose-gold low key held to 19:30, then the night's blue snow from the horizon (round 4);
      the blue hour shows the snow's ultramarine shade. */
   @key dusk 1.25 {
   }
   @key blue 0 {
+    valley-air-amount: 0.16;  far-air-amount: 0.15;  mist-amount: 0.20;  dusk-mist-amount: 0.10;
   }
   /* Snow under the moon: the brightest night of the moods, the moonlit snow a luminous pale blue,
      the brightest thing on the board, its shade an ultramarine (look-dusk-night round 2: a slate
@@ -799,6 +819,8 @@
     water-shade: oklch(0.24 0.060 262);  water-foam: oklch(0.86 0.020 245);
     water-glint: oklch(0.90 0.030 245);  water-ice: oklch(0.70 0.045 262);
     water-glints: 0.35;  water-strokes: 0.4;
+    valley-air: oklch(0.60 0.052 252);  valley-air-amount: 0.14;  far-air-amount: 0.12;
+    mote-amount: 0.10;  mist-amount: 0.12;  dusk-mist-amount: 0.08;
   }
 }
 
@@ -828,6 +850,8 @@
     stone: var(--stone);  path: var(--path);
     roof-clay: oklch(0.45 0.100 15);  roof-slate: oklch(0.48 0.040 250);  roof-shingle: oklch(0.48 0.070 40);
     roof-turf: oklch(0.62 0.110 105);  roof-thatch: oklch(0.72 0.060 82);
+    valley-air: oklch(0.84 0.115 74);  valley-air-amount: 0.16;  far-air-amount: 0.65;
+    mote-amount: 0.45;  mist-amount: 0.12;  dusk-mist-amount: 0.04;
   }
   /* An amber evening: the crowns glow, the shade turns blue-violet. */
   @key low 5 {
@@ -843,6 +867,8 @@
     /* A violet shade on the gold ground: little of the ground's own gold kept under a full pull
        (look-dusk-night round 2: the gold and the violet met at gray, an olive-gray shadow). */
     shade-hue: 295;  ground-shade-pull: 1.1;  ground-shade-keep: 0.1;  grass-shade-keep: 0.1;
+    valley-air: oklch(0.86 0.095 66);  valley-air-amount: 0.36;  far-air-amount: 0.35;
+    mote-amount: 0.90;  mist-amount: 0.60;  dusk-mist-amount: 0.16;
   }
   /* The amber low key held to 19:30, then the blue hour from the horizon (round 4): the night's
      palette with the meadow at violet hues, more than 180 degrees round from its gold, so the
@@ -855,6 +881,8 @@
     ground: oklch(0.46 0.068 292);  grass: oklch(0.45 0.065 296);  floor: oklch(0.40 0.055 300);
     drift: oklch(0.58 0.050 292);  shore: oklch(0.52 0.045 305);
     shade-hue: 280;  shade-pull: 0.6;  ground-shade-keep: 0.4;  lit-hue: 270;
+    valley-air: oklch(0.60 0.068 282);  valley-air-amount: 0.18;  far-air-amount: 0.10;
+    mote-amount: 0;  mist-amount: 0.25;  dusk-mist-amount: 0.10;
   }
   /* A clear autumn night: blue, with the crowns still a dark orange-russet (round 2: the mood's
      magenta crown shade and a pull toward the moon's blue turned them a dusty mauve-pink, cherry
@@ -884,6 +912,8 @@
     water-deep: oklch(0.54 0.095 256);  water-lit: oklch(0.70 0.060 240);
     water-shade: oklch(0.40 0.085 262);  water-foam: oklch(0.84 0.030 250);
     water-glint: oklch(0.94 0.035 245);  water-glints: 0.6;  water-strokes: 0.4;
+    valley-air: oklch(0.54 0.058 258);  valley-air-amount: 0.12;  far-air-amount: 0.08;
+    mote-amount: 0;  mist-amount: 0.08;  dusk-mist-amount: 0.05;
   }
 }
 

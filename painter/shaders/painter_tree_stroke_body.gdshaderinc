@@ -20,8 +20,9 @@
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
-#ifndef TREE_GLASS
 #ifndef TREE_IMPOSTOR_BAKE
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
+#ifndef TREE_GLASS
 #include "res://painter/shaders/painter_air.gdshaderinc"
 #endif
 #endif
@@ -1378,7 +1379,22 @@ void fragment() {
 // key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
+		if (light_pool_on > 0.0) {
+			DIFFUSE_LIGHT += vec3(1.0);
+		} else {
+			float tc = tree_cast(ATTENUATION, v_wp_light);
+			vec3 lit_mul = mix(vec3(1.0), cast_tint, tc);
+			if (v_key >= 0.0) {
+				float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
+				float sun_k = clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - tc * 0.7);
+				lit_mul += vec3(0.18, 0.15, 0.08) * (back * sun_k);
+			}
+			float cs = cloud_shadow_factor(v_wp_light.xz);
+			if (cs > 0.0) {
+				lit_mul = mix(lit_mul, cast_tint, cs * (1.0 - tc * 0.8));
+			}
+			DIFFUSE_LIGHT += lit_mul;
+		}
 	}
 }
 #endif

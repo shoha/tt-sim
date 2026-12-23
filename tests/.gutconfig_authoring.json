@@ -45,6 +45,7 @@
 		"res://tests/unit/test_t2_contours_falloff_stamps_erosion_layers.gd",
 		"res://tests/unit/test_multi_elevation_water.gd",
 		"res://tests/unit/test_painter_air_fallback.gd",
+		"res://tests/unit/test_at1_atmosphere_depth_living_air.gd",
 		"res://tests/unit/test_room_water.gd",
 		"res://tests/unit/test_painter_water_landing.gd",
 		"res://tests/unit/test_painter_manner.gd",
