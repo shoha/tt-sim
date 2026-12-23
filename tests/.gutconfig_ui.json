@@ -122,7 +122,8 @@
 		"res://tests/unit/test_sheet_panel.gd",
 		"res://tests/unit/test_desk_rule.gd",
 		"res://tests/unit/test_slider_focus.gd",
-		"res://tests/unit/test_primitive_picks.gd"
+		"res://tests/unit/test_primitive_picks.gd",
+		"res://tests/unit/test_sk1_procedural_skybox.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

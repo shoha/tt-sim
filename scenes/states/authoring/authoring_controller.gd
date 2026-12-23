@@ -908,6 +908,7 @@ func _on_atmosphere_weather_changed(overrides: Dictionary) -> void:
 	if level == null:
 		return
 	level.weather = WeatherSettings.from_dict(overrides)
+	_environment.apply_weather_settings(overrides, level.look)
 	if is_instance_valid(_game_map):
 		_game_map.apply_weather_overrides(overrides, level.look)
 	mark_edited()

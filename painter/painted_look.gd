@@ -89,6 +89,14 @@ func key_weight() -> float:
 	return scene.key_weight
 
 
+func set_sky_style(style_id: String) -> void:
+	scene.set_sky_style(style_id)
+
+
+func set_weather(weather: Dictionary) -> void:
+	scene.set_weather(weather)
+
+
 func has_life() -> bool:
 	return is_instance_valid(life)
 

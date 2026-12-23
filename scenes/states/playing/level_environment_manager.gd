@@ -130,6 +130,7 @@ var _reflection_probe: ReflectionProbe = null
 var _look: Dictionary = {}
 var _preset: String = ""
 var _sun_settings: SunSettings = null
+var _weather: Dictionary = {}
 ## The painted look (scene host, life, surfaces), null until the first Painted draw.
 var _painted: PaintedLookBase = null
 ## The warm-up's face, null until the first Painted check.
@@ -422,6 +423,7 @@ func apply_level_environment(level_data: LevelData, world_viewport: Node) -> voi
 	_look = level_data.look
 	_preset = level_data.environment_preset
 	_sun_settings = level_data.visual_settings.sun
+	_weather = MapOffer.of_look(level_data.look).weather(level_data.weather.to_dict())
 	# Create WorldEnvironment if it doesn't exist
 	if not is_instance_valid(_world_environment):
 		_world_environment = WorldEnvironment.new()
@@ -736,10 +738,19 @@ func apply_render_style() -> void:
 	_apply_render_style()
 
 
-## Sets the level's look field ({"sheet", "mood"}, LevelData.look) and redraws.
+## Sets the level's look field ({"sheet", "mood", optional "sky_style"}) and redraws.
 func set_look(look: Dictionary) -> void:
 	_look = RenderStyle.sanitize_look(look)
 	apply_render_style()
+
+
+## Updates weather reactivity on the painted sky (rain, snow, wind -> cloud coverage and storm
+## darkness) without rebuilding the full environment.
+func apply_weather_settings(overrides: Dictionary, look: Variant = null) -> void:
+	var active_look: Variant = look if look != null else _look
+	_weather = MapOffer.of_look(active_look).weather(overrides)
+	if _painted != null:
+		_painted.set_weather(_weather)
 
 
 ## Whether the level, with its look field [param look], follows the time of day in the light it is
@@ -830,6 +841,8 @@ func _apply_render_style() -> void:
 	if _painted == null:
 		_painted = (load(PAINTED_LOOK) as GDScript).new()
 	_painted.hold_ground(_valley_ground, _valley_depth)
+	_painted.set_sky_style(str(style.get("sky_style", RenderStyle.DEFAULT_SKY_STYLE)))
+	_painted.set_weather(_weather)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)
@@ -980,6 +993,7 @@ func clear() -> void:
 	_look = {}
 	_preset = ""
 	_sun_settings = null
+	_weather = {}
 	_original_light_energies.clear()
 	_wind_materials.clear()
 	_foliage_overrides = {}

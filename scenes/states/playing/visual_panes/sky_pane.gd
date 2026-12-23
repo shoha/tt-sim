@@ -28,6 +28,8 @@ var _preset_row: PropertyRow
 var _preset_dropdown: OptionButton
 var _clear_button: Button
 var _preset_caption: Label
+var _sky_style_row: PropertyRow
+var _sky_style_dropdown: OptionButton
 var _fog_row: PropertyRow
 var _fog_energy_row: PropertyRow
 var _fog_height_row: PropertyRow
@@ -60,6 +62,16 @@ func _build() -> void:
 	_preset_row.set_control(_preset_dropdown)
 	_preset_caption = _add_note("")
 	_populate_presets(false)
+
+	_sky_style_row = _add_row("Sky style", 0.0, 1.0, 1.0, 0.0, {"show_slider": false})
+	_sky_style_dropdown = OptionButton.new()
+	_sky_style_dropdown.name = "SkyStyleOption"
+	_sky_style_dropdown.fit_to_longest_item = false
+	_sky_style_dropdown.clip_text = true
+	_sky_style_dropdown.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_sky_style_dropdown.item_selected.connect(_on_sky_style_selected)
+	_sky_style_row.set_control(_sky_style_dropdown)
+	_populate_sky_styles()
 
 	_fog_row = _add_row(
 		"Fog",
@@ -155,6 +167,17 @@ func _populate_presets(has_map_defaults: bool) -> void:
 			idx += 1
 
 
+func _populate_sky_styles() -> void:
+	_sky_style_dropdown.clear()
+	for i in range(RenderStyle.SKY_STYLES.size()):
+		var style_id: String = RenderStyle.SKY_STYLES[i]
+		_sky_style_dropdown.add_item(String(RenderStyle.SKY_STYLE_LABELS[style_id]), i)
+		_sky_style_dropdown.set_item_tooltip(
+			i, String(RenderStyle.SKY_STYLE_DESCRIPTIONS[style_id])
+		)
+		_sky_style_dropdown.set_item_metadata(i, style_id)
+
+
 ## Called by the panel from initialize(): the map may carry its own
 ## environment ("Map Defaults" preset).
 func set_map_options(has_map_defaults: bool, _has_map_sky: bool = false) -> void:
@@ -177,6 +200,7 @@ func _sync_from_model() -> void:
 	if not _model or not is_node_ready():
 		return
 	_sync_season()
+	_sync_sky_style()
 	OptionButtonUtils.select_by_metadata(_preset_dropdown, _model.preset)
 	# The dropdown ellipsizes a long name in the pane; its tooltip says it whole.
 	var picked := _preset_dropdown.selected
@@ -216,6 +240,28 @@ func _sync_season() -> void:
 	else:
 		var tone := EnvironmentPresets.display_name(_model.preset)
 		_season_caption.text = "Overridden by %s. Pick a season to switch back." % tone
+
+
+func _sync_sky_style() -> void:
+	if _sky_style_dropdown == null:
+		return
+	var enclosed := RenderStyle.is_enclosed_look(_look)
+	_sky_style_dropdown.disabled = enclosed
+	var style_id := RenderStyle.sky_style_of(_look)
+	OptionButtonUtils.select_by_metadata(_sky_style_dropdown, style_id)
+	_sky_style_dropdown.tooltip_text = (
+		ENCLOSED_SEASON_NOTE if enclosed else String(RenderStyle.SKY_STYLE_DESCRIPTIONS[style_id])
+	)
+
+
+func _on_sky_style_selected(index: int) -> void:
+	if RenderStyle.is_enclosed_look(_look):
+		return
+	var style_id := String(_sky_style_dropdown.get_item_metadata(index))
+	_look = RenderStyle.with_sky_style(_look, style_id)
+	_sync_sky_style()
+	look_changed.emit(_look.duplicate())
+	changed.emit()
 
 
 func _on_season_selected(season: String) -> void:

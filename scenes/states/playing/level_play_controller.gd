@@ -321,6 +321,7 @@ func apply_visual_state(state: LevelVisualState) -> void:
 	apply_foliage_overrides(state.foliage.to_dict())
 	apply_sun_settings(state.sun.copy_settings())
 	apply_water_settings(state.water.to_dict())
+	_environment_manager.apply_weather_settings(state.weather.to_dict(), state.look)
 	var game_map := get_game_map()
 	if game_map:
 		# Merge over the full defaults so the three non-editable lo-fi parameters

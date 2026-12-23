@@ -39,6 +39,73 @@ const SEASON_DESCRIPTIONS: Dictionary = {
 	SEASON_AUTUMN: "Amber leaves and warm golden haze",
 	SEASON_WINTER: "Snow-covered ground, bare trees, and frozen ponds",
 }
+## Multi-style procedural skybox profiles (painter/shaders/painter_sky.gdshader).
+const SKY_STYLE_PAINTED := "painted"
+const SKY_STYLE_ILLUSTRATED := "illustrated"
+const SKY_STYLE_REALISTIC := "realistic"
+const SKY_STYLE_DARK_FANTASY := "dark_fantasy"
+const DEFAULT_SKY_STYLE := SKY_STYLE_PAINTED
+const SKY_STYLES: Array[String] = [
+	SKY_STYLE_PAINTED,
+	SKY_STYLE_ILLUSTRATED,
+	SKY_STYLE_REALISTIC,
+	SKY_STYLE_DARK_FANTASY,
+]
+const SKY_STYLE_LABELS: Dictionary = {
+	SKY_STYLE_PAINTED: "Painted",
+	SKY_STYLE_ILLUSTRATED: "Illustrated",
+	SKY_STYLE_REALISTIC: "Realistic",
+	SKY_STYLE_DARK_FANTASY: "Dark Fantasy",
+}
+const SKY_STYLE_DESCRIPTIONS: Dictionary = {
+	SKY_STYLE_PAINTED: "Soft gouache cloud brushwork matched to the mood palette",
+	SKY_STYLE_ILLUSTRATED: "Crisp storybook cel-shaded cloud bands and bright stars",
+	SKY_STYLE_REALISTIC: "Physical Rayleigh/Ozone twilight with soft volumetric clouds",
+	SKY_STYLE_DARK_FANTASY: "Heavy brooding storm decks with dramatic silver rims",
+}
+## 7-uniform Style Profile presets for painter_sky.gdshader.
+const SKY_STYLE_PROFILES: Dictionary = {
+	SKY_STYLE_PAINTED:
+	{
+		&"sky_style_step": 0.55,
+		&"sky_cloud_softness": 0.35,
+		&"sky_cloud_coverage": 0.50,
+		&"sky_cirrus_amount": 0.45,
+		&"sky_horizon_glow": 0.85,
+		&"sky_palette_tint": 0.72,
+		&"sky_star_strength": 0.55,
+	},
+	SKY_STYLE_ILLUSTRATED:
+	{
+		&"sky_style_step": 0.82,
+		&"sky_cloud_softness": 0.15,
+		&"sky_cloud_coverage": 0.46,
+		&"sky_cirrus_amount": 0.30,
+		&"sky_horizon_glow": 1.05,
+		&"sky_palette_tint": 0.85,
+		&"sky_star_strength": 0.85,
+	},
+	SKY_STYLE_REALISTIC:
+	{
+		&"sky_style_step": 0.0,
+		&"sky_cloud_softness": 0.78,
+		&"sky_cloud_coverage": 0.52,
+		&"sky_cirrus_amount": 0.68,
+		&"sky_horizon_glow": 1.30,
+		&"sky_palette_tint": 0.20,
+		&"sky_star_strength": 0.95,
+	},
+	SKY_STYLE_DARK_FANTASY:
+	{
+		&"sky_style_step": 0.22,
+		&"sky_cloud_softness": 0.55,
+		&"sky_cloud_coverage": 0.74,
+		&"sky_cirrus_amount": 0.20,
+		&"sky_horizon_glow": 1.15,
+		&"sky_palette_tint": 0.52,
+		&"sky_star_strength": 0.35,
+	},
+}
 
 ## Every environment preset (EnvironmentPresets.PRESETS) to the mood that paints it. "" and "none"
 ## paint as summer; "bright_editor" as the held, shadowless editing light; "hell" and "ethereal"
@@ -95,21 +162,57 @@ static func release_warmup() -> void:
 		(load(path) as GDScript).call("release")
 
 
-## A level's `look` field cleaned for storage: {} (default sheet, the preset's mood) or
-## {"sheet", "mood"} when either is set. Legacy saved maps carrying `"style": "classic"` or
-## `"style": "painted"` read cleanly with `"style"` dropped.
+## A level's `look` field cleaned for storage: {} (default sheet, the preset's mood, default
+## painted sky style) or {"sheet", "mood"} plus optional non-default "sky_style". Legacy saved
+## maps carrying `"style": "classic"` or `"style": "painted"` read cleanly with `"style"` dropped.
 static func sanitize_look(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or (raw as Dictionary).is_empty():
 		return {}
 	var look: Dictionary = raw
 	var sheet := str(look.get("sheet", ""))
 	var mood := str(look.get("mood", ""))
-	if sheet.is_empty() and mood.is_empty():
+	var raw_sky := str(look.get("sky_style", ""))
+	var sky_style := raw_sky if is_sky_style(raw_sky) and raw_sky != DEFAULT_SKY_STYLE else ""
+	if sheet.is_empty() and mood.is_empty() and sky_style.is_empty():
 		return {}
-	return {
+	var out := {
 		"sheet": sheet,
 		"mood": mood,
 	}
+	if not sky_style.is_empty():
+		out["sky_style"] = sky_style
+	return out
+
+
+## Whether [param style_id] is one of the built-in sky style presets (SKY_STYLES). Pure.
+static func is_sky_style(style_id: String) -> bool:
+	return SKY_STYLES.has(style_id)
+
+
+## The active sky style id resolved from [param look] (DEFAULT_SKY_STYLE when unset/unknown). Pure.
+static func sky_style_of(look: Variant) -> String:
+	var clean := sanitize_look(look)
+	var style_id := str(clean.get("sky_style", DEFAULT_SKY_STYLE))
+	return style_id if is_sky_style(style_id) else DEFAULT_SKY_STYLE
+
+
+## The 7-uniform shader dictionary for [param style_id] (defaults to SKY_STYLE_PAINTED). Pure.
+static func sky_style_uniforms(style_id: String) -> Dictionary:
+	var key := style_id if is_sky_style(style_id) else DEFAULT_SKY_STYLE
+	return (SKY_STYLE_PROFILES[key] as Dictionary).duplicate()
+
+
+## A copy of [param raw] look with its `"sky_style"` replaced by [param style_id] (preserving
+## `"sheet"` and `"mood"`). Setting DEFAULT_SKY_STYLE clears the optional key. Pure.
+static func with_sky_style(raw: Variant, style_id: String) -> Dictionary:
+	var clean := sanitize_look(raw)
+	return sanitize_look(
+		{
+			"sheet": str(clean.get("sheet", "")),
+			"mood": str(clean.get("mood", "")),
+			"sky_style": style_id,
+		}
+	)
 
 
 ## The mood that paints [param preset] (DEFAULT_MOOD when unknown).
@@ -128,11 +231,14 @@ static func season_look(season: String, sheet: String = "") -> Dictionary:
 	return {"sheet": sheet, "mood": picked}
 
 
-## A copy of [param raw] look with its `"mood"` replaced by [param mood] (preserving `"sheet"`),
-## sanitized so an empty sheet and empty mood collapse to `{}`. Pure.
+## A copy of [param raw] look with its `"mood"` replaced by [param mood] (preserving `"sheet"` and
+## any non-default `"sky_style"`), sanitized so an all-default look collapses to `{}`. Pure.
 static func with_mood(raw: Variant, mood: String) -> Dictionary:
 	var clean := sanitize_look(raw)
-	return sanitize_look({"sheet": str(clean.get("sheet", "")), "mood": mood})
+	var next := {"sheet": str(clean.get("sheet", "")), "mood": mood}
+	if clean.has("sky_style"):
+		next["sky_style"] = clean["sky_style"]
+	return sanitize_look(next)
 
 
 ## Silent load migration for legacy saved maps: sanitizes [param raw] (dropping legacy `"style"`),
@@ -182,16 +288,18 @@ static func is_enclosed_look(look: Variant) -> bool:
 	return ENCLOSED_MOODS.has(str(sanitize_look(look).get("mood", "")))
 
 
-## {"sheet", "mood"}: what a level with [param look] and environment [param preset] is drawn in.
-## An enclosed look (is_enclosed_look) always keeps its own mood; otherwise the look's mood wins
-## over the preset's. Pure.
+## {"sheet", "mood", "sky_style"}: what a level with [param look] and environment [param preset]
+## is drawn in. An enclosed look (is_enclosed_look) always keeps its own mood; otherwise the look's
+## mood wins over the preset's. Pure.
 static func resolve(look: Dictionary, preset: String) -> Dictionary:
 	var clean := sanitize_look(look)
 	var sheet := str(clean.get("sheet", ""))
+	var sky_style := sky_style_of(clean)
 	if is_enclosed_look(clean):
 		return {
 			"sheet": sheet if not sheet.is_empty() else DEFAULT_SHEET,
 			"mood": str(clean["mood"]),
+			"sky_style": sky_style,
 		}
 	var mood := str(clean.get("mood", ""))
 	if mood.is_empty():
@@ -199,4 +307,5 @@ static func resolve(look: Dictionary, preset: String) -> Dictionary:
 	return {
 		"sheet": sheet if not sheet.is_empty() else DEFAULT_SHEET,
 		"mood": mood,
+		"sky_style": sky_style,
 	}

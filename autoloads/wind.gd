@@ -20,6 +20,15 @@ const DEFAULT_WIND_MOTION := 1.0
 const GLOBAL_DIR := "wind_dir"
 const GLOBAL_PHASE := "wind_phase"
 const GLOBAL_GUST := "wind_gust"
+const GLOBAL_SKY_DRIFT := "sky_cloud_drift"
+## Cloud shell UV drift speed (UV cycles per second) at calm and storm wind, high-altitude
+## cirrus speed multiplier, slight Ekman shear angle (radians), and integer tile wrap period so
+## multi-octave cloud taps (0.25x, 0.5x, 1x, 2x) wrap seamlessly without pops.
+const SKY_DRIFT_CALM_RATE := 0.0028
+const SKY_DRIFT_STORM_RATE := 0.024
+const SKY_DRIFT_CIRRUS_MULT := 1.6
+const SKY_DRIFT_CIRRUS_SHEAR_RAD := 0.21
+const SKY_DRIFT_WRAP := 64.0
 
 ## The state being drawn now (eased toward [member target]).
 var state: WindState = WindPresets.state_for(0.0, -1.0, 0)
@@ -27,6 +36,10 @@ var state: WindState = WindPresets.state_for(0.0, -1.0, 0)
 var target: WindState = state
 ## Number of global_shader_parameter_set calls made (tests assert update-only-on-change).
 var publish_count: int = 0
+## Number of global_shader_parameter_set calls made for sky_cloud_drift.
+var sky_drift_publish_count: int = 0
+## Last published sky_cloud_drift (xy = cumulus UV offset, zw = cirrus UV offset).
+var published_sky_drift: Vector4 = Vector4.ZERO
 
 var _wind_motion: float = DEFAULT_WIND_MOTION
 var _reduced: bool = false
@@ -35,6 +48,10 @@ var _pinned: bool = false
 var _pinned_clock: float = 0.0
 var _published: Array[Vector4] = []
 var _weather: Dictionary = WeatherSettings.default().to_dict()
+var _sky_drift_initialized: bool = false
+var _sky_drift_last_t: float = 0.0
+var _sky_drift_low: Vector2 = Vector2.ZERO
+var _sky_drift_high: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
@@ -162,6 +179,48 @@ func publish(t: float) -> void:
 		_published[i] = values[i]
 		publish_count += 1
 		RenderingServer.global_shader_parameter_set(names[i], values[i])
+	_publish_sky_drift(t, motion)
+
+
+## Advances and publishes sky_cloud_drift along Wind's direction without dirtying sky material
+## uniforms (avoiding per-frame radiance cubemap rebuilds under Sky.PROCESS_MODE_INCREMENTAL).
+func _publish_sky_drift(t: float, motion: float) -> void:
+	if motion <= 0.0 and _sky_drift_initialized:
+		_sky_drift_last_t = t
+		return
+	var dir := WindModel.direction_vec(state, t)
+	var wind_norm := clampf((state.speed - 1.5) / 12.5, 0.0, 1.0)
+	var low_rate := lerpf(SKY_DRIFT_CALM_RATE, SKY_DRIFT_STORM_RATE, wind_norm)
+	var high_dir := dir.rotated(SKY_DRIFT_CIRRUS_SHEAR_RAD)
+	var high_rate := low_rate * SKY_DRIFT_CIRRUS_MULT
+	if _pinned or not _sky_drift_initialized or absf(t - _sky_drift_last_t) > 5.0:
+		var wt := fposmod(t, 4096.0) * motion
+		_sky_drift_low = Vector2(
+			fposmod(dir.x * low_rate * wt, SKY_DRIFT_WRAP),
+			fposmod(dir.y * low_rate * wt, SKY_DRIFT_WRAP)
+		)
+		_sky_drift_high = Vector2(
+			fposmod(high_dir.x * high_rate * wt, SKY_DRIFT_WRAP),
+			fposmod(high_dir.y * high_rate * wt, SKY_DRIFT_WRAP)
+		)
+	else:
+		var dt := (t - _sky_drift_last_t) * motion
+		_sky_drift_low = Vector2(
+			fposmod(_sky_drift_low.x + dir.x * low_rate * dt, SKY_DRIFT_WRAP),
+			fposmod(_sky_drift_low.y + dir.y * low_rate * dt, SKY_DRIFT_WRAP)
+		)
+		_sky_drift_high = Vector2(
+			fposmod(_sky_drift_high.x + high_dir.x * high_rate * dt, SKY_DRIFT_WRAP),
+			fposmod(_sky_drift_high.y + high_dir.y * high_rate * dt, SKY_DRIFT_WRAP)
+		)
+	_sky_drift_last_t = t
+	_sky_drift_initialized = true
+	var next := Vector4(_sky_drift_low.x, _sky_drift_low.y, _sky_drift_high.x, _sky_drift_high.y)
+	if next == published_sky_drift and sky_drift_publish_count > 0:
+		return
+	published_sky_drift = next
+	sky_drift_publish_count += 1
+	RenderingServer.global_shader_parameter_set(GLOBAL_SKY_DRIFT, next)
 
 
 func _retarget(level_key: String) -> void:
