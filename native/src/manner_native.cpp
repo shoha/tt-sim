@@ -561,16 +561,14 @@ static ttmanner::FieldOpts parse_field_opts(const Dictionary &opts) {
 	out.phase = to_mv((Vector3)opts.get("phase", Vector3()));
 	out.foot = (double)opts.get("foot", 0.0);
 	out.hand = (double)opts.get("hand", 0.0);
-	if (opts.has("eave")) {
-		out.eave = (double)opts["eave"];
-	} else {
-		out.eave = out.hand > 0.0 ? (out.foot + 2.5) : 0.0;
-	}
+	out.has_eave = opts.has("eave");
+	out.eave = out.has_eave ? (double)opts["eave"] : 0.0;
 	out.center = to_mv((Vector3)opts.get("center", Vector3()));
 	out.axis = to_mv((Vector3)opts.get("axis", Vector3(1.0f, 0.0f, 0.0f)));
 	Vector2 half = (Vector2)opts.get("half", Vector2(1.0f, 1.0f));
 	out.half = { half.x, half.y };
-	out.top = (double)opts.get("top", out.eave + 2.0);
+	out.has_top = opts.has("top");
+	out.top = out.has_top ? (double)opts["top"] : ((out.has_eave ? out.eave : out.foot + 2.5) + 2.0);
 	out.door_dir = to_mv((Vector3)opts.get("door_dir", Vector3()));
 	out.cut = (bool)opts.get("cut", true);
 	out.fringe = (bool)opts.get("fringe", true);
@@ -729,11 +727,13 @@ Dictionary TTMannerNative::build_mesh(
 		Vector3 origin = (Vector3)r.get("origin", Vector3());
 		Vector3 u_vec = (Vector3)r.get("u", Vector3(1, 0, 0));
 		Vector3 v_vec = (Vector3)r.get("v", Vector3(0, 1, 0));
-		Vector3 n_vec = (Vector3)r.get("n", Vector3(0, 0, 1));
+		bool has_n = r.has("n");
+		Vector3 n_vec = has_n ? (Vector3)r["n"] : Vector3(0, 0, 1);
 		spec.origin = to_mv(origin);
 		spec.u = to_mv(u_vec);
 		spec.v = to_mv(v_vec);
 		spec.n = to_mv(n_vec);
+		spec.has_n = has_n ? 1 : 0;
 		spec.down = to_mv((Vector3)r.get("down", -v_vec));
 		spec.axis_centre = to_mv((Vector3)r.get("axis_centre", origin));
 		spec.angle0 = (double)r.get("angle0", 0.0);

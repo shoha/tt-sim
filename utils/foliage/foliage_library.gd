@@ -111,6 +111,8 @@ static func regenerate_sync(
 	_run_all(regen, snapshot, out)
 	doc.scatter = out["scatter"]
 	doc.mass_anchors = out["mass_anchors"]
+	doc.palette_version = PaletteLibrary.palette_version(root)
+	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
 	report["regenerated"] = true
 	report["rows"] = out["rows"]
 	report["usec"] = Time.get_ticks_usec() - started
@@ -139,6 +141,8 @@ static func regenerate_async(
 	WorkerThreadPool.wait_for_task_completion(task)
 	doc.scatter = out["scatter"]
 	doc.mass_anchors = out["mass_anchors"]
+	doc.palette_version = PaletteLibrary.palette_version(root)
+	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
 	report["regenerated"] = true
 	report["rows"] = out["rows"]
 	report["usec"] = Time.get_ticks_usec() - started
@@ -194,11 +198,17 @@ static func describe(report: Dictionary) -> String:
 	return text
 
 
-## The scheduler with every painted biome registered and the whole map requested.
+## The scheduler with every painted biome registered and the whole map requested. Wires
+## RockKeep.blockers from `doc.props` into `regen.blocker_reader` so regenerated scatter never
+## grows through placed rock props or crater boulders.
 static func _planned(doc: MapDocument, root: String) -> ScatterRegen:
 	var regen := ScatterRegen.for_document(doc)
 	regen.built_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("built", root))
 	regen.cliff_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("cliff", root))
+	if not doc.props.is_empty():
+		var blockers := RockKeep.blockers(doc.props, root)
+		if not blockers.is_empty():
+			regen.blocker_reader = func() -> PackedFloat32Array: return blockers
 	for biome_id in doc.biome_ids:
 		regen.set_biome(biome_id, PaletteLibrary.species(biome_id, root))
 	regen.request_region(regen.bounds)
@@ -214,7 +224,10 @@ static func _run_all(regen: ScatterRegen, snapshot: MapDocument, out: Dictionary
 		var job := regen.take_job(JOB_CELLS)
 		if job.is_empty():
 			break
-		var result := ScatterRegen.run(snapshot, job["work"])
+		var work: Dictionary = RockKeep.with_blockers(
+			job["work"], job.get("blockers", PackedFloat32Array())
+		)
+		var result := ScatterRegen.run(snapshot, work)
 		var rows_by_cell: Dictionary = result["rows_by_cell"]
 		for cell: Vector2i in rows_by_cell:
 			var held: Dictionary = by_cell.get(cell, {})

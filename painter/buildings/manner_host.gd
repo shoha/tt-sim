@@ -194,6 +194,11 @@ func _start(work: Callable, job: Dictionary) -> void:
 ## node added; results still on their way are dropped.
 func restore_all() -> void:
 	_generation += 1
+	if _draining:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and tree.process_frame.is_connected(_drain):
+			tree.process_frame.disconnect(_drain)
+		_draining = false
 	for node_id: int in _watched:
 		var node := (_watched[node_id] as WeakRef).get_ref() as Node
 		if is_instance_valid(node):
@@ -215,6 +220,7 @@ func restore_all() -> void:
 			mi.visibility_range_fade_mode = (
 				int(entry[8]) as GeometryInstance3D.VisibilityRangeFadeMode
 			)
+			mi.custom_aabb = entry[9] as AABB
 	_restore.clear()
 	for id: int in _shapes:
 		var pair: Array = _shapes[id]
@@ -497,6 +503,7 @@ func _install(out: Dictionary) -> void:
 			mi.visibility_range_begin_margin,
 			mi.visibility_range_end_margin,
 			mi.visibility_range_fade_mode,
+			mi.custom_aabb,
 		]
 		var material := mi.mesh.surface_get_material(0)
 		var src_tris := int(built.triangles[0])
@@ -524,17 +531,15 @@ func _install(out: Dictionary) -> void:
 		tris.draw += draw_tris
 		bytes += _bytes(built.draw, 56)
 		if built.has("lod") and draw_tris > src_tris:
+			var lod_mesh := _mesh(built.lod, null, PainterMannerMesh.FORMAT)
+			var shared_aabb := mi.mesh.get_aabb().merge(lod_mesh.get_aabb())
+			mi.custom_aabb = shared_aabb
 			mi.visibility_range_begin = 0.0
 			mi.visibility_range_end = LOD_SWITCH_M
 			mi.visibility_range_end_margin = LOD_MARGIN_M
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			var lod_mi := _lod_child(
-				structure,
-				LOD_PREFIX + part_name,
-				_mesh(built.lod, null, PainterMannerMesh.FORMAT),
-				part_mat,
-				bld,
-				pbase
+				structure, LOD_PREFIX + part_name, lod_mesh, part_mat, bld, pbase, shared_aabb
 			)
 			tris.lod += int(built.get("lod_triangles", src_tris))
 			bytes += _bytes(built.lod, 56)
@@ -658,11 +663,13 @@ func _lod_child(
 	mesh: ArrayMesh,
 	material: ShaderMaterial,
 	bld: Vector2,
-	piece_base: int
+	piece_base: int,
+	shared_aabb: AABB
 ) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = child_name
 	mi.mesh = mesh
+	mi.custom_aabb = shared_aabb
 	mi.material_override = material
 	mi.set_instance_shader_parameter(&"bld", bld)
 	mi.set_instance_shader_parameter(&"piece_base", piece_base)

@@ -34,8 +34,10 @@ var entries: Dictionary[String, PackedByteArray] = {}
 var error: String = ""
 ## Pond id -> true, from the water bodies at capture (the pond mask check needs it).
 var pond_ids: Dictionary = {}
-## True when capturing a recipe-first format 7 network archive (omits derived caches).
+## True when capturing a recipe-first format 7 network archive (omits derived terrain caches).
 var recipe_only: bool = false
+## True when recipe_only also omits scatter.bin and mass_anchors.bin (verified reproducible).
+var omit_scatter: bool = false
 
 
 ## Freezes `doc` (see the header). Main thread: it reads the library registry and the
@@ -45,7 +47,8 @@ static func capture(doc: MapDocument) -> MapDocumentSnapshot:
 
 
 ## Freezes `doc` for a recipe-first format 7 network archive omitting regenerable derived caches
-## (`height.bin`, `scatter.bin`, `mass_anchors.bin`, `water_flow.png`, `terrain/derived.bin`).
+## (`height.bin`, `water_flow.png`, `terrain/derived.bin`, plus `scatter.bin` & `mass_anchors.bin`
+## when verified reproducible via MapDocumentIO.can_omit_scatter).
 static func capture_recipe(doc: MapDocument, source_hash: String = "") -> MapDocumentSnapshot:
 	if not MapDocumentIO.can_export_recipe(doc):
 		var snap := MapDocumentSnapshot.new()
@@ -59,6 +62,7 @@ static func _capture(
 ) -> MapDocumentSnapshot:
 	var snap := MapDocumentSnapshot.new()
 	snap.recipe_only = is_recipe_only
+	snap.omit_scatter = is_recipe_only and MapDocumentIO.can_omit_scatter(doc)
 	# An attached terrain session (TerraSession) refreshes the derived record first, so the save
 	# writes the record of the derive it holds (or drops a stale one: MapTerrainIO.serialize).
 	if not is_recipe_only and doc.terra != null and doc.terra.before_save.is_valid():
@@ -125,6 +129,7 @@ static func copy_document(doc: MapDocument) -> MapDocument:
 	copy.hole_mask = doc.hole_mask.duplicate()
 	copy.terra = doc.terra.duplicate() if doc.terra != null else null
 	copy.terra_kept = doc.terra_kept.duplicate()
+	copy.scatter_reproducible = doc.scatter_reproducible
 	return copy
 
 
@@ -142,6 +147,7 @@ func encode() -> Dictionary:
 	var codec: Variant = MapDocumentIO.codec()
 	if not recipe_only:
 		out[MapDocumentIO.HEIGHT_ENTRY] = doc.heights.to_byte_array()
+	if not omit_scatter:
 		out[MapDocumentIO.SCATTER_ENTRY] = codec.encode_rows(doc.scatter)
 	out[MapDocumentIO.PROPS_ENTRY] = codec.encode_rows(doc.props)
 	if not doc.erase_mask.is_empty():
@@ -161,7 +167,7 @@ func encode() -> Dictionary:
 		MapWaterIO.serialize_grids(doc, out)
 	if MapDocumentIO.has_fire(doc.fire_mask):
 		out[MapDocumentIO.FIRE_ENTRY] = MapDocumentIO._png(doc.fire_mask, doc, Image.FORMAT_L8)
-	if not recipe_only:
+	if not omit_scatter:
 		MapAnchorsIO.serialize(doc, out)
 	if doc.terra != null or not doc.terra_kept.is_empty():
 		MapDocumentIO.terrain_io().serialize(doc, out)

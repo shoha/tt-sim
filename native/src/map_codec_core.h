@@ -28,6 +28,9 @@ constexpr int64_t UNIT_SQ = ROW_UNIT * ROW_UNIT;
 constexpr int64_t MAX_ROW_COMPONENT_INT = 100000;
 constexpr int64_t MAX_CODE = MAX_ROW_COMPONENT_INT * ROW_UNIT;
 constexpr int64_t MIN_ROTATION_SQ = 2;
+/// Hard per-call allocation bound (matches MapDocumentIO.MAX_TOTAL_ROWS = 4,000,000) so hostile
+/// `n = INT32_MAX` inputs can never request multi-gigabyte OOM allocations.
+constexpr int32_t MAX_SAFE_ROWS = 4000000;
 
 /// Encodes `row_count` flat rows (`row_count * 10` floats) into one asset's 11-column body,
 /// byte-identical to MapRowsCodec._encode_asset().

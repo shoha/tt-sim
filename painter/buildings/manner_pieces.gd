@@ -138,7 +138,7 @@ class Atlas:
 			_texture = ImageTexture.create_from_image(PainterMannerPieces._image_from(_data, _rows))
 			_dirty = false
 			_uploads += 1
-		elif _dirty:
+		elif _dirty and _batch_depth == 0:
 			flush()
 		return _texture
 
@@ -198,18 +198,28 @@ class Atlas:
 		return start_slot - 1
 
 	## Reclaims `piece_count` slots previously returned at `piece_base` (`start_slot = piece_base + 1`)
-	## into the coalesced free-list, trimming any trailing free block off `_data`.
-	func release(piece_base: int, piece_count: int) -> void:
+	## into the coalesced free-list, trimming any trailing free block off `_data`. Guards against
+	## duplicate or overlapping releases and returns true only when slots were actually reclaimed.
+	func release(piece_base: int, piece_count: int) -> bool:
 		if piece_count <= 0 or piece_base < 0:
-			return
+			return false
 		var start_slot := piece_base + 1
 		var total_slots := _data.size() / FLOATS_PER_PIECE
 		if start_slot < 1 or start_slot + piece_count > total_slots:
-			return
+			return false
 		var span := Vector2i(start_slot, piece_count)
 		var insert_at := 0
 		while insert_at < _free.size() and _free[insert_at].x < span.x:
 			insert_at += 1
+		# Reject overlapping or duplicate releases so `_free_slots` and live slots never alias.
+		if insert_at > 0:
+			var before := _free[insert_at - 1]
+			if before.x + before.y > span.x:
+				return false
+		if insert_at < _free.size():
+			var after := _free[insert_at]
+			if span.x + span.y > after.x:
+				return false
 		_free.insert(insert_at, span)
 		_free_slots += piece_count
 		# Coalesce with predecessor and successor.
@@ -232,6 +242,7 @@ class Atlas:
 				_data.resize(last.x * FLOATS_PER_PIECE)
 				_free_slots -= last.y
 				_free.remove_at(_free.size() - 1)
+		return true
 
 	func _claim_free(need: int) -> int:
 		# Best-fit contiguous span keeps fragmentation minimal across repeated edits.

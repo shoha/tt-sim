@@ -94,7 +94,7 @@ var _request_queue: Array[Dictionary] = []
 var _enabled: bool = true
 
 ## Host-side cache of lean recipe-first v7 bytes keyed by disk path:
-## path -> {"size": int, "mtime": int, "bytes": PackedByteArray}.
+## path -> {"hash": String, "bytes": PackedByteArray}.
 var _recipe_transfer_cache: Dictionary = {}
 
 
@@ -448,8 +448,9 @@ func _serve_library_parts(peer_id: int, parts: Array, resume_from_chunk: int) ->
 
 
 ## Host: prepares lean recipe-first format 7 transfer bytes for a `.ttmap` file when eligible,
-## caching the result per (path, size, mtime) so multiple joining peers share one repack.
-## Falls back to the raw file bytes when the map is not recipe-eligible or recipe transfer is off.
+## caching the result keyed by MapFileHash.hash_file_cached(file_path) (immune to same-second
+## same-size re-saves) so multiple joining peers share one repack. Falls back to the raw file
+## bytes when the map is not recipe-eligible or recipe transfer is off.
 func prepare_map_transfer_bytes(file_path: String) -> PackedByteArray:
 	if file_path == "" or not FileAccess.file_exists(file_path):
 		return PackedByteArray()
@@ -458,14 +459,15 @@ func prepare_map_transfer_bytes(file_path: String) -> PackedByteArray:
 		return PackedByteArray()
 	var raw_size := file.get_length()
 	file.close()
-	var mtime := FileAccess.get_modified_time(file_path)
 	if recipe_transfer_enabled:
+		var file_hash := MapFileHash.hash_file_cached(file_path)
 		var cached: Dictionary = _recipe_transfer_cache.get(file_path, {})
-		if int(cached.get("size", -1)) == raw_size and int(cached.get("mtime", -1)) == mtime:
+		if file_hash != "" and String(cached.get("hash", "")) == file_hash:
 			return cached["bytes"] as PackedByteArray
 		var lean := MapDocumentIO.export_recipe_bytes_from_file(file_path)
 		if not lean.is_empty() and lean.size() < raw_size:
-			_recipe_transfer_cache[file_path] = {"size": raw_size, "mtime": mtime, "bytes": lean}
+			if file_hash != "":
+				_recipe_transfer_cache[file_path] = {"hash": file_hash, "bytes": lean}
 			return lean
 	return FileAccess.get_file_as_bytes(file_path)
 

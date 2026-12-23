@@ -6,13 +6,25 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <unordered_set>
 
 namespace ttmapcodec {
 
 namespace {
 
+constexpr double SAFE_QUANT_LIMIT = 4e15;
+constexpr double MIN_STEP = 1e-9;
+
 inline int64_t floori_d(double v) {
+	if (!std::isfinite(v)) {
+		return 0;
+	}
+	if (v < -SAFE_QUANT_LIMIT) {
+		v = -SAFE_QUANT_LIMIT;
+	} else if (v > SAFE_QUANT_LIMIT) {
+		v = SAFE_QUANT_LIMIT;
+	}
 	return (int64_t)std::floor(v);
 }
 
@@ -178,7 +190,7 @@ void encode_asset_rows(
 		int32_t row_count,
 		std::vector<uint8_t> &out_body) {
 	out_body.clear();
-	if (row_count < 0) {
+	if (row_count < 0 || row_count > MAX_SAFE_ROWS) {
 		return;
 	}
 	if (row_count == 0) {
@@ -243,6 +255,11 @@ void encode_asset_rows(
 	}
 
 	int64_t base = min_scale;
+	if (base < (int64_t)std::numeric_limits<int32_t>::min()) {
+		base = (int64_t)std::numeric_limits<int32_t>::min();
+	} else if (base > (int64_t)std::numeric_limits<int32_t>::max()) {
+		base = (int64_t)std::numeric_limits<int32_t>::max();
+	}
 	for (int32_t r = 0; r < n; ++r) {
 		cols[8][r] = scales[(size_t)r] - base;
 	}
@@ -261,7 +278,7 @@ bool decode_asset_rows(
 		int64_t max_code,
 		std::vector<float> &out_flat) {
 	out_flat.clear();
-	if (n < 0 || take < 0 || take > n || max_code < 0) {
+	if (n < 0 || take < 0 || take > n || n > MAX_SAFE_ROWS || max_code < 0) {
 		return false;
 	}
 	ColView cols[COLUMNS];
@@ -326,7 +343,7 @@ void encode_asset_offsets(
 		double step,
 		std::vector<uint8_t> &out_body) {
 	out_body.clear();
-	if (count < 0 || step <= 0.0) {
+	if (count < 0 || count > MAX_SAFE_ROWS || !std::isfinite(step) || step < MIN_STEP) {
 		return;
 	}
 	if (count == 0) {
@@ -359,7 +376,12 @@ bool decode_asset_offsets(
 		double max_abs,
 		std::vector<float> &out_offsets) {
 	out_offsets.clear();
-	if (n < 0 || step <= 0.0 || max_abs < 0.0) {
+	if (n < 0 || n > MAX_SAFE_ROWS || !std::isfinite(step) || step < MIN_STEP ||
+			!std::isfinite(max_abs) || max_abs < 0.0) {
+		return false;
+	}
+	double limit_d = max_abs / step;
+	if (!std::isfinite(limit_d) || limit_d > (double)std::numeric_limits<int32_t>::max()) {
 		return false;
 	}
 	ColView cols[OFFSET_COLUMNS];
@@ -369,7 +391,7 @@ bool decode_asset_offsets(
 	if (n == 0) {
 		return true;
 	}
-	int64_t limit = (int64_t)(max_abs / step);
+	int64_t limit = (int64_t)limit_d;
 	out_offsets.resize((size_t)n * (size_t)OFFSET_COLUMNS);
 	float *dst = out_offsets.data();
 	for (int32_t r = 0; r < n; ++r) {
@@ -386,11 +408,18 @@ bool decode_asset_offsets(
 }
 
 void snap_rows_inplace(float *flat, int32_t float_count, double step) {
-	if (flat == nullptr || float_count <= 0 || step == 0.0) {
+	if (flat == nullptr || float_count <= 0 || !std::isfinite(step) || step < MIN_STEP) {
 		return;
 	}
 	for (int32_t i = 0; i < float_count; ++i) {
-		flat[i] = (float)(std::floor((double)flat[i] / step + 0.5) * step);
+		if (!std::isfinite(flat[i])) {
+			continue;
+		}
+		double q = (double)flat[i] / step + 0.5;
+		if (!std::isfinite(q) || std::fabs(q) > SAFE_QUANT_LIMIT) {
+			continue;
+		}
+		flat[i] = (float)(std::floor(q) * step);
 	}
 }
 

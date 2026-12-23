@@ -6,9 +6,11 @@
 
 #include <cassert>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -136,6 +138,27 @@ static void test_offsets_and_hostile_inputs() {
 	// Trailing byte must fail.
 	body.push_back(0);
 	assert(!decode_asset_rows(body.data(), body.size(), 20, 20, MAX_CODE, back));
+
+	// Hostile NaN/Inf floats in encode_asset_rows & snap_rows_inplace must not trigger UBSan.
+	std::vector<float> bad_floats = {
+		std::numeric_limits<float>::quiet_NaN(),
+		std::numeric_limits<float>::infinity(),
+		-std::numeric_limits<float>::infinity(),
+		0.0f, 0.0f, 0.0f, 1.0f,
+		1e30f, -1e30f, 1.0f,
+	};
+	std::vector<uint8_t> bad_body;
+	encode_asset_rows(bad_floats.data(), 1, bad_body);
+	assert(!bad_body.empty());
+	snap_rows_inplace(bad_floats.data(), (int32_t)bad_floats.size(), ROW_STEP);
+
+	// Hostile tiny step (1e-300) and huge row count (INT32_MAX) must return false cleanly (no OOM / UBSan).
+	std::vector<float> hostile_out;
+	uint8_t empty_off_cols[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	assert(!decode_asset_offsets(empty_off_cols, sizeof(empty_off_cols), 1, 1e-300, 1000.0, hostile_out));
+	assert(!decode_asset_offsets(empty_off_cols, sizeof(empty_off_cols), INT32_MAX, 0.0001, 1000.0, hostile_out));
+	uint8_t empty_row_cols[55] = {};
+	assert(!decode_asset_rows(empty_row_cols, sizeof(empty_row_cols), INT32_MAX, INT32_MAX, MAX_CODE, hostile_out));
 
 	// Random fuzz mutations never crash or emit out-of-range values.
 	body.pop_back();

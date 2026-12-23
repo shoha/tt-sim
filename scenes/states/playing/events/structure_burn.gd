@@ -41,6 +41,9 @@ extends RefCounted
 ## building, the step its worker is done; no step allocates otherwise.
 
 const MAX_STRUCTURES := 8
+## Prefix of distant building LOD children (PainterMannerHost.LOD_PREFIX); hidden on collapse and
+## never split beside LOD0 so collapsed debris cannot Z-fight.
+const LOD_PREFIX := "MannerLod_"
 ## FireSweep.BURN_RATE's value (the burn shader's scale); a test checks they agree.
 const BURN_RATE := 1.7
 ## A building catches this share of its front time (the front runs along the ground; a roof
@@ -132,14 +135,17 @@ static func find(
 		var radius := 0.0
 		for p in structure.footprint:
 			radius = maxf(radius, p.distance_to(middle))
-		found.append(
-			{
-				"id": structure.id,
-				"center": middle,
-				"radius": radius,
-				"distance": TerrainEvent.distance_to_line(middle, line),
-				"frame": StructureCollapse.frame_of(structure.footprint),
-			}
+		(
+			found
+			. append(
+				{
+					"id": structure.id,
+					"center": middle,
+					"radius": radius,
+					"distance": TerrainEvent.distance_to_line(middle, line),
+					"frame": StructureCollapse.frame_of(structure.footprint),
+				}
+			)
 		)
 	found.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
@@ -228,8 +234,7 @@ static func node_pose(x: float, sink: float = 0.0) -> Transform3D:
 	var shake := SHIVER_M * clampf(1.0 - x / sag, 0.0, 1.0) * minf(x * 12.0, 1.0)
 	var down := clampf(x / StructureCollapse.FALL_END, 0.0, 1.0)
 	return Transform3D(
-		Basis.IDENTITY,
-		Vector3(sin(x * 61.0) * shake, -sink * down * down, cos(x * 47.0) * shake)
+		Basis.IDENTITY, Vector3(sin(x * 61.0) * shake, -sink * down * down, cos(x * 47.0) * shake)
 	)
 
 
@@ -323,7 +328,11 @@ func _start_split(
 		if child is CollisionObject3D or name.begins_with("dressing_") or not child is Node3D:
 			continue
 		hide.append(child as Node3D)
-		if name.begins_with("decor_") or name.ends_with("_" + StructureGlow.KIND):
+		if (
+			name.begins_with("decor_")
+			or name.begins_with(LOD_PREFIX)
+			or name.ends_with("_" + StructureGlow.KIND)
+		):
 			continue
 		var meshes: Array[Node] = []
 		if child is MeshInstance3D:
@@ -339,13 +348,18 @@ func _start_split(
 				to_node = (up as Node3D).transform * to_node
 				up = up.get_parent()
 			for k in mi.mesh.get_surface_count():
-				var arrays: Variant = by_name.get(String(mi.name)) if mi == child and k == 0 else null
-				parts.append(
-					{
-						"arrays": arrays if arrays != null else mi.mesh.surface_get_arrays(k),
-						"to_node": to_node,
-						"roof": String(mi.name).contains("roof_"),
-					}
+				var arrays: Variant = (
+					by_name.get(String(mi.name)) if mi == child and k == 0 else null
+				)
+				(
+					parts
+					. append(
+						{
+							"arrays": arrays if arrays != null else mi.mesh.surface_get_arrays(k),
+							"to_node": to_node,
+							"roof": String(mi.name).contains("roof_"),
+						}
+					)
 				)
 				sources.append(mi)
 				materials.append(mi.get_active_material(k))
@@ -385,7 +399,9 @@ func _collect(entry: Dictionary, wait: bool) -> void:
 	entry.task = -1
 	if not is_instance_valid(entry.node):
 		return
-	var pieces: Array[Dictionary] = (entry.split as Dictionary).get("pieces", [] as Array[Dictionary])
+	var pieces: Array[Dictionary] = (entry.split as Dictionary).get(
+		"pieces", [] as Array[Dictionary]
+	)
 	var made := StructureCollapse.install(entry.node, pieces, entry.materials, entry.casts)
 	var burnable: PackedByteArray = entry.burnable
 	var nodes: Array = (entry.actor as Dictionary).get("nodes", [])
@@ -549,9 +565,7 @@ func _flame(entry: Dictionary, at: int) -> void:
 	var height := float(entry.height)
 	var angle := draws[at + 1] * TAU
 	var out := sqrt(draws[at + 2]) * float(entry.radius) * 0.7
-	var wide := clampf(
-		height * lerpf(FLAME_WIDE.x, FLAME_WIDE.y, draws[at + 4]), 0.45, 1.5
-	)
+	var wide := clampf(height * lerpf(FLAME_WIDE.x, FLAME_WIDE.y, draws[at + 4]), 0.45, 1.5)
 	var up := lerpf(FLAME_UP.x, FLAME_UP.y, draws[at + 3])
 	var foot: Vector3 = entry.pivot + Vector3(cos(angle) * out, height * up, sin(angle) * out)
 	var life := lerpf(FLAME_LIFE.x, FLAME_LIFE.y, fmod(draws[at + 4] * 5.3, 1.0))
@@ -591,7 +605,10 @@ func _dust(entry: Dictionary, draws: PackedFloat32Array, again: int) -> void:
 		var up := height * (0.08 + 0.2 * float(again))
 		_flames.emit_brush(
 			(entry.pivot as Vector3) + out * ring + Vector3(0.0, up, 0.0),
-			out * (0.3 + 0.3 * draws[i + 1]) + Vector3(0.0, DUST_RISE * (1.0 + 0.3 * draws[i + 2]), 0.0),
+			(
+				out * (0.3 + 0.3 * draws[i + 1])
+				+ Vector3(0.0, DUST_RISE * (1.0 + 0.3 * draws[i + 2]), 0.0)
+			),
 			clampf(height * 0.55, 1.2, 3.0) * shrink,
 			DUST_LIFE + 0.5 * draws[i + 2],
 			color

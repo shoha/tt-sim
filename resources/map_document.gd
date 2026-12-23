@@ -266,6 +266,10 @@ var needs_derived_regen: bool = false
 ## Optional SHA-256 of the host's full disk map.ttmap carried in a recipe-first v7 network
 ## transfer so AssetCacheManager matches the host's announced map_hashes["ttmap"].
 var source_hash: String = ""
+## True only when `scatter` and `mass_anchors` were produced cleanly by deterministic whole-map
+## biome regeneration with no non-biome scatter mutations (FireSweep, ForestFall, HeightEditor
+## row moves, or manual scatter edits). Recipe-first v7 omits `scatter.bin` only when true.
+var scatter_reproducible: bool = false
 
 
 ## A flat, empty document `cells` in size with the default cell size (5 ft), sample spacing

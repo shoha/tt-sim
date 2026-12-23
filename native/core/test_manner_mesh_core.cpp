@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -80,6 +81,7 @@ static void test_roof_cut_fringe_lod_and_determinism() {
 	in.opts.phase = { 1.2f, 2.3f, 3.4f };
 	in.opts.foot = 0.0;
 	in.opts.eave = 2.0;
+	in.opts.has_eave = true;
 	in.opts.cut = true;
 	in.opts.fringe = true;
 
@@ -230,6 +232,7 @@ static void test_beam_chimney_hand_and_collider() {
 	bin.opts.amp = 0.0;
 	bin.opts.foot = 0.0;
 	bin.opts.eave = 3.0;
+	bin.opts.has_eave = true;
 	bin.opts.cut = true;
 	bin.opts.fringe = false;
 	MeshBuildOutput bout;
@@ -242,6 +245,7 @@ static void test_beam_chimney_hand_and_collider() {
 	copts.phase = { 1.0f, 2.0f, 3.0f };
 	copts.foot = 0.0;
 	copts.eave = 3.0;
+	copts.has_eave = true;
 	Vec3f wall_tri[3] = { { 0.0f, 0.0f, 0.0f }, { 6.0f, 0.0f, 0.0f }, { 6.0f, 3.0f, 0.0f } };
 	std::vector<Vec3f> out_wall;
 	build_manner_collider(wall_tri, 3, copts, out_wall);
@@ -270,6 +274,55 @@ static void test_safety_and_perf() {
 	bad.indices = bad_idx;
 	bad.index_count = 3;
 	assert(!build_manner_mesh(bad, out));
+
+	// Hostile Inf / NaN vertices must be rejected cleanly without infinite subdivision or UBSan.
+	Vec3f inf_v[3] = {
+		{ std::numeric_limits<float>::infinity(), 3.0f, 0.0f },
+		{ 0.0f, 3.0f, 0.0f },
+		{ 1.0f, 4.0f, 0.0f },
+	};
+	int32_t ok_idx[3] = { 0, 1, 2 };
+	bad.vertices = inf_v;
+	bad.indices = ok_idx;
+	assert(!build_manner_mesh(bad, out));
+	Vec3f nan_v[3] = {
+		{ std::numeric_limits<float>::quiet_NaN(), 3.0f, 0.0f },
+		{ 0.0f, 3.0f, 0.0f },
+		{ 1.0f, 4.0f, 0.0f },
+	};
+	bad.vertices = nan_v;
+	assert(!build_manner_mesh(bad, out));
+
+	// Hostile collider with Inf vertex and huge edge must terminate cleanly.
+	FieldOpts hopts;
+	hopts.amp = 0.14;
+	hopts.foot = 0.0;
+	hopts.eave = 2.0;
+	hopts.has_eave = true;
+	std::vector<Vec3f> hout;
+	build_manner_collider(inf_v, 3, hopts, hout);
+	assert(hout.empty());
+	Vec3f huge_v[3] = { { 0.0f, 3.0f, 0.0f }, { 1e9f, 3.0f, 0.0f }, { 0.0f, 4.0f, 1e9f } };
+	build_manner_collider(huge_v, 3, hopts, hout);
+	assert(!hout.empty() && hout.size() <= 3u * (1u << 16));
+
+	// Missing `eave` with `hand > 0` matches GDScript: wander uses eave=0.0, hand_at uses foot+2.5.
+	FieldOpts no_eave;
+	no_eave.amp = 0.14;
+	no_eave.hand = 0.5;
+	no_eave.foot = 0.0;
+	no_eave.has_eave = false;
+	no_eave.has_top = false;
+	Vec3f w0 = wander_at({ 1.0f, 1.5f, 1.0f }, no_eave);
+	assert(std::isfinite(w0.x) && std::isfinite(w0.y) && std::isfinite(w0.z));
+
+	// Missing record `n` falls back to vertex normal `n` in vertex_cavity.
+	RecordSpec no_n;
+	no_n.has_n = 0;
+	no_n.n = { 0.0f, 0.0f, 0.0f };
+	no_n.v_len = 3.0f;
+	double cav_no_n = vertex_cavity({ 0.0f, 0.0f, 1.0f }, { 1.0f, 1.5f }, 1.0, no_n);
+	assert(approx(cav_no_n, 0.0, 1e-6));
 
 	// Synthetic castle-sized benchmark: 6,000 source tris, roof cut + mason's hand.
 	std::vector<Vec3f> verts;
@@ -324,9 +377,11 @@ static void test_safety_and_perf() {
 	pin.opts.phase = { 1.1f, 2.2f, 3.3f };
 	pin.opts.foot = 0.0;
 	pin.opts.eave = 3.0;
+	pin.opts.has_eave = true;
 	pin.opts.hand = 0.5;
 	pin.opts.half = { 25.0f, 20.0f };
 	pin.opts.top = 6.0;
+	pin.opts.has_top = true;
 	pin.opts.cut = true;
 	pin.opts.fringe = false;
 

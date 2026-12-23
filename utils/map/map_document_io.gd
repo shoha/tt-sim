@@ -353,14 +353,57 @@ static func _write_zip(path: String, entries: Dictionary) -> Error:
 	return packer.close()
 
 
-## True when `doc` can be exported as a recipe-first format 7 archive omitting regenerable derived
-## caches (`height.bin`, `scatter.bin`, `mass_anchors.bin`, `water_flow.png`): requires an
-## authoritative TerraDoc (`doc.terra`), no GLB base map, no refused newer terrain section, and
-## biome masks whenever scatter rows exist. Pure.
+## True when `doc` uses any content library other than `core` (so multiplayer partial library
+## transfer via LibraryTransfer.plan() needs scatter/asset lists preserved). Pure.
+static func _has_non_core_library(doc: MapDocument) -> bool:
+	for id: String in MapLibraries.used_ids(doc):
+		if id != LibraryContracts.CORE_ID:
+			return true
+	for item: Dictionary in doc.libraries:
+		var lib_id := String(item.get("id", ""))
+		if lib_id != "" and lib_id != LibraryContracts.CORE_ID:
+			return true
+	return false
+
+
+static func _manifest_has_non_core_library(manifest: Dictionary) -> bool:
+	var libs: Variant = manifest.get("libraries", [])
+	if libs is Array:
+		for item: Variant in libs as Array:
+			if item is Dictionary:
+				var lib_id := String((item as Dictionary).get("id", ""))
+				if lib_id != "" and lib_id != LibraryContracts.CORE_ID:
+					return true
+	return false
+
+
+## True when `doc` can be exported as a recipe-first format 7 archive omitting regenerable terrain
+## caches (`height.bin`, `water_flow.png`, `terrain/derived.bin`): requires an authoritative
+## TerraDoc (`doc.terra`), no GLB base map, no refused newer terrain section, and core-only
+## libraries (maps using non-core collections keep their full archive so LibraryTransfer.plan()
+## can resolve every required collection asset). Pure.
 static func can_export_recipe(doc: MapDocument) -> bool:
 	if doc == null or doc.terra == null or not doc.terra_kept.is_empty() or doc.has_base_map:
 		return false
-	if not doc.scatter.is_empty() and (doc.biome_ids.is_empty() or doc.biome_slots.is_empty()):
+	if _has_non_core_library(doc):
+		return false
+	return true
+
+
+## True when a recipe-first format 7 export of `doc` may also omit `scatter.bin` and
+## `mass_anchors.bin`: scatter must either be empty or verified reproducible from authoritative
+## biome masks (core-only, `scatter_reproducible` true, no fire damage, matching palette version).
+static func can_omit_scatter(doc: MapDocument) -> bool:
+	if not can_export_recipe(doc):
+		return false
+	if doc.scatter.is_empty():
+		return true
+	if doc.biome_ids.is_empty() or doc.biome_slots.is_empty():
+		return false
+	if not doc.scatter_reproducible or has_fire(doc.fire_mask):
+		return false
+	var current_pv := PaletteLibrary.palette_version()
+	if current_pv != "" and doc.palette_version != "" and doc.palette_version != current_pv:
 		return false
 	return true
 
@@ -433,18 +476,37 @@ static func export_recipe_bytes_from_file(path: String) -> PackedByteArray:
 	if fmt == null or bool(manifest.get("has_base_map", false)):
 		reader.close()
 		return PackedByteArray()
+	if _manifest_has_non_core_library(manifest):
+		reader.close()
+		return PackedByteArray()
 	if bool(manifest.get("recipe_only", false)):
 		reader.close()
 		return FileAccess.get_file_as_bytes(path)
-	if has_scatter and not has_biomes:
-		# Empty scatter.bin (0 assets) is still recipe-eligible; non-empty without biomes is not.
-		if int(size_map[SCATTER_ENTRY]) > 9:
-			reader.close()
-			return PackedByteArray()
+	var scatter_empty := not has_scatter or int(size_map[SCATTER_ENTRY]) <= 9
+	var current_pv := PaletteLibrary.palette_version()
+	var saved_pv := String(manifest.get("palette_version", ""))
+	var palette_ok := current_pv == "" or saved_pv == "" or saved_pv == current_pv
+	var omit_scatter := (
+		scatter_empty
+		or (
+			bool(manifest.get("scatter_reproducible", false))
+			and has_biomes
+			and not size_map.has(FIRE_ENTRY)
+			and palette_ok
+		)
+	)
 	var out_entries: Dictionary = {}
 	var total := 0
 	for entry_name: String in KNOWN_ENTRIES:
-		if entry_name == MANIFEST_ENTRY or entry_name in RECIPE_OMITTED_ENTRIES:
+		if entry_name == MANIFEST_ENTRY:
+			continue
+		if (
+			entry_name == HEIGHT_ENTRY
+			or entry_name == MapWaterIO.FLOW_ENTRY
+			or entry_name == TERRAIN_DERIVED_ENTRY
+		):
+			continue
+		if omit_scatter and (entry_name == SCATTER_ENTRY or entry_name == MapAnchorsIO.ENTRY):
 			continue
 		if not size_map.has(entry_name):
 			continue
@@ -461,6 +523,11 @@ static func export_recipe_bytes_from_file(path: String) -> PackedByteArray:
 		out_entries[entry_name] = blob
 	reader.close()
 	if not out_entries.has(TERRAIN_ENTRY):
+		return PackedByteArray()
+	# Validate terrain/prims.bin BEFORE omitting height.bin so damaged or newer-version terrain
+	# archives keep their fallback height.bin intact on the wire.
+	var decoded_terra: Dictionary = terrain_io().decode(out_entries[TERRAIN_ENTRY])
+	if decoded_terra.get("terra") == null:
 		return PackedByteArray()
 	var disk_hash := MapFileHash.hash_file_cached(path)
 	var next_manifest := manifest.duplicate(true)
@@ -541,6 +608,8 @@ static func _manifest(
 		"base_surface": doc.base_surface,
 		"has_base_map": doc.has_base_map,
 	}
+	if doc.scatter_reproducible and not doc.scatter.is_empty() and not has_fire(doc.fire_mask):
+		manifest["scatter_reproducible"] = true
 	if recipe_only:
 		manifest["recipe_only"] = true
 		if MapFileHash.is_valid_hash(source_hash):
@@ -966,6 +1035,8 @@ static func _parse_manifest(
 		var sh: Variant = data.get("source_hash")
 		if MapFileHash.is_valid_hash(sh):
 			doc.source_hash = String(sh)
+	if data.has("scatter_reproducible") and data.get("scatter_reproducible") is bool:
+		doc.scatter_reproducible = bool(data.get("scatter_reproducible"))
 	return doc
 
 

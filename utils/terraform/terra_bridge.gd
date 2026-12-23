@@ -286,13 +286,10 @@ func prune_height_log(min_seq: int) -> void:
 ## surface_weights the planes (empty while the table is). Only before the terrain is built.
 static func swap_surfaces(doc: MapDocument, derive: TerraDeriveFace) -> void:
 	var terra := doc.terra as TerraDoc
-	if terra == null:
+	if terra == null or terra.surfaces.is_empty():
 		return
 	doc.surface_ids = terra.surfaces.duplicate()
-	if terra.surfaces.is_empty():
-		doc.surface_weights = PackedByteArray()
-	else:
-		doc.surface_weights = derive.doc_surfaces(Rect2i())
+	doc.surface_weights = derive.doc_surfaces(Rect2i())
 
 
 ## Writes the settled derive's water into the document (bodies and pond mask, water_of) with no

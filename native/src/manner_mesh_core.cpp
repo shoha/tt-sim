@@ -17,6 +17,33 @@ namespace {
 constexpr double PI_D = 3.1415926535897932384626433833;
 constexpr double TAU_D = 6.2831853071795864769252867666;
 constexpr uint64_t PCG_DEFAULT_INC_64 = 1442695040888963407ULL;
+constexpr int MAX_CUT_DEPTH = 16;
+constexpr int32_t MAX_FRINGE_TEETH_PER_EDGE = 4096;
+constexpr double MAX_COORD_M = 1e6;
+
+inline bool is_finite_v3(const Vec3f &v) {
+	return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+inline bool is_finite_opts(const FieldOpts &opts) {
+	return std::isfinite(opts.amp) && is_finite_v3(opts.phase) && std::isfinite(opts.foot) &&
+			std::isfinite(opts.eave) && std::isfinite(opts.hand) && is_finite_v3(opts.center) &&
+			is_finite_v3(opts.axis) && std::isfinite(opts.half.x) && std::isfinite(opts.half.y) &&
+			std::isfinite(opts.top) && is_finite_v3(opts.door_dir);
+}
+
+inline int32_t safe_grid_coord(double v) {
+	if (!std::isfinite(v)) {
+		return 0;
+	}
+	double scaled = v * 20.0;
+	if (scaled < -20000000.0) {
+		scaled = -20000000.0;
+	} else if (scaled > 20000000.0) {
+		scaled = 20000000.0;
+	}
+	return (int32_t)std::llround(scaled);
+}
 
 inline double g_min(double a, double b) {
 	return a < b ? a : b;
@@ -528,13 +555,14 @@ static std::vector<WallT> find_wall_ts(const GrowBuf &m, const std::vector<int32
 			int32_t b = idx[t + (size_t)((e + 1) % 3)];
 			if (!seen_vert[(size_t)a]) {
 				seen_vert[(size_t)a] = 1;
-				int32_t kx = (int32_t)std::llround((double)pos[(size_t)a].x * 20.0);
-				int32_t kz = (int32_t)std::llround((double)pos[(size_t)a].z * 20.0);
+				int32_t kx = safe_grid_coord((double)pos[(size_t)a].x);
+				int32_t kz = safe_grid_coord((double)pos[(size_t)a].z);
 				by_xz[pack_i32_pair(kx, kz)].push_back(a);
 			}
 			Vec3f ab = v3_sub(pos[(size_t)b], pos[(size_t)a]);
 			double aby = std::fabs((double)ab.y);
-			if (aby > T_EDGE_M && aby > 0.85 * (double)v3_len(ab)) {
+			double ab_len = (double)v3_len(ab);
+			if (std::isfinite(ab_len) && ab_len <= MAX_COORD_M && aby > T_EDGE_M && aby > 0.85 * ab_len) {
 				int32_t lo = a < b ? a : b;
 				int32_t hi = a < b ? b : a;
 				uint64_t ekey = pack_i32_pair(lo, hi);
@@ -552,13 +580,17 @@ static std::vector<WallT> find_wall_ts(const GrowBuf &m, const std::vector<int32
 		const Vec3f &pb = pos[(size_t)edge.second];
 		Vec3f ab = v3_sub(pb, pa);
 		double len2 = (double)v3_len_sq(ab);
-		if (len2 <= 0.0) {
+		if (!std::isfinite(len2) || len2 <= 0.0) {
 			continue;
 		}
-		int32_t lo_x = (int32_t)std::llround(g_min((double)pa.x, (double)pb.x) * 20.0);
-		int32_t lo_z = (int32_t)std::llround(g_min((double)pa.z, (double)pb.z) * 20.0);
-		int32_t hi_x = (int32_t)std::llround(g_max((double)pa.x, (double)pb.x) * 20.0);
-		int32_t hi_z = (int32_t)std::llround(g_max((double)pa.z, (double)pb.z) * 20.0);
+		int32_t lo_x = safe_grid_coord(g_min((double)pa.x, (double)pb.x));
+		int32_t lo_z = safe_grid_coord(g_min((double)pa.z, (double)pb.z));
+		int32_t hi_x = safe_grid_coord(g_max((double)pa.x, (double)pb.x));
+		int32_t hi_z = safe_grid_coord(g_max((double)pa.z, (double)pb.z));
+		// Guard hostile giant-span edges from billions of cell probes.
+		if ((int64_t)hi_x - (int64_t)lo_x > 256 || (int64_t)hi_z - (int64_t)lo_z > 256) {
+			continue;
+		}
 		for (int32_t i = lo_x - 1; i <= hi_x + 1; ++i) {
 			for (int32_t j = lo_z - 1; j <= hi_z + 1; ++j) {
 				auto it = by_xz.find(pack_i32_pair(i, j));
@@ -601,28 +633,41 @@ static void cut_triangle(
 		double seg,
 		const Vec3f &axis,
 		bool space) {
+	if (!std::isfinite(seg) || seg <= 0.0) {
+		out.push_back(tri[0]);
+		out.push_back(tri[1]);
+		out.push_back(tri[2]);
+		return;
+	}
 	bool horizontal = v3_is_zero(axis);
-	std::vector<std::array<int32_t, 3>> stack;
+	struct CutFrame {
+		std::array<int32_t, 3> t;
+		int depth;
+	};
+	std::vector<CutFrame> stack;
 	stack.reserve(32);
-	stack.push_back(tri);
+	stack.push_back({ tri, 0 });
 	while (!stack.empty()) {
-		std::array<int32_t, 3> t = stack.back();
+		CutFrame cur = stack.back();
 		stack.pop_back();
+		const std::array<int32_t, 3> &t = cur.t;
 		int best = -1;
 		double best_len = seg;
-		for (int e = 0; e < 3; ++e) {
-			Vec3f d = v3_sub(m.pos[(size_t)t[(size_t)((e + 1) % 3)]], m.pos[(size_t)t[(size_t)e]]);
-			double h = 0.0;
-			if (space) {
-				h = (double)v3_len(d);
-			} else if (horizontal) {
-				h = (double)v2_len({ d.x, d.z });
-			} else {
-				h = std::fabs((double)v3_dot(d, axis));
-			}
-			if (h > best_len) {
-				best_len = h;
-				best = e;
+		if (cur.depth < MAX_CUT_DEPTH) {
+			for (int e = 0; e < 3; ++e) {
+				Vec3f d = v3_sub(m.pos[(size_t)t[(size_t)((e + 1) % 3)]], m.pos[(size_t)t[(size_t)e]]);
+				double h = 0.0;
+				if (space) {
+					h = (double)v3_len(d);
+				} else if (horizontal) {
+					h = (double)v2_len({ d.x, d.z });
+				} else {
+					h = std::fabs((double)v3_dot(d, axis));
+				}
+				if (std::isfinite(h) && h > best_len) {
+					best_len = h;
+					best = e;
+				}
 			}
 		}
 		if (best < 0) {
@@ -635,8 +680,8 @@ static void cut_triangle(
 		int32_t b = t[(size_t)((best + 1) % 3)];
 		int32_t c = t[(size_t)((best + 2) % 3)];
 		int32_t mi = m.mid(a, b, mids);
-		stack.push_back({ a, mi, c });
-		stack.push_back({ mi, b, c });
+		stack.push_back({ { a, mi, c }, cur.depth + 1 });
+		stack.push_back({ { mi, b, c }, cur.depth + 1 });
 	}
 }
 
@@ -677,8 +722,18 @@ static void add_fringe(
 		for (int32_t ei = e_start; ei < e_end; ++ei) {
 			const Vec3f &a = eave_edges[ei].a;
 			const Vec3f &b = eave_edges[ei].b;
+			if (!is_finite_v3(a) || !is_finite_v3(b)) {
+				continue;
+			}
 			Vec3f ab = v3_sub(b, a);
-			int32_t count = (int32_t)((double)v3_len(ab) / TOOTH_M);
+			double ab_len = (double)v3_len(ab);
+			if (!std::isfinite(ab_len)) {
+				continue;
+			}
+			double raw_count = ab_len / TOOTH_M;
+			int32_t count = raw_count >= (double)MAX_FRINGE_TEETH_PER_EDGE
+					? MAX_FRINGE_TEETH_PER_EDGE
+					: (int32_t)raw_count;
 			if (count < 1) {
 				count = 1;
 			}
@@ -819,12 +874,14 @@ Vec3f hand_at(const Vec3f &p, const FieldOpts &opts) {
 	Vec3f d = v3_sub(p, opts.center);
 	double ax = g_clamp((double)v3_dot(d, axis) / g_max((double)opts.half.x, 0.5), -1.0, 1.0);
 	double az = g_clamp((double)v3_dot(d, across) / g_max((double)opts.half.y, 0.5), -1.0, 1.0);
-	double eave_span = g_max(opts.eave - opts.foot, 0.5);
-	double top_span = g_max(opts.top - opts.eave, 0.5);
+	double hand_eave = opts.has_eave ? opts.eave : (opts.foot + 2.5);
+	double hand_top = opts.has_top ? opts.top : (hand_eave + 2.0);
+	double eave_span = g_max(hand_eave - opts.foot, 0.5);
+	double top_span = g_max(hand_top - hand_eave, 0.5);
 	double sag = (1.0 - ax * ax) *
 			(HAND_EAVE_SAG_M * g_clamp(((double)p.y - opts.foot) / eave_span, 0.0, 1.0) +
 					(HAND_SAG_M - HAND_EAVE_SAG_M) *
-							g_clamp(((double)p.y - opts.eave) / top_span, 0.0, 1.0));
+							g_clamp(((double)p.y - hand_eave) / top_span, 0.0, 1.0));
 	double prof = std::sin(PI_D * g_clamp(((double)p.y - opts.foot) / eave_span, 0.0, 1.0));
 	double swell = 0.6 +
 			0.4 * std::sin((double)v3_dot(d, axis) * 1.3 + (double)v3_dot(d, across) * 1.1 +
@@ -844,7 +901,8 @@ Vec3f hand_at(const Vec3f &p, const FieldOpts &opts) {
 }
 
 Vec3f wander_at(const Vec3f &p, const FieldOpts &opts) {
-	Vec3f out = wander(p, opts.amp, opts.phase, opts.foot, opts.eave);
+	double w_eave = opts.has_eave ? opts.eave : 0.0;
+	Vec3f out = wander(p, opts.amp, opts.phase, opts.foot, w_eave);
 	if (opts.hand > 0.0) {
 		out = v3_add(out, hand_at(p, opts));
 	}
@@ -928,8 +986,9 @@ double wash_edge_sd(
 
 double vertex_cavity(const Vec3f &n, const Vec2f &fuv, double wash_sd, const RecordSpec &r) {
 	double cav = 0.0;
-	if ((double)v3_len_sq(r.n) > 0.01) {
-		double facing = (double)v3_dot(n, r.n);
+	const Vec3f &rn = r.has_n ? r.n : n;
+	if ((double)v3_len_sq(rn) > 0.01) {
+		double facing = (double)v3_dot(n, rn);
 		if (facing < 0.5) {
 			cav = g_max(cav, g_clamp((0.5 - facing) * 0.9, 0.0, 0.8));
 		}
@@ -945,10 +1004,15 @@ double vertex_cavity(const Vec3f &n, const Vec2f &fuv, double wash_sd, const Rec
 
 bool build_manner_mesh(const MeshBuildInput &in, MeshBuildOutput &out) {
 	if (in.vertices == nullptr || in.vertex_count <= 0 || in.normals == nullptr ||
-			in.normal_count < in.vertex_count) {
+			in.normal_count < in.vertex_count || !is_finite_opts(in.opts)) {
 		return false;
 	}
 	int32_t vc = in.vertex_count;
+	for (int32_t k = 0; k < vc; ++k) {
+		if (!is_finite_v3(in.vertices[k]) || !is_finite_v3(in.normals[k])) {
+			return false;
+		}
+	}
 	int32_t rc = (in.records != nullptr && in.record_count > 0) ? in.record_count : 0;
 
 	std::vector<Color4f> colors((size_t)vc, { 1.0f, 1.0f, 1.0f, 0.0f });
@@ -1051,7 +1115,7 @@ bool build_manner_mesh(const MeshBuildInput &in, MeshBuildOutput &out) {
 		m.pos[k] = v3_add(m.pos[k], wander_at(m.pos[k], in.opts));
 	}
 	if (hand_walls) {
-		sink_trim(m, in.opts.eave);
+		sink_trim(m, in.opts.has_eave ? in.opts.eave : 0.0);
 	}
 	if (!hand_walls) {
 		close_ts(m.pos, ts);
@@ -1110,17 +1174,24 @@ void build_manner_collider(
 		const FieldOpts &opts,
 		std::vector<Vec3f> &out_faces) {
 	out_faces.clear();
-	if (faces == nullptr || face_vertex_count < 3) {
+	if (faces == nullptr || face_vertex_count < 3 || !is_finite_opts(opts)) {
 		return;
 	}
 	double foot = opts.foot;
-	double eave = opts.eave;
+	double eave = opts.has_eave ? opts.eave : 0.0;
 	double above = foot + (eave - foot) * COLLIDER_CUT_ABOVE;
 	out_faces.reserve((size_t)face_vertex_count * 2u);
 
-	std::vector<std::array<Vec3f, 3>> stack;
+	struct ColFrame {
+		std::array<Vec3f, 3> tri;
+		int depth;
+	};
+	std::vector<ColFrame> stack;
 	stack.reserve(32);
 	for (int32_t t = 0; t < face_vertex_count - 2; t += 3) {
+		if (!is_finite_v3(faces[t]) || !is_finite_v3(faces[t + 1]) || !is_finite_v3(faces[t + 2])) {
+			continue;
+		}
 		std::array<Vec3f, 3> tri = { faces[t], faces[t + 1], faces[t + 2] };
 		double low = g_min((double)tri[0].y, g_min((double)tri[1].y, (double)tri[2].y));
 		if (eave <= foot || low < above) {
@@ -1130,18 +1201,21 @@ void build_manner_collider(
 			continue;
 		}
 		stack.clear();
-		stack.push_back(tri);
+		stack.push_back({ tri, 0 });
 		while (!stack.empty()) {
-			std::array<Vec3f, 3> s = stack.back();
+			ColFrame cur = stack.back();
 			stack.pop_back();
+			const std::array<Vec3f, 3> &s = cur.tri;
 			int best = -1;
 			double best_len = SEG_M;
-			for (int e = 0; e < 3; ++e) {
-				Vec3f d = v3_sub(s[(size_t)((e + 1) % 3)], s[(size_t)e]);
-				double h = (double)v2_len({ d.x, d.z });
-				if (h > best_len) {
-					best_len = h;
-					best = e;
+			if (cur.depth < MAX_CUT_DEPTH) {
+				for (int e = 0; e < 3; ++e) {
+					Vec3f d = v3_sub(s[(size_t)((e + 1) % 3)], s[(size_t)e]);
+					double h = (double)v2_len({ d.x, d.z });
+					if (std::isfinite(h) && h > best_len) {
+						best_len = h;
+						best = e;
+					}
 				}
 			}
 			if (best < 0) {
@@ -1154,8 +1228,8 @@ void build_manner_collider(
 			const Vec3f &b = s[(size_t)((best + 1) % 3)];
 			const Vec3f &c = s[(size_t)((best + 2) % 3)];
 			Vec3f mid = v3_mul(v3_add(a, b), 0.5f);
-			stack.push_back({ a, mid, c });
-			stack.push_back({ mid, b, c });
+			stack.push_back({ { a, mid, c }, cur.depth + 1 });
+			stack.push_back({ { mid, b, c }, cur.depth + 1 });
 		}
 	}
 	for (Vec3f &p : out_faces) {

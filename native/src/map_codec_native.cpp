@@ -1,5 +1,6 @@
 #include "map_codec_native.h"
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -48,7 +49,7 @@ Variant TTMapCodecNative::decode_asset_rows(
 		int64_t take,
 		int64_t max_code) const {
 	if (at < 0 || body_size < 0 || at > bytes.size() || body_size > bytes.size() - at ||
-			n < 0 || take < 0 || take > n || n > INT32_MAX || max_code < 0) {
+			n < 0 || take < 0 || take > n || n > ttmapcodec::MAX_SAFE_ROWS || max_code < 0) {
 		return Variant();
 	}
 	std::vector<float> flat;
@@ -87,7 +88,8 @@ PackedFloat32Array TTMapCodecNative::decode_asset_offsets(
 		double max_abs) const {
 	PackedFloat32Array out;
 	if (at < 0 || body_size < 0 || at > bytes.size() || body_size > bytes.size() - at ||
-			n < 0 || n > INT32_MAX) {
+			n < 0 || n > ttmapcodec::MAX_SAFE_ROWS || !std::isfinite(step) || step < 1e-9 ||
+			!std::isfinite(max_abs) || max_abs < 0.0) {
 		return out;
 	}
 	std::vector<float> offs;

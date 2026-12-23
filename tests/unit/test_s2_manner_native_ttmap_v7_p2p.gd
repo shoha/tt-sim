@@ -18,6 +18,8 @@ extends GutTest
 ##    TerraDerive + TTScatterNative + WaterFlowBaker.
 
 const Fixtures := preload("res://tests/unit/map_document_fixtures.gd")
+const ScratchDir := preload("res://tests/unit/scratch_dir.gd")
+const LANDFORM_PRIMS := preload("res://utils/terraform/landform_prims.gd")
 const DIR := "user://test_s2_manner_ttmap_v7"
 const CACHE_FOLDER := "_s2_recipe_p2p_test"
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
@@ -42,6 +44,7 @@ func after_each() -> void:
 	PainterMannerNative.version_override_for_tests = ""
 	MapRowsCodec.force_gdscript = false
 	MapRowsCodec.native_version_override_for_tests = ""
+	TerraCore.native_missing_for_tests = false
 	StructureGeometry.manner_records = false
 	AssetManager.streamer.recipe_transfer_enabled = true
 	AssetManager.streamer.clear_recipe_transfer_cache()
@@ -51,20 +54,7 @@ func after_each() -> void:
 
 
 func after_all() -> void:
-	_remove_tree(DIR)
-
-
-func _remove_tree(path: String) -> void:
-	if LibraryPaths.verify(path) != "":
-		return
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	for sub in dir.get_directories():
-		_remove_tree(path.path_join(sub))
-	for file_name in dir.get_files():
-		dir.remove(file_name)
-	DirAccess.remove_absolute(path)
+	ScratchDir.clear(DIR)
 
 
 func _rect_plan(half_x: float = 5.0, half_z: float = 4.0) -> PackedVector2Array:
@@ -457,7 +447,22 @@ func test_building_lod_reduces_triangles_and_host_reclaims_slots_on_structure_ex
 		1,
 		"_drain() flushes all buildings in a frame with 1 single atlas GPU upload"
 	)
+	# Verify unified custom_aabb on LOD0/LOD1 and exact restore_all() + _draining cleanup.
+	var s100 := _container.get_node("Structure_100") as Node3D
+	var lod0 := s100.get_node("roof_thatch") as MeshInstance3D
+	var lod1 := s100.get_node(PainterMannerHost.LOD_PREFIX + "roof_thatch") as MeshInstance3D
+	assert_eq(lod0.custom_aabb, lod1.custom_aabb, "LOD0 and LOD1 share unified custom_aabb")
+	assert_ne(lod0.custom_aabb, AABB(), "unified custom_aabb is non-empty")
+	drain_host._draining = true
+	get_tree().process_frame.connect(drain_host._drain, CONNECT_ONE_SHOT)
 	drain_host.restore_all()
+	assert_false(drain_host._draining, "restore_all() clears _draining")
+	assert_false(
+		get_tree().process_frame.is_connected(drain_host._drain),
+		"restore_all() disconnects queued _drain"
+	)
+	assert_eq(lod0.custom_aabb, AABB(), "restore_all() restores original custom_aabb")
+	await wait_process_frames(2)
 
 
 ## 4. Pure C++17 MapRowsCodec: version validation, fallback, byte-exact parity, and 1M-row speed.
@@ -670,9 +675,14 @@ func test_recipe_first_v7_p2p_size_reduction_and_deterministic_peer_regeneration
 
 	# Author a realistic TerraDoc map (200 ft / 61 m) with landform + river + dense biome scatter,
 	# mass anchors, water flow, a hand-placed prop, and a structure.
-	var prims: GDScript = load("res://utils/terraform/landform_prims.gd")
 	var host_doc := NewMap.create(
-		200, "temperate_forest_summer_s1", 77, PaletteLibrary.DEFAULT_ROOT, "valley", 0, prims
+		200,
+		"temperate_forest_summer_s1",
+		77,
+		PaletteLibrary.DEFAULT_ROOT,
+		"valley",
+		0,
+		LANDFORM_PRIMS
 	)
 	assert_not_null(host_doc)
 	assert_not_null(host_doc.terra)
@@ -784,6 +794,254 @@ func test_recipe_first_v7_p2p_size_reduction_and_deterministic_peer_regeneration
 		)
 	if not host_doc.water_bodies.is_empty():
 		assert_false(peer_doc.water_flow.is_empty(), "water_flow rebaked deterministically")
+
+
+## 6. Rework regression checks: Atlas double-free/mid-batch texture/SnowTops release,
+##    StructureBurn skipping MannerLod_* from splitting, AssetStreamer same-second hash cache,
+##    non-core collection exclusion, damaged prims.bin fallback, rock-prop blockers,
+##    non-reproducible scatter preservation, and MapSourceLoader recipe-v7 parity & fail-loud.
+func test_atlas_safety_snow_tops_release_and_structure_burn_lod_skip() -> void:
+	# Atlas double-free / overlapping release rejection + mid-batch texture() no-flush.
+	var atlas := PainterMannerPieces.Atlas.new()
+	atlas.texture()
+	atlas.reset_upload_count()
+	var blk := PackedFloat32Array()
+	for _i in 4:
+		blk.append_array(PainterMannerPieces.pack_raw(3.0, 2.0, 1.0, 0.5))
+	atlas.begin_batch()
+	var b0 := atlas.append(blk)
+	var b1 := atlas.append(blk)
+	atlas.texture()
+	assert_eq(atlas.upload_count(), 0, "texture() inside begin_batch() does not flush mid-batch")
+	atlas.end_batch()
+	assert_eq(atlas.upload_count(), 1, "end_batch() performs the single flush")
+	assert_true(atlas.release(b0, 4), "first release succeeds")
+	assert_false(atlas.release(b0, 4), "duplicate release is rejected")
+	assert_false(atlas.release(b0 + 1, 2), "overlapping interior release is rejected")
+	assert_eq(atlas.free_slot_count(), 4, "free slot count stays uncorrupted after rejected frees")
+	assert_true(atlas.release(b1, 4), "second block releases cleanly")
+	assert_eq(atlas.slot_count(), 1, "all trailing blocks trimmed cleanly")
+
+	# PainterSnowTops.clear() releases registered piece_tex slots via piece_release.
+	var mat := ShaderMaterial.new()
+	mat.set_meta(&"piece_register", atlas.append)
+	mat.set_meta(&"piece_release", atlas.release)
+	var tops := PainterSnowTops.new()
+	tops._material = mat
+	var snow_base := atlas.append(blk)
+	tops._allocs.append(Vector2i(snow_base, 4))
+	assert_eq(atlas.live_slot_count(), 5)
+	tops.clear()
+	assert_eq(atlas.live_slot_count(), 1, "PainterSnowTops.clear() reclaims piece_tex slots")
+
+	# StructureBurn._start_split() hides MannerLod_* and never double-splits it into debris.
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 7)
+	var snode := Node3D.new()
+	snode.name = "Structure_1"
+	var authored := AuthoredStructures.create(doc)
+	_container.add_child(authored)
+	authored.add_child(snode)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[Vector3(0, 0, 0), Vector3(2, 0, 0), Vector3(2, 2, 0)]
+	)
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var m0 := ArrayMesh.new()
+	m0.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var part := MeshInstance3D.new()
+	part.name = "wall_plaster"
+	part.mesh = m0
+	var lod := MeshInstance3D.new()
+	lod.name = PainterMannerHost.LOD_PREFIX + "wall_plaster"
+	lod.mesh = m0
+	snode.add_child(part)
+	snode.add_child(lod)
+	var burn := StructureBurn.new()
+	var entry := {"node": snode, "actor": {"nodes": [part]}}
+	burn._start_split(
+		entry, authored, {"id": 1, "center": Vector2.ZERO}, AABB(Vector3.ZERO, Vector3(2, 2, 2)), 7
+	)
+	if int(entry.get("task", -1)) >= 0:
+		WorkerThreadPool.wait_for_task_completion(int(entry["task"]))
+	assert_has(entry["hide"], lod, "MannerLod_* is hidden when building collapses")
+	assert_does_not_have(
+		entry["sources"], lod, "MannerLod_* is skipped from StructureCollapse splitting"
+	)
+	assert_has(entry["sources"], part, "LOD0 part is still split normally")
+
+
+func test_recipe_v7_guards_non_core_prims_validation_blockers_and_same_second_cache() -> void:
+	if not TerraCore.native_available():
+		pending("TerraDerive native not available")
+		return
+
+	# (a) Non-core collection map is excluded from recipe-only stripping (LibraryTransfer.plan()).
+	var non_core := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 5)
+	non_core.terra = TerraDoc.new()
+	(non_core.terra as TerraDoc).add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
+	non_core.scatter["alienworld__basin/Spire_v0"] = PackedFloat32Array(
+		[0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+	)
+	non_core.libraries = [{"id": "alienworld", "version": "1.0.0", "hash": "abcd"}]
+	assert_false(
+		MapDocumentIO.can_export_recipe(non_core), "non-core library map refuses recipe stripping"
+	)
+	var nc_path := DIR.path_join("non_core.ttmap")
+	assert_eq(MapDocumentIO.write(non_core, nc_path), OK)
+	assert_true(
+		MapDocumentIO.export_recipe_bytes_from_file(nc_path).is_empty(),
+		"export_recipe_bytes_from_file() declines non-core collection map"
+	)
+	var nc_wire: PackedByteArray = AssetManager.streamer.prepare_map_transfer_bytes(nc_path)
+	assert_eq(nc_wire, FileAccess.get_file_as_bytes(nc_path), "non-core map streams full file")
+
+	# (b) Damaged terrain/prims.bin refuses recipe export so height.bin stays intact.
+	var dmg_entries := (
+		Fixtures
+		. minimal_entries(
+			{
+				"manifest.json": Fixtures.manifest({"format": 6}),
+				"terrain/prims.bin": "CORRUPT_PRIMS_DATA".to_utf8_buffer(),
+			}
+		)
+	)
+	var dmg_path := DIR.path_join("damaged_prims.ttmap")
+	assert_eq(MapDocumentIO._write_zip(dmg_path, dmg_entries), OK)
+	assert_true(
+		MapDocumentIO.export_recipe_bytes_from_file(dmg_path).is_empty(),
+		"corrupt prims.bin refuses recipe export"
+	)
+
+	# (c) Non-reproducible scatter (mutated / fire / palette drift) preserves scatter.bin.
+	var mut_doc := NewMap.create(
+		100,
+		"temperate_forest_summer_s1",
+		33,
+		PaletteLibrary.DEFAULT_ROOT,
+		"valley",
+		0,
+		LANDFORM_PRIMS
+	)
+	FoliageLibrary.regenerate_sync(mut_doc)
+	assert_true(MapDocumentIO.can_omit_scatter(mut_doc), "clean biome regen may omit scatter")
+	mut_doc.scatter_reproducible = false
+	assert_false(
+		MapDocumentIO.can_omit_scatter(mut_doc), "mutated scatter keeps scatter.bin in recipe v7"
+	)
+	var mut_path := DIR.path_join("mutated_scatter.ttmap")
+	assert_eq(MapDocumentIO.write(mut_doc, mut_path), OK)
+	var mut_recipe := MapDocumentIO.export_recipe_bytes_from_file(mut_path)
+	assert_false(mut_recipe.is_empty(), "still omits height.bin via TerraDoc")
+	var mut_rec_path := DIR.path_join("mutated_recipe.ttmap")
+	var mf := FileAccess.open(mut_rec_path, FileAccess.WRITE)
+	mf.store_buffer(mut_recipe)
+	mf.close()
+	var mzr := ZIPReader.new()
+	assert_eq(mzr.open(mut_rec_path), OK)
+	var mfiles := mzr.get_files()
+	mzr.close()
+	assert_false("height.bin" in mfiles, "mutated-scatter v7 still strips height.bin")
+	assert_true("scatter.bin" in mfiles, "mutated-scatter v7 keeps scatter.bin intact")
+
+	# (d) Rock props block regenerated scatter via RockKeep.blockers in FoliageLibrary._planned().
+	var rock_doc := NewMap.create(
+		100,
+		"temperate_forest_summer_s1",
+		91,
+		PaletteLibrary.DEFAULT_ROOT,
+		"flat",
+		0,
+		LANDFORM_PRIMS
+	)
+	var rock_assets := RockKeep.rock_assets(rock_doc.biome_ids, PaletteLibrary.DEFAULT_ROOT)
+	if not rock_assets.is_empty():
+		var rock_id: String = rock_assets.keys()[0]
+		rock_doc.props[rock_id] = PackedFloat32Array(
+			[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 4.0, 4.0, 4.0]
+		)
+		FoliageLibrary.regenerate_sync(rock_doc)
+		var blockers := RockKeep.blockers(rock_doc.props, PaletteLibrary.DEFAULT_ROOT)
+		assert_false(blockers.is_empty(), "rock prop emits blocker")
+		for aid: String in rock_doc.scatter:
+			var rule := RockKeep.rule_for_asset(aid, PaletteLibrary.DEFAULT_ROOT)
+			if RockKeep.is_rock(rule) or float(rule.get("footing_m", 0.0)) > 0.0:
+				var flat: PackedFloat32Array = rock_doc.scatter[aid]
+				for r in flat.size() / MapDocument.ROW_STRIDE:
+					assert_false(
+						RockKeep.blocked(blockers, Vector2(flat[r * 10], flat[r * 10 + 2])),
+						"regenerated '%s' respects rock-prop blocker" % aid
+					)
+
+	# (e) AssetStreamer._recipe_transfer_cache invalidates on same-second re-saves via content hash.
+	var save_path := DIR.path_join("same_sec.ttmap")
+	var d1 := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 11)
+	d1.terra = TerraDoc.new()
+	(d1.terra as TerraDoc).add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
+	assert_eq(MapDocumentIO.write(d1, save_path), OK)
+	var wire1: PackedByteArray = AssetManager.streamer.prepare_map_transfer_bytes(save_path)
+	var d2 := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 22)
+	d2.terra = TerraDoc.new()
+	(d2.terra as TerraDoc).add(TerraCore.PLANE, PackedFloat32Array([1.0, 0.0, 0.0]))
+	assert_eq(MapDocumentIO.write(d2, save_path), OK)
+	var wire2: PackedByteArray = AssetManager.streamer.prepare_map_transfer_bytes(save_path)
+	assert_ne(wire1, wire2, "same-second re-save invalidates _recipe_transfer_cache by hash")
+
+
+func test_map_source_loader_recipe_v7_preserves_surfaces_and_fails_loudly_without_native() -> void:
+	if not TerraCore.native_available():
+		pending("TerraDerive native not available")
+		return
+	var host_doc := NewMap.create(
+		100,
+		"temperate_forest_summer_s1",
+		77,
+		PaletteLibrary.DEFAULT_ROOT,
+		"valley",
+		0,
+		LANDFORM_PRIMS
+	)
+	assert_false(host_doc.surface_ids.is_empty(), "Valley landform paints meadow surface")
+	assert_true((host_doc.terra as TerraDoc).surfaces.is_empty(), "terra.surfaces itself is empty")
+	WaterDressing.refresh(host_doc)
+	FoliageLibrary.regenerate_sync(host_doc)
+	var full_path := DIR.path_join("loader_host.ttmap")
+	assert_eq(MapDocumentIO.write(host_doc, full_path), OK)
+	var recipe_bytes := MapDocumentIO.export_recipe_bytes_from_file(full_path)
+	var recipe_path := DIR.path_join("loader_peer.ttmap")
+	var rf := FileAccess.open(recipe_path, FileAccess.WRITE)
+	rf.store_buffer(recipe_bytes)
+	rf.close()
+
+	# (a) MapSourceLoader.load_async() preserves painted surfaces & regenerates exact scatter.
+	var loader := MapSourceLoader.new(get_tree())
+	var root := await loader.load_async("", recipe_path)
+	assert_not_null(root, "MapSourceLoader loads recipe-first v7 archive")
+	assert_eq(
+		loader.document.surface_ids,
+		host_doc.surface_ids,
+		"TerraBridge.swap_surfaces() preserves non-terra painted surfaces"
+	)
+	assert_true(
+		loader.document.surface_weights == host_doc.surface_weights,
+		"surface_weights preserved bit-exact across TerraSession attach"
+	)
+	assert_eq(
+		MapDocument.row_count(loader.document.scatter),
+		MapDocument.row_count(host_doc.scatter),
+		"MapSourceLoader regenerates exact host scatter count"
+	)
+	if root != null:
+		root.free()
+
+	# (b) Without native TerraDerive, MapSourceLoader fails loudly instead of flat Y=0 fallback.
+	TerraCore.native_missing_for_tests = true
+	var bad_loader := MapSourceLoader.new(get_tree())
+	var bad_root := await bad_loader.load_async("", recipe_path)
+	TerraCore.native_missing_for_tests = false
+	assert_null(bad_root, "recipe-first v7 aborts cleanly when native TerraDerive is unavailable")
+	assert_push_error(1, "pushes explicit error instead of silent flat Y=0 fallback")
 
 
 func _make_random_rows(rng: RandomNumberGenerator, count: int) -> PackedFloat32Array:

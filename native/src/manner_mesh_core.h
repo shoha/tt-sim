@@ -91,6 +91,7 @@ struct RecordSpec {
 	Vec3f u;
 	Vec3f v;
 	Vec3f n;
+	uint8_t has_n = 1;
 	Vec3f down;
 	Vec3f axis_centre;
 	double angle0 = 0.0;
@@ -120,11 +121,13 @@ struct FieldOpts {
 	Vec3f phase;
 	double foot = 0.0;
 	double eave = 0.0;
+	bool has_eave = false;
 	double hand = 0.0;
 	Vec3f center;
 	Vec3f axis{ 1.0f, 0.0f, 0.0f };
 	Vec2f half{ 1.0f, 1.0f };
 	double top = 0.0;
+	bool has_top = false;
 	Vec3f door_dir;
 	bool cut = true;
 	bool fringe = true;

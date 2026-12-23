@@ -423,6 +423,12 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	var session := add_terra_session(root, doc)
 	var bridge: TerraBridge = null
 	var use_grid := false
+	if session == null and doc.recipe_only and doc.needs_derived_regen:
+		push_error(
+			"MapSourceLoader: recipe-first map.ttmap v7 requires native TerraDerive to regenerate terrain"
+		)
+		root.free()
+		return null
 	if session != null:
 		while session.attaching():
 			await tree.process_frame
@@ -432,7 +438,13 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 				return null
 		bridge = TerraBridge.new()
 		bridge.attach(session)
-		bridge.swap_heights()
+		var swapped_heights := bridge.swap_heights()
+		if not swapped_heights and doc.recipe_only and doc.needs_derived_regen:
+			push_error(
+				"MapSourceLoader: recipe-first map.ttmap v7 failed to derive terrain heights"
+			)
+			root.free()
+			return null
 		bridge.swap_water()
 		# Turn on the derive's Painted stages now so we know whether GroundGrid draws the ground:
 		# when it does, skip the GDScript wet dressing, rule fields and chunk arrays in
