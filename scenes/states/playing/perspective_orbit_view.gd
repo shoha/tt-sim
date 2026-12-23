@@ -21,6 +21,10 @@ const NEAR_PLANE := 0.1
 ## Minimum far plane (matches the scene's orthographic far plane) and headroom beyond distance.
 const FAR_MIN := 1000.0
 const FAR_MARGIN := 600.0
+## Far-plane expansion beyond the pivot for wide maps (diagonal * factor + skirt headroom), so
+## panning to a corner on a 512 m map never clips the far corner or its 30 m skirt.
+const FAR_MAP_SPAN_FACTOR := 1.25
+const FAR_SKIRT_PAD_M := 100.0
 ## Minimum vertical clearance kept above terrain directly beneath the elevated camera.
 const CAMERA_GROUND_CLEARANCE_M := 1.0
 ## Smoothing rate (1 / s) for tracking sculpted ground elevation under the pivot.
@@ -68,7 +72,7 @@ var _entered: bool = false
 var _has_home: bool = false
 var _saved_far: float = 1000.0
 var _saved_fov: float = 75.0
-var _saved_keep: int = Camera3D.KEEP_HEIGHT
+var _saved_keep: Camera3D.KeepAspect = Camera3D.KEEP_HEIGHT
 
 
 func mode_name() -> StringName:
@@ -90,9 +94,12 @@ static func size_for_distance(distance: float, fov: float = FOV_DEG) -> float:
 	return 2.0 * maxf(distance, 0.0) * tan(deg_to_rad(fov) * 0.5)
 
 
-## Far plane for a camera `distance` meters from the pivot. Pure.
-static func far_plane_for_distance(distance: float) -> float:
-	return maxf(FAR_MIN, maxf(EyeGlideRig.far_plane(distance), distance + FAR_MARGIN))
+## Far plane for a camera `distance` meters from the pivot over a map whose horizontal diagonal is
+## `map_span_m` meters (0 when bounds are unknown). Ensures the far corner and skirt stay inside
+## the frustum even when zoomed out or panned to a corner of a 512 m map. Pure.
+static func far_plane_for_distance(distance: float, map_span_m: float = 0.0) -> float:
+	var margin := maxf(FAR_MARGIN, maxf(map_span_m, 0.0) * FAR_MAP_SPAN_FACTOR + FAR_SKIRT_PAD_M)
+	return maxf(FAR_MIN, maxf(EyeGlideRig.far_plane(distance), distance + margin))
 
 
 ## Minimum distance along the view's back axis (rising `back_y` per meter) so the camera stands at
@@ -524,6 +531,7 @@ func map_loaded() -> void:
 	_compute_map_bounds()
 	if _entered:
 		clamp_to_bounds()
+		_place_camera()
 
 
 func set_map_bounds(bounds: AABB) -> void:
@@ -532,6 +540,7 @@ func set_map_bounds(bounds: AABB) -> void:
 	fit_size = _fit_size_for_bounds(bounds) if has_map_bounds else INF
 	if _entered:
 		clamp_to_bounds()
+		_place_camera()
 
 
 func refit_bounds() -> void:
@@ -602,7 +611,10 @@ func _place_camera() -> void:
 	camera.position = Vector3(0.0, _pivot_y, 0.0) + local_basis.z * dist
 	camera.fov = FOV_DEG
 	camera.near = NEAR_PLANE
-	camera.far = far_plane_for_distance(dist)
+	var map_span := (
+		Vector2(map_bounds.size.x, map_bounds.size.z).length() if has_map_bounds else 0.0
+	)
+	camera.far = far_plane_for_distance(dist, map_span)
 	# Keep camera.size current (ignored by perspective rendering) so EyeGlide, WeatherRenderer and
 	# GroundThinner read the exact equivalent view height.
 	camera.size = view_height

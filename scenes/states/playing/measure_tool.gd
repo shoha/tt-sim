@@ -431,7 +431,8 @@ func _raycast(include_tokens: bool = false) -> Vector3:
 
 	var vp_mouse := _world_viewport.get_mouse_position()
 	var from := _camera.project_ray_origin(vp_mouse)
-	var to := from + _camera.project_ray_normal(vp_mouse) * RAYCAST_LENGTH
+	var reach := maxf(RAYCAST_LENGTH, _camera.far)
+	var to := from + _camera.project_ray_normal(vp_mouse) * reach
 
 	if include_tokens:
 		var token_hit := _raycast_layer(space_state, from, to, TOKEN_COLLISION_LAYER)
@@ -773,7 +774,9 @@ func _update_label_positions() -> void:
 		var seen: PackedVector2Array = _screen_segments[i]
 		if seen.size() == 2:
 			# The part on screen: a segment cut at the eye's near plane runs far below the screen.
-			seen = CameraRig.clip_line_to_rect(seen[0], seen[1], Rect2(Vector2.ZERO, _draw_control.size))
+			seen = CameraRig.clip_line_to_rect(
+				seen[0], seen[1], Rect2(Vector2.ZERO, _draw_control.size)
+			)
 		if seen.size() < 2:
 			panel.visible = false
 			continue
@@ -783,7 +786,9 @@ func _update_label_positions() -> void:
 
 	# Position total label at the endpoint of the path (hidden when it is behind the camera)
 	if _total_label_panel and _total_label_panel.visible:
-		var end_screen: Variant = CameraRig.screen_of(_camera, _cached_points[_cached_points.size() - 1])
+		var end_screen: Variant = CameraRig.screen_of(
+			_camera, _cached_points[_cached_points.size() - 1]
+		)
 		_total_label_panel.visible = end_screen != null
 		if end_screen != null:
 			var screen_pos: Vector2 = end_screen

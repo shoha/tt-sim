@@ -729,3 +729,144 @@ func test_raised_terrain_keeps_pivot_centered_and_camera_above_ground() -> void:
 	var back_hill := GridOverlay.look_center(back_origin, back_dir, 0.0, field.world_height_at)
 	assert_almost_eq(back_hill.x, persp_hill.x, 0.05, "hill X preserved returning to ortho")
 	assert_almost_eq(back_hill.z, persp_hill.z, 0.05, "hill Z preserved returning to ortho")
+
+
+func test_512m_far_plane_clears_opposite_corner_and_skirt_when_panned_to_corner() -> void:
+	var bounds := AABB(Vector3(-256.0, 0.0, -256.0), Vector3(512.0, 20.0, 512.0))
+	var span := Vector2(bounds.size.x, bounds.size.z).length()
+	var pure_far := PerspectiveOrbitView.far_plane_for_distance(400.0, span)
+	assert_gte(
+		pure_far,
+		(
+			400.0
+			+ span * PerspectiveOrbitView.FAR_MAP_SPAN_FACTOR
+			+ PerspectiveOrbitView.FAR_SKIRT_PAD_M
+		),
+		"far plane includes scaled map diagonal plus skirt headroom"
+	)
+
+	_game_map.world_viewport.size_2d_override = Vector2i.ZERO
+	_game_map.world_viewport.size_2d_override_stretch = false
+	_game_map.world_viewport.size = Vector2i(1920, 1080)
+	_controller.set_view_mode(_controller.perspective_orbit_view())
+	_controller.set_zoom_limits(2.0, 600.0)
+	_controller.set_map_bounds(bounds)
+	var persp := _controller.perspective_orbit_view()
+	# Pan near (+256, +256) at 21.6 deg pitch: opposite corner + 30 m skirt stays inside far plane.
+	persp.frame_ground(Vector2(256.0, 256.0), 120.0)
+	var cam := _camera()
+	var forward := -cam.global_basis.z
+	var far_skirt_corner := Vector3(-286.0, 0.0, -286.0)
+	var corner_depth := (far_skirt_corner - cam.global_position).dot(forward)
+	assert_lt(corner_depth, cam.far, "opposite corner + 30 m skirt is never clipped by camera.far")
+
+
+func test_extended_ray_depths_reach_ground_and_tokens_beyond_1000m_on_512m_map() -> void:
+	_game_map.world_viewport.size_2d_override = Vector2i.ZERO
+	_game_map.world_viewport.size_2d_override_stretch = false
+	_game_map.world_viewport.size = Vector2i(1920, 1080)
+	_game_map.setup_measure_tool()
+	var brush := _game_map.setup_brush_tool()
+	_controller.set_view_mode(_controller.perspective_orbit_view())
+	var bounds := AABB(Vector3(-256.0, 0.0, -256.0), Vector3(512.0, 20.0, 512.0))
+	_controller.set_zoom_limits(2.0, 900.0)
+	_controller.set_map_bounds(bounds)
+	var persp := _controller.perspective_orbit_view()
+	# Frame at zoom 720 m -> camera stands ~1108 m from the pivot (> 1000 m old floor).
+	persp.frame_ground(Vector2.ZERO, 720.0)
+	var cam := _camera()
+	assert_gt(cam.global_position.length(), 1050.0, "camera is > 1050 m from origin")
+	assert_gt(cam.far, cam.global_position.length() + 900.0, "camera.far clears 512 m span")
+
+	# Broad ground floor (layer 1) covering the whole 512 m map + token at origin (layer 2).
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(2000.0, 1.0, 2000.0)
+	floor_shape.shape = floor_box
+	floor_body.add_child(floor_shape)
+	floor_body.position = Vector3(0.0, -0.5, 0.0)
+	_game_map.map_container.add_child(floor_body)
+
+	var token_body := StaticBody3D.new()
+	token_body.collision_layer = CameraController.TOKEN_COLLISION_LAYER
+	var token_shape := CollisionShape3D.new()
+	var token_box := BoxShape3D.new()
+	token_box.size = Vector3(8.0, 8.0, 8.0)
+	token_shape.shape = token_box
+	token_body.add_child(token_shape)
+	token_body.position = Vector3(0.0, 4.0, 0.0)
+	_game_map.map_container.add_child(token_body)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var center := WorldView.canvas_size(_game_map.world_viewport) * 0.5
+	var space := _game_map.world_viewport.find_world_3d().direct_space_state
+
+	# 1. CameraController.is_mouse_over_token reaches beyond 1000 m.
+	assert_true(
+		_controller.is_mouse_over_token(center), "token ray pick reaches past 1000 m on 512 m map"
+	)
+
+	# 2. DragPlaceController.raycast_terrain reaches beyond 1000 m.
+	var drop_hit := DragPlaceController.raycast_terrain(cam, space, center)
+	assert_ne(drop_hit, Vector3.INF, "DragPlaceController hits ground past 1000 m")
+	assert_almost_eq(drop_hit.x, 0.0, 0.5)
+	assert_almost_eq(drop_hit.z, 0.0, 0.5)
+
+	# 3. BrushTool._resolve_hit reaches beyond 1000 m (old RAY_LENGTH was 500 m).
+	brush.pointer = center
+	brush.has_pointer = true
+	brush._resolve_hit()
+	assert_ne(brush.hit, Vector3.INF, "BrushTool hits ground past 1000 m")
+	assert_almost_eq(brush.hit.x, 0.0, 0.5)
+	assert_almost_eq(brush.hit.z, 0.0, 0.5)
+
+	# 4. MeasureTool._raycast reaches beyond 1000 m (reads viewport mouse, at (0, 0) headless).
+	_controller.set_pitch_now(60.0)
+	var vp_mouse := _game_map.world_viewport.get_mouse_position()
+	var m_hit: Variant = PerspectiveOrbitView.ray_plane_hit(
+		cam.project_ray_origin(vp_mouse), cam.project_ray_normal(vp_mouse), 0.0
+	)
+	assert_not_null(m_hit)
+	floor_body.position = Vector3((m_hit as Vector3).x, -0.5, (m_hit as Vector3).z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var measure := _game_map.get_measure_tool()
+	var measure_hit := measure._raycast(false)
+	assert_ne(measure_hit, Vector3.INF, "MeasureTool hits ground past 1000 m")
+	assert_gt(cam.global_position.distance_to(measure_hit), 1000.0)
+
+
+func test_capture_home_position_in_perspective_syncs_orbit_home_position() -> void:
+	_game_map.world_viewport.size_2d_override = Vector2i.ZERO
+	_game_map.world_viewport.size_2d_override_stretch = false
+	_game_map.world_viewport.size = Vector2i(1920, 1080)
+	_controller.set_view_mode(_controller.perspective_orbit_view())
+	var persp := _controller.perspective_orbit_view()
+	_controller.set_yaw_now(135.0)
+	_controller.set_pitch_now(50.0)
+	persp.frame_ground(Vector2(18.0, -14.0), 16.0)
+	_controller.capture_home_position()
+
+	# Switch back to OrbitView, move far away, then press Home: must frame (18, -14) at zoom 16.
+	_controller.set_view_mode(_controller.orbit_view())
+	var orbit := _controller.orbit_view()
+	_controller.set_yaw_now(225.0)
+	_controller.set_pitch_now(70.0)
+	orbit.frame_ground(Vector2(-30.0, 25.0), 8.0)
+
+	_controller._unhandled_key_input(_action(&"camera_reset", true))
+	_step_controller(2.0)
+	for tween in get_tree().get_processed_tweens():
+		tween.custom_step(2.0)
+	_step_controller(0.5)
+	_controller.finish_zoom()
+
+	assert_almost_eq(_controller.current_yaw(), CameraRig.HOME_YAW, 0.05)
+	assert_almost_eq(_controller.current_pitch(), CameraRig.HOME_PITCH, 0.05)
+	assert_almost_eq(orbit.target_zoom, 16.0, 0.01)
+	var landed := _ground_center(_camera())
+	assert_almost_eq(landed.x, 18.0, 0.05, "OrbitView Home frames Perspective home pivot X")
+	assert_almost_eq(landed.z, -14.0, 0.05, "OrbitView Home frames Perspective home pivot Z")

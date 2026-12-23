@@ -263,7 +263,38 @@ func capture_home_position() -> void:
 	if _active == _orbit and _view != null:
 		_perspective_orbit.set_home(_view.pivot(), _orbit.home_zoom)
 	elif _active == _perspective_orbit:
-		_orbit.home_zoom = _perspective_orbit.home_zoom
+		var pivot := _perspective_orbit.home_position
+		var height_fn := ViewGround.height_function(_game_map)
+		if height_fn.is_valid():
+			pivot.y = float(height_fn.call(Vector2(pivot.x, pivot.z)))
+		_sync_orbit_home_for_pivot(pivot, _perspective_orbit.home_zoom)
+
+
+## Compute the OrbitView CameraHolder position that frames `pivot_world` at the home yaw, pitch
+## and `zoom` so switching from PerspectiveOrbitView back to OrbitView and pressing Home lands on
+## the same ground point instead of a stale holder position.
+func _sync_orbit_home_for_pivot(pivot_world: Vector3, zoom: float) -> void:
+	_orbit.home_zoom = zoom
+	var holder_y := _game_map.cameraholder_node.global_position.y
+	if not _orbit._initialized or _orbit.base_camera_size <= 0.0:
+		_orbit.home_position = Vector3(pivot_world.x, holder_y, pivot_world.z)
+		return
+	var basis: Basis = _orbit._home_basis
+	var dir := -basis.z
+	if absf(dir.y) < 0.001:
+		_orbit.home_position = Vector3(pivot_world.x, holder_y, pivot_world.z)
+		return
+	var size := _orbit.corrected_size(zoom)
+	var offset_scale := size / _orbit.base_camera_size
+	var pos: Vector3 = _orbit._home_offset * offset_scale
+	var min_y := pos.y - basis.y.y * size * 0.5 - basis.z.y * _orbit.base_camera_near
+	if min_y < OrbitView.NEAR_PLANE_GROUND_MARGIN and _orbit._home_offset.y > 0.001:
+		offset_scale += (OrbitView.NEAR_PLANE_GROUND_MARGIN - min_y) / _orbit._home_offset.y
+		pos = _orbit._home_offset * offset_scale
+	var t := (pivot_world.y - pos.y) / dir.y
+	var off_x := pos.x + dir.x * t
+	var off_z := pos.z + dir.z * t
+	_orbit.home_position = Vector3(pivot_world.x - off_x, holder_y, pivot_world.z - off_z)
 
 
 ## The view's yaw as drawn now (CameraRig: 45 is home, a snap is 90), unwrapped mid-turn.
@@ -625,10 +656,11 @@ func is_mouse_over_token(screen_pos: Vector2) -> bool:
 	var world: World3D = world_viewport.find_world_3d()
 	if not world:
 		return false
-	var from = camera_node.project_ray_origin(screen_pos)
-	# Rays start on the near plane, which stands well behind the camera (see
-	# OrbitView's near-plane hold), so this must reach past it to the far ground.
-	var to = from + camera_node.project_ray_normal(screen_pos) * 1000.0
+	var from := camera_node.project_ray_origin(screen_pos)
+	# Rays start on the near plane, which stands well behind the camera in OrbitView (near-plane
+	# hold) and can exceed 1000 m on zoomed-out 512 m maps in PerspectiveOrbitView.
+	var reach := maxf(1000.0, camera_node.far)
+	var to := from + camera_node.project_ray_normal(screen_pos) * reach
 	var space_state = world.direct_space_state
 	if not space_state:
 		return false

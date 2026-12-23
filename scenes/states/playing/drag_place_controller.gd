@@ -190,7 +190,8 @@ static func raycast_terrain(
 		return Vector3.INF
 	var origin := camera.project_ray_origin(screen_pos)
 	var direction := camera.project_ray_normal(screen_pos)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * TERRAIN_RAY_LENGTH)
+	var reach := maxf(TERRAIN_RAY_LENGTH, camera.far)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * reach)
 	query.collision_mask = TERRAIN_COLLISION_LAYER
 	var hit := space_state.intersect_ray(query)
 	if hit.is_empty():
