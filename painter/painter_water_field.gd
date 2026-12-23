@@ -281,6 +281,11 @@ func _notification(what: int) -> void:
 		_task = -1
 
 
+## The field's per-tile surface host (null outside derive source mode).
+func tiles() -> PainterWaterTiles:
+	return _tiles
+
+
 ## Whether the field is attached to a map.
 func is_attached() -> bool:
 	return field != null

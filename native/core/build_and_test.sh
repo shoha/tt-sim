@@ -47,6 +47,7 @@ CORE_HEADERS=(
 	"$SRC_DIR/visibility_core.h"
 	"$SRC_DIR/water_bodies_core.h"
 	"$SRC_DIR/water_flow_core.h"
+	"$SRC_DIR/water_hydrology_core.h"
 	"$SRC_DIR/tree_tables_core.h"
 )
 
@@ -76,6 +77,7 @@ CORE_SRCS=(
 	"$SRC_DIR/visibility_core.cpp"
 	"$SRC_DIR/water_bodies_core.cpp"
 	"$SRC_DIR/water_flow_core.cpp"
+	"$SRC_DIR/water_hydrology_core.cpp"
 	"$SRC_DIR/tree_tables_core.cpp"
 )
 
@@ -122,6 +124,9 @@ fi
 
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_water_flow_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_water_flow_core"
 "$BUILD_DIR/test_water_flow_core"
+
+"$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_water_hydrology_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_water_hydrology_core"
+"$BUILD_DIR/test_water_hydrology_core"
 
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_tree_tables_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_tree_tables_core"
 "$BUILD_DIR/test_tree_tables_core"

@@ -21,6 +21,10 @@ extends RefCounted
 ## (from AuthoringEditor.finish_height_work(), which every other edit and undo call first) lands it
 ## at once.
 
+## Map-root metadata callback registered by PainterWater for instant elevated water sync without
+## statically referencing painter/ from scenes/ (test_boot_graph).
+const ELEVATED_SYNC_META := &"_elevated_water_sync"
+
 ## True: compute() runs on a worker (the game). False: on this thread (tests, probes).
 var use_worker: bool = false
 ## True while the derive writes the wet dressing (TerraBridge.land_wet): jobs keep the document's.
@@ -412,3 +416,358 @@ static func _pack_dressing_region(
 		var src := z * row_bytes + region.position.x * WaterDressing.CHANNELS
 		block.append_array(field.slice(src, src + width_bytes))
 	return WaterDressing.pack(block)
+
+
+# ============================================================================
+# Elevated WaterLayer, BallisticWaterfall & Priority-Flood Spring/Fill Basin
+# ============================================================================
+
+
+## Triggers a synchronous rebuild of managed elevated WaterLayer & BallisticWaterfall nodes when
+## PainterWater is attached to the open map.
+func sync_elevated_view() -> void:
+	var e := _editor()
+	if e == null or not is_instance_valid(e.map_root):
+		return
+	if e.map_root.has_meta(ELEVATED_SYNC_META):
+		var cb: Variant = e.map_root.get_meta(ELEVATED_SYNC_META)
+		if cb is Callable and (cb as Callable).is_valid():
+			(cb as Callable).call()
+
+
+## Adds a validated elevated WaterLayer (ribbon or basin) to the document with full undo/redo.
+## Returns the assigned positive layer id, or -1 when refused (cap reached or invalid spec).
+func add_water_layer(spec: Dictionary) -> int:
+	var e := _editor()
+	if e == null or e.document == null:
+		return -1
+	var doc := e.document
+	var before := MapWaterIO.water_layers_of(doc)
+	if before.size() >= MapWaterIO.MAX_WATER_LAYERS:
+		return -1
+	var record := spec.duplicate(true)
+	if not record.has("id") or int(record.get("id", 0)) <= 0:
+		record["id"] = MapWaterIO.next_layer_id(doc)
+	if not record.has("layer_index"):
+		record["layer_index"] = 1
+	if not record.has("depth_m"):
+		record["depth_m"] = 0.55
+	if not record.has("flow_speed"):
+		record["flow_speed"] = 1.0
+	if not record.has("energy"):
+		record["energy"] = 0.35
+	if MapWaterIO.layer_problem(record, doc.extent_m()) != "":
+		return -1
+	var canonical := MapWaterIO.layer_json(record)
+	var after := before.duplicate(true)
+	after.append(canonical)
+	_apply_water_layers(after)
+	if e.history != null:
+		(
+			e
+			. history
+			. record(
+				{
+					"label": "Add elevated water",
+					"undo": _apply_water_layers.bind(before),
+					"redo": _apply_water_layers.bind(after),
+					"bytes": _records_bytes(before) + _records_bytes(after),
+				}
+			)
+		)
+	return int(canonical["id"])
+
+
+## Removes elevated WaterLayer `layer_id` with full undo/redo. False when not found.
+func remove_water_layer(layer_id: int) -> bool:
+	var e := _editor()
+	if e == null or e.document == null:
+		return false
+	var doc := e.document
+	var before := MapWaterIO.water_layers_of(doc)
+	var after: Array[Dictionary] = []
+	var found := false
+	for item: Dictionary in before:
+		if int(item.get("id", -1)) == layer_id:
+			found = true
+		else:
+			after.append(item.duplicate(true))
+	if not found:
+		return false
+	_apply_water_layers(after)
+	if e.history != null:
+		(
+			e
+			. history
+			. record(
+				{
+					"label": "Remove elevated water",
+					"undo": _apply_water_layers.bind(before),
+					"redo": _apply_water_layers.bind(after),
+					"bytes": _records_bytes(before) + _records_bytes(after),
+				}
+			)
+		)
+	return true
+
+
+## Removes the closest elevated WaterLayer within `max_dist_m` of `world_pos` with undo/redo.
+func remove_water_layer_near(world_pos: Vector3, max_dist_m: float = 3.0) -> bool:
+	var e := _editor()
+	if e == null or e.document == null:
+		return false
+	var map_xz := e.to_map_xz(world_pos)
+	var best_id := -1
+	var best_dist := maxf(max_dist_m, 0.25)
+	for item: Dictionary in MapWaterIO.water_layers_of(e.document):
+		var d := _layer_distance_xz(item, map_xz)
+		if d <= best_dist:
+			best_dist = d
+			best_id = int(item.get("id", -1))
+	return remove_water_layer(best_id) if best_id > 0 else false
+
+
+## Adds a validated BallisticWaterfall to the document with full undo/redo.
+## Returns the assigned positive waterfall id, or -1 when refused.
+func add_ballistic_waterfall(spec: Dictionary) -> int:
+	var e := _editor()
+	if e == null or e.document == null:
+		return -1
+	var doc := e.document
+	var before := MapWaterIO.ballistic_waterfalls_of(doc)
+	if before.size() >= MapWaterIO.MAX_BALLISTIC_WATERFALLS:
+		return -1
+	var record := spec.duplicate(true)
+	if not record.has("id") or int(record.get("id", 0)) <= 0:
+		record["id"] = MapWaterIO.next_waterfall_id(doc)
+	if not record.has("launch_speed"):
+		record["launch_speed"] = 2.2
+	if not record.has("brink_width"):
+		record["brink_width"] = 2.4
+	if not record.has("energy"):
+		record["energy"] = 0.85
+	if MapWaterIO.waterfall_problem(record, doc.extent_m()) != "":
+		return -1
+	var canonical := MapWaterIO.waterfall_json(record)
+	var after := before.duplicate(true)
+	after.append(canonical)
+	_apply_ballistic_waterfalls(after)
+	if e.history != null:
+		(
+			e
+			. history
+			. record(
+				{
+					"label": "Add ballistic waterfall",
+					"undo": _apply_ballistic_waterfalls.bind(before),
+					"redo": _apply_ballistic_waterfalls.bind(after),
+					"bytes": _records_bytes(before) + _records_bytes(after),
+				}
+			)
+		)
+	return int(canonical["id"])
+
+
+## Removes BallisticWaterfall `fall_id` with full undo/redo. False when not found.
+func remove_ballistic_waterfall(fall_id: int) -> bool:
+	var e := _editor()
+	if e == null or e.document == null:
+		return false
+	var doc := e.document
+	var before := MapWaterIO.ballistic_waterfalls_of(doc)
+	var after: Array[Dictionary] = []
+	var found := false
+	for item: Dictionary in before:
+		if int(item.get("id", -1)) == fall_id:
+			found = true
+		else:
+			after.append(item.duplicate(true))
+	if not found:
+		return false
+	_apply_ballistic_waterfalls(after)
+	if e.history != null:
+		(
+			e
+			. history
+			. record(
+				{
+					"label": "Remove ballistic waterfall",
+					"undo": _apply_ballistic_waterfalls.bind(before),
+					"redo": _apply_ballistic_waterfalls.bind(after),
+					"bytes": _records_bytes(before) + _records_bytes(after),
+				}
+			)
+		)
+	return true
+
+
+## Removes the closest BallisticWaterfall brink within `max_dist_m` of `world_pos` with undo/redo.
+func remove_ballistic_waterfall_near(world_pos: Vector3, max_dist_m: float = 3.0) -> bool:
+	var e := _editor()
+	if e == null or e.document == null:
+		return false
+	var map_xz := e.to_map_xz(world_pos)
+	var best_id := -1
+	var best_dist := maxf(max_dist_m, 0.25)
+	for item: Dictionary in MapWaterIO.ballistic_waterfalls_of(e.document):
+		var b: Array = item.get("brink", [])
+		if b.size() != 3:
+			continue
+		var d := map_xz.distance_to(Vector2(float(b[0]), float(b[2])))
+		if d <= best_dist:
+			best_dist = d
+			best_id = int(item.get("id", -1))
+	return remove_ballistic_waterfall(best_id) if best_id > 0 else false
+
+
+## Runs deterministic Priority-Flood spring/basin filling from `world_pos` on the document's
+## heightfield, stamps the flooded basin into `doc.water_bodies` & `doc.pond_mask`, refreshes the
+## water dressing and surface, and records one undo/redo step in AuthoringHistory.
+## Returns the full WaterHydrology result dict augmented with `body_id` (> 0 when flooded, else -1).
+func fill_spring_basin(
+	world_pos: Vector3,
+	max_depth_m: float = 0.0,
+	depth_class: int = WaterBody.Depth.WAIST,
+	max_area_cells: int = 0
+) -> Dictionary:
+	var e := _editor()
+	if e == null or e.document == null:
+		return {"valid": false, "has_basin": false, "body_id": -1}
+	finish_work()
+	var doc := e.document
+	var seed_xz := e.to_map_xz(world_pos)
+	var solved := WaterHydrology.solve_on_document(doc, seed_xz, max_depth_m, max_area_cells)
+	solved["body_id"] = -1
+	if (
+		not bool(solved.get("valid", false))
+		or not bool(solved.get("has_basin", false))
+		or doc.water_bodies.size() >= MapDocument.MAX_WATER_BODIES
+	):
+		return solved
+	var body_id := doc.next_water_id()
+	if body_id < 1 or body_id > WaterBody.MAX_ID:
+		return solved
+	var before_model := WaterEdit.model_of(doc)
+	var before_dressing := doc.water_dressing.duplicate()
+
+	var surface_y := float(solved["surface_y"])
+	var pond := WaterBody.pond(body_id, depth_class as WaterBody.Depth, surface_y)
+	doc.water_bodies.append(pond)
+	var count := doc.sample_count()
+	var mask := doc.pond_mask.duplicate()
+	if mask.size() != count:
+		mask = PackedByteArray()
+		mask.resize(count)
+	var flooded: PackedByteArray = solved["flooded_mask"]
+	for i in mini(count, flooded.size()):
+		if flooded[i] != 0:
+			mask[i] = body_id
+	doc.pond_mask = mask
+	doc.water_dressing = WaterDressing.refresh(doc)
+	if is_instance_valid(e.terrain):
+		e.terrain.refresh_water_dressing()
+	if is_instance_valid(e.map_root):
+		AuthoredWater.refresh_map(e.map_root, doc)
+
+	var after_model := WaterEdit.model_of(doc)
+	var after_dressing := doc.water_dressing.duplicate()
+	if e.history != null:
+		var packed_before := WaterDressing.pack(before_dressing)
+		var packed_after := WaterDressing.pack(after_dressing)
+		(
+			e
+			. history
+			. record(
+				{
+					"label": "Fill spring basin",
+					"undo": _apply_water_model.bind(before_model, packed_before),
+					"redo": _apply_water_model.bind(after_model, packed_after),
+					"bytes":
+					(
+						WaterEdit.model_bytes(before_model)
+						+ WaterEdit.model_bytes(after_model)
+						+ (packed_before.data as PackedByteArray).size()
+						+ (packed_after.data as PackedByteArray).size()
+					),
+				}
+			)
+		)
+	e.edited.emit()
+	solved["body_id"] = body_id
+	return solved
+
+
+func _apply_water_layers(layers: Array[Dictionary]) -> void:
+	var e := _editor()
+	if e == null or e.document == null:
+		return
+	MapWaterIO.set_water_layers(e.document, layers)
+	sync_elevated_view()
+	e.edited.emit()
+
+
+func _apply_ballistic_waterfalls(falls: Array[Dictionary]) -> void:
+	var e := _editor()
+	if e == null or e.document == null:
+		return
+	MapWaterIO.set_ballistic_waterfalls(e.document, falls)
+	sync_elevated_view()
+	e.edited.emit()
+
+
+func _apply_water_model(model: Dictionary, packed_dressing: Dictionary) -> void:
+	var e := _editor()
+	if e == null or e.document == null:
+		return
+	var doc := e.document
+	var bodies: Array[WaterBody] = []
+	for body: WaterBody in model.get("bodies", []):
+		bodies.append(body.copy())
+	doc.water_bodies = bodies
+	var pond_size := int(model.get("pond_size", 0))
+	var packed_mask: PackedByteArray = model.get("pond_mask", PackedByteArray())
+	if pond_size > 0 and not packed_mask.is_empty():
+		doc.pond_mask = packed_mask.decompress(pond_size, WaterEdit.COMPRESSION)
+	else:
+		doc.pond_mask = PackedByteArray()
+	var d_size := int(packed_dressing.get("size", 0))
+	var d_data: PackedByteArray = packed_dressing.get("data", PackedByteArray())
+	if d_size > 0 and not d_data.is_empty():
+		doc.water_dressing = d_data.decompress(d_size, WaterEdit.COMPRESSION)
+	else:
+		doc.water_dressing = PackedByteArray()
+	if is_instance_valid(e.terrain):
+		e.terrain.refresh_water_dressing()
+	if is_instance_valid(e.map_root):
+		AuthoredWater.refresh_map(e.map_root, doc)
+	e.edited.emit()
+
+
+static func _layer_distance_xz(item: Dictionary, p: Vector2) -> float:
+	if String(item.get("kind", "")) == "basin":
+		var c: Array = item.get("center", [])
+		if c.size() != 2:
+			return INF
+		var r := maxf(float(item.get("radius_x", 0.5)), float(item.get("radius_z", 0.5)))
+		return maxf(p.distance_to(Vector2(float(c[0]), float(c[1]))) - r, 0.0)
+	var pts: Array = item.get("points", [])
+	if pts.size() < 2:
+		return INF
+	var best := INF
+	var hw := float(item.get("half_width_m", 1.0))
+	for k in pts.size() - 1:
+		var pa: Array = pts[k]
+		var pb: Array = pts[k + 1]
+		if pa.size() != 2 or pb.size() != 2:
+			continue
+		var a := Vector2(float(pa[0]), float(pa[1]))
+		var b := Vector2(float(pb[0]), float(pb[1]))
+		var ab := b - a
+		var len2 := ab.length_squared()
+		var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0) if len2 > 1e-6 else 0.0
+		best = minf(best, maxf(p.distance_to(a + ab * t) - hw, 0.0))
+	return best
+
+
+static func _records_bytes(records: Array[Dictionary]) -> int:
+	return JSON.stringify(records).to_utf8_buffer().size()

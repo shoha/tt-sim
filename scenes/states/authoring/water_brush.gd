@@ -41,6 +41,7 @@ extends BrushMode
 ## as the water enters at the head, so the two brushes hand over to their water alike.
 
 enum Shape { RIVER, POND }
+enum FeatureMode { STANDARD, SPRING_BASIN, ELEVATED_POOL, BALLISTIC_WATERFALL }
 
 ## The ring's color, the river ribbon's glow: light lake, the fire's ember in blue.
 const TINT := ThemeColors.LAKE_LIGHT
@@ -104,6 +105,11 @@ const SURFACE_MARCH := 8
 var shape: int = Shape.RIVER
 var depth: int = WaterBody.Depth.WAIST
 var speed: float = WaterBody.DEFAULT_SPEED
+## Springs & Elevated feature mode and parameters (WaterToolPane "Springs & Elevated").
+var feature_mode: int = FeatureMode.STANDARD
+var elevation_offset_m: float = 3.5
+var spring_max_depth_m: float = 0.0
+var waterfall_speed: float = 2.2
 ## The river line being drawn (the line tool's gesture).
 var gesture := LineGesture.new()
 ## True while a river is being drawn (the gesture's).
@@ -260,9 +266,36 @@ func radius(brush_radius: float) -> float:
 
 
 ## A Water press at world point `hit` (Ctrl held: erase). Returns true when a pond or erase
-## stroke began (BrushTool dabs it); false otherwise: a river line began (`drawing`), or the
-## press was refused, with the reason in the return of refusal().
+## stroke began (BrushTool dabs it); false otherwise: a river/elevated gesture began (`drawing`),
+## a one-click spring fill ran, or the press was refused, with the reason in refusal().
 func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
+	if feature_mode == FeatureMode.ELEVATED_POOL:
+		_refusal = ""
+		if erase:
+			if not editor.water.remove_water_layer_near(hit, 3.0):
+				_refusal = "No elevated water layer near the pointer to remove."
+			return false
+		gesture.begin(hit)
+		held = PackedVector2Array()
+		return false
+	if feature_mode == FeatureMode.BALLISTIC_WATERFALL:
+		_refusal = ""
+		if erase:
+			if not editor.water.remove_ballistic_waterfall_near(hit, 3.0):
+				_refusal = "No ballistic waterfall near the pointer to remove."
+			return false
+		gesture.begin(hit)
+		held = PackedVector2Array()
+		return false
+	if feature_mode == FeatureMode.SPRING_BASIN and not erase:
+		_refusal = ""
+		if not editor.can_sculpt():
+			_refusal = NO_CARVE
+			return false
+		var res := editor.water.fill_spring_basin(hit, spring_max_depth_m, depth)
+		if int(res.get("body_id", -1)) < 0:
+			_refusal = "No enclosed basin found here to fill."
+		return false
 	# The terrain core's refusal first: an older map, or no native library.
 	_refusal = editor.terra.refusal()
 	if _refusal != "":
@@ -359,7 +392,13 @@ func landing(editor: AuthoringEditor) -> bool:
 ## point the river line recorded, while a river is being drawn: the line's ground past the
 ## map edge, where the ray finds no ground (BrushTool asks only then). Vector3.INF otherwise.
 func hit_past_edge(origin: Vector3, direction: Vector3) -> Vector3:
-	if not drawing or shape != Shape.RIVER or river.is_empty() or absf(direction.y) < 1e-4:
+	if (
+		not drawing
+		or feature_mode != FeatureMode.STANDARD
+		or shape != Shape.RIVER
+		or river.is_empty()
+		or absf(direction.y) < 1e-4
+	):
 		return Vector3.INF
 	var t := (gesture.height - origin.y) / direction.y
 	return origin + direction * t if t > 0.0 else Vector3.INF
@@ -465,6 +504,12 @@ func readout_text(
 ) -> String:
 	if erasing:
 		return LineGesture.chip(ERASE_TEXT, erased_m, cell_m, per_cell, label)
+	if feature_mode == FeatureMode.SPRING_BASIN:
+		return "Spring Fill  %s" % DEPTH_LABELS[clampi(depth, 0, 2)]
+	if feature_mode == FeatureMode.ELEVATED_POOL:
+		return LineGesture.chip("Elevated Water", gesture.length(), cell_m, per_cell, label)
+	if feature_mode == FeatureMode.BALLISTIC_WATERFALL:
+		return "Ballistic Waterfall"
 	return readout(shape, depth, gesture.length(), cell_m, per_cell, label)
 
 
@@ -490,7 +535,9 @@ func draw(
 	elif not held.is_empty():
 		_draw_river(cursor, editor, bed_share(editor))
 	if not stroking:
-		_draw_pond(cursor, editor, held_dabs, bed_share(editor) if not held_dabs.is_empty() else 0.0)
+		_draw_pond(
+			cursor, editor, held_dabs, bed_share(editor) if not held_dabs.is_empty() else 0.0
+		)
 		return
 	if not erasing and shape == Shape.POND:
 		_draw_pond(cursor, editor, pond_dabs, 1.0)
@@ -611,9 +658,7 @@ static func pond_shape(dabs: PackedVector3Array, height_of: Callable) -> Diction
 ## drawing back from its tail toward the head would reverse the motion just as the water sets out
 ## from the head, and mottle mid-fade. Empty arrays for a line under two points. Pure but for
 ## `height_of`.
-static func river_shape(
-	line: PackedVector2Array, radius: float, height_of: Callable
-) -> Dictionary:
+static func river_shape(line: PackedVector2Array, radius: float, height_of: Callable) -> Dictionary:
 	if line.size() < 2 or radius <= 0.0:
 		return _veil(PackedFloat32Array(), Vector2.ZERO, Vector2i.ZERO, height_of, 1.0)
 	var pad := Vector2(radius, radius)
@@ -650,11 +695,7 @@ static func river_shape(
 ## inside the outline, and its dissolve order its depth as a share of the deepest, wobbled by
 ## pond_blob().
 static func _veil(
-	inner: PackedFloat32Array,
-	lo: Vector2,
-	size: Vector2i,
-	height_of: Callable,
-	soft_m: float
+	inner: PackedFloat32Array, lo: Vector2, size: Vector2i, height_of: Callable, soft_m: float
 ) -> Dictionary:
 	var nx := size.x
 	var nz := size.y
@@ -694,7 +735,14 @@ static func _veil(
 				var depth_share := clampf(inner[k] / deepest, 0.0, 1.0)
 				order.append(lerpf(depth_share, pond_blob(world), POND_BLOB_SHARE))
 			indices.append_array(
-				[slot[quad[0]], slot[quad[1]], slot[quad[2]], slot[quad[0]], slot[quad[2]], slot[quad[3]]]
+				[
+					slot[quad[0]],
+					slot[quad[1]],
+					slot[quad[2]],
+					slot[quad[0]],
+					slot[quad[2]],
+					slot[quad[3]]
+				]
 			)
 	return {"points": points, "colors": colors, "order": order, "indices": indices}
 
@@ -755,9 +803,17 @@ func dabbed(brush: BrushTool) -> void:
 		record_dab(brush.hit, stroke_radius(brush))
 
 
-## Carves a river being drawn (a refusal says why).
+## Carves a river or places an elevated WaterLayer / BallisticWaterfall on release.
 func end(brush: BrushTool) -> void:
 	_hint = ""
+	if feature_mode == FeatureMode.ELEVATED_POOL and drawing and brush.editor != null:
+		_place_elevated_layer(brush.editor, radius(brush.get_radius()))
+		reset()
+		return
+	if feature_mode == FeatureMode.BALLISTIC_WATERFALL and drawing and brush.editor != null:
+		_place_ballistic_waterfall(brush.editor, radius(brush.get_radius()))
+		reset()
+		return
 	if _live(brush.editor):
 		brush.process_priority = 1
 		if brush.editor.terra.water_live.is_stroking():
@@ -780,7 +836,11 @@ func end(brush: BrushTool) -> void:
 		held_dabs = PackedVector3Array()
 		return
 	var slant := brush.ray_slant
-	if drawing and brush.editor != null and not carve(brush.editor, radius(brush.get_radius()), slant):
+	if (
+		drawing
+		and brush.editor != null
+		and not carve(brush.editor, radius(brush.get_radius()), slant)
+	):
 		brush.refused.emit(refusal())
 	elif _hint != "":
 		# The river's end hints (TerraWaterTools.end_hints): said at the release, never blocking.
@@ -842,3 +902,114 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 ## True while Ctrl erases: held at the press during a gesture, else held now.
 func _erasing(brush: BrushTool) -> bool:
 	return brush.press_ctrl if (brush.stroking or brush.pressed) else brush.ctrl
+
+
+func _place_elevated_layer(editor: AuthoringEditor, half_width: float) -> void:
+	var raw_pts := gesture.points.duplicate()
+	var line := gesture.finish()
+	var base_y := gesture.height / maxf(editor.map_scale(), 1e-4)
+	var level_y := base_y + elevation_offset_m
+	var depth_m: float = WaterBody.DEPTH_M[clampi(depth, 0, WaterBody.DEPTH_M.size() - 1)]
+	if line.size() >= 2:
+		var map_pts: Array = []
+		for p in line:
+			var mp := editor.to_map_xz(Vector3(p.x, 0.0, p.y))
+			map_pts.append([mp.x, mp.y])
+		(
+			editor
+			. water
+			. add_water_layer(
+				{
+					"kind": "ribbon",
+					"layer_index": 1,
+					"level_y": level_y,
+					"depth_m":
+					clampf(depth_m, MapWaterIO.MIN_LAYER_DEPTH_M, MapWaterIO.MAX_LAYER_DEPTH_M),
+					"half_width_m":
+					clampf(
+						half_width / maxf(editor.map_scale(), 1e-4),
+						MapWaterIO.MIN_LAYER_HALF_WIDTH_M,
+						MapWaterIO.MAX_LAYER_HALF_WIDTH_M
+					),
+					"flow_speed": speed,
+					"energy": 0.35,
+					"points": map_pts,
+				}
+			)
+		)
+	elif not raw_pts.is_empty():
+		var c := editor.to_map_xz(Vector3(raw_pts[0].x, 0.0, raw_pts[0].y))
+		var r := clampf(
+			half_width / maxf(editor.map_scale(), 1e-4),
+			MapWaterIO.MIN_BASIN_RADIUS_M,
+			MapWaterIO.MAX_BASIN_RADIUS_M
+		)
+		(
+			editor
+			. water
+			. add_water_layer(
+				{
+					"kind": "basin",
+					"layer_index": 1,
+					"level_y": level_y,
+					"depth_m":
+					clampf(depth_m, MapWaterIO.MIN_LAYER_DEPTH_M, MapWaterIO.MAX_LAYER_DEPTH_M),
+					"flow_speed": speed,
+					"energy": 0.25,
+					"center": [c.x, c.y],
+					"radius_x": r,
+					"radius_z": r,
+					"outflow_dir": [0.0, 1.0],
+				}
+			)
+		)
+
+
+func _place_ballistic_waterfall(editor: AuthoringEditor, half_width: float) -> void:
+	var raw_pts := gesture.points.duplicate()
+	gesture.finish()
+	if raw_pts.is_empty():
+		return
+	var start_xz := editor.to_map_xz(Vector3(raw_pts[0].x, 0.0, raw_pts[0].y))
+	var launch_dir := Vector2(0.0, 1.0)
+	if raw_pts.size() >= 2:
+		var end_xz := editor.to_map_xz(Vector3(raw_pts[-1].x, 0.0, raw_pts[-1].y))
+		var delta := end_xz - start_xz
+		if delta.length_squared() > 1e-4:
+			launch_dir = delta.normalized()
+	var scale := maxf(editor.map_scale(), 1e-4)
+	var ground_y := gesture.height / scale
+	var brink_y := ground_y + elevation_offset_m
+	for item: Dictionary in MapWaterIO.water_layers_of(editor.document):
+		if WaterEditor._layer_distance_xz(item, start_xz) <= 1.5:
+			brink_y = float(item.get("level_y", brink_y))
+			break
+	var plunge_world := editor.to_world(
+		Vector3(start_xz.x + launch_dir.x * 2.0, 0.0, start_xz.y + launch_dir.y * 2.0)
+	)
+	var plunge_y := minf(
+		editor.ground_height_at(plunge_world) / scale,
+		brink_y - MapWaterIO.MIN_WATERFALL_DROP_M - 0.1
+	)
+	(
+		editor
+		. water
+		. add_ballistic_waterfall(
+			{
+				"brink": [start_xz.x, brink_y, start_xz.y],
+				"launch_dir": [launch_dir.x, launch_dir.y],
+				"launch_speed":
+				clampf(
+					waterfall_speed, MapWaterIO.MIN_WATERFALL_SPEED, MapWaterIO.MAX_WATERFALL_SPEED
+				),
+				"brink_width":
+				clampf(
+					2.0 * half_width / scale,
+					MapWaterIO.MIN_WATERFALL_WIDTH_M,
+					MapWaterIO.MAX_WATERFALL_WIDTH_M
+				),
+				"plunge_y": plunge_y,
+				"energy": 0.85,
+			}
+		)
+	)

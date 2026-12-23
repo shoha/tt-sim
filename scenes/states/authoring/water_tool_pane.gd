@@ -18,8 +18,44 @@ signal depth_selected(depth: int)
 ## An Advanced row moved: the full width (meters) or the flow speed (WaterBody speed).
 signal width_changed(width: float)
 signal speed_changed(speed: float)
+## Springs & Elevated authoring mode and parameters (wired via WaterTool.connect_pane).
+signal feature_mode_selected(mode: int)
+signal elevation_offset_changed(offset_m: float)
+signal spring_max_depth_changed(max_depth_m: float)
+signal waterfall_speed_changed(speed: float)
 
 const TILE_SIZE := Vector2(64, 56)
+const FEATURE_TILES: Array[Dictionary] = [
+	{
+		"mode": WaterBrush.FeatureMode.STANDARD,
+		"id": &"water_mode_standard",
+		"label": "Surface",
+		"icon": "droplet",
+		"hint": "Standard river or pond water carved into the ground.",
+	},
+	{
+		"mode": WaterBrush.FeatureMode.SPRING_BASIN,
+		"id": &"water_mode_spring",
+		"label": "Spring Fill",
+		"icon": "landform-valley",
+		"hint": "Click a valley or depression to flood it up to its lowest spill saddle.",
+	},
+	{
+		"mode": WaterBrush.FeatureMode.ELEVATED_POOL,
+		"id": &"water_mode_elevated_pool",
+		"label": "Elevated",
+		"icon": "arrow-bar-up",
+		"hint": "Click for an elevated pool or drag an aqueduct; Ctrl + click removes it.",
+	},
+	{
+		"mode": WaterBrush.FeatureMode.BALLISTIC_WATERFALL,
+		"id": &"water_mode_waterfall",
+		"label": "Waterfall",
+		"icon": "mist",
+		"hint":
+		"Click or drag from a brink to pour a ballistic waterfall; Ctrl + click removes it.",
+	},
+]
 ## The Shape field's tiles (ShapeField: the line shape first, its icons ShapeField's).
 const SHAPE_TILES: Array[Dictionary] = [
 	{
@@ -71,15 +107,22 @@ const HINT_MORE := (
 
 var shape_field: TileField
 var depth_field: TileField
+var feature_field: TileField
+var features_foldout: Foldout
 
 var _hint: Label
 var _shape: int = WaterBrush.Shape.RIVER
+var _feature_mode: int = WaterBrush.FeatureMode.STANDARD
 ## The pond's Size row (the panel hands it in; a river has its Width row instead).
 var _pond_row: Control
 var _more: Foldout
 var _depth_hint: Label
+var _feature_hint: Label
 var _width_row: PropertyRow
 var _speed_row: PropertyRow
+var _elevation_row: PropertyRow
+var _spring_depth_row: PropertyRow
+var _waterfall_speed_row: PropertyRow
 ## In Paint's order (use_paint_order): the lead lives in More at the foot.
 var _paint_order := false
 
@@ -122,6 +165,8 @@ func _init(with_shapes: bool = false) -> void:
 	add_child(_depth_hint)
 	select_depth(WaterBody.Depth.WAIST)
 	add_child(_advanced())
+	add_child(_features())
+	select_feature_mode(WaterBrush.FeatureMode.STANDARD)
 
 
 ## Takes the pond's Size row (built by the panel, which keeps it following the brush) and puts it
@@ -145,6 +190,7 @@ func use_paint_order() -> void:
 	if _pond_row != null:
 		order.append(_pond_row)
 	order.append(get_node(^"WaterAdvanced"))
+	order.append(features_foldout)
 	order.append(_more)
 	for i in order.size():
 		move_child(order[i], i)
@@ -184,6 +230,34 @@ func select_depth(depth: int) -> void:
 func set_values(width: float, speed: float) -> void:
 	_width_row.set_value_no_signal(width)
 	_speed_row.set_value_no_signal(speed)
+
+
+## Selects a Springs & Elevated feature mode without emitting feature_mode_selected.
+func select_feature_mode(mode: int) -> void:
+	_feature_mode = mode
+	if feature_field != null:
+		for tile in FEATURE_TILES:
+			if int(tile.mode) == mode:
+				feature_field.tiles.select(tile.id)
+				if _feature_hint != null:
+					_feature_hint.text = String(tile.hint)
+				break
+	_update_feature_rows()
+
+
+## Current Springs & Elevated feature mode (WaterBrush.FeatureMode).
+func get_feature_mode() -> int:
+	return _feature_mode
+
+
+## Updates the Springs & Elevated parameter sliders without emitting signals.
+func set_feature_values(elevation_m: float, spring_depth_m: float, waterfall_speed: float) -> void:
+	if _elevation_row != null:
+		_elevation_row.set_value_no_signal(elevation_m)
+	if _spring_depth_row != null:
+		_spring_depth_row.set_value_no_signal(spring_depth_m)
+	if _waterfall_speed_row != null:
+		_waterfall_speed_row.set_value_no_signal(waterfall_speed)
 
 
 ## In Paint's order the lead lives in More at the foot, first.
@@ -256,3 +330,94 @@ func _advanced() -> Foldout:
 	_speed_row.value_changed.connect(func(value: float) -> void: speed_changed.emit(value))
 	foldout.add_child(_speed_row)
 	return foldout
+
+
+## The Springs & Elevated foldout: Spring/Fill Basin (Priority-Flood) and detached elevated
+## WaterLayer pools/aqueducts + BallisticWaterfall placement.
+func _features() -> Foldout:
+	features_foldout = Foldout.new()
+	features_foldout.name = "WaterFeatures"
+	features_foldout.title = "Springs & Elevated"
+	feature_field = TileField.new()
+	feature_field.name = "WaterFeatureField"
+	feature_field.caption = "Mode"
+	feature_field.tiles.tile_min_size = TILE_SIZE
+	feature_field.tiles.columns = 2
+	for tile in FEATURE_TILES:
+		feature_field.tiles.add_tile(
+			tile.id, String(tile.label), String(tile.icon), String(tile.hint)
+		)
+	feature_field.tiles.selection_changed.connect(
+		func(id: StringName) -> void:
+			for tile in FEATURE_TILES:
+				if tile.id == id:
+					_feature_mode = int(tile.mode)
+					_feature_hint.text = String(tile.hint)
+					_update_feature_rows()
+					feature_mode_selected.emit(_feature_mode)
+	)
+	features_foldout.add_child(feature_field)
+	_feature_hint = _caption("WaterFeatureHint", "")
+	features_foldout.add_child(_feature_hint)
+
+	_elevation_row = PropertyRow.new()
+	_elevation_row.name = "WaterElevation"
+	_elevation_row.label = "Elevation"
+	_elevation_row.stacked = true
+	_elevation_row.min_value = 0.5
+	_elevation_row.max_value = 12.0
+	_elevation_row.step = 0.25
+	_elevation_row.value = 3.5
+	_elevation_row.hint_low = "Low"
+	_elevation_row.hint_high = "Cliff"
+	_elevation_row.formatter = func(value: float) -> String: return "+%.2f m" % value
+	_elevation_row.value_changed.connect(
+		func(value: float) -> void: elevation_offset_changed.emit(value)
+	)
+	features_foldout.add_child(_elevation_row)
+
+	_spring_depth_row = PropertyRow.new()
+	_spring_depth_row.name = "WaterSpringDepth"
+	_spring_depth_row.label = "Max depth"
+	_spring_depth_row.stacked = true
+	_spring_depth_row.min_value = 0.0
+	_spring_depth_row.max_value = 15.0
+	_spring_depth_row.step = 0.25
+	_spring_depth_row.value = 0.0
+	_spring_depth_row.hint_low = "Saddle"
+	_spring_depth_row.hint_high = "Deep"
+	_spring_depth_row.formatter = func(value: float) -> String:
+		return "Saddle" if value <= 0.01 else "%.2f m" % value
+	_spring_depth_row.value_changed.connect(
+		func(value: float) -> void: spring_max_depth_changed.emit(value)
+	)
+	features_foldout.add_child(_spring_depth_row)
+
+	_waterfall_speed_row = PropertyRow.new()
+	_waterfall_speed_row.name = "WaterFallSpeed"
+	_waterfall_speed_row.label = "Throw speed"
+	_waterfall_speed_row.stacked = true
+	_waterfall_speed_row.min_value = 0.5
+	_waterfall_speed_row.max_value = 8.0
+	_waterfall_speed_row.step = 0.1
+	_waterfall_speed_row.value = 2.2
+	_waterfall_speed_row.hint_low = "Drop"
+	_waterfall_speed_row.hint_high = "Arc"
+	_waterfall_speed_row.formatter = func(value: float) -> String: return "%.1f m/s" % value
+	_waterfall_speed_row.value_changed.connect(
+		func(value: float) -> void: waterfall_speed_changed.emit(value)
+	)
+	features_foldout.add_child(_waterfall_speed_row)
+	return features_foldout
+
+
+func _update_feature_rows() -> void:
+	if _elevation_row != null:
+		_elevation_row.visible = (
+			_feature_mode == WaterBrush.FeatureMode.ELEVATED_POOL
+			or _feature_mode == WaterBrush.FeatureMode.BALLISTIC_WATERFALL
+		)
+	if _spring_depth_row != null:
+		_spring_depth_row.visible = _feature_mode == WaterBrush.FeatureMode.SPRING_BASIN
+	if _waterfall_speed_row != null:
+		_waterfall_speed_row.visible = (_feature_mode == WaterBrush.FeatureMode.BALLISTIC_WATERFALL)
