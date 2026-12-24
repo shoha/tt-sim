@@ -137,7 +137,7 @@ func test_the_library_fits_by_measurement() -> void:
 		_assert_library_shows(what, title)
 		title.new_map_card.set_advanced(true)
 		title.new_map_card.size_field.tiles.selection_changed.emit(NewMapCard.SIZE_CUSTOM)
-		title.new_map_card.width_box.value = 300
+		title.new_map_card.width_box.value = 600
 		await _assert_fits(
 			"%s, Advanced open" % what, title.new_map_card.size_line, Vector2(canvas)
 		)
@@ -421,7 +421,9 @@ func test_an_empty_library_shows_the_bundled_name_unscrolled() -> void:
 		var name_rect := _drawn_rect(title.grid._cards[0]._name)
 		var view := _drawn_rect(title.grid).grow(SLACK_PX)
 		assert_eq(title.grid.scroll_vertical, 0, what)
-		assert_true(view.encloses(name_rect), "%s: Old Mill's name %s in %s" % [what, name_rect, view])
+		assert_true(
+			view.encloses(name_rect), "%s: Old Mill's name %s in %s" % [what, name_rect, view]
+		)
 		assert_lte(name_rect.end.y, canvas.y - 24.0, "%s: above the foot's room" % what)
 		title.free()
 
@@ -594,7 +596,9 @@ func test_room_card_is_plate_wide_and_does_not_scroll_at_720() -> void:
 	for control in shown:
 		assert_true(control.is_visible_in_tree(), "%s shows" % control.name)
 		var rect := control.get_global_rect()
-		assert_lte(rect.end.y, float(CANVAS_720P_AUTO.y) + SLACK_PX, "%s on the canvas" % control.name)
+		assert_lte(
+			rect.end.y, float(CANVAS_720P_AUTO.y) + SLACK_PX, "%s on the canvas" % control.name
+		)
 
 
 ## The sample session: four players and three maps (one long name), or with `full` five.

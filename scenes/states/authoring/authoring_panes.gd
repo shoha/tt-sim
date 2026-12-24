@@ -150,6 +150,9 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	# The size and the picker come first (the nine biomes are five rows, which must fit a 720p
 	# card without scrolling); the gesture sits behind More, under the picker.
 	pane.add_child(panel.build_size_row("Biome"))
+	var filter := AuthoringPaletteFilter.new("biome", "Search biomes...", "No matching biomes.")
+	pane.add_child(filter)
+	panel.biome_filter = filter
 	var more := AuthoringChrome.more_foldout(
 		"BiomeHintMore",
 		"Shift + scroll or [ and ] size the brush; right-click puts the brush down."
@@ -169,22 +172,37 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	field.tiles.tile_min_size = AuthoringPanel.BIOME_TILE_SIZE
 	field.tiles.columns = AuthoringPanel.BIOME_COLUMNS
 	for entry in by_display_name(PaletteLibrary.biomes(panel.palette_root)):
+		var biome_id := String(entry["id"])
+		var full_name := String(entry["name"])
+		var short := AuthoringPanel.short_name(full_name)
+		filter.register_item(biome_id, short)
+		panel.register_biome_search(biome_id, "%s %s" % [full_name, biome_id])
 		(
 			field
 			. tiles
 			. add_tile(
-				StringName(String(entry["id"])),
-				AuthoringPanel.short_name(String(entry["name"])),
+				StringName(biome_id),
+				short,
 				"",
-				String(entry["name"]),
+				full_name,
 				# Deferred: the drawer is built in the open's first frame, and a cold ground albedo
 				# bakes on the prebake lane instead.
 				BiomeThumbnail.of(entry, AuthoringPanel.BIOME_THUMB_PX, panel.palette_root, true)
 			)
 		)
 	field.tiles.selection_changed.connect(
-		func(id: StringName) -> void: panel.biome_selected.emit(String(id))
+		func(id: StringName) -> void:
+			filter.record_recent(String(id))
+			panel.biome_selected.emit(String(id))
 	)
+	filter.filter_changed.connect(panel.apply_biome_filter)
+	filter.item_picked.connect(
+		func(id: String) -> void:
+			panel.select_biome(id)
+			filter.record_recent(id)
+			panel.biome_selected.emit(id)
+	)
+	filter.refresh_strip()
 	pane.add_child(field)
 	pane.add_child(more)
 	pane.add_child(panel.build_advanced("Biome"))
@@ -205,9 +223,17 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	note.visible = false
 	pane.add_child(note)
 	panel.place_note = note
-	var more := AuthoringChrome.more_foldout(
-		"PlaceHintMore",
-		"Over a placed one, Shift + scroll resizes it and right-click or Delete removes it."
+	var place_filter := AuthoringPaletteFilter.new(
+		"place", "Search pieces...", "No matching pieces."
+	)
+	pane.add_child(place_filter)
+	panel.place_filter = place_filter
+	var more := (
+		AuthoringChrome
+		. more_foldout(
+			"PlaceHintMore",
+			"Over a placed one, drag to move, Shift + scroll to resize, right-click or Delete to remove."
+		)
 	)
 	more.add_child(
 		AuthoringChrome.help_label(
@@ -235,19 +261,28 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		for rule in groups:
 			var key := String(rule.get("key", ""))
 			var kind := String(rule.get("kind", ""))
+			var item_id := biome_id + "|" + key
+			var label := AuthoringPanel.species_label(key)
+			place_filter.register_item(item_id, label)
+			panel.register_place_search(
+				item_id, "%s %s %s %s" % [label, key, String(entry["name"]), biome_id]
+			)
 			row.add_tile(
-				StringName(biome_id + "|" + key),
-				AuthoringPanel.species_label(key),
+				StringName(item_id),
+				label,
 				AuthoringChrome.place_icon(
 					key, AuthoringPanel.PLACE_ICONS.get(kind, AuthoringPanel.PLACE_DEFAULT_ICON)
 				),
-				"%s (%s)" % [AuthoringPanel.species_label(key), String(entry["name"])]
+				"%s (%s)" % [label, String(entry["name"])]
 			)
 		row.selection_changed.connect(panel._on_place_tile.bind(row))
 		foldout.add_child(row)
 		foldouts.append(foldout)
 		panel.place_rows[biome_id] = row
 		panel._place_foldouts[biome_id] = foldout
+	place_filter.filter_changed.connect(panel.apply_place_filter)
+	place_filter.item_picked.connect(panel.pick_place_item)
+	place_filter.refresh_strip()
 	# The map's current biome (the Biome tool's pick: AuthoringPanel.select_biome moves its group
 	# here) leads, open; the other biomes are one closed "Other biomes" foldout row under it, so
 	# the sliders and More stand on screen at 720 (eight rows push More off).
@@ -642,6 +677,13 @@ static func _sculpt_cliff_options(panel: AuthoringPanel) -> VBoxContainer:
 static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var pane := _column("PaintPane", "PaintHeader", tool)
 	(pane.get_child(0) as Control).visible = false
+	var paint_filter := AuthoringPaletteFilter.new(
+		"paint", "Search surfaces...", "No matching surfaces."
+	)
+	paint_filter.filter_changed.connect(panel.apply_paint_filter)
+	paint_filter.item_picked.connect(panel.pick_paint_surface)
+	pane.add_child(paint_filter)
+	panel.paint_filter = paint_filter
 	var window := PaintSwatchWindow.new()
 	panel.paint_window = window
 	for group in AuthoringPanel.PAINT_GROUPS:

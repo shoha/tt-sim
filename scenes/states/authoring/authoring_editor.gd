@@ -82,6 +82,8 @@ var fire_field: FireField = null
 var terra: TerraEditor = null
 ## The presses that wait for the core's work to land (GroundPresses).
 var presses: GroundPresses = null
+## Multi-cell drag-move for hand-placed props (PropMoveEditor), made by create().
+var prop_move: PropMoveEditor = null
 
 var _stroke: MaskStroke = null
 var _stroke_label: String = ""
@@ -142,6 +144,7 @@ static func create(
 	editor.terra.water_live.on = spread_presses
 	editor.terra.water_live.defer = spread_presses
 	editor.presses = GroundPresses.create(editor)
+	editor.prop_move = PropMoveEditor.create(editor)
 	editor._rng.randomize()
 	return editor
 
@@ -735,6 +738,8 @@ func prop_position(handle: Dictionary) -> Vector3:
 
 ## Records the prop gesture in progress, if any.
 func commit_prop_edit() -> void:
+	if prop_move != null and prop_move.is_moving():
+		prop_move.commit()
 	if _prop_edit.is_empty():
 		return
 	var cell: Vector2i = _prop_edit.cell
@@ -762,6 +767,8 @@ func commit_prop_edit() -> void:
 ## Drops the prop gesture in progress, putting its cell back as it was (a canceled
 ## placement: the new prop shrinks away and nothing is recorded).
 func cancel_prop_edit() -> void:
+	if prop_move != null and prop_move.is_moving():
+		prop_move.cancel()
 	if _prop_edit.is_empty():
 		return
 	var cell: Vector2i = _prop_edit.cell

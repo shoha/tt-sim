@@ -45,8 +45,10 @@ extends BrushMode
 ##
 ## A ring on a floor hidden behind a stub is drawn as `stub_look` says (see there).
 
-## Pointer travel (px) after a press before the drag turns the prop.
+## Pointer travel (px) after a press before the drag turns a newly placed prop.
 const TURN_START_PX := 10.0
+## Pointer travel (px) after a press over an existing prop before drag-moving it.
+const MOVE_START_PX := 6.0
 const PLACE_MARKER_M := 0.6
 ## The marker turns red where the prop's base footprint straddles a drop of more than this
 ## (AuthoringEditor.footing_drop, meters).
@@ -100,9 +102,11 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var _named_rule: Dictionary = {}
 var _name: String = ""
 
-## The prop being placed and turned, and the prop under the pointer.
+## The prop being placed and turned, the existing prop being dragged, and the hovered prop.
 var _placing: Dictionary = {}
 var _turning: bool = false
+var _moving: Dictionary = {}
+var _moving_started: bool = false
 var _hover: Dictionary = {}
 ## The map's floor, rebuilt when its plan changes; null on an open map.
 var _floor: LightFloor = null
@@ -212,6 +216,7 @@ func has_target() -> bool:
 func hint_rows() -> Array:
 	if not _hover.is_empty() and _placing.is_empty():
 		return [
+			{"key": "Drag", "action": "Move"},
 			{"key": "Shift + Scroll", "action": "Resize"},
 			{"key": "Del", "action": "Remove"},
 		]
@@ -239,7 +244,10 @@ func press(brush: BrushTool) -> bool:
 	# The hover is from the last frame; the pointer may have jumped since (a press that
 	# arrives with its own motion), so look again at the press point.
 	_update_hover(brush)
-	if _hover.is_empty() and not rule.is_empty() and not refused:
+	if not _hover.is_empty():
+		_moving = _hover
+		_moving_started = false
+	elif not rule.is_empty() and not refused:
 		_placing = brush.editor.place_prop(rule, brush.bedded(brush.hit), brush.hit_normal)
 	return false
 
@@ -290,14 +298,16 @@ func pick_at(editor: AuthoringEditor, hit: Vector3) -> Dictionary:
 	return found if off <= float(found.get("radius", 0.0)) * ON_PIECE_SHARE else {}
 
 
-## True when the press placed a prop (not over a placed one, a species picked).
+## True when the press placed a new prop or began dragging an existing one.
 func took_press() -> bool:
-	return not _placing.is_empty()
+	return not _placing.is_empty() or not _moving.is_empty()
 
 
 func frame(brush: BrushTool) -> void:
 	if not _placing.is_empty():
 		_turn_placing(brush)
+	elif not _moving.is_empty():
+		_move_dragging(brush)
 	elif not brush.pressed:
 		_update_hover(brush)
 	if brush.editor != null:
@@ -335,23 +345,30 @@ func wall_peek(_brush: BrushTool) -> Vector4:
 	return Vector4(_peek_at.x, _peek_at.y, _peek_at.z, _peek)
 
 
-## Commits the prop edit in progress (a placement, a turn or a scale).
+## Commits the prop edit in progress (a placement, a drag-move, a turn or a scale).
 func end(brush: BrushTool) -> void:
 	if brush.editor != null:
 		brush.editor.commit_prop_edit()
 	_placing = {}
 	_turning = false
+	_moving = {}
+	_moving_started = false
 
 
 func cancel(brush: BrushTool) -> void:
-	if brush.editor != null and not _placing.is_empty():
+	if brush.editor != null and (not _placing.is_empty() or not _moving.is_empty()):
 		brush.editor.cancel_prop_edit()
 	_placing = {}
 	_turning = false
+	_moving = {}
+	_moving_started = false
+	_hover = {}
 
 
 func leave(_brush: BrushTool) -> void:
 	_hover = {}
+	_moving = {}
+	_moving_started = false
 	_glide = {}
 	_peek = 0.0
 
@@ -378,6 +395,11 @@ func remove_target(brush: BrushTool) -> void:
 
 func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	var editor := brush.editor
+	if not _moving.is_empty():
+		var center := editor.prop_position(_moving)
+		var r := float(_moving.get("radius", 1.0))
+		cursor.draw_flat_ring(center, r, BrushCursor.PLACE_TINT, _dashed(editor, cursor, center))
+		return
 	if not _hover.is_empty() and _placing.is_empty():
 		var center := editor.prop_position(_hover)
 		var r := float(_hover.get("radius", 1.0))
@@ -421,6 +443,20 @@ func _hidden(editor: AuthoringEditor, cursor: BrushCursor, at: Vector3) -> bool:
 	var back := cursor.camera.global_basis.z
 	var toward := editor.to_map(at + back) - editor.to_map(at)
 	return not _floor.is_seen_over_cut(editor.to_map(at), toward)
+
+
+## Once the pointer has moved MOVE_START_PX from the press over a placed prop, smoothly drags
+## the prop across the ground (or room floor on an enclosed map).
+func _move_dragging(brush: BrushTool) -> void:
+	var editor := brush.editor
+	if brush.hit == Vector3.INF or editor == null or editor.prop_move == null or refused:
+		return
+	if not _moving_started and brush.pointer.distance_to(brush.press_position) < MOVE_START_PX:
+		return
+	_moving_started = true
+	var target := brush.hit if _floor != null else brush.bedded(brush.hit)
+	_moving = editor.prop_move.move(_moving, target, brush.hit_normal)
+	_hover = _moving
 
 
 ## Once the pointer has moved TURN_START_PX from the press, the prop turns to face it.

@@ -68,8 +68,8 @@ const EMPTY_WIDTH_MAX := 560.0
 const POPOVER_MIN_WIDTH := 360.0
 ## The face's shortest, however short the line it fits (fit_row()).
 const FACE_MIN_HEIGHT := 64.0
-## Above this side the size line warns that the map builds more slowly.
-const WARN_ABOVE_FT := 200
+## Above this side the size line notes that the map takes longer to build.
+const WARN_ABOVE_FT := 400
 const SLOW_LINE := "Over %d ft a side the map takes longer to build."
 const BIG_LINE := "Over %d ft a side: it plays the same, but builds, opens and saves slowly."
 const TOO_BIG := "%s %d ft is more than a map can hold: a side is %d ft at most. Set %d or less."
@@ -123,6 +123,7 @@ var custom_row: HBoxContainer
 var width_box: FeetField
 var depth_box: FeetField
 var seed_edit: LineEdit
+var seed_randomize_button: Button
 ## The refusal or the big-map warning, with its icon (size_icon), in the popover.
 var size_note_row: HBoxContainer
 var size_icon: TextureRect
@@ -346,8 +347,8 @@ func _build_advanced(row: HBoxContainer) -> void:
 	size_field.tiles.tile_min_size = SIZE_TILE
 	size_field.tiles.columns = 3
 	size_field.tiles.add_tile(SIZE_ANY, "Any size", "", ANY_TIP)
-	for feet in NewMapSpec.SIZES_FT:
-		size_field.tiles.add_tile(StringName("size_%d" % feet), "%d ft" % feet, "", "")
+	for feet in NewMapSpec.PRESET_SIZES_FT:
+		size_field.tiles.add_tile(StringName("size_%d" % feet), NewMapSpec.size_label(feet), "", "")
 	size_field.tiles.add_tile(SIZE_CUSTOM, "Custom", "", "Width × depth in feet")
 	size_field.tiles.select(SIZE_ANY)
 	size_field.tiles.selection_changed.connect(_on_size_selected)
@@ -394,6 +395,18 @@ func _build_advanced(row: HBoxContainer) -> void:
 	seed_edit.text_changed.connect(func(_text: String) -> void: _refresh_size())
 	seed_edit.text_submitted.connect(func(_text: String) -> void: generate())
 	seed_row.add_child(seed_edit)
+	seed_randomize_button = Button.new()
+	seed_randomize_button.name = "SeedRandomize"
+	seed_randomize_button.icon = IconButton.load_icon("rotate-clockwise")
+	seed_randomize_button.tooltip_text = "Roll a fresh random seed"
+	seed_randomize_button.theme_type_variation = &"Framed"
+	seed_randomize_button.focus_mode = Control.FOCUS_NONE
+	seed_randomize_button.pressed.connect(
+		func() -> void:
+			seed_edit.text = str(NewMapSpec.random_seed())
+			_refresh_size()
+	)
+	seed_row.add_child(seed_randomize_button)
 
 
 func _caption_word(text: String, parent: Control) -> void:
@@ -659,13 +672,7 @@ static func draw_size(seed_value: int) -> int:
 
 ## A typed seed: -1 for none (empty), -2 for one that is not a whole number in 31 bits. Pure.
 static func parse_seed(text: String) -> int:
-	var trimmed := text.strip_edges()
-	if trimmed == "":
-		return -1
-	if not trimmed.is_valid_int():
-		return -2
-	var value := trimmed.to_int()
-	return value if value >= 0 and value <= 0x7fffffff else -2
+	return NewMapSpec.parse_seed(text)
 
 
 ## The quiet warning under a size that a map can have: the slow line above WARN_ABOVE_FT, the

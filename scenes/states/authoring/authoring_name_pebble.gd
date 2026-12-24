@@ -7,6 +7,9 @@ extends PanelContainer
 ## of the same width holding the name, Enter or a click away puts the words back. The field is the
 ## panel's name_edit, which the controller's name_changed and get_map_name read.
 
+## Emitted when inline renaming ends (Enter, Escape, or focus exit).
+signal rename_finished
+
 ## Room either side of the row inside the pebble, and between the name and the soft word.
 const PAD := Pebble.PAD
 const WORD_GAP := 12
@@ -150,6 +153,7 @@ func end_rename() -> void:
 	_refit_name()
 	if name_edit.has_focus():
 		name_edit.release_focus()
+	rename_finished.emit()
 
 
 func _on_name_edit_gui_input(event: InputEvent) -> void:

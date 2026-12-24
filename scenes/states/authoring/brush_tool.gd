@@ -839,6 +839,8 @@ func _send_peek(peek: Vector4) -> void:
 ## A point bedded on the ground below `point`: DragPlaceController's downward terrain ray,
 ## so a placed prop stands on the ground rather than on whatever the camera ray met.
 func bedded(point: Vector3) -> Vector3:
+	if _world_viewport == null:
+		return point
 	var space := _world_viewport.find_world_3d().direct_space_state
 	var down := WaterSurface.cast_down(
 		space, point, point.y + DOWNCAST_HEIGHT, TERRAIN_LAYER, _crossing_bodies()

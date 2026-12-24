@@ -29,7 +29,7 @@ func test_a_custom_map_is_width_by_depth_in_whole_squares() -> void:
 
 func test_a_map_side_is_capped_at_the_format_limit() -> void:
 	assert_eq(NewMap.MAX_FT, MapDocument.MAX_SIZE_CELLS * 5)
-	assert_eq(NewMap.RECOMMENDED_MAX_FT, 250)
+	assert_eq(NewMap.RECOMMENDED_MAX_FT, NewMap.SIZE_512M_FT)
 	assert_eq(NewMap.size_error(320, 320), "")
 	assert_eq(NewMap.size_error(NewMap.MAX_FT, NewMap.MAX_FT), "")
 	assert_ne(NewMap.size_error(NewMap.MAX_FT + 5), "")

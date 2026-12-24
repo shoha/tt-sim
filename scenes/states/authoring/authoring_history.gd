@@ -60,6 +60,56 @@ func record(entry: Dictionary) -> void:
 	changed.emit()
 
 
+## Records a done action, coalescing with the newest undo entry when both carry the same non-empty
+## `merge_key` within `merge_window_ms` (for example rapid slider drags or typing a map name): the
+## original `undo` side is kept while `redo`, `label`, `bytes` and timestamp advance, so a drag
+## produces one undo step instead of dozens. Pass `now_ms >= 0` in tests for deterministic timing.
+## If `entry` carries matching `"merge_before"` and `"merge_after"` keys that cancel out to the
+## original `"merge_before"` value (e.g. Escape reverting a rename), the coalesced entry is popped.
+func record_coalesced(
+	entry: Dictionary, merge_key: String, merge_window_ms: int = 800, now_ms: int = -1
+) -> void:
+	var ts := Time.get_ticks_msec() if now_ms < 0 else now_ms
+	if _group == null and merge_key != "" and not _undo.is_empty():
+		var top: Dictionary = _undo.back()
+		var last_ms := int(top.get("merge_ms", -1))
+		if (
+			String(top.get("merge_key", "")) == merge_key
+			and last_ms >= 0
+			and ts - last_ms <= merge_window_ms
+		):
+			if (
+				top.has("merge_before")
+				and entry.has("merge_after")
+				and top["merge_before"] == entry["merge_after"]
+			):
+				_undo.pop_back()
+				_redo.clear()
+				changed.emit()
+				return
+			top["redo"] = entry.get("redo", Callable())
+			top["label"] = entry.get("label", top.get("label", ""))
+			top["bytes"] = int(entry.get("bytes", top.get("bytes", 0)))
+			top["merge_ms"] = ts
+			_redo.clear()
+			changed.emit()
+			return
+	if merge_key != "":
+		entry["merge_key"] = merge_key
+		entry["merge_ms"] = ts
+	record(entry)
+
+
+## Prevents the next coalesced edit from merging into the newest undo entry (for example when an
+## inline rename finishes on Enter or focus exit).
+func seal_coalescing() -> void:
+	if _undo.is_empty():
+		return
+	var top: Dictionary = _undo.back()
+	top.erase("merge_key")
+	top.erase("merge_ms")
+
+
 ## Opens a group: the entries recorded until end_group() become one (see the header).
 func begin_group() -> void:
 	_group = []
@@ -147,6 +197,7 @@ func undo() -> String:
 	if _undo.is_empty():
 		return ""
 	var entry: Dictionary = _undo.pop_back()
+	entry.erase("merge_ms")
 	var action: Callable = entry.get("undo", Callable())
 	if action.is_valid():
 		action.call()
@@ -161,6 +212,7 @@ func redo() -> String:
 	if _redo.is_empty():
 		return ""
 	var entry: Dictionary = _redo.pop_back()
+	entry.erase("merge_ms")
 	var action: Callable = entry.get("redo", Callable())
 	if action.is_valid():
 		action.call()

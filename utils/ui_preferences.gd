@@ -18,6 +18,9 @@ const KEY_STRUCTURE_TILES_SMALL := "structure_tiles_small"
 
 ## The card that explains a first stroke (AuthoringWelcome) was put away.
 const KEY_AUTHORING_WELCOME_DONE := "authoring_welcome_done"
+## Per-pane palette favorites and recently used items ("biome", "place", "paint").
+const KEY_PALETTE_FAVORITES_PREFIX := "authoring_favorites_"
+const KEY_PALETTE_RECENTS_PREFIX := "authoring_recents_"
 
 ## Test seam: tests put a temporary file here; the game keeps Paths.SETTINGS_PATH.
 static var settings_path: String = Paths.SETTINGS_PATH
@@ -85,6 +88,42 @@ static func load_authoring_welcome_done() -> bool:
 
 static func save_authoring_welcome_done(done: bool) -> void:
 	_save(KEY_AUTHORING_WELCOME_DONE, done)
+
+
+## Saved favorite item ids for an authoring palette scope ("biome", "place", "paint").
+static func load_palette_favorites(scope: String) -> Array[String]:
+	return _load_string_array(KEY_PALETTE_FAVORITES_PREFIX + scope)
+
+
+static func save_palette_favorites(scope: String, items: Array) -> void:
+	_save(
+		KEY_PALETTE_FAVORITES_PREFIX + scope,
+		items.map(func(item: Variant) -> String: return String(item))
+	)
+
+
+## Saved recently used item ids for an authoring palette scope ("biome", "place", "paint").
+static func load_palette_recents(scope: String) -> Array[String]:
+	return _load_string_array(KEY_PALETTE_RECENTS_PREFIX + scope)
+
+
+static func save_palette_recents(scope: String, items: Array) -> void:
+	_save(
+		KEY_PALETTE_RECENTS_PREFIX + scope,
+		items.map(func(item: Variant) -> String: return String(item))
+	)
+
+
+static func _load_string_array(key: String) -> Array[String]:
+	var out: Array[String] = []
+	var saved: Variant = _load().get_value(SECTION, key, [])
+	if saved is Array:
+		for item: Variant in saved:
+			if item is String or item is StringName:
+				var text := String(item).strip_edges()
+				if text != "" and not out.has(text):
+					out.append(text)
+	return out
 
 
 static func _load() -> ConfigFile:
