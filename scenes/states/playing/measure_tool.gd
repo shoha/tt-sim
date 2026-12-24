@@ -321,8 +321,10 @@ func receive_sync_bytes(bytes: PackedByteArray) -> bool:
 	return _ensure_zones_sync().receive_sync_bytes(bytes)
 
 
-func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
-	return _ensure_zones_sync().receive_client_sync_bytes(sender_id, bytes)
+func receive_client_sync_bytes(
+	sender_id: int, bytes: PackedByteArray, now_override_s: float = -1.0
+) -> bool:
+	return _ensure_zones_sync().receive_client_sync_bytes(sender_id, bytes, now_override_s)
 
 
 func get_remote_live_previews() -> Dictionary:
@@ -389,14 +391,16 @@ func apply_batch_health_delta(
 	var targets := get_tokens_in_spec(spec, include_hidden)
 	var affected_ids: Array[String] = []
 	for token in targets:
+		if not is_heal and (not token.is_alive or token.current_health <= 0):
+			continue
 		if is_heal:
 			token.heal(effective)
 		else:
 			token.take_damage(-effective)
+		# TokenSpawner._on_token_property_changed already broadcasts on health_changed;
+		# sync GameState directly only for standalone tokens not wired through TokenSpawner.
 		if token.network_id != "" and GameState.has_token(token.network_id):
 			GameState.sync_from_board_token(token)
-			if NetworkManager.is_host() and NetworkManager.is_networked():
-				NetworkStateSync.broadcast_token_properties(token)
 		affected_ids.append(token.network_id if token.network_id != "" else token.token_name)
 
 	var summary := {
@@ -625,8 +629,10 @@ func _token_in_volume(
 	return AoeTemplate.contains_point(_build_spec(center, radius, _volume_yaw, shape), token_pos)
 
 
-func _update_token_highlights_for_spec(spec: Dictionary) -> void:
-	var next := get_tokens_in_spec(spec, false)
+func _update_token_highlights_for_spec(
+	spec: Dictionary, include_hidden_for_gm: bool = false
+) -> void:
+	var next := get_tokens_in_spec(spec, include_hidden_for_gm)
 	for token in _aoe_highlighted_tokens:
 		if is_instance_valid(token) and not next.has(token):
 			token.remove_highlight()
@@ -806,6 +812,7 @@ func _redraw_volume_preview() -> void:
 		return
 	var spec := active_aoe_spec()
 	if spec.is_empty():
+		_volume_overlay.clear()
 		return
 	var label := AoeTemplate.format_readout(
 		spec, _grid_cell_size, _display_unit_per_cell, _display_unit
@@ -829,10 +836,16 @@ func _do_redraw() -> void:
 			_redraw_volume_preview()
 		var spec := active_aoe_spec()
 		if not spec.is_empty():
-			_update_token_highlights_for_spec(spec)
+			var inc_hidden := (
+				not is_player_perspective() and _hud_card != null and _hud_card.is_include_hidden()
+			)
+			_update_token_highlights_for_spec(spec, inc_hidden)
 			_ensure_zones_sync().broadcast_live_preview(spec, true, false)
 		else:
+			if _volume_overlay:
+				_volume_overlay.clear()
 			_clear_token_highlights()
+			_ensure_zones_sync().broadcast_live_preview({}, false, true)
 		_sync_hud_card()
 		return
 
@@ -973,6 +986,14 @@ func _ensure_hud_card() -> void:
 	)
 	_hud_card.unpin_zone_requested.connect(func(zid: String) -> void: remove_pinned_zone(zid, true))
 	_hud_card.clear_pinned_requested.connect(func() -> void: clear_pinned_zones(true))
+	_hud_card.include_hidden_toggled.connect(
+		func(_on: bool) -> void:
+			var spec := active_aoe_spec()
+			if not spec.is_empty():
+				var inc := not is_player_perspective() and _hud_card.is_include_hidden()
+				_update_token_highlights_for_spec(spec, inc)
+			_sync_hud_card()
+	)
 	_hud_card.batch_health_requested.connect(
 		func(amt: int, heal_flag: bool, half: bool, inc_hid: bool) -> void:
 			apply_batch_health_delta(amt, heal_flag, half, {}, inc_hid)
@@ -993,7 +1014,10 @@ func _sync_hud_card() -> void:
 	if _hud_card == null:
 		return
 	var spec := active_aoe_spec()
-	var affected := get_tokens_in_spec(spec, false).size() if not spec.is_empty() else 0
+	var is_gm := not is_player_perspective()
+	var inc_hidden := is_gm and _hud_card.is_include_hidden()
+	var affected := get_tokens_in_spec(spec, inc_hidden).size() if not spec.is_empty() else 0
+	var sync := _ensure_zones_sync()
 	_hud_card.sync_state(
 		int(_mode),
 		_cone_angle_deg,
@@ -1001,8 +1025,9 @@ func _sync_hud_card() -> void:
 		_cube_anchored_edge,
 		not spec.is_empty(),
 		affected,
-		not is_player_perspective(),
-		_ensure_zones_sync().get_pinned_zones()
+		is_gm,
+		sync.get_pinned_zones(),
+		sync.local_peer_id()
 	)
 
 

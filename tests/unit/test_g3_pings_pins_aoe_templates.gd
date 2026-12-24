@@ -67,6 +67,39 @@ func _make_hostile_packet(kind: int, payload: Dictionary) -> PackedByteArray:
 	return out
 
 
+func _hostile_aoe_live(spec_overrides: Dictionary) -> PackedByteArray:
+	var s := {
+		"shape": 0,
+		"origin": [0.0, 0.0, 0.0],
+		"radius": 5.0,
+		"yaw": 0.0,
+		"angle_deg": 53.13,
+		"width": 1.5,
+		"height": 3.0,
+		"anchored_edge": true,
+	}
+	s.merge(spec_overrides, true)
+	return _make_hostile_packet(
+		TacticalSyncCodec.AoeKind.LIVE, {"peer": 2, "name": "X", "active": true, "spec": s}
+	)
+
+
+func _hostile_pin_upsert(pin_overrides: Dictionary) -> PackedByteArray:
+	var p := {
+		"id": "p1",
+		"pos": [0.0, 0.0, 0.0],
+		"title": "A",
+		"body": "",
+		"category": "room",
+		"number": 0,
+		"gm_only": false,
+		"author_peer": 1,
+		"author_name": "X",
+	}
+	p.merge(pin_overrides, true)
+	return _make_hostile_packet(TacticalSyncCodec.MapPinKind.UPSERT, {"pin": p})
+
+
 # =============================================================================
 # 1. EXACT 3D CONTAINMENT MATH (SPHERE, CYLINDER, CONE, CUBE, RAY)
 # =============================================================================
@@ -343,126 +376,39 @@ func test_aoe_sync_codec_rejects_hostile_inputs_and_roundtrips_valid() -> void:
 	var bad_packets: Array[PackedByteArray] = [
 		PackedByteArray(),
 		PackedByteArray([1, 1, 0]),
-		_make_hostile_packet(
-			TacticalSyncCodec.AoeKind.LIVE,
-			{
-				"peer": 2,
-				"name": "X",
-				"active": true,
-				"spec":
-				{
-					"shape": 99,
-					"origin": [0, 0, 0],
-					"radius": 5.0,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.AoeKind.LIVE,
-			{
-				"peer": 2,
-				"name": "X",
-				"active": true,
-				"spec":
-				{
-					"shape": 0,
-					"origin": [NAN, 0, 0],
-					"radius": 5.0,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.AoeKind.LIVE,
-			{
-				"peer": 2,
-				"name": "X",
-				"active": true,
-				"spec":
-				{
-					"shape": 0,
-					"origin": [5000.0, 0, 0],
-					"radius": 5.0,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.AoeKind.LIVE,
-			{
-				"peer": 2,
-				"name": "X",
-				"active": true,
-				"spec":
-				{
-					"shape": 0,
-					"origin": [0, 0, 0],
-					"radius": INF,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
-				}
-			}
-		),
+		_hostile_aoe_live({"shape": 99}),
+		_hostile_aoe_live({"origin": [NAN, 0.0, 0.0]}),
+		_hostile_aoe_live({"origin": [5000.0, 0.0, 0.0]}),
+		_hostile_aoe_live({"radius": INF}),
 		_make_hostile_packet(
 			TacticalSyncCodec.AoeKind.LIVE, {"peer": 2, "name": "X", "active": "yes", "spec": {}}
 		),
-		_make_hostile_packet(
-			TacticalSyncCodec.AoeKind.LIVE,
-			{
-				"peer": 2,
-				"name": "X",
-				"active": true,
-				"spec":
-				{
-					"shape": 0,
-					"origin": ["bad", 0, 0],
-					"radius": 5.0,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
-				}
-			}
-		),
+		_hostile_aoe_live({"origin": ["bad", 0.0, 0.0]}),
 	]
 	# Oversized snapshot (> 32 zones)
 	var too_many: Array = []
 	for i in 35:
-		too_many.append(
-			{
-				"id": "z_%d" % i,
-				"label": "Z",
-				"tint": "gold",
-				"owner_peer": 1,
-				"spec":
+		(
+			too_many
+			. append(
 				{
-					"shape": 0,
-					"origin": [0.0, 0.0, 0.0],
-					"radius": 3.0,
-					"yaw": 0.0,
-					"angle_deg": 53.13,
-					"width": 1.5,
-					"height": 3.0,
-					"anchored_edge": true
+					"id": "z_%d" % i,
+					"label": "Z",
+					"tint": "gold",
+					"owner_peer": 1,
+					"spec":
+					{
+						"shape": 0,
+						"origin": [0.0, 0.0, 0.0],
+						"radius": 3.0,
+						"yaw": 0.0,
+						"angle_deg": 53.13,
+						"width": 1.5,
+						"height": 3.0,
+						"anchored_edge": true,
+					},
 				}
-			}
+			)
 		)
 	bad_packets.append(
 		_make_hostile_packet(TacticalSyncCodec.AoeKind.SNAPSHOT, {"zones": too_many})
@@ -743,125 +689,13 @@ func test_map_pins_strict_gm_only_stripping_cap_and_level_persistence() -> void:
 	# 5) Hostile map pin payloads rejected cleanly.
 	var bad_pins: Array[PackedByteArray] = [
 		PackedByteArray(),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "",
-					"pos": [0, 0, 0],
-					"title": "A",
-					"body": "",
-					"category": "room",
-					"number": 0,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [NAN, 0, 0],
-					"title": "A",
-					"body": "",
-					"category": "room",
-					"number": 0,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [0, 0, 5000.0],
-					"title": "A",
-					"body": "",
-					"category": "room",
-					"number": 0,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [0, 0, 0],
-					"title": "A",
-					"body": "",
-					"category": "hacked",
-					"number": 0,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [0, 0, 0],
-					"title": "A",
-					"body": "",
-					"category": "room",
-					"number": 5000,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [0, 0, 0],
-					"title": "A".repeat(200),
-					"body": "",
-					"category": "room",
-					"number": 1,
-					"gm_only": false,
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
-		_make_hostile_packet(
-			TacticalSyncCodec.MapPinKind.UPSERT,
-			{
-				"pin":
-				{
-					"id": "p1",
-					"pos": [0, 0, 0],
-					"title": "A",
-					"body": "",
-					"category": "room",
-					"number": 1,
-					"gm_only": "no",
-					"author_peer": 1,
-					"author_name": "X"
-				}
-			}
-		),
+		_hostile_pin_upsert({"id": ""}),
+		_hostile_pin_upsert({"pos": [NAN, 0.0, 0.0]}),
+		_hostile_pin_upsert({"pos": [0.0, 0.0, 5000.0]}),
+		_hostile_pin_upsert({"category": "hacked"}),
+		_hostile_pin_upsert({"number": 5000}),
+		_hostile_pin_upsert({"title": "A".repeat(200), "number": 1}),
+		_hostile_pin_upsert({"gm_only": "no", "number": 1}),
 	]
 	for idx in bad_pins.size():
 		var dec := TacticalSyncCodec.decode_pins(bad_pins[idx])
@@ -983,3 +817,235 @@ func test_measure_tool_never_hijacks_focused_line_edit_keys() -> void:
 		)
 	assert_true(tool.is_active(), "Esc in LineEdit did not close MeasureTool")
 	assert_eq(tool._mode, MeasureTool.Mode.CONE, "Tab in LineEdit did not cycle mode")
+
+
+# =============================================================================
+# 9. PR #41 REVIEW REGRESSION TESTS (FINDINGS #1-#9)
+# =============================================================================
+
+
+func test_review_pinned_zone_hijack_id_cap_cone_angle_and_client_desync() -> void:
+	# Finding #3: Cone MAX_CONE_ANGLE_DEG < 180, wire rejects 180, overlay bounds vertices.
+	assert_lt(AoeTemplate.MAX_CONE_ANGLE_DEG, 180.0, "max cone angle strictly below 180 deg")
+	var bad_cone := _make_hostile_packet(
+		TacticalSyncCodec.AoeKind.LIVE,
+		{
+			"peer": 2,
+			"name": "X",
+			"active": true,
+			"spec":
+			{
+				"shape": AoeTemplate.Shape.CONE,
+				"origin": [0.0, 0.0, 0.0],
+				"radius": 10.0,
+				"yaw": 0.0,
+				"angle_deg": 180.0,
+				"width": 1.5,
+				"height": 3.0,
+				"anchored_edge": true,
+			},
+		}
+	)
+	assert_ne(String(TacticalSyncCodec.decode_aoe(bad_cone)["problem"]), "", "180 deg rejected")
+	var ov := VolumeOverlay.new()
+	add_child_autofree(ov)
+	ov.setup(null, null, null)
+	ov.show_spec(
+		{
+			"shape": VolumeOverlay.Shape.CONE,
+			"origin": Vector3.ZERO,
+			"radius": 10.0,
+			"angle_deg": 180.0
+		},
+		"Cone",
+		false
+	)
+	for v: Vector3 in ov._cone_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		assert_lt(v.length(), 100.0, "clamped cone vertices stay finite and bounded")
+
+	# Finding #2: Codec rejects raw oversized & whitespace-padded IDs before stripping.
+	var padded_aoe := _make_hostile_packet(
+		TacticalSyncCodec.AoeKind.PIN_REMOVE, {"id": " ".repeat(60) + "z1"}
+	)
+	var space_aoe := _make_hostile_packet(TacticalSyncCodec.AoeKind.PIN_REMOVE, {"id": " z1 "})
+	var space_pin := _make_hostile_packet(TacticalSyncCodec.MapPinKind.REMOVE, {"id": " p1 "})
+	assert_ne(String(TacticalSyncCodec.decode_aoe(padded_aoe)["problem"]), "", "long pad refused")
+	assert_ne(String(TacticalSyncCodec.decode_aoe(space_aoe)["problem"]), "", "edge space refused")
+	assert_ne(String(TacticalSyncCodec.decode_pins(space_pin)["problem"]), "", "pin pad refused")
+
+	# Finding #1: Non-GM client cannot hijack GM pinned zone via PIN_UPSERT with same id.
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+	(NetworkManager.get("_players") as Dictionary)[7] = {
+		"name": "Bram", "role": NetworkManager.PlayerRole.PLAYER
+	}
+	var tool := MeasureTool.new()
+	add_child_autofree(tool)
+	var spec := AoeTemplate.make_spec(AoeTemplate.Shape.SPHERE, Vector3.ZERO, 5.0)
+	tool.pin_zone(spec, "GM Web", "mint", false, "gm_zone_1", 1)
+	var hijack := TacticalSyncCodec.encode_aoe_pin_upsert(
+		{"id": "gm_zone_1", "label": "Stolen", "tint": "crimson", "owner_peer": 7, "spec": spec}
+	)
+	assert_false(tool.receive_client_sync_bytes(7, hijack, 10.0), "client cannot hijack GM zone")
+	assert_eq(String(tool.get_pinned_zones()[0]["label"]), "GM Web", "GM zone untouched")
+	assert_eq(int(tool.get_pinned_zones()[0]["owner_peer"]), 1, "GM ownership preserved")
+
+	# Finding #4: Client refuses unauthorized local remove/clear & MeasureHudCard hides controls.
+	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.PLAYER)
+	tool.pin_zone(spec, "My Zone", "gold", false, "p_zone_2", 7)
+	assert_false(tool.remove_pinned_zone("gm_zone_1", true), "client refused removing GM zone")
+	tool.clear_pinned_zones(true)
+	assert_eq(tool.pinned_zone_count(), 2, "client refused clearing all zones")
+	var mcard := MeasureHudCard.new()
+	add_child_autofree(mcard)
+	mcard.sync_state(
+		MeasureTool.Mode.SPHERE, 53.13, 1.524, true, true, 0, false, tool.get_pinned_zones(), 7
+	)
+	assert_false(mcard.clear_zones_button.visible, "Clear All hidden for non-GM client")
+	assert_eq(mcard.zones_list.get_child(0).get_child_count(), 1, "no Remove button on GM zone")
+	assert_eq(mcard.zones_list.get_child(1).get_child_count(), 2, "Remove shown on own zone")
+
+
+func test_review_forged_gm_only_rate_limits_fow_ping_and_batch_guards() -> void:
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+	(NetworkManager.get("_players") as Dictionary)[8] = {
+		"name": "Tarin", "role": NetworkManager.PlayerRole.PLAYER
+	}
+
+	# Finding #5a/c: Forged gm_only=true rejected; reliable pin & AoE RPCs rate-limited & cleaned.
+	var pins := MapPinsController.new()
+	add_child_autofree(pins)
+	var forged_gm := _make_hostile_packet(
+		TacticalSyncCodec.MapPinKind.UPSERT,
+		{
+			"pin":
+			{
+				"id": "p_forged",
+				"pos": [1.0, 0.0, 1.0],
+				"title": "Secret",
+				"body": "",
+				"category": "secret",
+				"number": 0,
+				"gm_only": true,
+				"author_peer": 8,
+				"author_name": "Tarin",
+			}
+		}
+	)
+	assert_false(pins.receive_client_sync_bytes(8, forged_gm, 20.0), "forged gm_only rejected")
+	assert_eq(pins.pin_count(), 0, "forged gm_only pin never stored")
+	for i in MapPinsController.CLIENT_RELIABLE_MAX_PER_WINDOW:
+		var pkt := TacticalSyncCodec.encode_client_pin_upsert(
+			{
+				"id": "p_ok_%d" % i,
+				"position": Vector3.ZERO,
+				"title": "P",
+				"body": "",
+				"category": "room",
+				"number": i,
+				"gm_only": false,
+				"author_peer": 8,
+				"author_name": "Tarin"
+			}
+		)
+		assert_true(pins.receive_client_sync_bytes(8, pkt, 30.0 + i * 0.1), "pin %d within cap" % i)
+	var over_pin := TacticalSyncCodec.encode_client_pin_upsert(
+		{
+			"id": "p_over",
+			"position": Vector3.ZERO,
+			"title": "P",
+			"body": "",
+			"category": "room",
+			"number": 9,
+			"gm_only": false,
+			"author_peer": 8,
+			"author_name": "Tarin"
+		}
+	)
+	assert_false(pins.receive_client_sync_bytes(8, over_pin, 31.0), "9th pin in 4s rate-limited")
+	pins._on_player_left(8, {})
+	assert_true(pins.receive_client_sync_bytes(8, over_pin, 31.1), "rate state cleared on leave")
+
+	# Finding #5b/c: AoeZonesSync ignores inactive LIVE without prior active & rate-limits reliable.
+	var tool := MeasureTool.new()
+	add_child_autofree(tool)
+	var live_off := TacticalSyncCodec.encode_aoe_live(8, "Tarin", false)
+	assert_false(tool.receive_client_sync_bytes(8, live_off, 10.0), "idle LIVE(false) not relayed")
+	var spec := AoeTemplate.make_spec(AoeTemplate.Shape.SPHERE, Vector3.ZERO, 4.0)
+	assert_true(
+		tool.receive_client_sync_bytes(
+			8, TacticalSyncCodec.encode_aoe_live(8, "Tarin", true, spec), 10.5
+		)
+	)
+	assert_true(tool.receive_client_sync_bytes(8, live_off, 11.0), "active LIVE(false) clears")
+	for i in AoeZonesSync.CLIENT_RELIABLE_MAX_PER_WINDOW:
+		var zp := TacticalSyncCodec.encode_aoe_pin_upsert(
+			{"id": "z_%d" % i, "label": "Z", "tint": "gold", "owner_peer": 8, "spec": spec}
+		)
+		assert_true(tool.receive_client_sync_bytes(8, zp, 40.0 + i * 0.1), "zone %d allowed" % i)
+	var over_z := TacticalSyncCodec.encode_aoe_pin_upsert(
+		{"id": "z_over", "label": "Z", "tint": "gold", "owner_peer": 8, "spec": spec}
+	)
+	assert_false(tool.receive_client_sync_bytes(8, over_z, 41.0), "9th zone in 4s rate-limited")
+
+	# Finding #6: FoW/GM-hidden tokens invisible to Player MMB token check.
+	var hid := _make_board_token("Hidden", "h_mmb", Vector3.ZERO, 20, false)
+	var fow_t := _make_board_token("FowTok", "f_mmb", Vector3.ZERO, 20, true)
+	fow_t.set_fow_visibility(false, false)
+	assert_false(GameMap._is_token_visible_to_viewer(hid, true), "Player MMB skips GM-hidden")
+	assert_false(GameMap._is_token_visible_to_viewer(fow_t, true), "Player MMB skips FoW-hidden")
+	assert_true(GameMap._is_token_visible_to_viewer(hid, false), "GM view still sees GM-hidden")
+
+	# Finding #7 & #9: Include GM-hidden checkbox updates count; dead tokens skipped on batch dmg;
+	# zero-length AoE clears overlay.
+	var dead_tok := _make_board_token("Corpse", "dead_1", Vector3(1.0, 0.0, 0.0), 20, true)
+	dead_tok.take_damage(-20)
+	assert_false(dead_tok.is_alive)
+	var dmg_dead := tool.apply_batch_health_delta(10, false, false, spec, false)
+	assert_eq(int(dmg_dead["applied"]), 0, "batch damage skips already-dead token")
+
+	var ov_parent := Node.new()
+	add_child_autofree(ov_parent)
+	tool.setup(null, null, ov_parent)
+	tool.activate()
+	tool.set_mode(MeasureTool.Mode.SPHERE)
+	tool._volume_center = Vector3.ZERO
+	tool._volume_radius = 4.0
+	tool._has_locked_volume = true
+	tool._sync_hud_card()
+	var card := tool.get_hud_card()
+	assert_eq(
+		card.target_count_label.text, "1 token in area", "only live/dead visible token counted"
+	)
+	card.include_hidden_check.button_pressed = true
+	assert_eq(
+		card.target_count_label.text,
+		"3 tokens in area",
+		"toggling include_hidden recounts immediately"
+	)
+	tool._has_locked_volume = false
+	tool._volume_radius = 0.0
+	tool._volume_overlay._is_showing = true
+	tool._do_redraw()
+	assert_false(tool._volume_overlay._is_showing, "zero-length AoE clears volume overlay")
+
+	# Finding #8: MapPinsController advances draft before emitting pins_changed so Pane syncs at once.
+	var pane := MapPinsPane.new()
+	add_child_autofree(pane)
+	pins.set_draft("Guardroom", "Note", "room", 1, false)
+	var seen := {"num": 0, "title": "stale"}
+	pins.pins_changed.connect(
+		func(vis: Array[Dictionary]) -> void:
+			pane.sync_state(vis, true, true, true, pins.get_draft())
+			seen["num"] = int(pane.number_spin.value)
+			seen["title"] = pane.title_edit.text
+	)
+	pins.set_placing_mode(true)
+	var dropped := pins._place_draft_pin_at(Vector3.ZERO)
+	assert_false(dropped.is_empty(), "draft pin placed")
+	assert_eq(int(dropped["number"]), 1, "dropped pin carries original number 1")
+	assert_eq(int(seen["num"]), 2, "MapPinsPane number spin updates immediately on pin drop")
+	assert_eq(String(seen["title"]), "", "MapPinsPane title edit clears immediately on pin drop")
+	await wait_process_frames(1)

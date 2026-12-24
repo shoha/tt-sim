@@ -12,6 +12,8 @@ signal pinned_zones_changed(zones: Array[Dictionary])
 
 const LIVE_SYNC_INTERVAL_S: float = 0.083
 const CLIENT_LIVE_MIN_INTERVAL_S: float = 0.06
+const CLIENT_RELIABLE_MAX_PER_WINDOW: int = 8
+const CLIENT_RELIABLE_WINDOW_S: float = 4.0
 
 var _camera: Camera3D = null
 var _world_viewport: SubViewport = null
@@ -29,6 +31,7 @@ var _remote_live: Dictionary = {}  # peer_id -> {overlay, spec, name}
 var _last_live_send_s: float = -10.0
 var _live_sent_active: bool = false
 var _client_live_times: Dictionary = {}  # sender_id -> last timestamp (s)
+var _client_reliable_times: Dictionary = {}  # sender_id -> Array[float] timestamps (s)
 
 
 func _ready() -> void:
@@ -60,7 +63,12 @@ func on_map_clearing() -> void:
 	clear_pinned_zones(false)
 	_clear_remote_live_overlays()
 	_client_live_times.clear()
+	_client_reliable_times.clear()
 	_live_sent_active = false
+
+
+func local_peer_id() -> int:
+	return _local_peer_id()
 
 
 func is_late_joiner_connected() -> bool:
@@ -116,6 +124,10 @@ func remove_pinned_zone(zone_id: String, broadcast: bool = true) -> bool:
 	var idx := _find_pinned_index(zone_id)
 	if idx < 0:
 		return false
+	# Keep client UI in sync with host authority: non-GM clients may only remove their own zones.
+	if broadcast and NetworkManager.is_client() and not NetworkManager.has_gm_access():
+		if int(_pinned_zones[idx].get("owner_peer", 0)) != _local_peer_id():
+			return false
 	_pinned_zones.remove_at(idx)
 	var overlay: VolumeOverlay = _pinned_overlays.get(zone_id) as VolumeOverlay
 	_pinned_overlays.erase(zone_id)
@@ -129,6 +141,8 @@ func remove_pinned_zone(zone_id: String, broadcast: bool = true) -> bool:
 
 func clear_pinned_zones(broadcast: bool = true) -> void:
 	if _pinned_zones.is_empty() and _pinned_overlays.is_empty():
+		return
+	if broadcast and NetworkManager.is_networked() and not NetworkManager.has_gm_access():
 		return
 	_pinned_zones.clear()
 	_clear_pinned_overlays()
@@ -175,7 +189,7 @@ func broadcast_live_preview(spec: Dictionary, active: bool, force: bool) -> void
 			_rpc_receive_aoe_live.rpc(bytes)
 		else:
 			_rpc_receive_aoe_reliable.rpc(bytes)
-	elif NetworkManager.is_client():
+	elif NetworkManager.is_client() and _can_rpc_host():
 		if active:
 			_rpc_client_aoe_live.rpc_id(1, bytes)
 		else:
@@ -233,7 +247,9 @@ func receive_sync_bytes(bytes: PackedByteArray) -> bool:
 	return false
 
 
-func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
+func receive_client_sync_bytes(
+	sender_id: int, bytes: PackedByteArray, now_override_s: float = -1.0
+) -> bool:
 	if not NetworkManager.is_host():
 		return false
 	var decoded := TacticalSyncCodec.decode_aoe(bytes)
@@ -245,17 +261,19 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 	var kind := int(decoded["kind"])
 	var data: Dictionary = decoded["data"]
 	var sender_name := _peer_display_name(sender_id)
+	var now_s := now_override_s if now_override_s >= 0.0 else Time.get_ticks_msec() / 1000.0
 	match kind:
 		TacticalSyncCodec.AoeKind.LIVE:
 			var active := bool(data["active"])
 			if active:
-				var now := Time.get_ticks_msec() / 1000.0
 				var prev := float(_client_live_times.get(sender_id, -10.0))
-				if now - prev < CLIENT_LIVE_MIN_INTERVAL_S:
+				if now_s - prev < CLIENT_LIVE_MIN_INTERVAL_S:
 					return false
-				_client_live_times[sender_id] = now
+				_client_live_times[sender_id] = now_s
 				_apply_remote_live(sender_id, sender_name, data["spec"] as Dictionary)
 			else:
+				if not _remote_live.has(sender_id):
+					return false
 				_clear_remote_live_for_peer(sender_id)
 			var relay := TacticalSyncCodec.encode_aoe_live(
 				sender_id, sender_name, active, data["spec"] as Dictionary
@@ -267,13 +285,22 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 					_rpc_receive_aoe_reliable.rpc(relay)
 			return true
 		TacticalSyncCodec.AoeKind.PIN_UPSERT:
+			if not _check_client_reliable_rate(sender_id, now_s):
+				return false
 			var z: Dictionary = data["zone"]
+			var zid := String(z["id"])
+			var existing_idx := _find_pinned_index(zid)
+			if (
+				existing_idx >= 0
+				and int(_pinned_zones[existing_idx].get("owner_peer", 0)) != sender_id
+			):
+				return false
 			var saved := pin_zone(
 				z["spec"] as Dictionary,
 				String(z["label"]),
 				String(z["tint"]),
 				false,
-				String(z["id"]),
+				zid,
 				sender_id
 			)
 			if saved.is_empty():
@@ -281,6 +308,8 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 			_send_aoe_reliable(TacticalSyncCodec.encode_aoe_pin_upsert(saved))
 			return true
 		TacticalSyncCodec.AoeKind.PIN_REMOVE:
+			if not _check_client_reliable_rate(sender_id, now_s):
+				return false
 			var zid := String(data["id"])
 			var idx := _find_pinned_index(zid)
 			if idx < 0:
@@ -292,6 +321,21 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 		TacticalSyncCodec.AoeKind.PIN_CLEAR:
 			return false
 	return false
+
+
+func _check_client_reliable_rate(peer_id: int, now_s: float) -> bool:
+	var stamps: Array = _client_reliable_times.get(peer_id, [])
+	var fresh: Array[float] = []
+	for t_v: Variant in stamps:
+		var t := float(t_v)
+		if now_s - t <= CLIENT_RELIABLE_WINDOW_S and now_s >= t:
+			fresh.append(t)
+	if fresh.size() >= CLIENT_RELIABLE_MAX_PER_WINDOW:
+		_client_reliable_times[peer_id] = fresh
+		return false
+	fresh.append(now_s)
+	_client_reliable_times[peer_id] = fresh
+	return true
 
 
 func get_remote_live_previews() -> Dictionary:
@@ -336,6 +380,7 @@ func _on_late_joiner_connected(peer_id: int) -> void:
 func _on_player_left(peer_id: int, _info: Dictionary) -> void:
 	_clear_remote_live_for_peer(peer_id)
 	_client_live_times.erase(peer_id)
+	_client_reliable_times.erase(peer_id)
 
 
 func _send_aoe_reliable(bytes: PackedByteArray) -> void:
@@ -343,7 +388,7 @@ func _send_aoe_reliable(bytes: PackedByteArray) -> void:
 		return
 	if NetworkManager.is_host():
 		_rpc_receive_aoe_reliable.rpc(bytes)
-	elif NetworkManager.is_client():
+	elif NetworkManager.is_client() and _can_rpc_host():
 		_rpc_client_aoe_reliable.rpc_id(1, bytes)
 
 
@@ -453,7 +498,10 @@ func _rpc_client_aoe_reliable(bytes: PackedByteArray) -> void:
 
 func _local_peer_id() -> int:
 	if NetworkManager.is_networked() and NetPeers.is_live(multiplayer):
-		return multiplayer.get_unique_id()
+		var uid := multiplayer.get_unique_id()
+		if NetworkManager.is_client() and uid == 1:
+			return 0
+		return uid
 	return 1 if NetworkManager.has_gm_access() else 0
 
 
@@ -468,6 +516,10 @@ func _peer_display_name(peer_id: int) -> String:
 
 func _can_rpc() -> bool:
 	return is_inside_tree() and NetPeers.is_live(multiplayer)
+
+
+func _can_rpc_host() -> bool:
+	return _can_rpc() and multiplayer.get_unique_id() != 1
 
 
 func _can_rpc_peer(peer_id: int) -> bool:

@@ -228,7 +228,7 @@ func send_ping(world_pos: Vector3, beacon: bool = false) -> bool:
 		)
 		if NetworkManager.is_host():
 			_rpc_receive_ping.rpc(bytes)
-		elif NetworkManager.is_client():
+		elif NetworkManager.is_client() and multiplayer.get_unique_id() != 1:
 			_rpc_client_ping.rpc_id(1, bytes)
 	return true
 
@@ -499,7 +499,10 @@ func _raycast_ground() -> Vector3:
 
 func _local_peer_id() -> int:
 	if NetworkManager.is_networked() and NetPeers.is_live(multiplayer):
-		return multiplayer.get_unique_id()
+		var uid := multiplayer.get_unique_id()
+		if NetworkManager.is_client() and uid == 1:
+			return 0
+		return uid
 	return 1 if NetworkManager.has_gm_access() else 0
 
 

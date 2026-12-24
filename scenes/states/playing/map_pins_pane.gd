@@ -189,6 +189,8 @@ func sync_state(
 		clear_button.disabled = pins.is_empty()
 	if number_spin != null and _editing_pin.is_empty():
 		number_spin.set_value_no_signal(int(draft.get("number", 1)))
+	if title_edit != null and _editing_pin.is_empty() and not title_edit.has_focus():
+		title_edit.text = String(draft.get("title", ""))
 	if count_label != null:
 		count_label.text = "Pins (%d/%d)" % [pins.size(), MapPinsController.MAX_PINS]
 	_rebuild_list(pins, is_gm)

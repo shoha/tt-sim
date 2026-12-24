@@ -307,7 +307,11 @@ func _add_cylinder_geometry() -> void:
 
 func _add_cone_geometry() -> void:
 	var yaw := float(_spec.get("yaw", 0.0))
-	var angle_deg := float(_spec.get("angle_deg", AoeTemplate.DEFAULT_CONE_ANGLE_DEG))
+	var angle_deg := clampf(
+		float(_spec.get("angle_deg", AoeTemplate.DEFAULT_CONE_ANGLE_DEG)),
+		AoeTemplate.MIN_CONE_ANGLE_DEG,
+		AoeTemplate.MAX_CONE_ANGLE_DEG
+	)
 	var half_rad := deg_to_rad(angle_deg) * 0.5
 	var fwd := AoeTemplate.forward_xz(yaw)
 	var rgt := AoeTemplate.right_xz(yaw)
@@ -349,7 +353,11 @@ func _rebuild_cone_fill_mesh() -> void:
 		_cone_mesh = ArrayMesh.new()
 	_cone_mesh.clear_surfaces()
 	var yaw := float(_spec.get("yaw", 0.0))
-	var angle_deg := float(_spec.get("angle_deg", AoeTemplate.DEFAULT_CONE_ANGLE_DEG))
+	var angle_deg := clampf(
+		float(_spec.get("angle_deg", AoeTemplate.DEFAULT_CONE_ANGLE_DEG)),
+		AoeTemplate.MIN_CONE_ANGLE_DEG,
+		AoeTemplate.MAX_CONE_ANGLE_DEG
+	)
 	var half_rad := deg_to_rad(angle_deg) * 0.5
 	var fwd := AoeTemplate.forward_xz(yaw)
 	var rgt := AoeTemplate.right_xz(yaw)

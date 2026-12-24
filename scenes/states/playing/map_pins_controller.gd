@@ -24,6 +24,8 @@ const PIN_HOVER_RADIUS_PX: float = 15.0
 const HIT_RADIUS_PX: float = 18.0
 const CARD_WIDTH_PX: float = 296.0
 const RAYCAST_LENGTH: float = 1000.0
+const CLIENT_RELIABLE_MAX_PER_WINDOW: int = 8
+const CLIENT_RELIABLE_WINDOW_S: float = 4.0
 
 const CATEGORY_LABELS := {
 	"room": "Room",
@@ -50,6 +52,7 @@ var _level_data: LevelData = null
 var _pins: Array[Dictionary] = []
 var _pin_seq: int = 0
 var _pins_visible: bool = true
+var _client_reliable_times: Dictionary = {}  # sender_id -> Array[float] timestamps (s)
 
 ## Placement mode state
 var _placing: bool = false
@@ -167,6 +170,7 @@ func sync_to_level_data(level_data: LevelData = null) -> void:
 func on_map_clearing() -> void:
 	set_placing_mode(false)
 	_pins.clear()
+	_client_reliable_times.clear()
 	_level_data = null
 	_hovered_id = ""
 	_selected_id = ""
@@ -429,32 +433,36 @@ func handle_placing_input(event: InputEvent) -> bool:
 			var hit := _raycast_ground()
 			if hit == Vector3.INF:
 				return false
-			var title := String(_draft.get("title", "")).strip_edges()
-			var cat := String(_draft.get("category", "room"))
-			var num := int(_draft.get("number", 0))
-			if title.is_empty():
-				title = (
-					"%s %d" % [String(CATEGORY_LABELS.get(cat, "Pin")), num]
-					if num > 0
-					else String(CATEGORY_LABELS.get(cat, "Pin"))
-				)
-			var added := add_pin(
-				hit,
-				title,
-				String(_draft.get("body", "")),
-				cat,
-				num,
-				bool(_draft.get("gm_only", false)),
-				true
-			)
-			if not added.is_empty():
-				AudioManager.play(&"tick")
-				# Auto-increment room/pin numbers for fast dungeon annotation.
-				if num > 0 and num < TacticalSyncCodec.MAX_PIN_NUMBER:
-					_draft["number"] = num + 1
-				_draft["title"] = ""
+			_place_draft_pin_at(hit)
 			return true
 	return false
+
+
+func _place_draft_pin_at(hit: Vector3) -> Dictionary:
+	var raw_title := String(_draft.get("title", ""))
+	var title := raw_title.strip_edges()
+	var cat := String(_draft.get("category", "room"))
+	var num := int(_draft.get("number", 0))
+	var body := String(_draft.get("body", ""))
+	var gm_only := bool(_draft.get("gm_only", false))
+	if title.is_empty():
+		title = (
+			"%s %d" % [String(CATEGORY_LABELS.get(cat, "Pin")), num]
+			if num > 0
+			else String(CATEGORY_LABELS.get(cat, "Pin"))
+		)
+	# Advance draft BEFORE add_pin() emits pins_changed so MapPinsPane immediately
+	# displays the incremented number and cleared title without a 1-click lag.
+	var prev_draft := _draft.duplicate()
+	if num > 0 and num < TacticalSyncCodec.MAX_PIN_NUMBER:
+		_draft["number"] = num + 1
+	_draft["title"] = ""
+	var added := add_pin(hit, title, body, cat, num, gm_only, true)
+	if added.is_empty():
+		_draft = prev_draft
+	else:
+		AudioManager.play(&"tick")
+	return added
 
 
 ## Handles hover and left-click selection of floating 3D pins during normal play.
@@ -513,11 +521,19 @@ func select_pin(pin_id: String) -> void:
 func _connect_network_signals() -> void:
 	if not NetworkManager.late_joiner_connected.is_connected(_on_late_joiner_connected):
 		NetworkManager.late_joiner_connected.connect(_on_late_joiner_connected)
+	if not NetworkManager.player_left.is_connected(_on_player_left):
+		NetworkManager.player_left.connect(_on_player_left)
 
 
 func _disconnect_network_signals() -> void:
 	if NetworkManager.late_joiner_connected.is_connected(_on_late_joiner_connected):
 		NetworkManager.late_joiner_connected.disconnect(_on_late_joiner_connected)
+	if NetworkManager.player_left.is_connected(_on_player_left):
+		NetworkManager.player_left.disconnect(_on_player_left)
+
+
+func _on_player_left(peer_id: int, _info: Dictionary) -> void:
+	_client_reliable_times.erase(peer_id)
 
 
 func _on_late_joiner_connected(peer_id: int) -> void:
@@ -584,7 +600,9 @@ func receive_sync_bytes(bytes: PackedByteArray) -> bool:
 ## Host-side validation, authorization, and relay for an untrusted client pin packet.
 ## Players may add/edit/remove their own shared (`gm_only = false`) pins, but can NEVER
 ## create `gm_only` pins, overwrite/delete a `gm_only` pin, or clear all pins.
-func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
+func receive_client_sync_bytes(
+	sender_id: int, bytes: PackedByteArray, now_override_s: float = -1.0
+) -> bool:
 	if not NetworkManager.is_host():
 		return false
 	var decoded := TacticalSyncCodec.decode_pins(bytes)
@@ -596,11 +614,18 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 			)
 		)
 		return false
+	var now_s := now_override_s if now_override_s >= 0.0 else Time.get_ticks_msec() / 1000.0
 	var kind := int(decoded["kind"])
 	var data: Dictionary = decoded["data"]
 	match kind:
 		TacticalSyncCodec.MapPinKind.UPSERT:
+			if not _check_client_reliable_rate(sender_id, now_s):
+				return false
 			var p: Dictionary = (data["pin"] as Dictionary).duplicate(true)
+			# Strictly refuse any forged gm_only=true packet from a non-GM client instead of
+			# silently downgrading and broadcasting it to all players.
+			if bool(p.get("gm_only", false)):
+				return false
 			var pid := String(p["id"])
 			var existing_idx := _find_pin_index(pid)
 			if existing_idx >= 0:
@@ -620,6 +645,8 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 			_send_pins_to_clients(TacticalSyncCodec.encode_pin_upsert_for_players(saved))
 			return true
 		TacticalSyncCodec.MapPinKind.REMOVE:
+			if not _check_client_reliable_rate(sender_id, now_s):
+				return false
 			var pid := String(data["id"])
 			var idx := _find_pin_index(pid)
 			if idx < 0:
@@ -636,6 +663,21 @@ func receive_client_sync_bytes(sender_id: int, bytes: PackedByteArray) -> bool:
 	return false
 
 
+func _check_client_reliable_rate(peer_id: int, now_s: float) -> bool:
+	var stamps: Array = _client_reliable_times.get(peer_id, [])
+	var fresh: Array[float] = []
+	for t_v: Variant in stamps:
+		var t := float(t_v)
+		if now_s - t <= CLIENT_RELIABLE_WINDOW_S and now_s >= t:
+			fresh.append(t)
+	if fresh.size() >= CLIENT_RELIABLE_MAX_PER_WINDOW:
+		_client_reliable_times[peer_id] = fresh
+		return false
+	fresh.append(now_s)
+	_client_reliable_times[peer_id] = fresh
+	return true
+
+
 func _send_pins_to_clients(bytes: PackedByteArray) -> void:
 	if bytes.is_empty() or not NetworkManager.is_host() or not _can_rpc():
 		return
@@ -643,7 +685,7 @@ func _send_pins_to_clients(bytes: PackedByteArray) -> void:
 
 
 func _send_pins_to_host(bytes: PackedByteArray) -> void:
-	if bytes.is_empty() or not NetworkManager.is_client() or not _can_rpc():
+	if bytes.is_empty() or not NetworkManager.is_client() or not _can_rpc_host():
 		return
 	_rpc_client_pins.rpc_id(1, bytes)
 
@@ -1020,7 +1062,10 @@ func _raycast_ground() -> Vector3:
 
 func _local_peer_id() -> int:
 	if NetworkManager.is_networked() and NetPeers.is_live(multiplayer):
-		return multiplayer.get_unique_id()
+		var uid := multiplayer.get_unique_id()
+		if NetworkManager.is_client() and uid == 1:
+			return 0
+		return uid
 	return 1 if NetworkManager.has_gm_access() else 0
 
 
@@ -1035,6 +1080,10 @@ func _peer_display_name(peer_id: int) -> String:
 
 func _can_rpc() -> bool:
 	return is_inside_tree() and NetPeers.is_live(multiplayer)
+
+
+func _can_rpc_host() -> bool:
+	return _can_rpc() and multiplayer.get_unique_id() != 1
 
 
 func _can_rpc_peer(peer_id: int) -> bool:

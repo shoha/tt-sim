@@ -284,9 +284,7 @@ func _input(event: InputEvent) -> void:
 		):
 			var over_tok := (
 				event is InputEventMouseButton
-				and _camera_controller.is_mouse_over_token(
-					(event as InputEventMouseButton).position
-				)
+				and _is_mouse_over_visible_token((event as InputEventMouseButton).position)
 			)
 			ping_controller.observe_input(event, over_gui, ping_blocked, over_tok)
 
@@ -375,9 +373,10 @@ func _input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_MIDDLE:
 		if event.pressed:
 			InputProfile.notify_middle_click()
-			# Don't start panning if the mouse is over a token — let
-			# BoardTokenController handle rotation via _unhandled_input.
-			if not _camera_controller.is_mouse_over_token(event.position):
+			# Don't start panning if the mouse is over a visible token — let
+			# BoardTokenController handle rotation via _unhandled_input, while never leaking
+			# FoW-hidden or GM-hidden tokens in Player perspective.
+			if not _is_mouse_over_visible_token(event.position):
 				_camera_controller.start_pan(event.position)
 		else:
 			_camera_controller.stop_pan()
@@ -715,6 +714,65 @@ func _on_map_pins_placing_toggled(active: bool) -> void:
 		visibility_controller.deactivate_brush()
 	if active and los_preview and los_preview.is_active():
 		los_preview.deactivate()
+
+
+## Raycasts TOKEN_COLLISION_LAYER with collider RID exclusion so Middle-click pan/ping never
+## treats FoW-hidden or GM-hidden tokens as present in Player perspective (zero FoW side-channel).
+func _is_mouse_over_visible_token(screen_pos: Vector2) -> bool:
+	if camera_node == null or world_viewport == null:
+		return false
+	var world: World3D = world_viewport.find_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var player_view := (
+		visibility_controller.is_player_perspective()
+		if visibility_controller != null and is_instance_valid(visibility_controller)
+		else not NetworkManager.has_gm_access()
+	)
+	var from := camera_node.project_ray_origin(screen_pos)
+	var reach := maxf(1000.0, camera_node.far)
+	var to := from + camera_node.project_ray_normal(screen_pos) * reach
+	var space := world.direct_space_state
+	var exclude: Array[RID] = []
+	for _attempt in 8:
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = CameraController.TOKEN_COLLISION_LAYER
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		var bt := _board_token_from_collider(hit.get("collider"))
+		if bt == null:
+			return true
+		if _is_token_visible_to_viewer(bt, player_view):
+			return true
+		var rid_v: Variant = hit.get("rid")
+		if rid_v is RID and (rid_v as RID).is_valid():
+			exclude.append(rid_v as RID)
+		else:
+			return false
+	return false
+
+
+static func _board_token_from_collider(collider: Variant) -> BoardToken:
+	if not collider is Node:
+		return null
+	var cur := collider as Node
+	while cur != null:
+		if cur is BoardToken:
+			return cur as BoardToken
+		cur = cur.get_parent()
+	return null
+
+
+static func _is_token_visible_to_viewer(token: BoardToken, player_view: bool) -> bool:
+	if not player_view:
+		return true
+	if token.is_hidden_by_fow() or not token.is_visible_to_players:
+		return false
+	if token.rigid_body != null and not token.rigid_body.visible:
+		return false
+	return true
 
 
 func _is_ping_blocked() -> bool:

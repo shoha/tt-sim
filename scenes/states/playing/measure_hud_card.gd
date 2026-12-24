@@ -17,6 +17,7 @@ signal cube_anchor_toggled(anchored_edge: bool)
 signal pin_zone_requested(label: String, tint: String)
 signal unpin_zone_requested(zone_id: String)
 signal clear_pinned_requested
+signal include_hidden_toggled(include_hidden: bool)
 signal batch_health_requested(amount: int, is_heal: bool, half_on_save: bool, include_hidden: bool)
 
 const CARD_W: float = 336.0
@@ -279,6 +280,11 @@ func _build_batch_controls(parent: VBoxContainer) -> void:
 	include_hidden_check.name = "IncludeHiddenCheck"
 	include_hidden_check.text = "Include GM-hidden tokens"
 	include_hidden_check.button_pressed = false
+	include_hidden_check.toggled.connect(
+		func(on: bool) -> void:
+			if not _updating:
+				include_hidden_toggled.emit(on)
+	)
 	batch_section.add_child(include_hidden_check)
 
 	var btn_row := HBoxContainer.new()
@@ -320,6 +326,11 @@ func configure_scale(
 			width_option.select(sel)
 
 
+## Returns true when the GM has opted to include GM-hidden tokens in batch damage/heal.
+func is_include_hidden() -> bool:
+	return include_hidden_check != null and include_hidden_check.button_pressed
+
+
 ## Refreshes every control to match `MeasureTool` state without re-emitting signals.
 func sync_state(
 	mode: int,
@@ -329,7 +340,8 @@ func sync_state(
 	has_volume: bool,
 	affected_count: int,
 	is_gm_view: bool,
-	pinned_zones: Array[Dictionary]
+	pinned_zones: Array[Dictionary],
+	local_peer_id: int = 1
 ) -> void:
 	_updating = true
 	for i in shape_buttons.size():
@@ -350,8 +362,9 @@ func sync_state(
 			not has_volume or pinned_zones.size() >= AoeTemplate.MAX_PINNED_ZONES
 		)
 	if clear_zones_button != null:
+		clear_zones_button.visible = is_gm_view
 		clear_zones_button.disabled = pinned_zones.is_empty()
-	_rebuild_zones_list(pinned_zones)
+	_rebuild_zones_list(pinned_zones, is_gm_view, local_peer_id)
 	if batch_section != null:
 		batch_section.visible = is_gm_view and mode != 0
 		if target_count_label != null:
@@ -373,7 +386,9 @@ func _populate_width_options() -> void:
 	width_option.select(0)
 
 
-func _rebuild_zones_list(pinned_zones: Array[Dictionary]) -> void:
+func _rebuild_zones_list(
+	pinned_zones: Array[Dictionary], is_gm_view: bool, local_peer_id: int
+) -> void:
 	if zones_section == null or zones_list == null:
 		return
 	zones_section.visible = not pinned_zones.is_empty()
@@ -395,12 +410,14 @@ func _rebuild_zones_list(pinned_zones: Array[Dictionary]) -> void:
 		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
-		var del := Button.new()
-		del.text = "Remove"
-		del.theme_type_variation = &"Secondary"
-		var zid := String(zone.get("id", ""))
-		del.pressed.connect(func() -> void: unpin_zone_requested.emit(zid))
-		row.add_child(del)
+		var can_remove := is_gm_view or int(zone.get("owner_peer", -1)) == local_peer_id
+		if can_remove:
+			var del := Button.new()
+			del.text = "Remove"
+			del.theme_type_variation = &"Secondary"
+			var zid := String(zone.get("id", ""))
+			del.pressed.connect(func() -> void: unpin_zone_requested.emit(zid))
+			row.add_child(del)
 		zones_list.add_child(row)
 
 

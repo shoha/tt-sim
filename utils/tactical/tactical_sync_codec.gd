@@ -590,8 +590,10 @@ static func _is_finite_number(v: Variant) -> bool:
 static func _is_valid_id(v: Variant, max_len: int) -> bool:
 	if not v is String:
 		return false
-	var s := (v as String).strip_edges()
-	return not s.is_empty() and s.length() <= max_len
+	var raw := v as String
+	if raw.is_empty() or raw.length() > max_len:
+		return false
+	return raw.strip_edges() == raw
 
 
 static func _sanitize_id(s: String, max_len: int) -> String:
