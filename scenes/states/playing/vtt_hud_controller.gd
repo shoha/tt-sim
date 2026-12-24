@@ -29,6 +29,7 @@ var _initiative_bar: VttInitiativeBar = null
 var _dice_pane: VttDicePane = null
 var _client_roll_times: Dictionary = {}  # peer_id -> last roll time (s)
 var _visibility_controller: VisibilityController = null
+var _last_broadcast_hidden_ids: Dictionary = {}
 
 
 func _exit_tree() -> void:
@@ -94,6 +95,7 @@ func on_map_clearing() -> void:
 	initiative.clear()
 	dice.clear_log()
 	_client_roll_times.clear()
+	_last_broadcast_hidden_ids.clear()
 	_set_marker_active_turn("")
 	if is_instance_valid(_initiative_bar):
 		_initiative_bar.visible = false
@@ -137,11 +139,18 @@ func add_all_board_tokens() -> void:
 	broadcast_initiative()
 
 
+## Encodes the Player-safe initiative packet (stripping both GM-hidden and FoW-unseen enemies).
+func encode_initiative_for_players() -> PackedByteArray:
+	return initiative.encode_sync(true, _player_hidden_token_ids())
+
+
 ## Host: encodes and broadcasts the Player-filtered initiative state to all clients.
 func broadcast_initiative() -> void:
 	if not NetworkManager.is_networked() or not NetworkManager.is_host():
 		return
-	var packet := initiative.encode_sync(true)
+	var hidden_ids := _player_hidden_token_ids()
+	_last_broadcast_hidden_ids = _hidden_combatant_ids(hidden_ids)
+	var packet := initiative.encode_sync(true, hidden_ids)
 	if not packet.is_empty():
 		NetworkManager.game_sync.broadcast_visual_settings({"vtt_initiative": packet})
 
@@ -211,7 +220,8 @@ func handle_client_dice_roll(sender_id: int, bytes: PackedByteArray) -> bool:
 	if String(entry["roller"]).is_empty():
 		entry["roller"] = "Player"
 
-	dice.append_entry(entry)
+	if not dice.append_entry(entry):
+		return false
 	var out_bytes := DiceRoller.encode_roll_packet(entry)
 	NetworkManager.game_sync.broadcast_visual_settings({"vtt_dice": out_bytes})
 	return true
@@ -256,6 +266,10 @@ func _effective_gm_view() -> bool:
 
 
 func _fow_and_gm_hidden_token_ids() -> Dictionary:
+	return _player_hidden_token_ids()
+
+
+func _player_hidden_token_ids() -> Dictionary:
 	var hidden := {}
 	if not is_inside_tree():
 		return hidden
@@ -263,7 +277,7 @@ func _fow_and_gm_hidden_token_ids() -> Dictionary:
 		var token := node as BoardToken
 		if token == null or not is_instance_valid(token):
 			continue
-		if not token.is_visible_to_players or token.is_hidden_by_fow():
+		if not token.is_visible_to_players or token.is_fow_unseen_by_players():
 			hidden[token.network_id] = true
 	return hidden
 
@@ -406,8 +420,25 @@ func _on_token_state_changed(
 		broadcast_initiative()
 
 
+func _hidden_combatant_ids(all_hidden: Dictionary) -> Dictionary:
+	var out := {}
+	for entry in initiative.entries:
+		var tid := String(entry.get("token_id", ""))
+		if not tid.is_empty() and bool(all_hidden.get(tid, false)):
+			out[tid] = true
+	return out
+
+
 func _on_visibility_changed(_arg: Variant = null) -> void:
 	refresh_ui()
+	if (
+		NetworkManager.is_networked()
+		and NetworkManager.is_host()
+		and (initiative.started or not initiative.entries.is_empty())
+	):
+		var hidden_combatants := _hidden_combatant_ids(_player_hidden_token_ids())
+		if hidden_combatants != _last_broadcast_hidden_ids:
+			broadcast_initiative()
 
 
 func _bind_visibility_controller() -> void:

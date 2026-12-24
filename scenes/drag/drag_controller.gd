@@ -282,6 +282,7 @@ func stop_drag() -> void:
 	for f: Draggable3D in followers:
 		if is_instance_valid(f):
 			f.dragging_stopped.emit()
+			f.is_group_follower = false
 
 	var moves := _collect_committed_moves(subject, leader_start, followers, follower_starts)
 	_reset_drag()
@@ -302,6 +303,7 @@ func cancel_drag() -> void:
 	for f: Draggable3D in followers:
 		if is_instance_valid(f):
 			f.dragging_canceled.emit()
+			f.is_group_follower = false
 	_reset_drag()
 
 
@@ -405,8 +407,7 @@ func _input_idle(event: InputEvent) -> void:
 		return
 
 	if event is InputEventKey:
-		var focused := get_viewport().gui_get_focus_owner()
-		if focused is LineEdit or focused is TextEdit:
+		if _is_text_input_or_modal_focused():
 			return
 		var key := event as InputEventKey
 		if (
@@ -416,11 +417,14 @@ func _input_idle(event: InputEvent) -> void:
 			and not _selected_tokens.is_empty()
 		):
 			clear_selection()
+			_mark_input_handled()
 			return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				if AnimatedCanvasLayerPanel.any_open():
+					return
 				if gui_blocked.is_valid() and bool(gui_blocked.call()):
 					return
 				if Input.is_key_pressed(KEY_SHIFT) and not Input.is_key_pressed(KEY_R):
@@ -498,10 +502,12 @@ func _on_begun(subject: Draggable3D) -> void:
 	_leader_start_pos = subject.body.global_position if subject.body else Vector3.ZERO
 	_setup_group_followers(subject)
 	set_process(true)
+	subject.is_group_follower = false
 	dragging_started.emit(subject)
 	subject.dragging_started.emit()
 	for f in _group_followers:
 		if is_instance_valid(f):
+			f.is_group_follower = true
 			f.dragging_started.emit()
 
 
@@ -513,6 +519,9 @@ func _subject() -> Draggable3D:
 
 
 func _reset_drag() -> void:
+	for f in _group_followers:
+		if is_instance_valid(f):
+			f.is_group_follower = false
 	_state.finish()
 	_has_target_position = false
 	_wheel_offset = 0.0
@@ -525,6 +534,26 @@ func _reset_drag() -> void:
 	_has_follower_targets = false
 	edge_pan_direction = Vector2.ZERO
 	set_process(false)
+
+
+func _is_text_input_or_modal_focused() -> bool:
+	if AnimatedCanvasLayerPanel.any_open():
+		return true
+	var win := get_window()
+	var focused: Control = win.gui_get_focus_owner() if win != null else null
+	if focused == null:
+		var vp := get_viewport()
+		focused = vp.gui_get_focus_owner() if vp != null else null
+	return focused is LineEdit or focused is TextEdit
+
+
+func _mark_input_handled() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		vp.set_input_as_handled()
+	var win := get_window()
+	if win != null and win != vp:
+		win.set_input_as_handled()
 
 
 func _can_select_token(token: BoardToken) -> bool:

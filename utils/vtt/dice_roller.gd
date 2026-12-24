@@ -130,16 +130,10 @@ static func roll(
 	var eval_terms: Array[Dictionary] = []
 	var total := 0
 	var d20_kept: Array[int] = []
-	var parts: Array[String] = []
 
 	for i in (parsed["terms"] as Array).size():
 		var t: Dictionary = (parsed["terms"] as Array)[i]
 		var sign_val := int(t["sign"])
-		var prefix := ""
-		if i == 0:
-			prefix = "-" if sign_val < 0 else ""
-		else:
-			prefix = " - " if sign_val < 0 else " + "
 
 		if String(t["kind"]) == "mod":
 			var val := int(t["value"])
@@ -155,7 +149,6 @@ static func roll(
 					}
 				)
 			)
-			parts.append("%s%d" % [prefix, val])
 			continue
 
 		var count := int(t["count"])
@@ -167,16 +160,12 @@ static func roll(
 			rolls.append(gen.randi_range(1, sides))
 		var kept_mask := _compute_kept_mask(rolls, keep_op, keep_n)
 		var raw_sum := 0
-		var roll_strs: Array[String] = []
 		for r_idx in rolls.size():
 			var r_val := rolls[r_idx]
 			if kept_mask[r_idx]:
 				raw_sum += r_val
-				roll_strs.append(str(r_val))
 				if sides == 20 and sign_val > 0:
 					d20_kept.append(r_val)
-			else:
-				roll_strs.append("(%d)" % r_val)
 		var subtotal := sign_val * raw_sum
 		total += subtotal
 		(
@@ -195,13 +184,10 @@ static func roll(
 				}
 			)
 		)
-		parts.append("%s[%s]" % [prefix, ", ".join(roll_strs)])
 
 	var is_crit := d20_kept.size() == 1 and d20_kept[0] == 20
 	var is_fumble := d20_kept.size() == 1 and d20_kept[0] == 1
-	var breakdown := "".join(parts)
-	if breakdown.length() > MAX_BREAKDOWN_LEN:
-		breakdown = breakdown.substr(0, MAX_BREAKDOWN_LEN - 3) + "..."
+	var breakdown := _format_breakdown(eval_terms)
 
 	_next_serial += 1
 	var roll_id := "%d_%d" % [Time.get_ticks_usec(), _next_serial]
@@ -296,7 +282,9 @@ static func decode_roll_packet(bytes: PackedByteArray) -> Dictionary:
 	return _validate_entry(parsed as Dictionary)
 
 
-## Encodes a public log snapshot (secret entries stripped, capped at MAX_LOG_ENTRIES).
+## Encodes a public log snapshot (secret entries stripped, capped at MAX_LOG_ENTRIES and
+## guaranteed to fit within MAX_SNAPSHOT_RAW_BYTES and MAX_SNAPSHOT_WIRE_BYTES by trimming oldest
+## entries if needed).
 static func encode_log_snapshot(entries_list: Array[Dictionary]) -> PackedByteArray:
 	var wire_list: Array[Dictionary] = []
 	for entry in entries_list:
@@ -305,14 +293,20 @@ static func encode_log_snapshot(entries_list: Array[Dictionary]) -> PackedByteAr
 		wire_list.append(_wire_entry(entry))
 	if wire_list.size() > MAX_LOG_ENTRIES:
 		wire_list = wire_list.slice(wire_list.size() - MAX_LOG_ENTRIES)
-	var raw := var_to_bytes({"entries": wire_list})
-	var out := PackedByteArray()
-	out.resize(HEADER_BYTES)
-	out.encode_u8(0, FORMAT)
-	out.encode_u8(1, KIND_SNAPSHOT)
-	out.encode_u32(2, raw.size())
-	out.append_array(raw.compress(COMPRESSION))
-	return out
+	while not wire_list.is_empty():
+		var raw := var_to_bytes({"entries": wire_list})
+		if raw.size() <= MAX_SNAPSHOT_RAW_BYTES:
+			var comp := raw.compress(COMPRESSION)
+			if HEADER_BYTES + comp.size() <= MAX_SNAPSHOT_WIRE_BYTES:
+				var out := PackedByteArray()
+				out.resize(HEADER_BYTES)
+				out.encode_u8(0, FORMAT)
+				out.encode_u8(1, KIND_SNAPSHOT)
+				out.encode_u32(2, raw.size())
+				out.append_array(comp)
+				return out
+		wire_list.pop_front()
+	return PackedByteArray()
 
 
 ## Strictly validates an untrusted public log snapshot packet.
@@ -475,7 +469,6 @@ static func _validate_entry(dict: Dictionary) -> Dictionary:
 	var roll_id := _clean_str(id_v as String, MAX_ID_LEN)
 	var roller := _clean_str(roller_v as String, MAX_ROLLER_NAME_LEN)
 	var expr_str := (expr_v as String).strip_edges()
-	var breakdown := _clean_str(breakdown_v as String, MAX_BREAKDOWN_LEN)
 	var total_i := int(total_v)
 	if roll_id.is_empty() or roller.is_empty():
 		return _decode_err("empty roll id or roller")
@@ -519,6 +512,7 @@ static func _validate_entry(dict: Dictionary) -> Dictionary:
 		return _decode_err("roll total %d mismatches terms sum %d" % [total_i, computed_total])
 	var expected_crit := d20_kept.size() == 1 and d20_kept[0] == 20
 	var expected_fumble := d20_kept.size() == 1 and d20_kept[0] == 1
+	var canonical_breakdown := _format_breakdown(clean_terms)
 
 	return {
 		"ok": true,
@@ -531,13 +525,42 @@ static func _validate_entry(dict: Dictionary) -> Dictionary:
 			"expression": String(parsed["expression"]),
 			"total": total_i,
 			"terms": clean_terms,
-			"breakdown": breakdown,
+			"breakdown": canonical_breakdown,
 			"is_crit": expected_crit,
 			"is_fumble": expected_fumble,
 			"secret": bool(secret_v),
 		},
 		"problem": "",
 	}
+
+
+static func _format_breakdown(eval_terms: Array[Dictionary]) -> String:
+	var parts: Array[String] = []
+	for i in eval_terms.size():
+		var t := eval_terms[i]
+		var sign_val := int(t["sign"])
+		var prefix := ""
+		if i == 0:
+			prefix = "-" if sign_val < 0 else ""
+		else:
+			prefix = " - " if sign_val < 0 else " + "
+		if String(t["kind"]) == "mod":
+			parts.append("%s%d" % [prefix, int(t["value"])])
+			continue
+		var rolls: Array = t["rolls"]
+		var kept_mask: Array = t["kept"]
+		var roll_strs: Array[String] = []
+		for r_idx in rolls.size():
+			var r_val := int(rolls[r_idx])
+			if bool(kept_mask[r_idx]):
+				roll_strs.append(str(r_val))
+			else:
+				roll_strs.append("(%d)" % r_val)
+		parts.append("%s[%s]" % [prefix, ", ".join(roll_strs)])
+	var breakdown := "".join(parts)
+	if breakdown.length() > MAX_BREAKDOWN_LEN:
+		breakdown = breakdown.substr(0, MAX_BREAKDOWN_LEN - 3) + "..."
+	return breakdown
 
 
 static func _validate_term(d: Dictionary, expected: Dictionary) -> Dictionary:

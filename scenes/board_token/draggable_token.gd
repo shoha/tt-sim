@@ -265,13 +265,14 @@ func _on_dragging_started() -> void:
 	# Scale punch on visual children (subtle pop feel), then hold at drag scale
 	_play_scale_punch_then_hold()
 
-	# Cursor: closed hand while dragging
-	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+	if not is_group_follower:
+		# Cursor: closed hand while dragging
+		Input.set_default_cursor_shape(Input.CURSOR_DRAG)
 
-	# Sound
-	AudioManager.play(&"token_pickup")
+		# Sound
+		AudioManager.play(&"token_pickup")
 
-	_add_drag_hints()
+		_add_drag_hints()
 
 	# Claim drag lock so other clients cannot start dragging this token
 	var board_token := get_parent() as BoardToken
@@ -284,7 +285,8 @@ func _on_dragging_stopped() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	_remove_drag_hints()
+	if not is_group_follower:
+		_remove_drag_hints()
 
 	# Notify articulated views before clearing drag velocity so their springs settle organically
 	# instead of hard-snapping the miniature to Basis.IDENTITY.
@@ -320,7 +322,8 @@ func _on_dragging_canceled() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	_remove_drag_hints()
+	if not is_group_follower:
+		_remove_drag_hints()
 
 	_notify_visuals_drag_ended(_drag_velocity, true)
 	_reset_lean()
@@ -386,8 +389,8 @@ func _settle_to_position(target_pos: Vector3) -> void:
 	var drop_height := rigid_body.global_position.y - target_pos.y
 	_last_drop_height = maxf(drop_height, 0.0)
 
-	# Only play drop sound on real drops, not on cancel-back-to-start
-	if not _is_cancel_settle:
+	# Only play drop sound on real leader drops, not cancel-back-to-start or group followers
+	if not _is_cancel_settle and not is_group_follower:
 		var height_t := clampf(drop_height / 2.0, 0.0, 1.0)  # Normalize: 2 units = full effect
 		var drop_volume_db := lerpf(-3.0, 2.0, height_t)  # Quiet for tiny drops, louder for big
 		var drop_pitch := lerpf(1.1, 0.85, height_t)  # Higher pitch for small, lower for heavy

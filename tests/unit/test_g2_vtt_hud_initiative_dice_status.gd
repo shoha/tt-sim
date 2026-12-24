@@ -873,6 +873,275 @@ func test_multi_token_selection_group_drag_relative_grid_offsets_and_atomic_undo
 
 
 # =============================================================================
+# 5. REVIEW HARDENING REGRESSIONS
+# =============================================================================
+
+
+func test_host_initiative_wire_packet_strips_fow_unseen_enemies_and_rebroadcasts_on_reveal(
+) -> void:
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+
+	var ally := _make_live_token("g2_fow_ally", "Wren", Vector3(0.0, 0.0, 0.0), 100, 100, true)
+	var gm_hid := _make_live_token("g2_fow_gmh", "Ghost", Vector3(2.0, 0.0, 0.0), 80, 80, false)
+	var fow_dim := _make_live_token("g2_fow_dim", "Ambusher", Vector3(4.0, 0.0, 0.0), 60, 60, true)
+	var fow_hid := _make_live_token("g2_fow_hid2", "Stalker", Vector3(6.0, 0.0, 0.0), 60, 60, true)
+	# Host GM sees FoW-unseen enemies as dimmed (_fow_gm_dimmed); Player/Preview sees _fow_hidden.
+	fow_dim.set_fow_visibility(true, true)
+	fow_hid.set_fow_visibility(false, false)
+	assert_true(fow_dim.is_fow_unseen_by_players(), "GM-dimmed FoW token counts as player-unseen")
+	assert_true(fow_hid.is_fow_unseen_by_players(), "FoW-hidden token counts as player-unseen")
+	assert_false(ally.is_fow_unseen_by_players())
+
+	var ctrl := VttHudController.new()
+	add_child_autofree(ctrl)
+	ctrl.setup(null)
+	ctrl.initiative.add_entry(ally.network_id, ally.token_name, 18, 0, false)
+	ctrl.initiative.add_entry(gm_hid.network_id, gm_hid.token_name, 16, 0, true)
+	ctrl.initiative.add_entry(fow_dim.network_id, fow_dim.token_name, 15, 0, false)
+	ctrl.initiative.add_entry(fow_hid.network_id, fow_hid.token_name, 12, 0, false)
+	ctrl.initiative.sort_desc()
+	ctrl.initiative.start()
+	ctrl.initiative.next_turn()  # Active is GM-hidden Ghost
+
+	var wire := ctrl.encode_initiative_for_players()
+	var decoded := InitiativeTracker.decode_sync(wire)
+	assert_true(bool(decoded["ok"]))
+	var entries: Array = decoded["data"]["entries"]
+	assert_eq(entries.size(), 1, "wire packet strips GM-hidden and both FoW-unseen enemies")
+	assert_eq(String(entries[0]["token_id"]), "g2_fow_ally")
+	assert_eq(int(decoded["data"]["active_index"]), -1, "hidden active turn index masked")
+
+	# Seed last-broadcast hidden set, then reveal Ambusher from FoW and verify change triggers sync
+	ctrl.broadcast_initiative()
+	assert_true(ctrl._last_broadcast_hidden_ids.has("g2_fow_dim"))
+	fow_dim.set_fow_visibility(true, false)
+	ctrl._on_visibility_changed()
+	assert_false(
+		ctrl._last_broadcast_hidden_ids.has("g2_fow_dim"),
+		"visibility change refreshes broadcast hidden set on host"
+	)
+	var wire_after := ctrl.encode_initiative_for_players()
+	var dec_after := InitiativeTracker.decode_sync(wire_after)
+	var ids_after: Array[String] = []
+	for e in dec_after["data"]["entries"] as Array:
+		ids_after.append(String(e["token_id"]))
+	assert_true(
+		ids_after.has("g2_fow_dim"), "newly revealed combatant now enters player wire packet"
+	)
+	assert_false(ids_after.has("g2_fow_hid2"), "still-shrouded combatant stays stripped")
+
+
+func test_multi_token_group_drag_preserves_scroll_zoom_hint_bar() -> void:
+	UIManager.set_hints(CameraRig.play_hints(false))
+	var bar := UIManager._input_hints as InputHints
+	var scroll := InputProfile.label(&"drag_height")
+	var before := bar.shown_hints().duplicate(true)
+	assert_eq(bar.action_for(scroll), "Zoom", "setup: Scroll starts as Zoom")
+
+	var controller := DragController.new()
+	add_child_autofree(controller)
+	var t0 := _make_live_token("g2_hint_0", "A", Vector3(0.0, 0.0, 0.0), 100, 100, true, controller)
+	var t1 := _make_live_token("g2_hint_1", "B", Vector3(2.0, 0.0, 0.0), 100, 100, true, controller)
+	var t2 := _make_live_token("g2_hint_2", "C", Vector3(4.0, 0.0, 0.0), 100, 100, true, controller)
+	controller.select_tokens([t0, t1, t2])
+
+	# Drop path
+	controller.begin_drag(t0.get_dragging_object())
+	assert_eq(bar.action_for(scroll), "Height", "Scroll shows Height during group drag")
+	assert_false(t0.get_dragging_object().is_group_follower, "leader owns drag hints")
+	assert_true(t1.get_dragging_object().is_group_follower, "follower skips drag hints")
+	assert_true(t2.get_dragging_object().is_group_follower, "follower skips drag hints")
+	controller._target_ground_position = Vector3(1.5, 0.0, 1.5)
+	controller._target_drag_position = Vector3(1.5, 0.0, 1.5)
+	controller._has_target_position = true
+	controller._update_follower_targets()
+	controller.stop_drag()
+	assert_eq(bar.action_for(scroll), "Zoom", "Scroll restores to Zoom after group drop")
+	assert_eq(bar.shown_hints(), before, "full hint row matches pre-drag state after drop")
+
+	# Cancel path
+	controller.begin_drag(t0.get_dragging_object())
+	assert_eq(bar.action_for(scroll), "Height")
+	controller.cancel_drag()
+	assert_eq(bar.action_for(scroll), "Zoom", "Scroll restores to Zoom after group cancel")
+	assert_eq(bar.shown_hints(), before, "full hint row matches pre-drag state after cancel")
+	await wait_process_frames(1)
+
+
+func test_dice_p2p_recomputes_breakdown_caps_huge_snapshot_and_blocks_duplicate_relay() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+
+	# 1. Spoofed breakdown string is ignored and recomputed deterministically from validated terms
+	var real_roll := DiceRoller.roll("2d6+3", "Wren", false, rng)
+	var spoofed := real_roll.duplicate(true)
+	spoofed["breakdown"] = "SPOOFED [20, 20] ADMIN MESSAGE"
+	var dec := DiceRoller.decode_roll_packet(DiceRoller.encode_roll_packet(spoofed))
+	assert_true(bool(dec["ok"]), "valid terms decode cleanly")
+	assert_eq(
+		String(dec["entry"]["breakdown"]),
+		String(real_roll["breakdown"]),
+		"untrusted breakdown string is replaced by canonical recomputation from clean_terms"
+	)
+
+	# 2. 50 x 200-dice log snapshot trims oldest entries to stay within raw & wire byte caps
+	var huge_log: Array[Dictionary] = []
+	for _i in 50:
+		huge_log.append(DiceRoller.roll("100d1000+100d1000", "Tester", false, rng))
+	var snap := DiceRoller.encode_log_snapshot(huge_log)
+	assert_gt(snap.size(), 0, "trimmed snapshot is non-empty")
+	assert_lte(snap.size(), DiceRoller.MAX_SNAPSHOT_WIRE_BYTES, "compressed snapshot within cap")
+	var dec_snap := DiceRoller.decode_log_snapshot(snap)
+	assert_true(bool(dec_snap["ok"]), "trimmed snapshot decodes cleanly without size rejection")
+	var kept_entries: Array = dec_snap["entries"]
+	assert_gt(kept_entries.size(), 0)
+	assert_eq(
+		String(kept_entries[kept_entries.size() - 1]["id"]),
+		String(huge_log[huge_log.size() - 1]["id"]),
+		"newest roll entry is preserved when oldest entries are trimmed"
+	)
+
+	# 3. Duplicate / replayed client roll ID is rejected and never re-broadcast
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+	var players_ref: Dictionary = NetworkManager.get("_players")
+	players_ref[55] = {"name": "Bob", "role": NetworkManager.PlayerRole.PLAYER}
+
+	var ctrl := VttHudController.new()
+	add_child_autofree(ctrl)
+	var roll_bytes := DiceRoller.encode_roll_packet(DiceRoller.roll("1d20", "Bob", false, rng))
+	assert_true(ctrl.handle_client_dice_roll(55, roll_bytes), "first receipt accepted")
+	# Bypass rate-limit timestamp to isolate duplicate roll ID replay check
+	ctrl._client_roll_times[55] = -10.0
+	assert_false(
+		ctrl.handle_client_dice_roll(55, roll_bytes),
+		"replayed duplicate roll ID rejected without re-broadcast"
+	)
+	assert_eq(ctrl.dice.roll_history.size(), 1)
+
+
+func test_subviewport_drag_controller_respects_root_line_edit_focus_and_handles_escape() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(640, 480)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child_autofree(vp)
+
+	var controller := DragController.new()
+	vp.add_child(controller)
+	var tok := _make_live_token("g2_esc_tok", "Wren", Vector3.ZERO, 100, 100, true, controller)
+	assert_true(controller.toggle_select_token(tok))
+	assert_eq(controller.get_selected_tokens().size(), 1)
+
+	# Root-window LineEdit holds focus while DragController lives inside a child SubViewport
+	var root_edit := LineEdit.new()
+	add_child_autofree(root_edit)
+	await wait_process_frames(1)
+	root_edit.grab_focus()
+	assert_true(
+		controller._is_text_input_or_modal_focused(),
+		"SubViewport DragController detects root-window LineEdit focus"
+	)
+
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	controller._input(esc)
+	assert_eq(
+		controller.get_selected_tokens().size(),
+		1,
+		"Escape while typing in root LineEdit does not clear token selection"
+	)
+
+	# Release focus: Escape now clears selection and marks input handled on both viewports
+	root_edit.release_focus()
+	await wait_process_frames(1)
+	assert_false(controller._is_text_input_or_modal_focused())
+	controller._input(esc)
+	assert_eq(controller.get_selected_tokens().size(), 0, "Escape clears selection")
+	assert_true(vp.is_input_handled(), "SubViewport input marked handled so Pause does not open")
+
+
+func test_deleted_token_drag_undo_and_player_control_permission_denial_on_group_drag() -> void:
+	var cam := Camera3D.new()
+	cam.position = Vector3(0.0, 12.0, 12.0)
+	add_child_autofree(cam)
+	cam.look_at(Vector3.ZERO, Vector3.UP)
+	cam.make_current()
+
+	var controller := DragController.new()
+	add_child_autofree(controller)
+
+	# 1. Deleted / missing token Play drag undo is safe and never crashes
+	var ephemeral := _make_live_token(
+		"g2_del_tok", "Temp", Vector3(1.0, 0.0, 1.0), 50, 50, true, controller
+	)
+	var live_map := {"g2_del_tok": ephemeral}
+	var history := GameplayActionHistory.new()
+	add_child_autofree(history)
+	history.set_token_lookup(func(nid: String) -> BoardToken: return live_map.get(nid, null))
+	assert_true(
+		(
+			history
+			. record_token_moves(
+				[
+					{
+						"network_id": "g2_del_tok",
+						"token_name": "Temp",
+						"old_position": Vector3(1.0, 0.0, 1.0),
+						"new_position": Vector3(4.0, 0.0, 4.0),
+					}
+				]
+			)
+		)
+	)
+	live_map.erase("g2_del_tok")
+	ephemeral.free()
+	var desc := history.undo()
+	assert_string_contains(desc, "Temp", "undo of deleted token completes safely without crash")
+
+	# 2. Player without CONTROL on enemy token cannot multi-select or group-drag it
+	var p_owned := Vector3(0.0, 0.0, 0.0)
+	var p_unowned := Vector3(2.0, 0.0, 0.0)
+	var owned := _make_live_token("g2_pl_own", "Hero", p_owned, 100, 100, true, controller)
+	var unowned := _make_live_token("g2_pl_no", "Enemy", p_unowned, 100, 100, true, controller)
+
+	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.PLAYER)
+	owned.set_interactive(true)
+	unowned.set_interactive(false)
+
+	assert_true(controller.toggle_select_token(owned), "Player can select controlled token")
+	assert_false(
+		controller.toggle_select_token(unowned), "Player denied selecting uncontrolled token"
+	)
+	var all_rect := Rect2(Vector2(-10000.0, -10000.0), Vector2(20000.0, 20000.0))
+	var hits := controller.select_tokens_in_screen_rect(all_rect, false)
+	assert_eq(hits.size(), 1, "marquee skips uncontrolled tokens for Player")
+	assert_eq(hits[0], owned)
+	assert_false(
+		unowned.get_dragging_object().press_at(Vector2(10.0, 10.0)),
+		"pressing uncontrolled token refuses to arm drag"
+	)
+
+	# Return to offline before triggering local drag (avoids client->self RPC on offline peer 1)
+	# while keeping unowned non-draggable (dragging_allowed = false) to verify group drag ignores it.
+	NetworkManager._connection_state = NetworkManager.ConnectionState.OFFLINE
+	controller.select_tokens([owned, unowned], false)
+	assert_eq(controller.get_selected_tokens(), [owned] as Array[BoardToken])
+	controller.begin_drag(owned.get_dragging_object())
+	controller._target_ground_position = Vector3(3.0, 0.0, 3.0)
+	controller._target_drag_position = Vector3(3.0, 0.0, 3.0)
+	controller._has_target_position = true
+	controller._update_follower_targets()
+	controller.stop_drag()
+	assert_almost_eq(owned.rigid_body.global_position.x, 3.0, 0.01)
+	assert_almost_eq(unowned.rigid_body.global_position.x, p_unowned.x, 0.001, "enemy unmoved")
+	assert_almost_eq(unowned.rigid_body.global_position.z, p_unowned.z, 0.001, "enemy unmoved")
+	await wait_process_frames(1)
+
+
+# =============================================================================
 # HELPERS
 # =============================================================================
 

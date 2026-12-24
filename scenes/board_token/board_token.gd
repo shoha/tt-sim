@@ -316,6 +316,13 @@ func is_hidden_by_fow() -> bool:
 	return _fow_hidden
 
 
+## True when Fog of War currently hides this token from Players — either directly hidden
+## (`_fow_hidden` in Player / Preview-as-Player view) or dimmed on the GM's host view
+## (`_fow_gm_dimmed` when outside allied Player sight).
+func is_fow_unseen_by_players() -> bool:
+	return _fow_hidden or _fow_gm_dimmed
+
+
 func _update_visibility_visuals() -> void:
 	# Apply visual feedback when visibility is toggled
 	# GM sees hidden tokens as semi-transparent, players don't see them at all
