@@ -525,6 +525,25 @@ func _test_los_segment(eye: Vector3, target: Vector3) -> Dictionary:
 	return VisibilityNative.test_los_3d(eye, target, PackedFloat32Array(), [])
 
 
+## True when `bt` is visible to the local perspective and allowed to be picked/snapped by the LOS
+## tool (never leaks FoW-hidden tokens or GM-hidden tokens in Player view).
+func is_token_pickable_for_los(bt: BoardToken) -> bool:
+	if bt == null or not is_instance_valid(bt):
+		return false
+	if bt.rigid_body == null or not is_instance_valid(bt.rigid_body):
+		return false
+	if not bt.rigid_body.visible or bt.is_hidden_by_fow():
+		return false
+	var player_view := (
+		_visibility.is_player_perspective()
+		if _visibility != null and is_instance_valid(_visibility)
+		else not NetworkManager.has_gm_access()
+	)
+	if player_view and not bt.is_visible_to_players:
+		return false
+	return true
+
+
 func _pick_default_observer() -> void:
 	if not is_inside_tree():
 		return
@@ -533,6 +552,8 @@ func _pick_default_observer() -> void:
 	for node in tokens:
 		var t := node as BoardToken
 		if t == null or not is_instance_valid(t) or not t.is_alive:
+			continue
+		if not is_token_pickable_for_los(t):
 			continue
 		if t.is_highlighted:
 			set_observer_token(t)
@@ -544,7 +565,13 @@ func _pick_default_observer() -> void:
 		return
 	for node in tokens:
 		var t := node as BoardToken
-		if t != null and is_instance_valid(t) and t.is_alive and t.is_visible_to_players:
+		if (
+			t != null
+			and is_instance_valid(t)
+			and t.is_alive
+			and t.is_visible_to_players
+			and is_token_pickable_for_los(t)
+		):
 			set_observer_token(t)
 			return
 
@@ -561,14 +588,25 @@ func _raycast_under_cursor() -> Dictionary:
 	var reach := maxf(RAYCAST_LENGTH, _camera.far)
 	var to := from + _camera.project_ray_normal(mouse) * reach
 
-	var tok_q := PhysicsRayQueryParameters3D.create(from, to)
-	tok_q.collision_mask = TOKEN_COLLISION_LAYER
-	var tok_hit := space.intersect_ray(tok_q)
-	if not tok_hit.is_empty():
+	# Skip FoW-hidden and GM-hidden tokens (in Player view) so cursor raycasts never reveal or
+	# snap onto invisible tokens; fall through cleanly to visible tokens behind them or terrain.
+	var exclude: Array[RID] = []
+	for _attempt in 8:
+		var tok_q := PhysicsRayQueryParameters3D.create(from, to)
+		tok_q.collision_mask = TOKEN_COLLISION_LAYER
+		tok_q.exclude = exclude
+		var tok_hit := space.intersect_ray(tok_q)
+		if tok_hit.is_empty():
+			break
 		var col: Variant = tok_hit.get("collider")
 		var bt := _board_token_of(col)
-		if bt != null:
+		if is_token_pickable_for_los(bt):
 			return {"token": bt, "pos": _token_pos(bt)}
+		var hit_rid: Variant = tok_hit.get("rid")
+		if hit_rid is RID and (hit_rid as RID).is_valid():
+			exclude.append(hit_rid as RID)
+		else:
+			break
 
 	var ter_q := PhysicsRayQueryParameters3D.create(from, to)
 	ter_q.collision_mask = TERRAIN_COLLISION_LAYER

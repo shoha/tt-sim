@@ -74,10 +74,11 @@ var _tracked_tokens: Dictionary = {}  # instance_id -> BoardToken
 var _allied_ids: Dictionary = {}
 
 var _brush_dragging: bool = false
+var _brush_stroke_floor: int = -1
+var _brush_stroke_reveal: bool = true
 var _brush_pre_stroke_bits := PackedByteArray()
 var _brush_cursor_world := Vector3.INF
 var _brush_cursor_dirty: bool = false
-var _last_sync_bytes := PackedByteArray()
 
 
 func _ready() -> void:
@@ -125,9 +126,7 @@ func on_map_loaded(
 	_occluders_dirty = true
 	extract_occluders()
 	_sync_existing_tokens()
-	if not _last_sync_bytes.is_empty() and NetworkManager.is_client():
-		apply_sync_bytes(_last_sync_bytes)
-	elif enabled:
+	if enabled:
 		mark_dirty()
 	else:
 		_set_overlay_visible(false)
@@ -144,11 +143,14 @@ func on_map_clearing() -> void:
 	_map_doc = null
 	_building_views.clear()
 	_room_view = null
+	if _overlay_mat != null:
+		_overlay_mat.set_shader_parameter("fow_vis", null)
+		_overlay_mat.set_shader_parameter("fow_exp", null)
 	if is_instance_valid(_own_fow):
+		_own_fow.reset_explored()
 		fow = _own_fow
 	_occluders.clear()
 	_allied_ids.clear()
-	_last_sync_bytes = PackedByteArray()
 	enabled = false
 	preview_as_player = false
 	_dirty = false
@@ -218,10 +220,11 @@ func set_brush_radius(radius_m: float) -> void:
 func set_brush_mode(mode: int) -> void:
 	if brush_mode == mode:
 		return
+	if _brush_dragging:
+		_finish_brush_stroke()
 	var was_active := brush_mode != BrushMode.NONE
 	brush_mode = mode
 	var now_active := brush_mode != BrushMode.NONE
-	_brush_dragging = false
 	_brush_cursor_world = Vector3.INF
 	if now_active:
 		if not enabled:
@@ -275,11 +278,15 @@ func reveal_all(broadcast := true) -> void:
 
 
 ## Paints a manual GM Reveal (`reveal = true`) or Hide (`reveal = false`) circle into explored fog.
+## When `forced_floor >= 0`, paints strictly on that floor (used during a continuous brush drag so
+## crossing a balcony/drop never mutates a different floor than the stroke's baseline bitset).
 ## Returns true when at least one explored bit changed.
-func apply_brush_at(world_pos: Vector3, reveal: bool, broadcast := false) -> bool:
+func apply_brush_at(
+	world_pos: Vector3, reveal: bool, broadcast := false, forced_floor := -1
+) -> bool:
 	if fow == null:
 		return false
-	var floor_idx := _floor_for_y(world_pos.y)
+	var floor_idx := forced_floor if forced_floor >= 0 else _floor_for_y(world_pos.y)
 	var before := fow.get_explored_bitset(floor_idx) if broadcast else PackedByteArray()
 	var changed := fow.paint_explored_circle(
 		floor_idx, Vector2(world_pos.x, world_pos.z), brush_radius_m, reveal
@@ -289,7 +296,7 @@ func apply_brush_at(world_pos: Vector3, reveal: bool, broadcast := false) -> boo
 			_sync_overlay_uniforms()
 			_apply_token_visibility()
 		if broadcast and NetworkManager.is_networked() and NetworkManager.is_host():
-			_broadcast_delta_sync(floor_idx, before)
+			_broadcast_delta_sync(floor_idx, before, reveal)
 	return changed
 
 
@@ -312,9 +319,9 @@ func toggle_door(portal_id: String) -> Dictionary:
 
 ## Injects custom 2D/3D occluders (useful for scripted encounters or deterministic unit tests).
 func set_custom_occluders(
-	segments_2d: PackedVector2Array, wall_quads_3d := PackedFloat32Array(), slabs_3d: Array = []
+	segs_2d: PackedVector2Array, quads_3d := PackedFloat32Array(), slabs: Array = []
 ) -> void:
-	_occluders.set_custom(segments_2d, wall_quads_3d, slabs_3d)
+	_occluders.set_custom(segs_2d, quads_3d, slabs)
 	_occluders_dirty = true
 	extract_occluders()
 	if enabled:
@@ -401,44 +408,55 @@ func encode_sync_full() -> PackedByteArray:
 	return FowSyncCodec.encode_full(enabled, default_vision_radius_m, fow.serialize_explored())
 
 
-## Encodes a compact XOR delta for `floor_idx` between `prev_bits` and current explored bits.
-func encode_sync_delta(floor_idx: int, prev_bits: PackedByteArray) -> PackedByteArray:
+## Encodes a compact directional delta for `floor_idx` between `prev_bits` and current bits.
+func encode_sync_delta(
+	floor_idx: int, prev_bits: PackedByteArray, reveal: bool = true
+) -> PackedByteArray:
 	if fow == null:
 		return PackedByteArray()
-	return FowSyncCodec.encode_delta(floor_idx, prev_bits, fow.get_explored_bitset(floor_idx))
+	return FowSyncCodec.encode_delta(
+		floor_idx, prev_bits, fow.get_explored_bitset(floor_idx), reveal
+	)
 
 
 ## Applies an untrusted compact FoW sync packet (`FULL`, `DELTA`, or `SETTINGS`) from the host.
-## Returns true when the packet was valid and applied cleanly.
+## Never resizes GPU SubViewports or mutates a `BuildingView`-owned `FowField`'s dimensions from
+## network input: a `FULL` packet whose resolution, floor count, or bounds do not match the active
+## map's `fow` is rejected cleanly. Returns true when valid and applied.
 func apply_sync_bytes(bytes: PackedByteArray) -> bool:
 	var decoded := FowSyncCodec.decode(bytes)
 	if String(decoded.get("problem", "")) != "":
 		push_warning("VisibilityController: refused sync packet: %s" % decoded["problem"])
 		return false
-	_last_sync_bytes = bytes.duplicate()
 	var kind := int(decoded["kind"])
 	var data: Dictionary = decoded["data"]
 	match kind:
 		FowSyncCodec.Kind.FULL:
-			default_vision_radius_m = float(data["default_radius_m"])
-			default_vision_radius_changed.emit(default_vision_radius_m)
+			if fow == null:
+				return false
 			var explored: Dictionary = data["explored"]
 			var res := int(explored["resolution"])
 			var b: Rect2 = explored["bounds"]
 			var floors: Array = explored["floors"]
 			if (
-				fow != null
-				and (
-					fow.resolution != res
-					or not fow.bounds.is_equal_approx(b)
-					or fow.floor_count != floors.size()
-				)
+				fow.resolution != res
+				or fow.floor_count != floors.size()
+				or not fow.bounds.is_equal_approx(b)
 			):
-				_map_bounds = b
-				fow.setup_dynamic(b, floors.size(), res)
-				_occluders_dirty = true
-			if fow != null:
-				fow.deserialize_explored(explored)
+				push_warning(
+					(
+						"VisibilityController: refused FULL sync with mismatched field "
+						+ (
+							"(got res=%d floors=%d, want res=%d floors=%d)"
+							% [res, floors.size(), fow.resolution, fow.floor_count]
+						)
+					)
+				)
+				return false
+			if not fow.deserialize_explored(explored):
+				return false
+			default_vision_radius_m = float(data["default_radius_m"])
+			default_vision_radius_changed.emit(default_vision_radius_m)
 			set_enabled(bool(data["enabled"]), false)
 			if enabled:
 				recompute_now()
@@ -447,8 +465,9 @@ func apply_sync_bytes(bytes: PackedByteArray) -> bool:
 			if fow == null:
 				return false
 			var fi := int(data["floor"])
+			var op := int(data["op"])
 			var base_bits := fow.get_explored_bitset(fi)
-			var merged := FowSyncCodec.apply_xor_delta(base_bits, data["xor"])
+			var merged := FowSyncCodec.apply_directional_delta(base_bits, data["mask"], op)
 			if merged.is_empty():
 				return false
 			fow.set_explored_bitset(fi, merged)
@@ -497,32 +516,43 @@ func handle_input(event: InputEvent) -> bool:
 				var hit := _raycast_ground()
 				if hit == Vector3.INF:
 					return false
-				_brush_cursor_world = hit
-				_brush_dragging = true
-				var fi := _floor_for_y(hit.y)
-				_brush_pre_stroke_bits = (
-					fow.get_explored_bitset(fi) if fow != null else PackedByteArray()
-				)
-				apply_brush_at(hit, brush_mode == BrushMode.REVEAL, false)
-				if _brush_draw != null:
-					_brush_draw.queue_redraw()
+				_start_brush_stroke(hit)
 				return true
 			if _brush_dragging:
-				_brush_dragging = false
-				if (
-					not _brush_pre_stroke_bits.is_empty()
-					and NetworkManager.is_networked()
-					and NetworkManager.is_host()
-				):
-					var fi := (
-						_floor_for_y(_brush_cursor_world.y)
-						if _brush_cursor_world != Vector3.INF
-						else 0
-					)
-					_broadcast_delta_sync(fi, _brush_pre_stroke_bits)
-				_brush_pre_stroke_bits = PackedByteArray()
+				_finish_brush_stroke()
 				return true
 	return false
+
+
+func _start_brush_stroke(hit: Vector3) -> void:
+	_brush_cursor_world = hit
+	_brush_dragging = true
+	_brush_stroke_floor = _floor_for_y(hit.y)
+	_brush_stroke_reveal = brush_mode == BrushMode.REVEAL
+	_brush_pre_stroke_bits = (
+		fow.get_explored_bitset(_brush_stroke_floor) if fow != null else PackedByteArray()
+	)
+	apply_brush_at(hit, _brush_stroke_reveal, false, _brush_stroke_floor)
+	if _brush_draw != null:
+		_brush_draw.queue_redraw()
+
+
+func _finish_brush_stroke() -> void:
+	if not _brush_dragging:
+		return
+	var fi := _brush_stroke_floor
+	var reveal := _brush_stroke_reveal
+	var before := _brush_pre_stroke_bits
+	_brush_dragging = false
+	_brush_stroke_floor = -1
+	_brush_pre_stroke_bits = PackedByteArray()
+	if (
+		fi >= 0
+		and not before.is_empty()
+		and NetworkManager.is_networked()
+		and NetworkManager.is_host()
+	):
+		_broadcast_delta_sync(fi, before, reveal)
 
 
 func _process(_delta: float) -> void:
@@ -531,7 +561,7 @@ func _process(_delta: float) -> void:
 		var hit := _raycast_ground()
 		_brush_cursor_world = hit
 		if _brush_dragging and hit != Vector3.INF:
-			apply_brush_at(hit, brush_mode == BrushMode.REVEAL, false)
+			apply_brush_at(hit, _brush_stroke_reveal, false, _brush_stroke_floor)
 		if _brush_draw != null:
 			_brush_draw.queue_redraw()
 	if _dirty:
@@ -582,27 +612,21 @@ func effective_vision_radius(token: BoardToken) -> float:
 
 func _select_allied_tokens(tokens: Array[BoardToken]) -> Array[BoardToken]:
 	var allied: Array[BoardToken] = []
-	var local_peer := NetPeers.local_id(multiplayer)
 	var is_client_view := not NetworkManager.has_gm_access()
 	for token in tokens:
 		if not token.is_alive:
 			continue
 		if is_client_view and not token.is_visible_to_players:
 			continue
+		# Shared party vision union on both host and clients: any player-controlled token or token
+		# granted CONTROL to any player peer contributes to the party's live sight & explored fog.
 		var is_allied := token.is_player_controlled
-		if not is_allied and local_peer > 0:
-			if is_client_view:
-				is_allied = GameState.has_token_permission(
-					token.network_id, local_peer, TokenPermissions.Permission.CONTROL
-				)
-			else:
-				is_allied = (not (
-					GameState
-					. get_peers_with_permission(
-						token.network_id, TokenPermissions.Permission.CONTROL
-					)
-					. is_empty()
-				))
+		if not is_allied:
+			is_allied = (not (
+				GameState
+				. get_peers_with_permission(token.network_id, TokenPermissions.Permission.CONTROL)
+				. is_empty()
+			))
 		if is_allied:
 			allied.append(token)
 	if allied.is_empty() and not is_client_view:
@@ -782,7 +806,7 @@ func _connect_autoload_signals() -> void:
 		[GameState.permissions_changed, _on_game_state_tokens_changed],
 		[GameState.state_reset, _on_game_state_tokens_changed],
 		[GameState.state_batch_complete, _on_game_state_tokens_changed],
-		[NetworkManager.player_joined, _on_player_joined],
+		[NetworkManager.late_joiner_connected, _on_late_joiner_connected],
 		[NetworkManager.connection_state_changed, _on_connection_changed],
 	]:
 		var sig := pair[0] as Signal
@@ -798,7 +822,7 @@ func _disconnect_autoload_signals() -> void:
 		[GameState.permissions_changed, _on_game_state_tokens_changed],
 		[GameState.state_reset, _on_game_state_tokens_changed],
 		[GameState.state_batch_complete, _on_game_state_tokens_changed],
-		[NetworkManager.player_joined, _on_player_joined],
+		[NetworkManager.late_joiner_connected, _on_late_joiner_connected],
 		[NetworkManager.connection_state_changed, _on_connection_changed],
 	]:
 		var sig := pair[0] as Signal
@@ -815,7 +839,9 @@ func _on_game_state_tokens_changed(
 		mark_dirty()
 
 
-func _on_player_joined(_peer_id: int, _info: Dictionary) -> void:
+## Fires after LateJoinerSync has received the client's `table_loaded` report (post clear_level()
+## and on_map_loaded()), so the full FoW snapshot lands cleanly on the loaded map.
+func _on_late_joiner_connected(_peer_id: int) -> void:
 	if enabled and NetworkManager.is_networked() and NetworkManager.is_host():
 		_broadcast_full_sync()
 
@@ -1004,12 +1030,11 @@ func _broadcast_full_sync() -> void:
 		_broadcast_sync_bytes(bytes)
 
 
-func _broadcast_delta_sync(floor_idx: int, prev_bits: PackedByteArray) -> void:
-	var bytes := encode_sync_delta(floor_idx, prev_bits)
+func _broadcast_delta_sync(floor_idx: int, prev_bits: PackedByteArray, reveal: bool) -> void:
+	var bytes := encode_sync_delta(floor_idx, prev_bits, reveal)
 	if not bytes.is_empty():
 		_broadcast_sync_bytes(bytes)
 
 
 func _broadcast_sync_bytes(bytes: PackedByteArray) -> void:
-	_last_sync_bytes = bytes
 	NetworkManager.game_sync.broadcast_visual_settings({"fow_sync": bytes})

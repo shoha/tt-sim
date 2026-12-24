@@ -284,6 +284,7 @@ func _update_visibility_visuals() -> void:
 			# GM/local: show as semi-transparent so they can still see and interact
 			rigid_body.visible = true
 			_set_mesh_transparency(rigid_body, 0.4)
+			set_interactive(_is_interactive)
 		else:
 			# Player: completely hidden (also disable ray picking so invisible tokens can't be hovered)
 			rigid_body.visible = false
@@ -435,7 +436,12 @@ func set_interactive(enabled: bool) -> void:
 		_dragging_object.dragging_allowed = enabled and _drag_locked_by == 0
 
 	if rigid_body:
-		if NetworkManager.is_networked() and not NetworkManager.is_gm():
+		var hidden_locally := (
+			_fow_hidden or (not is_visible_to_players and not NetworkManager.has_gm_access())
+		)
+		if hidden_locally:
+			rigid_body.input_ray_pickable = false
+		elif NetworkManager.is_networked() and not NetworkManager.is_gm():
 			# Players always need hover for context menu access (request control, view info)
 			rigid_body.input_ray_pickable = true
 		else:

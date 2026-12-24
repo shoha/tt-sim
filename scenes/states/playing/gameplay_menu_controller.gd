@@ -455,11 +455,13 @@ func _update_hud() -> void:
 			tool.connect(&"toggled", _sync_picked)
 	var los := _game_los_preview()
 	if los != _los_preview:
+		_disconnect_los_signals()
 		_los_preview = los
 		if los != null and not los.toggled.is_connected(_sync_picked):
 			los.toggled.connect(_sync_picked)
 	var vc := _game_visibility_controller()
 	if vc != _visibility_controller:
+		_disconnect_visibility_signals()
 		_visibility_controller = vc
 		if vc != null:
 			if not vc.enabled_changed.is_connected(_sync_fow_pane):
@@ -474,6 +476,29 @@ func _update_hud() -> void:
 				vc.brush_toggled.connect(_sync_picked)
 	_sync_fow_pane()
 	_sync_picked()
+
+
+func _disconnect_los_signals() -> void:
+	if is_instance_valid(_los_preview):
+		if _los_preview.toggled.is_connected(_sync_picked):
+			_los_preview.toggled.disconnect(_sync_picked)
+	_los_preview = null
+
+
+func _disconnect_visibility_signals() -> void:
+	if is_instance_valid(_visibility_controller):
+		for pair: Array in [
+			[_visibility_controller.enabled_changed, _sync_fow_pane],
+			[_visibility_controller.preview_as_player_changed, _on_fow_preview_changed],
+			[_visibility_controller.default_vision_radius_changed, _sync_fow_pane],
+			[_visibility_controller.brush_mode_changed, _sync_fow_pane],
+			[_visibility_controller.brush_toggled, _sync_picked],
+		]:
+			var sig := pair[0] as Signal
+			var cb := pair[1] as Callable
+			if sig.is_connected(cb):
+				sig.disconnect(cb)
+	_visibility_controller = null
 
 
 func _on_fow_preview_changed(_previewing: bool) -> void:
@@ -550,6 +575,8 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_los_signals()
+	_disconnect_visibility_signals()
 	if is_instance_valid(_cutaway_map):
 		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)

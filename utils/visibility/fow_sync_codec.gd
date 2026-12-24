@@ -1,29 +1,37 @@
 class_name FowSyncCodec
 extends RefCounted
 
-## Compact wire serialization for live Fog of War state and explored-bitset deltas (P2P and
-## late-joiner sync).
+## Compact wire serialization for live Fog of War state and directional explored-bitset deltas
+## (P2P and late-joiner sync).
 ##
 ## Format: [u8 FORMAT][u8 kind][u32 raw_size, little-endian][zstd of var_to_bytes(payload)].
 ## Three packet kinds:
 ##   - FULL: enabled, default_radius_m, resolution, bounds, per-floor packed explored bitsets
-##   - DELTA: one floor's XOR difference between prior and new bitsets (zstd compresses a single
-##     manual GM brush stroke from 8 KiB down to ~30-60 bytes)
+##   - DELTA: one floor's directional reveal (OR) or hide (AND-NOT) mask (idempotent across
+##     concurrent client exploration; zstd compresses a single GM brush stroke to ~30-60 bytes)
 ##   - SETTINGS: enabled + default_radius_m toggle without touching explored bitsets
 ##
-## decode() validates untrusted network bytes (magic/format, kind, uncompressed size cap, schema
-## types and bounds) and rejects malformed payloads cleanly without throwing.
+## decode() strictly validates untrusted network bytes (compressed size cap, format, kind, raw
+## size cap, strict bool/numeric types, finite checks, and coordinate/extent/floor/resolution
+## bounds) and rejects malformed or hostile payloads cleanly without throwing.
 
 enum Kind { FULL = 0, DELTA = 1, SETTINGS = 2 }
+enum DeltaOp { REVEAL = 1, HIDE = 2 }
 
 const FORMAT := 1
 const HEADER_BYTES := 6
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
-## Cap uncompressed payload at 2 MiB (enough for 16 floors at 1024x1024 explored bitsets).
-const MAX_RAW_BYTES := 2 * 1024 * 1024
+## Hard wire-size cap before decompression (blocks oversized packets early).
+const MAX_COMPRESSED_BYTES := 256 * 1024
+## Cap uncompressed payload at 512 KiB (covers up to 16 floors at 512x512 with headroom while
+## blocking multi-megabyte zstd bombs).
+const MAX_RAW_BYTES := 512 * 1024
 const MAX_FLOORS := 16
 const MIN_RESOLUTION := 32
-const MAX_RESOLUTION := 1024
+const MAX_RESOLUTION := 512
+## Maximum absolute world coordinate or map extent accepted in untrusted FoW bounds (meters).
+const MAX_BOUNDS_COORD_M := 4096.0
+const MAX_BOUNDS_EXTENT_M := 4096.0
 
 
 ## Encodes a full Fog of War snapshot (settings + per-floor explored bitsets from
@@ -47,29 +55,36 @@ static func encode_full(
 	return _encode_payload(Kind.FULL, payload)
 
 
-## Encodes a compact XOR delta for one floor between `prev_bits` and `next_bits`. Returns empty
-## PackedByteArray when inputs differ in size or contain zero changes.
+## Encodes a compact directional brush delta for one floor between `prev_bits` and `next_bits`:
+##   - `reveal == true`: `mask = next & ~prev` (applied on receiver via OR; never un-explores)
+##   - `reveal == false`: `mask = prev & ~next` (applied on receiver via AND-NOT; never reveals)
+## Returns an empty PackedByteArray when inputs differ in size or contain zero directional changes.
 static func encode_delta(
-	floor_idx: int, prev_bits: PackedByteArray, next_bits: PackedByteArray
+	floor_idx: int, prev_bits: PackedByteArray, next_bits: PackedByteArray, reveal: bool = true
 ) -> PackedByteArray:
 	if floor_idx < 0 or floor_idx >= MAX_FLOORS:
 		return PackedByteArray()
 	if prev_bits.size() != next_bits.size() or prev_bits.is_empty():
 		return PackedByteArray()
 	var n := prev_bits.size()
-	var xor_bits := PackedByteArray()
-	xor_bits.resize(n)
+	var mask_bits := PackedByteArray()
+	mask_bits.resize(n)
 	var any_diff := false
 	for i in n:
-		var d := prev_bits[i] ^ next_bits[i]
-		xor_bits[i] = d
+		var d := (
+			(next_bits[i] & (~prev_bits[i] & 0xFF))
+			if reveal
+			else (prev_bits[i] & (~next_bits[i] & 0xFF))
+		)
+		mask_bits[i] = d
 		if d != 0:
 			any_diff = true
 	if not any_diff:
 		return PackedByteArray()
 	var payload := {
 		"floor": floor_idx,
-		"xor": xor_bits,
+		"op": DeltaOp.REVEAL if reveal else DeltaOp.HIDE,
+		"mask": mask_bits,
 	}
 	return _encode_payload(Kind.DELTA, payload)
 
@@ -85,17 +100,24 @@ static func encode_settings(enabled: bool, default_radius_m: float) -> PackedByt
 	)
 
 
-## Applies `xor_bits` onto `base_bits` (returns a new PackedByteArray, or empty on mismatch).
-static func apply_xor_delta(
-	base_bits: PackedByteArray, xor_bits: PackedByteArray
+## Applies directional `mask_bits` (`DeltaOp.REVEAL` = OR, `DeltaOp.HIDE` = AND-NOT) onto
+## `base_bits`. Returns a new PackedByteArray, or empty on size/op mismatch.
+static func apply_directional_delta(
+	base_bits: PackedByteArray, mask_bits: PackedByteArray, op: int
 ) -> PackedByteArray:
-	if base_bits.size() != xor_bits.size() or base_bits.is_empty():
+	if base_bits.size() != mask_bits.size() or base_bits.is_empty():
+		return PackedByteArray()
+	if op != DeltaOp.REVEAL and op != DeltaOp.HIDE:
 		return PackedByteArray()
 	var n := base_bits.size()
 	var out := PackedByteArray()
 	out.resize(n)
-	for i in n:
-		out[i] = base_bits[i] ^ xor_bits[i]
+	if op == DeltaOp.REVEAL:
+		for i in n:
+			out[i] = base_bits[i] | mask_bits[i]
+	else:
+		for i in n:
+			out[i] = base_bits[i] & (~mask_bits[i] & 0xFF)
 	return out
 
 
@@ -104,6 +126,8 @@ static func apply_xor_delta(
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() <= HEADER_BYTES:
 		return _refused("fow packet too short (%d bytes)" % bytes.size())
+	if bytes.size() > MAX_COMPRESSED_BYTES:
+		return _refused("fow packet too large (%d bytes)" % bytes.size())
 	if bytes.decode_u8(0) != FORMAT:
 		return _refused("fow format %d != %d" % [bytes.decode_u8(0), FORMAT])
 	var kind := bytes.decode_u8(1)
@@ -130,6 +154,12 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 
 
 static func _validate_full(dict: Dictionary) -> Dictionary:
+	var enabled_var: Variant = dict.get("enabled", null)
+	if not enabled_var is bool:
+		return _refused("invalid enabled flag")
+	var rad_var: Variant = dict.get("default_radius_m", null)
+	if not _is_finite_number(rad_var):
+		return _refused("invalid default_radius_m")
 	var res_var: Variant = dict.get("resolution", null)
 	if not res_var is int:
 		return _refused("missing resolution")
@@ -141,11 +171,18 @@ static func _validate_full(dict: Dictionary) -> Dictionary:
 		return _refused("invalid bounds")
 	var ba: Array = bounds_var
 	for k in 4:
-		if not (ba[k] is float or ba[k] is int) or not is_finite(float(ba[k])):
+		if not _is_finite_number(ba[k]):
 			return _refused("non-finite bounds component")
 	var bounds := Rect2(float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3]))
-	if bounds.size.x <= 1e-4 or bounds.size.y <= 1e-4:
-		return _refused("non-positive bounds extent")
+	if (
+		absf(bounds.position.x) > MAX_BOUNDS_COORD_M
+		or absf(bounds.position.y) > MAX_BOUNDS_COORD_M
+		or bounds.size.x <= 1e-4
+		or bounds.size.y <= 1e-4
+		or bounds.size.x > MAX_BOUNDS_EXTENT_M
+		or bounds.size.y > MAX_BOUNDS_EXTENT_M
+	):
+		return _refused("bounds out of allowed range")
 	var floors_var: Variant = dict.get("floors", null)
 	if not floors_var is Array:
 		return _refused("invalid floors list")
@@ -162,8 +199,8 @@ static func _validate_full(dict: Dictionary) -> Dictionary:
 		"kind": Kind.FULL,
 		"data":
 		{
-			"enabled": bool(dict.get("enabled", false)),
-			"default_radius_m": clampf(float(dict.get("default_radius_m", 18.0)), 1.0, 200.0),
+			"enabled": bool(enabled_var),
+			"default_radius_m": clampf(float(rad_var), 1.0, 200.0),
 			"explored":
 			{
 				"resolution": res,
@@ -177,35 +214,49 @@ static func _validate_full(dict: Dictionary) -> Dictionary:
 
 static func _validate_delta(dict: Dictionary) -> Dictionary:
 	var floor_var: Variant = dict.get("floor", null)
-	var xor_var: Variant = dict.get("xor", null)
-	if not floor_var is int or not xor_var is PackedByteArray:
+	var op_var: Variant = dict.get("op", null)
+	var mask_var: Variant = dict.get("mask", null)
+	if not floor_var is int or not op_var is int or not mask_var is PackedByteArray:
 		return _refused("invalid delta fields")
 	var fi := int(floor_var)
-	var xor_bits: PackedByteArray = xor_var
-	if fi < 0 or fi >= MAX_FLOORS or xor_bits.is_empty():
-		return _refused("delta floor or xor invalid")
+	var op := int(op_var)
+	var mask_bits: PackedByteArray = mask_var
+	var max_floor_bytes := (MAX_RESOLUTION * MAX_RESOLUTION + 7) >> 3
+	if (
+		fi < 0
+		or fi >= MAX_FLOORS
+		or (op != DeltaOp.REVEAL and op != DeltaOp.HIDE)
+		or mask_bits.is_empty()
+		or mask_bits.size() > max_floor_bytes
+	):
+		return _refused("delta floor, op, or mask invalid")
 	return {
 		"kind": Kind.DELTA,
-		"data": {"floor": fi, "xor": xor_bits},
+		"data": {"floor": fi, "op": op, "mask": mask_bits},
 		"problem": "",
 	}
 
 
 static func _validate_settings(dict: Dictionary) -> Dictionary:
-	if not dict.has("enabled") or not dict.has("default_radius_m"):
-		return _refused("missing settings fields")
-	var rad := float(dict.get("default_radius_m", 18.0))
-	if not is_finite(rad):
-		return _refused("non-finite default_radius_m")
+	var enabled_var: Variant = dict.get("enabled", null)
+	if not enabled_var is bool:
+		return _refused("invalid enabled flag")
+	var rad_var: Variant = dict.get("default_radius_m", null)
+	if not _is_finite_number(rad_var):
+		return _refused("invalid default_radius_m")
 	return {
 		"kind": Kind.SETTINGS,
 		"data":
 		{
-			"enabled": bool(dict["enabled"]),
-			"default_radius_m": clampf(rad, 1.0, 200.0),
+			"enabled": bool(enabled_var),
+			"default_radius_m": clampf(float(rad_var), 1.0, 200.0),
 		},
 		"problem": "",
 	}
+
+
+static func _is_finite_number(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(float(v))
 
 
 static func _encode_payload(kind: int, payload: Dictionary) -> PackedByteArray:

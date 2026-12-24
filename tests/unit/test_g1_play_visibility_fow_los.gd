@@ -396,9 +396,19 @@ func test_gm_brush_reveal_hide_and_compact_bitset_sync_roundtrip() -> void:
 		host_vc.apply_brush_at(Vector3(10.0, 0.0, 10.0), false, false), "Hide brush mutates"
 	)
 	assert_false(host_vc.fow.is_explored_2d(0, target_spot), "Hidden spot returns to unexplored")
-	var hide_delta := host_vc.encode_sync_delta(0, before_hide)
+	var hide_delta := host_vc.encode_sync_delta(0, before_hide, false)
 	assert_true(client_vc.apply_sync_bytes(hide_delta), "client applies hide XOR delta")
 	assert_false(client_vc.fow.is_explored_2d(0, target_spot), "client shrouds hidden spot")
+
+	# Directional idempotence: applying a Reveal delta twice or over already-explored client cells
+	# must never flip explored bits back to unexplored (unlike XOR).
+	assert_true(client_vc.apply_sync_bytes(delta_bytes), "first reveal delta applies")
+	assert_true(client_vc.fow.is_explored_2d(0, target_spot), "explored after reveal delta")
+	assert_true(client_vc.apply_sync_bytes(delta_bytes), "re-applying reveal delta is idempotent")
+	assert_true(
+		client_vc.fow.is_explored_2d(0, target_spot),
+		"directional OR never inverts already-explored texels"
+	)
 
 	# Reveal All & Reset Explored.
 	host_vc.reveal_all(false)
@@ -587,3 +597,284 @@ func test_clean_teardown_on_map_unload_restores_state_and_frees_cleanly() -> voi
 	assert_false(los.is_active(), "LOS preview deactivated")
 	assert_false(enemy.is_hidden_by_fow(), "Enemy FoW visibility restored on map clear")
 	assert_true(enemy.rigid_body.visible, "Enemy RigidBody restored on map clear")
+	assert_eq(
+		vc._own_fow.explored_cell_count(0), 0, "Map unload resets _own_fow explored cells to 0"
+	)
+
+
+# =============================================================================
+# 10. REWORK REGRESSION TESTS (P2P SECURITY, LATE JOINER, LOS LEAKS, PICKABILITY, PARTY, GHOSTS)
+# =============================================================================
+
+
+static func _craft_raw_fow_packet(kind: int, payload: Dictionary) -> PackedByteArray:
+	var raw := var_to_bytes(payload)
+	var out := PackedByteArray()
+	out.resize(FowSyncCodec.HEADER_BYTES)
+	out.encode_u8(0, FowSyncCodec.FORMAT)
+	out.encode_u8(1, kind)
+	out.encode_u32(2, raw.size())
+	out.append_array(raw.compress(FowSyncCodec.COMPRESSION))
+	return out
+
+
+func test_hostile_fow_sync_packets_rejected_and_building_view_preserved() -> void:
+	# 1. Hostile non-numeric / NaN / Inf radius and non-bool enabled in FULL and SETTINGS.
+	for bad_rad: Variant in [null, [], {}, "18", NAN, INF, -INF]:
+		var s_pkt := _craft_raw_fow_packet(
+			FowSyncCodec.Kind.SETTINGS, {"enabled": true, "default_radius_m": bad_rad}
+		)
+		assert_ne(
+			FowSyncCodec.decode(s_pkt)["problem"],
+			"",
+			"SETTINGS rejects hostile radius %s" % str(bad_rad)
+		)
+		var f_bits := PackedByteArray()
+		f_bits.resize((32 * 32 + 7) >> 3)
+		var f_pkt := _craft_raw_fow_packet(
+			FowSyncCodec.Kind.FULL,
+			{
+				"enabled": true,
+				"default_radius_m": bad_rad,
+				"resolution": 32,
+				"bounds": [-16.0, -16.0, 32.0, 32.0],
+				"floors": [f_bits],
+			}
+		)
+		assert_ne(
+			FowSyncCodec.decode(f_pkt)["problem"],
+			"",
+			"FULL rejects hostile radius %s" % str(bad_rad)
+		)
+
+	for bad_enabled: Variant in [null, 1, "true", []]:
+		var s_pkt := _craft_raw_fow_packet(
+			FowSyncCodec.Kind.SETTINGS, {"enabled": bad_enabled, "default_radius_m": 18.0}
+		)
+		assert_ne(
+			FowSyncCodec.decode(s_pkt)["problem"],
+			"",
+			"SETTINGS rejects non-bool enabled %s" % str(bad_enabled)
+		)
+
+	# 2. Extreme bounds coordinates / extents rejected.
+	var small_bits := PackedByteArray()
+	small_bits.resize((32 * 32 + 7) >> 3)
+	for bad_bounds: Array in [
+		[1e30, 0.0, 32.0, 32.0],
+		[-5000.0, 0.0, 32.0, 32.0],
+		[0.0, 0.0, 5000.0, 32.0],
+		[0.0, 0.0, NAN, 32.0],
+	]:
+		var b_pkt := _craft_raw_fow_packet(
+			FowSyncCodec.Kind.FULL,
+			{
+				"enabled": true,
+				"default_radius_m": 18.0,
+				"resolution": 32,
+				"bounds": bad_bounds,
+				"floors": [small_bits],
+			}
+		)
+		assert_ne(
+			FowSyncCodec.decode(b_pkt)["problem"],
+			"",
+			"FULL rejects out-of-range bounds %s" % str(bad_bounds)
+		)
+
+	# 3. 15 x 1024x1024 zstd bomb rejected before decompression/VRAM allocation.
+	var bomb_floors: Array[PackedByteArray] = []
+	for _i in 15:
+		var z := PackedByteArray()
+		z.resize((1024 * 1024) >> 3)
+		z.fill(0)
+		bomb_floors.append(z)
+	var bomb_pkt := _craft_raw_fow_packet(
+		FowSyncCodec.Kind.FULL,
+		{
+			"enabled": true,
+			"default_radius_m": 18.0,
+			"resolution": 1024,
+			"bounds": [-16.0, -16.0, 32.0, 32.0],
+			"floors": bomb_floors,
+		}
+	)
+	assert_ne(FowSyncCodec.decode(bomb_pkt)["problem"], "", "15x1024 zstd bomb rejected cleanly")
+
+	# 4. Oversized compressed wire packet rejected early.
+	var huge_wire := PackedByteArray()
+	huge_wire.resize(FowSyncCodec.MAX_COMPRESSED_BYTES + 16)
+	huge_wire.fill(1)
+	assert_ne(FowSyncCodec.decode(huge_wire)["problem"], "", "Oversized wire packet rejected")
+
+	# 5. Mismatched FULL packet must NEVER call setup_dynamic() or overwrite BuildingView FowField.
+	var map_root := Node3D.new()
+	add_child_autofree(map_root)
+	var plan := TavernFixture.build()
+	var bv := BuildingView.new()
+	map_root.add_child(bv)
+	bv.setup(plan, Rect2(-16.0, -16.0, 32.0, 32.0), null, true)
+	var vc := _make_vc()
+	vc.on_map_loaded(LevelData.new(), map_root, null)
+	assert_eq(vc.fow, bv.fow, "Setup: vc shares BuildingView FowField")
+	var orig_res := bv.fow.resolution
+	var orig_floors := bv.fow.floor_count
+	var mismatch_pkt := _craft_raw_fow_packet(
+		FowSyncCodec.Kind.FULL,
+		{
+			"enabled": true,
+			"default_radius_m": 18.0,
+			"resolution": 64,
+			"bounds": [-16.0, -16.0, 32.0, 32.0],
+			"floors": [PackedByteArray()],
+		}
+	)
+	var valid_mismatch_bits := PackedByteArray()
+	valid_mismatch_bits.resize((64 * 64 + 7) >> 3)
+	mismatch_pkt = _craft_raw_fow_packet(
+		FowSyncCodec.Kind.FULL,
+		{
+			"enabled": true,
+			"default_radius_m": 18.0,
+			"resolution": 64,
+			"bounds": [-16.0, -16.0, 32.0, 32.0],
+			"floors": [valid_mismatch_bits],
+		}
+	)
+	assert_false(vc.apply_sync_bytes(mismatch_pkt), "Mismatched FULL packet rejected cleanly")
+	assert_engine_error(1, "refused mismatched FULL sync warning")
+	assert_eq(bv.fow.resolution, orig_res, "BuildingView FowField resolution untouched")
+	assert_eq(bv.fow.floor_count, orig_floors, "BuildingView FowField floor count untouched")
+	assert_not_null(bv.fow._plan, "BuildingView FowField BuildingPlan preserved")
+
+
+func test_late_joiner_connected_and_disconnect_lifecycle() -> void:
+	var vc := VisibilityController.new()
+	add_child(vc)
+	vc.setup(null)
+	assert_true(
+		NetworkManager.late_joiner_connected.is_connected(vc._on_late_joiner_connected),
+		"VisibilityController listens to late_joiner_connected (post table_loaded)"
+	)
+	assert_false(
+		NetworkManager.player_joined.is_connected(Callable(vc, &"_on_player_joined")),
+		"VisibilityController no longer sends premature FoW sync on player_joined"
+	)
+	vc.queue_free()
+	await wait_process_frames(2)
+	assert_false(
+		NetworkManager.late_joiner_connected.is_connected(
+			Callable(vc, &"_on_late_joiner_connected")
+		),
+		"late_joiner_connected disconnected cleanly on _exit_tree"
+	)
+
+
+func test_los_preview_skips_fow_hidden_and_gm_hidden_tokens() -> void:
+	var vc := _make_vc()
+	var hero := _make_board_token("Hero", "los_h", Vector3(-4.0, 0.0, 0.0), true)
+	var fow_hidden := _make_board_token("Ambush", "los_fow", Vector3(6.0, 0.0, 0.0), false)
+	var gm_hidden := _make_board_token("Ghost", "los_gm", Vector3(0.0, 0.0, 0.0), false, false)
+	vc.on_map_loaded(LevelData.new(), null, null)
+	vc.set_custom_occluders(
+		PackedVector2Array([Vector2(3.0, -6.0), Vector2(3.0, 6.0)]),
+		PackedFloat32Array([3.0, -6.0, 3.0, 6.0, 0.0, 3.0, 1.0])
+	)
+	vc.set_enabled(true, false)
+	vc.set_preview_as_player(true)
+
+	var los := LosPreviewOverlay.new()
+	add_child_autofree(los)
+	los.setup(null, null, null, vc)
+
+	assert_true(los.is_token_pickable_for_los(hero), "Visible allied hero is LOS-pickable")
+	assert_false(
+		los.is_token_pickable_for_los(fow_hidden),
+		"FoW-hidden enemy is NEVER LOS-pickable in Player view"
+	)
+	assert_false(
+		los.is_token_pickable_for_los(gm_hidden),
+		"GM-hidden token is NEVER LOS-pickable in Player view"
+	)
+
+	# Even if a hidden token were highlighted, _pick_default_observer must skip it.
+	fow_hidden.is_highlighted = true
+	gm_hidden.is_highlighted = true
+	los.activate()
+	assert_eq(los._observer_token, hero, "_pick_default_observer picks visible hero, never hidden")
+	los.deactivate()
+
+	# In GM view (not Preview as Player), GM can inspect LOS from GM-hidden tokens.
+	vc.set_preview_as_player(false)
+	assert_true(
+		los.is_token_pickable_for_los(gm_hidden), "GM can still inspect GM-hidden token in GM view"
+	)
+
+
+func test_token_pickability_and_ghost_suppression_across_fow_and_gm_hidden() -> void:
+	var gm_hidden := _make_board_token("Trap", "pick_gm", Vector3(2.0, 0.0, 0.0), false, false)
+	gm_hidden.set_interactive(true)
+	assert_true(gm_hidden.rigid_body.input_ray_pickable, "GM can pick GM-hidden token initially")
+
+	# FoW hides token -> rigid_body hidden & unpickable, even if set_interactive(true) fires.
+	gm_hidden.set_fow_visibility(false, false)
+	assert_false(gm_hidden.rigid_body.visible, "FoW-hidden token body hidden")
+	assert_false(gm_hidden.rigid_body.input_ray_pickable, "FoW-hidden token unpickable")
+	gm_hidden.set_interactive(true)
+	assert_false(
+		gm_hidden.rigid_body.input_ray_pickable,
+		"set_interactive(true) never leaks pickability while _fow_hidden"
+	)
+	assert_true(TokenGhost.suppressed(gm_hidden), "TokenGhost suppresses FoW-hidden tokens")
+
+	# Restoring FoW visibility in GM view must restore GM pickability on GM-hidden token!
+	gm_hidden.set_fow_visibility(true, false)
+	assert_true(gm_hidden.rigid_body.visible, "GM-hidden token visible again for GM")
+	assert_true(
+		gm_hidden.rigid_body.input_ray_pickable,
+		"GM pickability restored on GM-hidden token after leaving FoW hide"
+	)
+
+	# Player client view on GM-hidden token: set_interactive(true) must stay unpickable.
+	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.PLAYER)
+	gm_hidden.set_visible_to_players(false)
+	gm_hidden.set_interactive(true)
+	assert_false(
+		gm_hidden.rigid_body.input_ray_pickable,
+		"Player client never gets pickability on GM-hidden token"
+	)
+
+
+func test_brush_stroke_pins_floor_and_flushes_on_cancel_and_client_shares_party_vision() -> void:
+	var map_root := Node3D.new()
+	add_child_autofree(map_root)
+	var plan := TavernFixture.build()
+	var bv := BuildingView.new()
+	map_root.add_child(bv)
+	bv.setup(plan, Rect2(-16.0, -16.0, 32.0, 32.0), null, true)
+	var vc := _make_vc()
+	vc.on_map_loaded(LevelData.new(), map_root, null)
+	vc.set_enabled(true, false)
+
+	# Start a brush stroke on Floor 0, drag across upper floor Y, then cancel mid-drag.
+	vc.set_brush_mode(VisibilityController.BrushMode.REVEAL)
+	vc._start_brush_stroke(Vector3(-8.0, 0.0, -8.0))
+	assert_eq(vc._brush_stroke_floor, 0, "Brush stroke pins Floor 0 at drag start")
+	assert_true(vc.is_brush_dragging(), "Brush stroke dragging active")
+	vc.apply_brush_at(Vector3(-6.0, 4.0, -6.0), true, false, vc._brush_stroke_floor)
+	assert_true(vc.fow.is_explored_2d(0, Vector2(-6.0, -6.0)), "Pinned Floor 0 painted")
+	assert_false(vc.fow.is_explored_2d(1, Vector2(-6.0, -6.0)), "Floor 1 untouched by Floor 0 drag")
+	vc.deactivate_brush()
+	assert_false(vc.is_brush_dragging(), "Cancel/deactivate flushes and clears brush drag cleanly")
+	assert_eq(vc._brush_stroke_floor, -1, "Stroke floor reset after flush")
+
+	# Party allied vision consistency: on a client (JOINED), another peer's CONTROLled party token
+	# also contributes to shared party vision so client matches host explored fog.
+	var ally_other := _make_board_token("AllyPeer7", "ally_p7", Vector3(-1.0, 0.0, 0.5), false)
+	GameState.grant_token_permission("ally_p7", 7, TokenPermissions.Permission.CONTROL)
+	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.PLAYER)
+	var selected := vc._select_allied_tokens([ally_other])
+	assert_eq(selected.size(), 1, "Client shares allied vision of peer-controlled party tokens")
+	assert_eq(selected[0], ally_other)
