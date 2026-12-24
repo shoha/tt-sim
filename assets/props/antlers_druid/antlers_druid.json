@@ -1,0 +1,56 @@
+{
+  "id": "antlers_druid",
+  "display_name": "Druid Stag Antlers",
+  "slot": "head_feature",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/antlers_druid/antlers_druid.glb",
+  "tint_materials": [
+    "AntlerWood",
+    "AntlerLeaves"
+  ],
+  "material_types": {
+    "AntlerWood": "wood_grain",
+    "AntlerLeaves": "cloth_linen"
+  },
+  "material_roles": {
+    "AntlerWood": "wood",
+    "AntlerLeaves": "secondary"
+  },
+  "default_colors": {
+    "AntlerWood": [
+      0.58,
+      0.42,
+      0.26,
+      1.0
+    ],
+    "AntlerLeaves": [
+      0.3,
+      0.58,
+      0.32,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "druid",
+    "fey",
+    "ranger",
+    "head_feature"
+  ],
+  "visual_tris": 340,
+  "proxy_tris": 94
+}

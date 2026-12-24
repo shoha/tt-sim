@@ -1,0 +1,64 @@
+{
+  "id": "hat_feathered_cap",
+  "display_name": "Feathered Bard Cap",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "tuck",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hat_feathered_cap/hat_feathered_cap.glb",
+  "tint_materials": [
+    "CapVelvet",
+    "CapCuff",
+    "CapFeather"
+  ],
+  "material_types": {
+    "CapVelvet": "cloth_velvet",
+    "CapCuff": "cloth_linen",
+    "CapFeather": "cloth_linen"
+  },
+  "material_roles": {
+    "CapVelvet": "primary",
+    "CapCuff": "secondary",
+    "CapFeather": "accent"
+  },
+  "default_colors": {
+    "CapVelvet": [
+      0.24,
+      0.48,
+      0.3,
+      1.0
+    ],
+    "CapCuff": [
+      0.56,
+      0.36,
+      0.2,
+      1.0
+    ],
+    "CapFeather": [
+      0.92,
+      0.78,
+      0.32,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "bard",
+    "ranger",
+    "headgear"
+  ],
+  "visual_tris": 692,
+  "proxy_tris": 92
+}

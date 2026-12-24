@@ -1,0 +1,66 @@
+{
+  "id": "wings_bat_fiend",
+  "display_name": "Fiend Bat Wings",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.115,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/wings_bat_fiend/wings_bat_fiend.glb",
+  "tint_materials": [
+    "BatMembrane",
+    "BatRibs",
+    "BatClaws"
+  ],
+  "material_types": {
+    "BatMembrane": "leather",
+    "BatRibs": "leather",
+    "BatClaws": "metal_steel"
+  },
+  "material_roles": {
+    "BatMembrane": "primary",
+    "BatRibs": "leather",
+    "BatClaws": "accent"
+  },
+  "default_colors": {
+    "BatMembrane": [
+      0.34,
+      0.14,
+      0.18,
+      1.0
+    ],
+    "BatRibs": [
+      0.2,
+      0.14,
+      0.16,
+      1.0
+    ],
+    "BatClaws": [
+      0.82,
+      0.74,
+      0.58,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "tiefling",
+    "fiend",
+    "warlock",
+    "wings",
+    "back_item"
+  ],
+  "visual_tris": 596,
+  "proxy_tris": 110
+}

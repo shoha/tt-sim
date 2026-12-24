@@ -1,0 +1,66 @@
+{
+  "id": "wings_fairy",
+  "display_name": "Fairy Stained-Glass Wings",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.11,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/wings_fairy/wings_fairy.glb",
+  "tint_materials": [
+    "FairyGlass",
+    "FairyVeins",
+    "FairyTrim"
+  ],
+  "material_types": {
+    "FairyGlass": "visor_glass",
+    "FairyVeins": "metal_gold",
+    "FairyTrim": "cloth_velvet"
+  },
+  "material_roles": {
+    "FairyGlass": "accent",
+    "FairyVeins": "metal",
+    "FairyTrim": "primary"
+  },
+  "default_colors": {
+    "FairyGlass": [
+      0.42,
+      0.86,
+      0.84,
+      1.0
+    ],
+    "FairyVeins": [
+      0.88,
+      0.72,
+      0.3,
+      1.0
+    ],
+    "FairyTrim": [
+      0.58,
+      0.36,
+      0.78,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "fey",
+    "druid",
+    "arcane",
+    "wings",
+    "back_item"
+  ],
+  "visual_tris": 816,
+  "proxy_tris": 108
+}

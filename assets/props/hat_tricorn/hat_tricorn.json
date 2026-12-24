@@ -1,0 +1,64 @@
+{
+  "id": "hat_tricorn",
+  "display_name": "Tricorn Hat",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "tuck",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hat_tricorn/hat_tricorn.glb",
+  "tint_materials": [
+    "TricornFelt",
+    "TricornTrim",
+    "TricornCockade"
+  ],
+  "material_types": {
+    "TricornFelt": "cloth_velvet",
+    "TricornTrim": "metal_gold",
+    "TricornCockade": "cloth_linen"
+  },
+  "material_roles": {
+    "TricornFelt": "primary",
+    "TricornTrim": "accent",
+    "TricornCockade": "secondary"
+  },
+  "default_colors": {
+    "TricornFelt": [
+      0.2,
+      0.22,
+      0.28,
+      1.0
+    ],
+    "TricornTrim": [
+      0.88,
+      0.7,
+      0.26,
+      1.0
+    ],
+    "TricornCockade": [
+      0.78,
+      0.24,
+      0.24,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "pirate",
+    "swashbuckler",
+    "headgear"
+  ],
+  "visual_tris": 784,
+  "proxy_tris": 106
+}

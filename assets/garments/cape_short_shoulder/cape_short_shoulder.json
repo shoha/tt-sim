@@ -1,0 +1,106 @@
+{
+  "id": "cape_short_shoulder",
+  "display_name": "Short Shoulder Cape",
+  "slot": "outer",
+  "layer": 2,
+  "mask_mode": "none",
+  "fit_mode": "cloak",
+  "bind_target": "ArmorRigidCage",
+  "glb_path": "res://assets/garments/cape_short_shoulder/cape_short_shoulder.glb",
+  "mask_path": "res://assets/garments/cape_short_shoulder/cape_short_shoulder_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "CapeFabric",
+    "CapeTrim",
+    "CapeClasp"
+  ],
+  "default_colors": {
+    "CapeFabric": [
+      0.48,
+      0.16,
+      0.2,
+      1.0
+    ],
+    "CapeTrim": [
+      0.86,
+      0.7,
+      0.3,
+      1.0
+    ],
+    "CapeClasp": [
+      0.88,
+      0.7,
+      0.26,
+      1.0
+    ]
+  },
+  "material_types": {
+    "CapeFabric": "cloth_velvet",
+    "CapeTrim": "cloth_linen",
+    "CapeClasp": "metal_gold"
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "rogue",
+    "cleric",
+    "loose",
+    "cape"
+  ],
+  "material_roles": {
+    "CapeFabric": "secondary",
+    "CapeTrim": "accent",
+    "CapeClasp": "accent"
+  },
+  "visual_tris": 2148
+}
