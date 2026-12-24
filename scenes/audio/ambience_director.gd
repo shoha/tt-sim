@@ -297,9 +297,19 @@ func set_map_document(doc: MapDocument) -> void:
 
 
 ## Attaches a live `WaterField` so steep falls and flowing channels feed spatial anchors & wading.
+## Re-passing the same field marks anchors dirty for the throttled refresh rather than rescanning
+## synchronously during rapid authoring strokes.
 func set_water_field(field: WaterField) -> void:
+	if _water_field == field:
+		mark_water_dirty()
+		return
 	_water_field = field
 	refresh_water_anchors()
+
+
+## Returns the currently attached live `WaterField`, or null.
+func get_water_field() -> WaterField:
+	return _water_field
 
 
 ## Marks water anchors stale so the next tick refreshes them (used on live authoring edits).

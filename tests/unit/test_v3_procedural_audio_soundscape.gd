@@ -861,3 +861,47 @@ func test_eye_view_glide_to_emits_zero_footsteps_while_walking_emits_footsteps()
 	CanopyFade.reset_windows()
 	FoliageLight.last_sun = PainterStateReset.LAST_SUN_FRESH
 	await wait_process_frames(2)
+
+
+func test_authoring_controller_sync_ambience_water_field_runs_cleanly_and_throttles() -> void:
+	var doc := MapDocument.create_flat(Vector2i(10, 10), "grass_alpine", "1", 5)
+	var map_root := Node3D.new()
+	_game_map.map_container.add_child(map_root)
+	var history := AuthoringHistory.new()
+	var authoring := AuthoringController.new()
+	authoring._game_map = _game_map
+	authoring.editor = AuthoringEditor.create(doc, map_root, history, "", false)
+
+	var was_authoring := _game_map.authoring_mode
+	_game_map.authoring_mode = true
+	var director := AmbienceDirector.attach(_game_map, null, map_root, null, doc)
+	assert_not_null(director)
+
+	# Must resolve through editor.terra.session().bridge.water_view() with 0 script errors.
+	authoring._sync_ambience_water_field()
+	assert_true(director._water_dirty, "marks water dirty for 1 Hz authoring refresh")
+
+	# Re-passing the same WaterField keeps the throttled dirty flag instead of rescanning.
+	var wf := WaterField.new()
+	wf.size = Vector2i(4, 4)
+	wf.step = Vector2(1.0, 1.0)
+	wf.origin = Vector2(-2.0, -2.0)
+	wf.depth.resize(16)
+	wf.w.resize(16)
+	wf.steep.resize(16)
+	wf.energy.resize(16)
+	wf.flow_u.resize(16)
+	wf.flow_u.fill(WaterField.NO_FLOW_U)
+	director.set_water_field(wf)
+	assert_same(director.get_water_field(), wf, "first bind attaches live WaterField")
+	assert_false(director._water_dirty, "first bind refreshes anchors immediately")
+	director.set_water_field(wf)
+	assert_true(director._water_dirty, "repeat bind defers to 1 Hz throttle")
+
+	authoring.editor.terra.release_water()
+	authoring.editor.rock_keeper.release()
+	authoring.free()
+	AmbienceDirector.detach(_game_map)
+	_game_map.authoring_mode = was_authoring
+	map_root.queue_free()
+	await wait_process_frames(2)

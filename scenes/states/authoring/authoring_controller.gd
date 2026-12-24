@@ -837,12 +837,18 @@ func _sync_ambience_water_field() -> void:
 	var ambience := AmbienceDirector.of(_game_map)
 	if ambience == null:
 		return
+	var sess: TerraSession = (
+		editor.terra.session() if editor != null and editor.terra != null else null
+	)
 	var view: TerraWaterView = (
-		editor.terra.water_view() if editor != null and editor.terra != null else null
+		sess.bridge.water_view() if sess != null and sess.bridge != null else null
 	)
 	var field: Variant = view.get(&"field") if view != null else null
 	if field is WaterField:
-		ambience.set_water_field(field as WaterField)
+		if ambience.get_water_field() != field:
+			ambience.set_water_field(field as WaterField)
+		else:
+			ambience.mark_water_dirty()
 	else:
 		ambience.mark_water_dirty()
 
