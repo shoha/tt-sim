@@ -176,15 +176,20 @@ Detail for everything below: [docs/TESTING.md](docs/TESTING.md).
 
 - **Unit tests** – GUT (`addons/gut/`), configured in `tests/.gutconfig.json`; test files in `tests/unit/` with a `test_` prefix. Integration scenes run with F6 in the editor (`tests/test_glb_lights.tscn`, `tests/test_play_level.tscn`, `tests/test_client_waiting.tscn`)
 - **GDScript warnings** – the analyzer only sends warnings to an attached debugger, so headless runs print none; `tools/gdscript_warnings/collect.py` counts them. Keep the count at zero outside addons, and fix by renaming, never by blanket ignores. `docs/TESTING.md` "GDScript warnings"
-- **Native library** (`native/`: the scatter generator and the terrain derive, `TerraDerive`) – optional locally; CI builds, tests and ships it. Without it everything runs on GDScript and the native tests are pending. Build with no Godot process of the project running (a loaded DLL is locked), then re-import:
+- **Native library** (`native/`: the scatter generator, `TerraDerive`, and sibling native classes) – optional locally; CI builds, tests and ships it. Without it everything runs on GDScript and the native tests are pending. Prefer `tools/native_sync.py` (uses `scons`, falling back to `uvx --from scons scons` or `pipx run scons`, and stamps `native/bin/.build_stamp`) and install the chained local git hooks once so `pull`/`merge`/`checkout`/`rebase` keep `native/bin/` fresh automatically (preserving any global `core.hookspath`):
+  ```
+  python3 tools/hooks/install.py          # one-time local hook install (opt-outs: TT_NATIVE_HOOK_MODE=warn, TT_SKIP_NATIVE_SYNC=1)
+  python3 tools/native_sync.py --build    # build or rebuild native/ when missing or stale (--check to verify)
+  godot --headless --import --path .
+  ```
+  Direct SCons form (build with no Godot process of the project running — a loaded DLL is locked):
   ```
   git submodule update --init native/godot-cpp
   scons -C native -j8 use_mingw=yes use_llvm=yes mingw_prefix=<llvm-mingw root>   # Windows, llvm-mingw on msvcrt
   scons -C native -j8                                                              # Linux, macOS
-  godot --headless --import --path .
   ```
-  The library's scatter `version()` must equal the string in `native/src/scatter_native.cpp` (now `ttscatter 12 curves water chunk fields wfield2 terra crop`) and `TerraDerive.version()` must equal `TerraCore.NATIVE_VERSION` in `utils/terraform/terra_core.gd` (now `terra 56 erode stamp`), or `test_scatter_native` and the terra tests fail.
-  Rebuild `native/` after pulling any change to it. The exact local command, worktree builds and going back to GDScript only: `docs/TESTING.md` "The native library"; version history: `docs/systems/scatter.md` and `docs/systems/terraform.md` "Versions and the library"
+  All 8 native classes (`tests/unit/test_native_versions.gd`) must match their GDScript versions when the extension is loaded (`TTScatterNative`, `TerraDerive`, `TTMannerNative`, `TTMapCodecNative`, `TTVisibilityNative`, `TTWaterBodiesNative`, `TTTreeTablesNative`, `TTFireNative`), or `test_native_versions`, `test_scatter_native`, and the terra tests fail.
+  The exact local command, worktree builds and going back to GDScript only: `docs/TESTING.md` "The native library"; version history: `docs/systems/scatter.md` and `docs/systems/terraform.md` "Versions and the library"
 
 ### Running tests from the CLI
 

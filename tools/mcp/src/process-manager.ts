@@ -1,4 +1,6 @@
-import { ChildProcess, spawn } from "node:child_process";
+import { ChildProcess, execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { BridgeClient } from "./bridge-client.js";
 
 /**
@@ -8,6 +10,19 @@ import { BridgeClient } from "./bridge-client.js";
  */
 const BRIDGE_START_TIMEOUT_MS = 45_000;
 const BRIDGE_RETRY_DELAY_MS = 500;
+const NATIVE_CHECK_TIMEOUT_MS = 10_000;
+const NATIVE_BUILD_TIMEOUT_MS = 600_000;
+
+interface NativeSyncCheck {
+  status?: string;
+  reason?: string;
+  expected_lib?: string;
+  binary_present?: boolean;
+  gdextension_present?: boolean;
+  current_sha256?: string;
+  built_sha256?: string;
+  fix_command?: string;
+}
 
 export interface LaunchOptions {
   scene?: string;
@@ -45,6 +60,8 @@ export class ProcessManager {
     if (this.isRunning) {
       return "Game is already running. Use game_reload to restart.";
     }
+
+    await this.checkNativeSync();
 
     const args = ["--path", this.projectPath, "--windowed"];
 
@@ -147,6 +164,138 @@ export class ProcessManager {
     this._stdout = "";
     this._stderr = "";
   }
+
+  private async checkNativeSync(): Promise<void> {
+    if (process.env.TT_SKIP_NATIVE_SYNC === "1") {
+      return;
+    }
+
+    const scriptPath = join(this.projectPath, "tools", "native_sync.py");
+    if (!existsSync(scriptPath)) {
+      return;
+    }
+
+    const hasNativeBin = existsSync(join(this.projectPath, "native", "bin"));
+    const hasGdext = existsSync(join(this.projectPath, "native", "tt_scatter.gdextension"));
+    if (!hasNativeBin && !hasGdext) {
+      return;
+    }
+
+    const checkResult = await runPythonScript(
+      [scriptPath, "--check", "--json", "--repo-root", this.projectPath],
+      this.projectPath,
+      NATIVE_CHECK_TIMEOUT_MS
+    );
+    if (!checkResult) {
+      return;
+    }
+
+    let check: NativeSyncCheck;
+    try {
+      check = JSON.parse(checkResult.stdout.trim()) as NativeSyncCheck;
+    } catch {
+      return;
+    }
+
+    const fix = check.fix_command ?? "python3 tools/native_sync.py --build";
+
+    if (check.status === "fresh") {
+      return;
+    }
+
+    if (check.status === "missing") {
+      if (check.gdextension_present && !check.binary_present) {
+        throw new Error(
+          `Native GDExtension descriptor exists without compiled library (${check.expected_lib ?? "native/bin"}).\n` +
+            `Rebuild before launching Godot:\n  ${fix}\n` +
+            `(Set TT_SKIP_NATIVE_SYNC=1 to bypass.)`
+        );
+      }
+      return;
+    }
+
+    if (check.status === "stale") {
+      if (process.env.TT_AUTO_NATIVE_SYNC === "1") {
+        const buildResult = await runPythonScript(
+          [scriptPath, "--build", "--repo-root", this.projectPath],
+          this.projectPath,
+          NATIVE_BUILD_TIMEOUT_MS,
+          checkResult.python
+        );
+        if (!buildResult || buildResult.exitCode !== 0) {
+          const detail = buildResult?.stderr?.trim() || buildResult?.stdout?.trim() || "unknown error";
+          throw new Error(
+            `Auto-rebuild of native GDExtension failed:\n${detail}\n` +
+              `Run manually:\n  ${fix}`
+          );
+        }
+        return;
+      }
+
+      const built = check.built_sha256 ? check.built_sha256.slice(0, 12) : "none";
+      const current = check.current_sha256 ? check.current_sha256.slice(0, 12) : "unknown";
+      throw new Error(
+        `Native GDExtension library is out of date (${check.reason ?? "stale"}: ` +
+          `built=${built}, source=${current}).\n` +
+          `Rebuild before launching Godot:\n  ${fix}\n` +
+          `(Set TT_AUTO_NATIVE_SYNC=1 to auto-rebuild on launch, or TT_SKIP_NATIVE_SYNC=1 to bypass.)`
+      );
+    }
+  }
+}
+
+interface PythonRunResult {
+  python: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+function runPythonScript(
+  args: string[],
+  cwd: string,
+  timeoutMs: number,
+  preferredPython?: string
+): Promise<PythonRunResult | null> {
+  const candidates = preferredPython
+    ? [preferredPython]
+    : process.platform === "win32"
+      ? ["python3", "python", "py"]
+      : ["python3", "python"];
+
+  const tryIndex = (idx: number): Promise<PythonRunResult | null> => {
+    if (idx >= candidates.length) {
+      return Promise.resolve(null);
+    }
+    const python = candidates[idx];
+    return new Promise((resolve) => {
+      execFile(
+        python,
+        args,
+        { cwd, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          if (err && (err as NodeJS.ErrnoException).code === "ENOENT") {
+            resolve(tryIndex(idx + 1));
+            return;
+          }
+          const code =
+            err && typeof (err as { code?: unknown }).code === "number"
+              ? ((err as { code: number }).code)
+              : err
+                ? 1
+                : 0;
+          // On Windows, a Microsoft Store alias stub fails with empty stdout; fall through.
+          if (code !== 0 && !stdout.trim() && process.platform === "win32" && idx + 1 < candidates.length) {
+            resolve(tryIndex(idx + 1));
+            return;
+          }
+          resolve({ python, exitCode: code, stdout, stderr });
+        }
+      );
+    });
+  };
+
+  return tryIndex(0);
 }
 
 function sleep(ms: number): Promise<void> {

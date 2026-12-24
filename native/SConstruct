@@ -12,6 +12,7 @@
 #
 # Writes native/bin/<library> and, beside it, native/tt_scatter.gdextension (both
 # gitignored), so a checkout that never built the library has no extension for Godot to load.
+import importlib.util
 import os
 
 env = Environment(tools=["default"], PLATFORM="")
@@ -67,3 +68,34 @@ def write_gdextension(target, source, env):
 gdextension = env.Command("tt_scatter.gdextension", [], write_gdextension)
 env.AlwaysBuild(gdextension)
 Default(gdextension)
+
+
+def write_build_stamp(target, source, env):
+    repo_root = os.path.dirname(Dir("#").abspath)
+    sync_path = os.path.join(repo_root, "tools", "native_sync.py")
+    spec = importlib.util.spec_from_file_location("tt_native_sync", sync_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Could not load {}".format(sync_path))
+    native_sync = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native_sync)
+
+    lib_name = os.path.basename(library_path)
+    for node in source:
+        name = os.path.basename(str(node))
+        if name.endswith((".dylib", ".so", ".dll")):
+            lib_name = name
+            break
+    native_sync.write_build_stamp(
+        repo_root=repo_root,
+        plat=str(env["platform"]),
+        arch=str(env["arch"]),
+        target=str(env["target"]),
+        lib_name=lib_name,
+    )
+    return None
+
+
+stamp = env.Command("bin/.build_stamp", list(library) + list(gdextension), write_build_stamp)
+env.AlwaysBuild(stamp)
+env.NoCache(stamp)
+Default(stamp)

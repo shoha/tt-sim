@@ -325,7 +325,8 @@
 		"res://tests/unit/test_v1_night_lighting_weather_tokens.gd",
 		"res://tests/unit/test_v3_procedural_audio_soundscape.gd",
 		"res://tests/unit/test_w2_enterable_buildings_doors.gd",
-		"res://tests/unit/test_c2_dioramas_3d_dice_export.gd"
+		"res://tests/unit/test_c2_dioramas_3d_dice_export.gd",
+		"res://tests/unit/test_native_versions.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

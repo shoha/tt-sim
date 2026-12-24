@@ -35,6 +35,7 @@ const OVERRIDE := "res://override.cfg"
 const DEFAULT_HANG_S := 60.0
 const WATCHDOG_GRACE_S := 30.0
 const WATCHDOG_POLL_MS := 250
+const NativeSyncGuard := preload("res://tools/native_sync_guard.gd")
 
 var _job: Dictionary = {}
 var _out_dir: String = ""
@@ -63,6 +64,10 @@ func _initialize() -> void:
 ## `_initialize`.
 func _begin(job: Dictionary, path: String, out_arg: String) -> void:
 	_start_ms = Time.get_ticks_msec()
+	var native_guard := NativeSyncGuard.check_project("RJ| native_sync")
+	if String(native_guard.get("action", "ok")) == "fail":
+		quit(2)
+		return
 	_job = job
 	_out_dir = _resolve_out_dir(out_arg if out_arg != "" else String(_job.get("out_dir", "")), path)
 	var override_abs := ProjectSettings.globalize_path(OVERRIDE)

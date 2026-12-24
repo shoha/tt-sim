@@ -12,6 +12,7 @@ var _rigs: Array[TerraRig] = []
 
 func after_each() -> void:
 	TerraCore.native_missing_for_tests = false
+	TerraCore.native_version_override_for_tests = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -173,6 +174,21 @@ func test_without_the_library_every_ground_tool_is_refused_and_nothing_changes()
 	assert_eq(TerraCore.derives_made, made, "no TerraDerive made")
 
 
+func test_with_a_stale_library_refusal_distinguishes_version_mismatch_from_missing() -> void:
+	TerraCore.native_version_override_for_tests = "terra 52 older"
+	var rig := await TerraRig.build(self, true)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]))
+	var e := rig.editor
+	assert_null(rig.session(), "no session with a mismatched library")
+	assert_false(e.terra.active())
+	assert_eq(e.terra.refusal(), TerraEditor.STALE_CORE)
+	assert_ne(e.terra.refusal(), TerraEditor.NO_CORE)
+	assert_string_contains(e.terra.refusal(), "python3 tools/native_sync.py --build")
+	assert_false(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt refused with stale notice")
+	assert_eq(e.terra.last_refusal, TerraEditor.STALE_CORE)
+
+
 func test_without_a_section_the_ground_and_water_are_read_only() -> void:
 	for library in [false, true]:
 		var rig := await _rig(library, false)
@@ -195,8 +211,13 @@ func test_without_a_section_the_ground_and_water_are_read_only() -> void:
 		assert_false(water.begin(e, false, Vector3.ZERO), "the Water press")
 		assert_eq(water.refusal(), why)
 		var paving: Array[Dictionary] = [
-			{"surface": "dirt", "from": Vector3.ZERO, "to": Vector3(4, 0, 0), "radius": 2.0,
-			"seconds": 1.0}
+			{
+				"surface": "dirt",
+				"from": Vector3.ZERO,
+				"to": Vector3(4, 0, 0),
+				"radius": 2.0,
+				"seconds": 1.0
+			}
 		]
 		assert_eq(SettlementPaint.lay(e, paving), 0, "a village's paving refused")
 		assert_true(e.terra.begin_wall_edit(), "a wall without a pad goes on: it edits no ground")
