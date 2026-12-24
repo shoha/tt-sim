@@ -23,15 +23,19 @@ const OPAQUE_AIR_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_plant.gdshader",
 	"res://painter/shaders/painter_solid.gdshader",
 	"res://painter/shaders/painter_grass_mark.gdshader",
+	"res://painter/shaders/painter_grass_mark_nostencil.gdshader",
 	"res://painter/shaders/painter_tree_blockin.gdshader",
 	"res://painter/shaders/painter_tree_stroke.gdshader",
 	"res://painter/shaders/painter_tree_impostor.gdshader",
 ]
 
-const UNGLAZED_WATER_SHADERS: Array[String] = [
+const PERSP_ONLY_WATER_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_water.gdshader",
 	"res://painter/shaders/painter_water_layer.gdshader",
 	"res://painter/shaders/painter_ballistic_waterfall.gdshader",
+]
+
+const UNGLAZED_WATER_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_waterfall_mist.gdshader",
 	"res://painter/shaders/painter_waterfall.gdshader",
 	"res://shaders/grid_overlay.gdshader",
@@ -178,8 +182,21 @@ func test_opaque_shaders_compile_inline_air_and_water_shaders_exclude_it() -> vo
 		assert_not_null(sh, "%s loads" % path)
 		assert_true(sh.get_rid().is_valid(), "%s compiles cleanly" % path)
 
-	# Water, elevated WaterLayer, BallisticWaterfall, mist, and GridOverlay MUST exclude
-	# painter_air.gdshaderinc so they never get over-glazed or depth-haloed.
+	# Water surfaces apply ONLY perspective radial aerial recession (`painter_air_apply_perspective`,
+	# skipping ortho and valley air) so distant lakes recede in Perspective views with zero ortho
+	# over-glazing.
+	for path: String in PERSP_ONLY_WATER_SHADERS:
+		var src := FileAccess.get_file_as_string(path)
+		assert_true(
+			src.contains("painter_air_apply_perspective("),
+			"%s applies perspective-only aerial recession" % path
+		)
+		assert_false(
+			src.contains("painter_air_apply("),
+			"%s never applies ortho valley air (zero ortho water over-glazing)" % path
+		)
+
+	# Mist, waterfall overlays, and GridOverlay MUST exclude painter_air.gdshaderinc completely.
 	for path: String in UNGLAZED_WATER_SHADERS:
 		var src := FileAccess.get_file_as_string(path)
 		assert_false(

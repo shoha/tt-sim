@@ -448,8 +448,12 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	# as finished, as the ring arrives whether or not the water stands at its origin.
 	assert_lt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.01, "finished drops it")
 	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, 0.0), 0.0, "held sinks the ring's rock")
-	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 0.1, 0.0)), 0.99, "finished keeps the bank")
-	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 0.1, deep), 1.0, "held keeps the bank's rock")
+	assert_gt(
+		ScatterGround.wet_factor(rock, Vector3(0.0, 0.1, 0.0)), 0.99, "finished keeps the bank"
+	)
+	assert_eq(
+		ScatterGround.held_solid_keep(rock, 0.0, 0.1, deep), 1.0, "held keeps the bank's rock"
+	)
 	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.1, 0.01), 1.0, "a film keeps it")
 	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
 	assert_string_contains(
@@ -460,7 +464,9 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
 	assert_string_contains(solid, '#include "res://shaders/live_water_hide.gdshaderinc"')
 	assert_string_contains(solid, "kept *= live_solid_keep(MODEL_MATRIX[3].xyz);")
-	var body := FileAccess.get_file_as_string("res://painter/shaders/painter_ground_body.gdshaderinc")
+	var body := FileAccess.get_file_as_string(
+		"res://painter/shaders/painter_ground_body.gdshaderinc"
+	)
 	assert_string_contains(body, "VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep(")
 
 
@@ -524,9 +530,13 @@ func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	assert_string_contains(src, "LIVE_WATER_GIVE_DEPTH, depth), strength);")
 	# The grass mark decides its fold at full strength and scales the fold by the strength, so the
 	# fade unfolds each tuft in proportion instead of crossing the fold's ease at once.
-	var mark := FileAccess.get_file_as_string("res://painter/shaders/painter_grass_mark.gdshader")
+	var mark := FileAccess.get_file_as_string(
+		"res://painter/shaders/painter_grass_mark_body.gdshaderinc"
+	)
 	assert_string_contains(mark, "float fold = (1.0 - smoothstep(0.35, 0.65, foot)) * give;")
-	assert_false(mark.contains("live_wet_keep(root"), "no strength-mixed keep under the fold's ease")
+	assert_false(
+		mark.contains("live_wet_keep(root"), "no strength-mixed keep under the fold's ease"
+	)
 
 
 ## The held keep and the finished keep agree along a fixture river's bank (a straight channel 2 m

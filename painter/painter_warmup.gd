@@ -64,6 +64,7 @@ const TERRAIN_CASTER := "res://painter/shaders/painter_terrain_caster.gdshader"
 const PLANT := "res://painter/shaders/painter_plant.gdshader"
 ## The meadow tufts' painted marks (PainterGrassMarks): one quad, LAYOUT_PLAIN.
 const GRASS_MARK := "res://painter/shaders/painter_grass_mark.gdshader"
+const GRASS_MARK_NOSTENCIL := "res://painter/shaders/painter_grass_mark_nostencil.gdshader"
 const SOLID := "res://painter/shaders/painter_solid.gdshader"
 const STRUCTURE := "res://painter/shaders/painter_structure.gdshader"
 const MANNER := "res://painter/shaders/painter_structure_manner.gdshader"
@@ -244,6 +245,7 @@ static func base_shaders() -> PackedStringArray:
 			TERRAIN_CASTER,
 			PLANT,
 			GRASS_MARK,
+			GRASS_MARK_NOSTENCIL,
 			SOLID,
 			STRUCTURE,
 			MANNER,
@@ -416,6 +418,7 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	_add(samples, "plant_lit", PLANT, LAYOUT_LIT, 0)
 	_add(samples, "plant_plain", PLANT, LAYOUT_PLAIN, 0)
 	_add(samples, "grass_mark", GRASS_MARK, LAYOUT_PLAIN, 0)
+	_add(samples, "grass_mark_nostencil", GRASS_MARK_NOSTENCIL, LAYOUT_PLAIN, 0)
 	_add(samples, "solid_lit", SOLID, LAYOUT_LIT, 0)
 	_add(samples, "solid_plain", SOLID, LAYOUT_PLAIN, 0)
 	_add(samples, "tree_stroke", TREE_STROKE, LAYOUT_TREE, 0)

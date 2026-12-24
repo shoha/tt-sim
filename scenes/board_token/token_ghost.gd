@@ -89,6 +89,8 @@ static var _occluded_until: Dictionary = {}
 static var _deep_occluded_until: Dictionary = {}
 ## BoardToken instance id -> {"color": Color, "highlighted": bool} for Option D pin+ring fallback.
 static var _fallbacks: Dictionary = {}
+## BoardToken instance id -> true while that token has a live 3D ghost rendered on any mesh/proxy.
+static var _active_ghost_ids: Dictionary = {}
 
 
 ## Turns the ghost on or off for every token under `tree` and for tokens made later.
@@ -99,6 +101,7 @@ static func set_enabled(on: bool, tree: SceneTree) -> void:
 	_occluded_until.clear()
 	_deep_occluded_until.clear()
 	_fallbacks.clear()
+	_active_ghost_ids.clear()
 	if tree != null:
 		for node in tree.get_nodes_in_group(BoardToken.GROUP_NAME):
 			if node.has_meta(TRIMMED_META):
@@ -125,6 +128,23 @@ static func reset_budget_state() -> void:
 	_occluded_until.clear()
 	_deep_occluded_until.clear()
 	_fallbacks.clear()
+	_active_ghost_ids.clear()
+
+
+## Whether any token currently has an active 3D ghost or Option D stencil fallback ring
+## (used by PainterGrassMarks to disable grass stencil writes when 0 ghosts are active).
+static func has_active_ghosts() -> bool:
+	if not enabled:
+		return false
+	if not _fallbacks.is_empty():
+		return true
+	if _active_ghost_ids.is_empty():
+		return false
+	for id: int in _active_ghost_ids.keys():
+		if is_instance_id_valid(id):
+			return true
+		_active_ghost_ids.erase(id)
+	return false
 
 
 ## Whether any occluded tokens are currently using the Option D pin+ring fallback.
@@ -178,6 +198,7 @@ static func proxy_of(body: Node) -> MeshInstance3D:
 static func dress(token: BoardToken) -> void:
 	if token == null or token.rigid_body == null:
 		return
+	var token_id := token.get_instance_id()
 	var on := enabled and not suppressed(token)
 	var proxy := proxy_of(token.rigid_body)
 	var meshes := meshes_of(token.rigid_body)
@@ -189,8 +210,10 @@ static func dress(token: BoardToken) -> void:
 			proxy.material_override = shared_material()
 			proxy.visible = true
 			_set_instance_stroke(proxy, token.is_highlighted, vivid)
+			_active_ghost_ids[token_id] = true
 		else:
 			proxy.visible = false
+			_active_ghost_ids.erase(token_id)
 		return
 
 	var vivid := TokenColors.vivid_of_meshes(meshes, true) if on else Color.WHITE
@@ -201,6 +224,10 @@ static func dress(token: BoardToken) -> void:
 			_set_instance_stroke(mi, token.is_highlighted, vivid)
 		else:
 			_strip_mesh(mi)
+	if on and not meshes.is_empty():
+		_active_ghost_ids[token_id] = true
+	else:
+		_active_ghost_ids.erase(token_id)
 
 
 ## Whether `token` currently has an active 3D ghost rendered on any mesh or proxy.
@@ -455,6 +482,7 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 		_fallbacks.clear()
 		_occluded_until.clear()
 		_deep_occluded_until.clear()
+		_active_ghost_ids.clear()
 		return
 	var now_msec := Time.get_ticks_msec()
 	var seen := _seen_by_budget(tokens, camera)
@@ -558,6 +586,9 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 			changed = true
 		if changed or (want_3d and not want_trim and not is_active_on(token)):
 			dress(token)
+	for id: int in _active_ghost_ids.keys():
+		if not by_id.has(id):
+			_active_ghost_ids.erase(id)
 
 
 static func _has_expiring_hysteresis(now_msec: int) -> bool:

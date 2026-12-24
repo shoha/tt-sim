@@ -75,6 +75,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/room_water.gdshaderinc"
 #include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 #include "res://shaders/skirt_fade.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
 
@@ -121,6 +122,8 @@ uniform float p_glints = 0.8;
 uniform float p_opacity = 0.92;
 uniform float p_foam_w = 0.22;
 uniform float p_ice_amt = 0.0;
+// SK1 storm optical-depth darkness synced from PainterScene weather (0 clear, up to 0.85 storm).
+uniform float p_storm_dark = 0.0;
 // The pixel footprints (meters) between which the strokes fade out: the wash carries a far view.
 uniform vec2 p_px = vec2(0.045, 0.12);
 
@@ -1077,15 +1080,17 @@ void fragment() {
 	vec3 wash = mix(mix(p_shallow, p_mid, m1), p_deep, m2);
 	float wash_a = mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1), 1.0, m2) * p_opacity;
 	// Sky-gradient Fresnel reflection (horizon p_sky at grazing angles, zenith p_zenith overhead)
-	// plus a broad soft sun-column sheen along the reflected sun ray.
+	// plus a broad soft sun-column sheen along the reflected sun ray, darkened under storm clouds.
+	float storm = clamp(p_storm_dark, 0.0, 1.0);
+	float storm_sun = 1.0 - storm * 0.78;
 	vec3 view_w = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 reflected_w = vec3(-view_w.x, abs(view_w.y), -view_w.z);
 	float sky_up = clamp(reflected_w.y, 0.0, 1.0);
-	vec3 refl_sky = mix(p_sky, p_zenith, sky_up);
+	vec3 refl_sky = mix(p_sky, p_zenith, sky_up) * mix(1.0, 0.42, storm);
 	float sun_dot = max(dot(reflected_w, foliage_sun.xyz), 0.0);
 	float sd2 = sun_dot * sun_dot;
 	float sd4 = sd2 * sd2;
-	float sun_col = (sd4 * sd4) * clamp(foliage_sun.w, 0.0, 1.0);
+	float sun_col = (sd4 * sd4) * clamp(foliage_sun.w, 0.0, 1.0) * storm_sun;
 	refl_sky = mix(refl_sky, p_glint, sun_col * 0.28);
 	float g1 = 1.0 - sky_up;
 	float graze = g1 * g1 * g1;
@@ -1650,7 +1655,7 @@ void fragment() {
 		if (dot(reflected, normalize(foliage_sun.xyz)) >= 0.17) {
 			lg = stroke_layer(p, perp, 0.4, flow_ws, 21.0, GLINT_CELL, glint_share, 0.34, 0.035, 1.4, px, reflected);
 		}
-		glint = lg.x * live;
+		glint = lg.x * live * storm_sun;
 		a = max(a, glint);
 	}
 
@@ -1659,6 +1664,9 @@ void fragment() {
 	glint *= fl_show;
 	float emit_k = clamp(max(foam, glint), 0.0, 1.0);
 	vec3 emit_col = mix(p_foam, p_glint, glint * step(foam, glint));
+	if (emit_k > 0.001) {
+		emit_col = painter_air_apply_perspective(emit_col, world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+	}
 	f_lit = x;
 	f_shd = x * p_shade_mul;
 	ALBEDO = vec3(1.0 - emit_k);
@@ -1745,6 +1753,7 @@ void light() {
 			if (cs > 0.0) {
 				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
 			}
+			wc = painter_air_apply_perspective(wc, v_world_wob.xyz, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		}
 		DIFFUSE_LIGHT += wc;
 	}

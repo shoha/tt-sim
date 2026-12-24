@@ -774,6 +774,16 @@ func get_render_style() -> Dictionary:
 	return RenderStyle.resolve(_look, _preset)
 
 
+## Last published painted look state (`{"sheet", "mood", "elevation"}`), or `{}` before first take.
+func painted_state() -> Dictionary:
+	return _painted_state
+
+
+## Live sun elevation in degrees (defaults to 45.0 when no SunSettings are applied).
+func current_sun_elevation() -> float:
+	return _sun_settings.elevation_degrees if _sun_settings != null else 45.0
+
+
 ## The painted look (a PaintedLook), null until the first Painted level.
 func get_painter() -> PaintedLookBase:
 	return _painted

@@ -15,6 +15,11 @@ var elevation: float = 45.0
 var _collars: Dictionary = {}  # cave_id: int -> CaveOverhangCollar
 var _specs: Dictionary = {}  # cave_id: int -> Dictionary (signature for skip-unchanged)
 var _doc: MapDocument = null
+var _environment: LevelEnvironmentManager = null
+
+
+func _exit_tree() -> void:
+	disconnect_environment()
 
 
 static func create(doc: MapDocument) -> CaveView:
@@ -114,6 +119,51 @@ func apply_look(p_sheet: String, p_mood: String, p_elevation: float = 45.0) -> v
 	for col: CaveOverhangCollar in _collars.values():
 		if is_instance_valid(col):
 			col.apply_sheet_tones(sheet_id, mood, elevation)
+
+
+## Subscribes this CaveView to live `painted_look_changed` updates from `env` so Play and
+## Authoring edits to Season, Mood, or Time-of-Day re-tone cave rock immediately, and applies
+## `env`'s current painted look right away. Idempotent when already connected to `env`.
+func connect_environment(env: LevelEnvironmentManager) -> void:
+	if env == null:
+		disconnect_environment()
+		return
+	if (
+		_environment == env
+		and _environment.painted_look_changed.is_connected(_on_painted_look_changed)
+	):
+		return
+	disconnect_environment()
+	_environment = env
+	_environment.painted_look_changed.connect(_on_painted_look_changed)
+	var state := _environment.painted_state()
+	if not state.is_empty():
+		_on_painted_look_changed(state)
+	else:
+		var style := _environment.get_render_style()
+		apply_look(
+			String(style.get("sheet", "")),
+			String(style.get("mood", "")),
+			_environment.current_sun_elevation()
+		)
+
+
+## Unsubscribes from the bound LevelEnvironmentManager's `painted_look_changed` signal.
+func disconnect_environment() -> void:
+	if is_instance_valid(_environment):
+		if _environment.painted_look_changed.is_connected(_on_painted_look_changed):
+			_environment.painted_look_changed.disconnect(_on_painted_look_changed)
+	_environment = null
+
+
+func _on_painted_look_changed(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	apply_look(
+		String(state.get("sheet", "")),
+		String(state.get("mood", "")),
+		float(state.get("elevation", 45.0))
+	)
 
 
 ## Non-destructively toggles Cutaway View across every cave overhang collar (hides overhang roofs

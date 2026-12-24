@@ -21,6 +21,7 @@ var scene := PainterScene.new()
 var life: PainterLife = null
 ## The surfaces, null until the first attach_surfaces.
 var surfaces: PainterSurfaces = null
+var _weather: Dictionary = {}
 
 
 func take(
@@ -94,7 +95,10 @@ func set_sky_style(style_id: String) -> void:
 
 
 func set_weather(weather: Dictionary) -> void:
-	scene.set_weather(weather)
+	_weather = weather.duplicate()
+	scene.set_weather(_weather)
+	if surfaces != null:
+		surfaces.set_weather(_weather)
 
 
 func has_life() -> bool:
@@ -131,6 +135,7 @@ func hide_life() -> void:
 func attach_surfaces(manager: Object, map_container: Node3D) -> void:
 	if surfaces == null:
 		surfaces = PainterSurfaces.new()
+	surfaces.set_weather(_weather)
 	surfaces.attach(manager, map_container)
 
 

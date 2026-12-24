@@ -7,6 +7,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 // 31-varying cap) and applies PainterAir's inline fallback when active.
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_air.gdshaderinc"
 
 stencil_mode write, compare_always, 1;
@@ -95,10 +96,17 @@ void fragment() {
 	float foot = 1.0 - smoothstep(0.0, 1.4, max(p.y, 0.0));
 	plane_shd *= mix(vec3(1.0), FOOT_BOUNCE, foot * 0.25 * (1.0 - v_meta.x));
 
-	// Cave interior ambient occlusion cools and deepens inner vault walls while keeping floor readable.
-	float cave_ao = mix(1.0, 0.42, v_meta.x);
-	v_lit = mix(plane_shd, plane_lit, key_lit) * cave_ao;
-	v_shd = plane_shd * cave_ao;
+	// Cave interior ambient occlusion cools and deepens inner vault walls under directional light;
+	// under active light pools, keep the faceted rock/floor base tone so torches illuminate walls,
+	// ceilings, and floors naturally through lp_rock / lp_room.
+	if (light_pool_on > 0.0) {
+		v_lit = plane_lit;
+		v_shd = plane_shd;
+	} else {
+		float cave_ao = mix(1.0, 0.42, v_meta.x);
+		v_lit = mix(plane_shd, plane_lit, key_lit) * cave_ao;
+		v_shd = plane_shd * cave_ao;
+	}
 
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -107,11 +115,19 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		float nl = dot(NORMAL, LIGHT);
-		float lit_form = smoothstep(0.05, 0.14, nl);
-		float lit_shadow = smoothstep(0.44, 0.56, ATTENUATION);
-		float k = min(lit_form, lit_shadow) * (1.0 - v_meta.x * 0.85);
-		vec3 col = mix(v_shd, v_lit, k);
+		vec3 col;
+		if (light_pool_on > 0.0) {
+			vec3 n = normalize(v_world_nrm);
+			vec3 rock_col = lp_rock(v_world_pos, n, v_lit);
+			vec3 floor_col = lp_room(lp_read(v_world_pos, n), v_lit);
+			col = mix(rock_col, floor_col, v_meta.y);
+		} else {
+			float nl = dot(NORMAL, LIGHT);
+			float lit_form = smoothstep(0.05, 0.14, nl);
+			float lit_shadow = smoothstep(0.44, 0.56, ATTENUATION);
+			float k = min(lit_form, lit_shadow) * (1.0 - v_meta.x * 0.85);
+			col = mix(v_shd, v_lit, k);
+		}
 		DIFFUSE_LIGHT += painter_air_apply(col, v_world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

@@ -15,6 +15,10 @@ render_mode blend_add, depth_draw_never, cull_disabled, specular_disabled, ambie
 // w of wind_gust the player's motion scale (0 holds the motes in place).
 global uniform vec4 wind_dir;
 global uniform vec4 wind_gust;
+// PainterAir perspective band (painter/painter_air.gd): x = PERSP_BEGIN_M (12 m) + pivot offset.
+// Anchoring the perspective far-fade to max(painter_air_band.x - 12.0, 0.0) keeps motes visible
+// in PerspectiveOrbitView at tabletop zoom while preserving EyeView's exact 32..55 m fade.
+global uniform vec4 painter_air_band;
 
 uniform float clock = 0.0;
 uniform float amount = 0.0;
@@ -77,7 +81,10 @@ void vertex() {
 	if (persp) {
 		float max_world = 0.018 * max(view_dist, 0.1) / max(abs(PROJECTION_MATRIX[1][1]), 0.5);
 		quad_size = min(quad_size, max_world);
-		persp_fade = smoothstep(1.5, 4.5, view_dist) * (1.0 - smoothstep(32.0, 55.0, view_dist)) * 0.85;
+		float air_offset = max(painter_air_band.x - 12.0, 0.0);
+		persp_fade = smoothstep(1.5, 4.5, view_dist)
+			* (1.0 - smoothstep(32.0 + air_offset, 55.0 + air_offset, view_dist))
+			* 0.85;
 	}
 	vp.xy += VERTEX.xy * quad_size;
 	POSITION = PROJECTION_MATRIX * vp;

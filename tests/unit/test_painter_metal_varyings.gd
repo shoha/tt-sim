@@ -33,6 +33,10 @@ const SELECTOR_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_plant.gdshader",
 	"res://painter/shaders/painter_solid.gdshader",
 	"res://painter/shaders/painter_grass_mark.gdshader",
+	"res://painter/shaders/painter_grass_mark_nostencil.gdshader",
+	"res://painter/shaders/painter_water_layer.gdshader",
+	"res://painter/shaders/painter_ballistic_waterfall.gdshader",
+	"res://painter/shaders/painter_cave_rock.gdshader",
 ]
 
 const TREE_STROKE_SHADERS: Array[String] = [
@@ -105,6 +109,26 @@ func test_packed_varying_budgets_preserve_metal_headroom() -> void:
 		_count_varyings("res://painter/shaders/painter_water.gdshader"),
 		6,
 		"painter_water user varyings stay <= 6 (<= 21/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_water_layer.gdshader"),
+		6,
+		"painter_water_layer user varyings stay <= 6 (<= 21/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_ballistic_waterfall.gdshader"),
+		5,
+		"painter_ballistic_waterfall user varyings stay <= 5 (<= 20/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_cave_rock.gdshader"),
+		5,
+		"painter_cave_rock user varyings stay <= 5 (<= 20/31 Metal slots)"
+	)
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_grass_mark_body.gdshaderinc"),
+		3,
+		"painter_grass_mark_body user varyings stay <= 3 (0 new Metal varyings)"
 	)
 	# Painted structure, prop, and yard shaders (with W1 wet-bank darkening: 0 new varyings).
 	assert_lte(

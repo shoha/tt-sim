@@ -932,6 +932,14 @@ func setup_weather(environment_manager: LevelEnvironmentManager) -> void:
 	_weather_renderer.name = "WeatherRenderer"
 	world_viewport.add_child(_weather_renderer)
 	_weather_renderer.setup(camera_node, environment_manager)
+	_weather_renderer.set_ground_height_fn(Callable(self, &"_weather_ground_y"))
+
+
+func _weather_ground_y(at_xz: Vector2) -> float:
+	var field := get_grid_ground()
+	if field != null and field.is_valid():
+		return field.world_height_at(at_xz)
+	return _camera_controller.ground_top_y if _camera_controller != null else 0.0
 
 
 ## Forward weather override parameters to the active WeatherRenderer, as the map drawn in `look`

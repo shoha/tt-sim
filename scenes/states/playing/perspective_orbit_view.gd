@@ -62,6 +62,7 @@ var has_map_bounds: bool = false
 var fit_size: float = INF
 
 var _current_zoom: float = 13.85
+var _last_distance: float = 0.0
 var _pivot_y: float = 0.0
 var _pitch: float = CameraRig.HOME_PITCH
 var _right: Vector3 = Vector3.RIGHT
@@ -229,6 +230,15 @@ func deactivate() -> void:
 		if controller.eye != null:
 			controller.eye.sky.leave()
 	_sync_sky(LevelEnvironmentManager.SKY_ORTHO_FOV_DEG)
+	if (
+		is_instance_valid(game_map)
+		and is_instance_valid(game_map.world_viewport)
+		and (controller == null or controller.view_mode() != controller.eye)
+	):
+		if game_map.world_viewport.has_meta(&"eye_air_reach"):
+			game_map.world_viewport.remove_meta(&"eye_air_reach")
+		if game_map.world_viewport.has_meta(&"eye_air_offset"):
+			game_map.world_viewport.remove_meta(&"eye_air_offset")
 	if not is_instance_valid(game_map) or not is_instance_valid(game_map.camera_node):
 		return
 	var camera := game_map.camera_node
@@ -243,12 +253,12 @@ func deactivate() -> void:
 func process(delta: float) -> void:
 	var env := _level_environment()
 	_sync_sky(0.0, env)
-	_sync_painted_sky(env)
 	_handle_movement(delta)
 	_handle_zoom(delta)
 	_handle_edge_pan(delta)
 	_step_pivot_height(delta)
 	_place_camera()
+	_sync_painted_sky(env)
 	CanopyFade.publish(game_map.camera_node, delta)
 
 
@@ -607,6 +617,7 @@ func _place_camera() -> void:
 	var candidate_cam := pivot_world + world_back * base_dist
 	var terrain_y := _ground_y(Vector2(candidate_cam.x, candidate_cam.z))
 	var dist := clamped_clearance_distance(base_dist, _pivot_y, world_back.y, terrain_y)
+	_last_distance = dist
 	camera.basis = local_basis
 	camera.position = Vector3(0.0, _pivot_y, 0.0) + local_basis.z * dist
 	camera.fov = FOV_DEG
@@ -741,7 +752,12 @@ func _sync_painted_sky(known_env: Environment = null) -> void:
 		to_sun = Vector3(0.0, 0.64, 0.77)
 	var holder := game_map.cameraholder_node.global_position
 	var bounds := map_bounds if has_map_bounds else AABB()
-	controller.eye.sky.reach = StreetSkyLook.map_reach(Vector2(holder.x, holder.z), bounds)
+	var reach := StreetSkyLook.map_reach(Vector2(holder.x, holder.z), bounds)
+	var offset := maxf(_last_distance if _last_distance > 0.0 else current_distance(), 0.0)
+	controller.eye.sky.reach = reach
+	if is_instance_valid(game_map) and is_instance_valid(game_map.world_viewport):
+		game_map.world_viewport.set_meta(&"eye_air_reach", reach)
+		game_map.world_viewport.set_meta(&"eye_air_offset", offset)
 	controller.eye.sky.sync(
 		known_env if known_env != null else _level_environment(), to_sun.normalized()
 	)

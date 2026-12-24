@@ -19,6 +19,9 @@ render_mode blend_mix, depth_draw_never, cull_back, specular_disabled, ambient_l
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 global uniform vec4 foliage_sun;
 global uniform bool water_quality_skip_fine_detail;
@@ -35,10 +38,15 @@ uniform vec3 p_lit = vec3(0.50, 0.80, 0.90);
 uniform vec3 p_shade = vec3(0.04, 0.15, 0.40);
 uniform vec3 p_foam = vec3(0.95, 0.98, 0.98);
 uniform vec3 p_glint = vec3(1.00, 0.95, 0.70);
+uniform vec3 p_ice = vec3(0.80, 0.85, 0.95);
+uniform vec3 p_sky = vec3(0.70, 0.85, 0.95);
+uniform vec3 p_zenith = vec3(0.35, 0.58, 0.85);
 uniform vec3 p_shade_mul = vec3(0.60, 0.65, 0.85);
 uniform float p_opacity = 0.86;
 uniform float p_foam_w = 0.22;
 uniform float p_boil = 3.2;
+uniform float p_ice_amt = 0.0;
+uniform float p_storm_dark = 0.0;
 
 // Analytical wading-token disturbances in THIS WaterLayer's elevation band: (wx, wz, radius, active).
 uniform vec4 layer_disturbance_points[4];
@@ -95,14 +103,43 @@ void fragment() {
 	vec3 wash = mix(p_shallow, p_mid, step_m);
 	wash = mix(wash, p_deep, step_d);
 
+	// Sky-gradient Fresnel reflection + storm darkening (matching painter_water.gdshader).
+	float storm = clamp(p_storm_dark, 0.0, 1.0);
+	float storm_sun = 1.0 - storm * 0.78;
+	vec3 sun_d = length(foliage_sun.xyz) > 0.01 ? normalize(foliage_sun.xyz) : normalize(vec3(0.5, 0.8, 0.3));
+	vec3 reflected_w = vec3(-view_dir.x, abs(view_dir.y), -view_dir.z);
+	float sky_up = clamp(reflected_w.y, 0.0, 1.0);
+	vec3 refl_sky = mix(p_sky, p_zenith, sky_up) * mix(1.0, 0.42, storm);
+	float sun_dot = max(dot(reflected_w, sun_d), 0.0);
+	float sd2 = sun_dot * sun_dot;
+	float sd4 = sd2 * sd2;
+	float sun_col = (sd4 * sd4) * clamp(foliage_sun.w, 0.0, 1.0) * storm_sun;
+	refl_sky = mix(refl_sky, p_glint, sun_col * 0.28);
+	float g1 = 1.0 - sky_up;
+	float graze = g1 * g1 * g1;
+	float refl_k = clamp(graze * 0.55 + sun_col * 0.18 * (0.35 + 0.65 * graze), 0.0, 0.75);
+	wash = mix(wash, refl_sky, refl_k);
+
+	// Winter ice freezing over calm basins and reach rims (matching painter_water.gdshader).
+	float ice_k = 0.0;
+	if (p_ice_amt > 0.001) {
+		float still = 1.0 - smoothstep(0.05, 0.45, flow_speed);
+		float rim = 1.0 - smoothstep(0.15, 0.65, shore_sdf);
+		float want = p_ice_amt * max(still, rim * 0.85);
+		float edge_ice = (be_n2(world_pos.xz * 0.7 + vec2(3.1, 7.3)) - 0.5) * 0.30;
+		ice_k = smoothstep(0.35, 0.55, want + edge_ice);
+		vec3 ice_col = mix(p_ice, mix(p_ice, p_lit, 0.25), smoothstep(0.55, 0.75, be_n2(world_pos.xz * 0.35 + 5.0)));
+		wash = mix(wash, ice_col, ice_k);
+	}
+
 	// 2. Painterly flow-advected brush strokes in reach-local coordinates.
 	vec2 st = vec2(v_uv.x, v_uv.y * max(shore_sdf * 2.0 + 0.5, 1.2));
 	float stroke_a = reach_blobs(st, flow_speed * wave_speed, 0.85, 4.1);
 	float stroke_b = reach_blobs(st * vec2(0.7, 1.6), flow_speed * wave_speed * 0.85, 0.65, 11.3);
 	float hi_dab = smoothstep(0.62, 0.76, stroke_a) * (1.0 - smoothstep(0.0, 0.25, 0.22 - shore_sdf));
 	float lo_dab = smoothstep(0.66, 0.80, stroke_b);
-	wash = mix(wash, p_lit, hi_dab * 0.36);
-	wash = mix(wash, p_shade, lo_dab * 0.28);
+	wash = mix(wash, p_lit, hi_dab * 0.36 * (1.0 - ice_k));
+	wash = mix(wash, p_shade, lo_dab * 0.28 * (1.0 - ice_k));
 
 	// 3. Reach-local shoreline lap ribbon (zero depth_tex read -> zero MSAA halo & zero ghost foam).
 	float edge_n = (be_n2(vec2(v_uv.x * 2.1 - p_clock * flow_speed * 0.6, v_uv.y * 3.0 + 2.3)) - 0.5) * 0.14;
@@ -136,27 +173,41 @@ void fragment() {
 		token_foam = max(token_foam, max(collar * 0.85, max(ring * break_n * 0.7, wake)));
 	}
 
-	float white = clamp(max(max(shore_foam * 0.72, riffle_foam), token_foam), 0.0, 1.0);
+	float white = clamp(max(max(shore_foam * 0.72, riffle_foam), token_foam) * (1.0 - ice_k * 0.85), 0.0, 1.0);
 
-	// 5. Subtle sun glints (gated on fine quality).
+	// 5. Subtle sun glints (gated on fine quality, unfrozen ice, and storm attenuation).
 	float glint = 0.0;
-	if (!water_quality_skip_fine_detail) {
-		vec3 sun_d = length(foliage_sun.xyz) > 0.01 ? normalize(foliage_sun.xyz) : normalize(vec3(0.5, 0.8, 0.3));
+	if (!water_quality_skip_fine_detail && ice_k < 0.5) {
 		float sun_side = smoothstep(0.15, 0.75, dot(normalize(view_dir + sun_d), vec3(0.0, 1.0, 0.0)));
 		float g_n = reach_blobs(st * 1.8, flow_speed * 1.1, 0.42, 19.7);
-		glint = smoothstep(0.80, 0.92, g_n) * sun_side * 0.55 * (1.0 - white);
+		glint = smoothstep(0.80, 0.92, g_n) * sun_side * 0.55 * (1.0 - white) * storm_sun;
 	}
 
 	// Crisp reach-local shoreline alpha feather (no depth buffer discontinuity needed).
 	float edge_alpha = smoothstep(-0.02, 0.06, shore_sdf);
 	float wash_alpha = mix(0.52, p_opacity, clamp(d_band * 0.9 + 0.15, 0.0, 1.0));
+	wash_alpha = mix(wash_alpha, 0.96, ice_k);
 	float alpha = clamp(max(wash_alpha, white * 0.95) * edge_alpha, 0.0, 1.0);
 
-	f_lit = wash * (1.0 - white * 0.85);
-	f_shd = wash * p_shade_mul * (1.0 - white * 0.85);
+	if (light_pool_on > 0.0) {
+		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+		vec3 room_wash = lp_room(lp, wash);
+		vec3 room_foam = lp_room(lp, p_foam);
+		f_lit = mix(room_wash, room_foam, white * 0.85);
+		f_shd = f_lit;
+		EMISSION = vec3(0.0);
+	} else {
+		f_lit = wash * (1.0 - white * 0.85);
+		f_shd = wash * p_shade_mul * (1.0 - white * 0.85);
+		float em_w = clamp(max(white * 0.92, glint), 0.0, 1.0);
+		vec3 em_col = p_foam * white * 0.92 + p_glint * glint;
+		if (em_w > 0.001) {
+			em_col = painter_air_apply_perspective(em_col / em_w, world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX) * em_w;
+		}
+		EMISSION = em_col;
+	}
 
 	ALBEDO = vec3(1.0);
-	EMISSION = p_foam * white * 0.92 + p_glint * glint;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
@@ -167,6 +218,16 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
-		DIFFUSE_LIGHT += mix(f_lit, f_shd, cast);
+		vec3 wc = mix(f_lit, f_shd, cast);
+		if (light_pool_on > 0.0) {
+			wc = f_lit;
+		} else {
+			float cs = cloud_shadow_factor(world_pos.xz);
+			if (cs > 0.0) {
+				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
+			}
+			wc = painter_air_apply_perspective(wc, world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		}
+		DIFFUSE_LIGHT += wc;
 	}
 }

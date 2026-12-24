@@ -249,7 +249,7 @@ func test_h3_backlit_foliage_translucency_compiles_with_zero_new_varyings() -> v
 		"res://painter/shaders/painter_tree_blockin_body.gdshaderinc",
 		"res://painter/shaders/painter_tree_stroke_body.gdshaderinc",
 		"res://painter/shaders/painter_selector.gdshaderinc",
-		"res://painter/shaders/painter_grass_mark.gdshader",
+		"res://painter/shaders/painter_grass_mark_body.gdshaderinc",
 	]:
 		var src := FileAccess.get_file_as_string(path)
 		assert_string_contains(src, "dot(-VIEW, LIGHT)", "%s evaluates backlit translucency" % path)

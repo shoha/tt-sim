@@ -47,9 +47,11 @@ extends RefCounted
 ##
 ## MANAGED BY: PainterSurfaces (painter/painter_surfaces.gd). Classic never loads this file.
 
-## Meters a field texel covers (a stone's own mark is about half a meter across, which a
-## half-meter texel cannot place or keep apart from its neighbor's).
+## Meters a field texel covers on maps up to MAX_SIDE texels across (a stone's own mark is about
+## half a meter across, which a half-meter texel cannot place or keep apart from its neighbor's).
+## Larger maps (e.g. 512 m) scale texel_m up so the field never exceeds MAX_SIDE x MAX_SIDE.
 const TEXEL_M := 0.25
+const MAX_SIDE := 1024
 ## The field's channels: the pool, the seam, the foot's height times its weight, the weight.
 const CHANNELS := 4
 const POOL_CH := 0
@@ -130,6 +132,8 @@ var all_sites := false
 ## Which of the two looks is on (the comparison probe switches them; both on is the shipped one).
 var ground_on := true
 var base_on := true
+## World meters per texel of the current field (`TEXEL_M` on maps up to 240 m, scaled at 512 m).
+var texel_m := TEXEL_M
 
 var _surfaces: PainterSurfaces = null
 var _map: Node3D = null
@@ -332,8 +336,9 @@ func rebuild() -> void:
 	if extent.x <= 0.0 or extent.y <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
+	var step := field_step(extent)
 	var layout := field_layout(extent)
-	_follow_pools(layout)
+	_follow_pools(layout, step)
 	_count = 0
 	var marks: Array = []
 	var sites: Array = []
@@ -346,7 +351,7 @@ func rebuild() -> void:
 	_add_structures(marks)
 	var t1 := Time.get_ticks_usec()
 	var size := Vector2i(roundi(layout.size.x), roundi(layout.size.y))
-	var texels := update(layout.position, size, marks)
+	var texels := update(layout.position, size, marks, step)
 	var t2 := Time.get_ticks_usec()
 	if texels > 0 or _tex == null:
 		_upload()
@@ -379,13 +384,13 @@ func rebuild() -> void:
 ## walls and structures as what stops a pool (collected only when the pools have sources). The
 ## shared field outlives a map, so the callable holds weak references: a lambda that captured the
 ## nodes themselves errors when called after they are freed, whatever it checks inside.
-func _follow_pools(layout: Rect2) -> void:
+func _follow_pools(layout: Rect2, step: float = TEXEL_M) -> void:
 	var map_ref: WeakRef = weakref(_map)
 	var holder := _surfaces.buildings()
 	var structures: Node = holder._structures if holder != null else null
 	var structures_ref: WeakRef = weakref(structures) if structures != null else null
 	LightPoolField.shared().set_map(
-		Rect2(layout.position, layout.size * TEXEL_M),
+		Rect2(layout.position, layout.size * step),
 		func() -> Array[PackedVector2Array]:
 			var map := map_ref.get_ref() as Node3D
 			if map == null:
@@ -410,9 +415,15 @@ func _scatter_moving() -> bool:
 ## they are few, the whole field when its layout changed or too much did. The marks are sorted
 ## first and a texel is one function of the marks that cover it, taken in that order, so a partial
 ## bake equals a whole one bit for bit and the order the footprints were collected in is nothing.
-func update(origin: Vector2, size: Vector2i, marks: Array) -> int:
+func update(origin: Vector2, size: Vector2i, marks: Array, step: float = TEXEL_M) -> int:
 	marks.sort()
-	var whole := origin != _origin or size != _size or _data.size() != size.x * size.y * CHANNELS
+	var eff_step := maxf(step, TEXEL_M)
+	var whole := (
+		origin != _origin
+		or size != _size
+		or not is_equal_approx(eff_step, texel_m)
+		or _data.size() != size.x * size.y * CHANNELS
+	)
 	var dirty: Array[Rect2i] = []
 	if not whole:
 		if marks == _marks:
@@ -422,7 +433,7 @@ func update(origin: Vector2, size: Vector2i, marks: Array) -> int:
 		for rect: Rect2i in dirty:
 			area += rect.get_area()
 		whole = area > FULL_SHARE * size.x * size.y
-	lay_out(origin, size)
+	lay_out(origin, size, eff_step)
 	_marks = marks
 	if whole:
 		_data = PackedFloat32Array()
@@ -437,12 +448,12 @@ func update(origin: Vector2, size: Vector2i, marks: Array) -> int:
 		_wipe(rect)
 		# The marks that may reach the rect, by a bound no smaller than their own (the rasterizers
 		# keep to the window).
-		var lo := _origin + Vector2(rect.position) * TEXEL_M
-		var hi := _origin + Vector2(rect.end) * TEXEL_M
+		var lo := _origin + Vector2(rect.position) * texel_m
+		var hi := _origin + Vector2(rect.end) * texel_m
 		for mark: Array in marks:
 			var x: float = mark[2]
 			var z: float = mark[3]
-			var reach: float = mark[5] + mark[6] + 1.5 * maxf(mark[7], mark[8]) + TEXEL_M
+			var reach: float = mark[5] + mark[6] + 1.5 * maxf(mark[7], mark[8]) + texel_m
 			if x + reach < lo.x or x - reach > hi.x or z + reach < lo.y or z - reach > hi.y:
 				continue
 			_draw(_data, mark)
@@ -451,11 +462,12 @@ func update(origin: Vector2, size: Vector2i, marks: Array) -> int:
 	return texels
 
 
-## Lays the field out: its first texel's corner (world x, z), its size in texels, the whole of it
-## open to the rasterizers.
-func lay_out(origin: Vector2, size: Vector2i) -> void:
+## Lays the field out: its first texel's corner (world x, z), its size in texels, its world step
+## per texel, and the whole of it open to the rasterizers.
+func lay_out(origin: Vector2, size: Vector2i, step: float = TEXEL_M) -> void:
 	_origin = origin
 	_size = size
+	texel_m = maxf(step, TEXEL_M)
 	_win = Rect2i(Vector2i.ZERO, size)
 
 
@@ -522,9 +534,13 @@ static func joined(rects: Array[Rect2i]) -> Array[Rect2i]:
 func _span(mark: Array) -> Rect2i:
 	if mark[0] == DISC:
 		var r: float = mark[7]
-		return _texels(mark[2], mark[3], r + soft(r), r + soft(r))
+		return _texels(mark[2], mark[3], r + soft(r, texel_m), r + soft(r, texel_m))
 	return _box_span(
-		mark[2], mark[3], mark[4], Vector2(mark[5], mark[6]), far_of(Vector2(mark[7], mark[8]))
+		mark[2],
+		mark[3],
+		mark[4],
+		Vector2(mark[5], mark[6]),
+		far_of(Vector2(mark[7], mark[8]), texel_m)
 	)
 
 
@@ -575,15 +591,28 @@ func _hand_over() -> void:
 	for material: ShaderMaterial in targets:
 		material.set_shader_parameter(&"occ_map", _tex)
 		material.set_shader_parameter(&"occ_origin", _origin)
-		material.set_shader_parameter(&"occ_step", TEXEL_M)
+		material.set_shader_parameter(&"occ_step", texel_m)
 		material.set_shader_parameter(&"occ_present", true)
 
 
+## World meters per field texel for a map `extent` meters across: `TEXEL_M` up to `MAX_SIDE`
+## texels per axis, scaling smoothly above so 512 m maps stay capped at `MAX_SIDE x MAX_SIDE`.
+static func field_step(extent: Vector2) -> float:
+	var pad := Vector2(EDGE_PAD_M, EDGE_PAD_M)
+	var span := extent + pad * 2.0
+	return maxf(TEXEL_M, maxf(span.x, span.y) / float(MAX_SIDE))
+
+
 ## The field's layout for a map `extent` meters across: position the world (x, z) of its first
-## texel's corner, size its width and height in texels (the extent plus EDGE_PAD_M on every side).
+## texel's corner, size its width and height in texels (the extent plus EDGE_PAD_M on every side,
+## capped at MAX_SIDE per axis via field_step()).
 static func field_layout(extent: Vector2) -> Rect2:
 	var pad := Vector2(EDGE_PAD_M, EDGE_PAD_M)
-	var cells := ((extent + pad * 2.0) / TEXEL_M).ceil()
+	var span := extent + pad * 2.0
+	var step := field_step(extent)
+	var cells := Vector2(
+		mini(ceili(span.x / step - 1e-4), MAX_SIDE), mini(ceili(span.y / step - 1e-4), MAX_SIDE)
+	)
 	return Rect2(-extent * 0.5 - pad, cells)
 
 
@@ -849,34 +878,34 @@ func _add_structures(marks: Array) -> void:
 
 ## Half the width (meters) of the band a footprint of `reach` falls off over: 0.45 of the reach,
 ## and at least half a texel, so a small mark's edge is still held by the field.
-static func soft(reach: float) -> float:
-	return maxf(0.45 * reach, 0.5 * TEXEL_M)
+static func soft(reach: float, step: float = TEXEL_M) -> float:
+	return maxf(0.45 * reach, 0.5 * step)
 
 
 ## The coverage `d` meters from a footprint whose nominal reach is `reach`: 1 inside, 0.5 at the
 ## reach, 0 past the band (`soft`).
-static func cover(d: float, reach: float) -> float:
-	var band := soft(reach)
+static func cover(d: float, reach: float, step: float = TEXEL_M) -> float:
+	var band := soft(reach, step)
 	return 1.0 - smoothstep(reach - band, reach + band, d)
 
 
 ## The further edge (meters past the body) of a box's two bands (`reach`: x the pool's, y the
 ## seam's, a negative one has none).
-static func far_of(reach: Vector2) -> float:
+static func far_of(reach: Vector2, step: float = TEXEL_M) -> float:
 	var far := -INF
 	if reach.x >= 0.0:
-		far = reach.x + soft(reach.x)
+		far = reach.x + soft(reach.x, step)
 	if reach.y >= 0.0:
-		far = maxf(far, reach.y + soft(reach.y))
+		far = maxf(far, reach.y + soft(reach.y, step))
 	return far
 
 
 ## The field's texels within `ex` and `ez` meters of world (x, z); a rect without area for none.
 func _texels(x: float, z: float, ex: float, ez: float) -> Rect2i:
-	var i0 := maxi(0, floori((x - ex - _origin.x) / TEXEL_M))
-	var i1 := mini(_size.x - 1, floori((x + ex - _origin.x) / TEXEL_M))
-	var j0 := maxi(0, floori((z - ez - _origin.y) / TEXEL_M))
-	var j1 := mini(_size.y - 1, floori((z + ez - _origin.y) / TEXEL_M))
+	var i0 := maxi(0, floori((x - ex - _origin.x) / texel_m))
+	var i1 := mini(_size.x - 1, floori((x + ex - _origin.x) / texel_m))
+	var j0 := maxi(0, floori((z - ez - _origin.y) / texel_m))
+	var j1 := mini(_size.y - 1, floori((z + ez - _origin.y) / texel_m))
 	return Rect2i(i0, j0, maxi(i1 - i0 + 1, 0), maxi(j1 - j0 + 1, 0))
 
 
@@ -891,7 +920,7 @@ func _box_span(x: float, z: float, yaw: float, half: Vector2, far: float) -> Rec
 ## Writes a disc of nominal radius `r` (meters) at world (x, z) into channel `ch` of `data`
 ## (CHANNELS floats a texel) scaled by peak `weight`, keeping the maximum, inside the window.
 func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float, weight := 1.0) -> void:
-	var band := soft(r)
+	var band := soft(r, texel_m)
 	var reach := r + band
 	var span := _texels(x, z, reach, reach).intersection(_win)
 	var i0 := span.position.x
@@ -902,10 +931,10 @@ func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float, weig
 	var full2 := full * full
 	var reach2 := reach * reach
 	for j in range(j0, j1 + 1):
-		var dz := _origin.y + (j + 0.5) * TEXEL_M - z
+		var dz := _origin.y + (j + 0.5) * texel_m - z
 		var row := j * _size.x
 		for i in range(i0, i1 + 1):
-			var dx := _origin.x + (i + 0.5) * TEXEL_M - x
+			var dx := _origin.x + (i + 0.5) * texel_m - x
 			var d2 := dx * dx + dz * dz
 			if d2 >= reach2:
 				continue
@@ -932,8 +961,8 @@ func _boxes(
 ) -> void:
 	var r := clampf(corner, 0.0, minf(half.x, half.y))
 	var inner := half - Vector2(r, r)
-	var lo := Vector2(reach.x - soft(reach.x), reach.y - soft(reach.y))
-	var hi := Vector2(reach.x + soft(reach.x), reach.y + soft(reach.y))
+	var lo := Vector2(reach.x - soft(reach.x, texel_m), reach.y - soft(reach.y, texel_m))
+	var hi := Vector2(reach.x + soft(reach.x, texel_m), reach.y + soft(reach.y, texel_m))
 	if reach.x < 0.0:
 		hi.x = -INF
 	if reach.y < 0.0:
@@ -948,10 +977,10 @@ func _boxes(
 	var j1 := span.end.y - 1
 	var footed := foot.y > 0.0
 	for j in range(j0, j1 + 1):
-		var dz := _origin.y + (j + 0.5) * TEXEL_M - z
+		var dz := _origin.y + (j + 0.5) * texel_m - z
 		var row := j * _size.x
 		for i in range(i0, i1 + 1):
-			var dx := _origin.x + (i + 0.5) * TEXEL_M - x
+			var dx := _origin.x + (i + 0.5) * texel_m - x
 			# Into the box's frame (its +x axis at `yaw` from world +x towards +z).
 			var lx := absf(dx * cs + dz * sn) - inner.x
 			var lz := absf(-dx * sn + dz * cs) - inner.y

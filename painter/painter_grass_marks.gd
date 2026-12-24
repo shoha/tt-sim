@@ -29,6 +29,7 @@ extends RefCounted
 ## so a tuft beside a token's feet shrinks and a small token stands clear.
 
 const SHADER := "res://painter/shaders/painter_grass_mark.gdshader"
+const SHADER_NO_STENCIL := "res://painter/shaders/painter_grass_mark_nostencil.gdshader"
 ## The sheet number: the camera pitch in degrees below which a tuft keeps its cards (0: never).
 const PITCH_NUMBER := "grass-mark-pitch"
 ## A tuft is drawn as a mark when its half width is at least this share of its height
@@ -70,6 +71,9 @@ var _ground: ShaderMaterial = null
 var _tok_n := -1
 var _tok := PackedVector4Array()
 var _watching := false
+var _stencil_active := false
+var _stencil_shader: Shader = null
+var _nostencil_shader: Shader = null
 
 
 ## Brings the marks up to date with `surfaces` (a PainterSurfaces): a mark for every wide grass
@@ -100,10 +104,13 @@ func sync(surfaces: PainterSurfaces) -> void:
 	if fresh:
 		for scatter in _scatters:
 			if is_instance_valid(scatter):
-				for node in (scatter as Node).find_children("*", "MultiMeshInstance3D", true, false):
+				for node in (scatter as Node).find_children(
+					"*", "MultiMeshInstance3D", true, false
+				):
 					_swap(node)
 	_ground = surfaces.ground_material()
 	_tok_n = -1
+	set_stencil_active(TokenGhost.has_active_ghosts())
 	_watch()
 
 
@@ -125,6 +132,7 @@ func release() -> void:
 	_species.clear()
 	_scatters.clear()
 	_ground = null
+	_stencil_active = false
 	_unwatch()
 
 
@@ -134,6 +142,42 @@ func materials() -> Array[ShaderMaterial]:
 	for id: int in _species:
 		out.append(_species[id]["material"])
 	return out
+
+
+## Whether the grass mark materials are currently writing TokenGhost.GROUND_STENCIL.
+func is_stencil_active() -> bool:
+	return _stencil_active
+
+
+## Shader path corresponding to `stencil_on` (`SHADER` with stencil writes when ghosts are active,
+## `SHADER_NO_STENCIL` otherwise). Pure.
+static func shader_path_for(stencil_on: bool) -> String:
+	return SHADER if stencil_on else SHADER_NO_STENCIL
+
+
+## Switches every grass mark material between the stencil-writing shader and the stencil-free
+## shader (preserving all uniforms on the shared per-species ShaderMaterial). Returns true when
+## any shader binding changed.
+func set_stencil_active(active: bool) -> bool:
+	var target := _shader_for(active)
+	var changed := active != _stencil_active
+	_stencil_active = active
+	for id: int in _species:
+		var mat := _species[id]["material"] as ShaderMaterial
+		if mat != null and mat.shader != target:
+			mat.shader = target
+			changed = true
+	return changed
+
+
+func _shader_for(stencil_on: bool) -> Shader:
+	if stencil_on:
+		if _stencil_shader == null:
+			_stencil_shader = load(SHADER) as Shader
+		return _stencil_shader
+	if _nostencil_shader == null:
+		_nostencil_shader = load(SHADER_NO_STENCIL) as Shader
+	return _nostencil_shader
 
 
 ## Whether a tuft of half size `extent` and `height` m painted with `stand_in` is drawn as a mark:
@@ -229,7 +273,7 @@ func _add_species(scatter: Node) -> bool:
 		if not is_mark_tuft(stand_in, extent, height):
 			continue
 		var material := stand_in.duplicate() as ShaderMaterial
-		material.shader = load(SHADER) as Shader
+		material.shader = _shader_for(TokenGhost.has_active_ghosts())
 		material.set_meta(PainterSurfaces.META, true)
 		material.set_meta(WindFoliage.META_STAND_IN, stand_in.get_meta(WindFoliage.META_STAND_IN))
 		var mark := ArrayMesh.new()
@@ -261,9 +305,7 @@ func _lay_out(entry: Dictionary) -> bool:
 		for i in card.get_surface_count():
 			mark.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, card.surface_get_arrays(i))
 			mark.surface_set_material(i, card.surface_get_material(i))
-	mark.add_surface_from_arrays(
-		Mesh.PRIMITIVE_TRIANGLES, strokes()
-	)
+	mark.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, strokes())
 	mark.surface_set_material(mark.get_surface_count() - 1, entry["material"])
 	return true
 
@@ -304,6 +346,8 @@ func _watch() -> void:
 		return
 	_watching = true
 	(Engine.get_main_loop() as SceneTree).process_frame.connect(_on_frame)
+	if not RenderingServer.frame_pre_draw.is_connected(_sync_stencil):
+		RenderingServer.frame_pre_draw.connect(_sync_stencil)
 
 
 func _unwatch() -> void:
@@ -313,10 +357,22 @@ func _unwatch() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree.process_frame.is_connected(_on_frame):
 		tree.process_frame.disconnect(_on_frame)
+	if RenderingServer.frame_pre_draw.is_connected(_sync_stencil):
+		RenderingServer.frame_pre_draw.disconnect(_sync_stencil)
 
 
-## Copies the ground's token feet onto the marks when they change.
+## Syncs the occlusion-gated stencil shader right before the frame draws (frame_pre_draw fires
+## after VisualEffectsController._process -> TokenGhost.apply_budget, avoiding 1-frame lag).
+func _sync_stencil() -> void:
+	var want_stencil := TokenGhost.has_active_ghosts()
+	if want_stencil != _stencil_active:
+		set_stencil_active(want_stencil)
+
+
+## Syncs the occlusion-gated stencil shader toggle and copies the ground's token feet onto the
+## marks when they change.
 func _on_frame() -> void:
+	_sync_stencil()
 	if _ground == null:
 		return
 	var n: Variant = _ground.get_shader_parameter(&"tok_n")

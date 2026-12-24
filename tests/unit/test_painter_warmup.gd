@@ -60,6 +60,8 @@ func test_the_copied_constants_are_the_owners() -> void:
 	assert_eq(PainterWarmup.DAB_FLAGS, PainterDabs.FORMAT)
 	assert_eq(PainterWarmup.TERRAIN_CASTER, TerrainBackCaster.SHADER)
 	assert_eq(PainterWarmup.PLANT, PainterSurfaces.PLANT_SHADER)
+	assert_eq(PainterWarmup.GRASS_MARK, PainterGrassMarks.SHADER)
+	assert_eq(PainterWarmup.GRASS_MARK_NOSTENCIL, PainterGrassMarks.SHADER_NO_STENCIL)
 	assert_eq(PainterWarmup.SOLID, PainterSurfaces.SOLID_SHADER)
 	assert_eq(PainterWarmup.STRUCTURE, PainterBuildings.SHADER)
 	assert_eq(PainterWarmup.YARD, PainterBuildings.YARD_SHADER)

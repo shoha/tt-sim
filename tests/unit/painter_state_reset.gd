@@ -122,6 +122,7 @@ static func reset() -> void:
 	PainterFields.reset()
 	PainterAir.clear_globals()
 	PainterScene.clear_cloud_shadow()
+	TokenGhost.reset_budget_state()
 	SunShadowQuality.reset()
 
 
@@ -208,6 +209,8 @@ static func _material_dirty(material: ShaderMaterial, classic_path: String) -> b
 		return true
 	if material.has_meta(PainterWater.META):
 		return true
+	if material.get_shader_parameter(PainterWater.STORM_DARK_UNIFORM) != null:
+		return true
 	for uniform in PainterWater.tone_uniforms():
 		if material.get_shader_parameter(uniform) != null:
 			return true
@@ -217,5 +220,6 @@ static func _material_dirty(material: ShaderMaterial, classic_path: String) -> b
 static func _restore(material: ShaderMaterial, classic_shader: Shader) -> void:
 	material.shader = classic_shader
 	material.remove_meta(PainterWater.META)
+	material.set_shader_parameter(PainterWater.STORM_DARK_UNIFORM, null)
 	for uniform in PainterWater.tone_uniforms():
 		material.set_shader_parameter(uniform, null)
