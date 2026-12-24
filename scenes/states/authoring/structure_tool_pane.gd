@@ -28,6 +28,14 @@ signal done_requested
 ## and the ivy amount let go at.
 signal ornaments_requested(kinds: Array, label: String)
 signal ivy_requested(amount: float)
+## Enterable multi-story interiors section (BuildingCatalog + BuildingEditor).
+signal enterable_mode_changed(enabled: bool)
+signal blueprint_selected(blueprint_id: String)
+signal cutaway_preview_changed(floor_idx: int)
+signal convert_to_enterable_requested
+signal enterable_rotate_requested(steps: int)
+signal enterable_remove_requested
+signal enterable_done_requested
 
 ## The panel's subtitle (the title is the tool's label, "Buildings"): the whole catalog, not only
 ## houses.
@@ -43,7 +51,7 @@ const PLACE_BROWSE_TIP := "Choose another building to put down next, from the wh
 const PLACE_BACK_TIP := "Back to the selected building"
 ## The keys are the hint bar's key caps (StructureHints); the pane keeps one line of what to reach.
 const SELECTION_HINT := (
-	"Corner dots resize, tabs push a side (click one for the door), the body moves it."
+	"Corner dots resize, tabs push a side (click one for the door), " + "the body moves it."
 )
 ## The recipe parameters the bar steps, in order, with their captions and how a value reads
 ## (value 0 of floors is the recipe's own, "Auto").
@@ -73,6 +81,13 @@ const FILTERS_TITLE := "More"
 const HINTS_TEXT := "Show hints"
 const HINTS_TOOLTIP := "Bring back the key hints on the bar, including the ones you have done"
 const REROLL_TOOLTIP := "Draw the next building's look afresh (R); over a building, redraw that one"
+const ENTERABLE_TITLE := "Enterable Interiors"
+const ENTERABLE_HINT := "Click ground to stamp, drag to move, Q/E to turn, Delete or RMB to remove."
+const ENTERABLE_LABELS := {
+	BuildingCatalog.BLUEPRINT_TAVERN: "Tavern 2F",
+	BuildingCatalog.BLUEPRINT_WATCHTOWER: "Tower 2F",
+	BuildingCatalog.BLUEPRINT_MANOR: "Manor 2F",
+}
 
 ## The family fields, in tile order.
 var family_fields: Array[TileField] = []
@@ -105,6 +120,18 @@ var remove_button: Button
 var done_button: Button
 ## The Decorate row, between the steppers and the Style tiles.
 var ornaments_section: StructureOrnamentsSection
+## Converts a selected exterior Structure footprint into an enterable 2-story interior.
+var make_enterable_button: Button
+## Enterable multi-story interiors foldout and its controls.
+var interiors_foldout: Foldout
+var enterable_toggle: CheckButton
+var blueprint_buttons: Dictionary = {}
+var cutaway_tabs: SegmentedTabs
+var enterable_selection_box: VBoxContainer
+var enterable_selection_title: Label
+var enterable_turn_button: Button
+var enterable_remove_button: Button
+var enterable_done_button: Button
 
 ## "Place another": the strip under the header while a building is selected, so the palette is
 ## never lost. It names the armed pick (the next building a click on bare ground lays) and
@@ -138,6 +165,9 @@ var _card_for: String = ""
 var _refs: Array[String] = []
 var _variant_refs: Array[String] = []
 var _selected_ref: String = ""
+var _enterable_available: bool = false
+var _enterable_mode: bool = false
+var _picked_blueprint: String = BuildingCatalog.BLUEPRINT_TAVERN
 
 
 func _init() -> void:
@@ -154,6 +184,7 @@ func _init() -> void:
 	header.caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header.caption_label.custom_minimum_size = Vector2(1, 0)
 	add_child(header)
+	_build_enterable_section()
 	_build_place_strip()
 	_build_selection()
 	_hint = _caption("StructureHint", HINT)
@@ -263,7 +294,11 @@ func refresh() -> void:
 			var ref := String(row["ref"])
 			# No tooltip: the hover card (below) says more, sooner.
 			field.tiles.add_tile(
-				StringName(ref), String(row["name"]), "", "", StructureThumbnail.of(row, int(metrics["thumb"]))
+				StringName(ref),
+				String(row["name"]),
+				"",
+				"",
+				StructureThumbnail.of(row, int(metrics["thumb"]))
 			)
 			_refs.append(ref)
 			shown += 1
@@ -602,18 +637,203 @@ func _hide_card() -> void:
 
 ## Shows or hides the palette parts (the hint, the chips, the family tiles, Mix afresh).
 func _show_palette(shown: bool) -> void:
+	var pal_shown := shown and not _enterable_mode
 	for field in family_fields:
 		if is_instance_valid(field):
-			field.visible = shown
-	_tools_row.visible = shown and _served > 0
+			field.visible = pal_shown
+	_tools_row.visible = pal_shown and _served > 0
 	reroll_button.visible = _tools_row.visible
 	_filters.visible = _tools_row.visible
 	_chip_flow.visible = _tools_row.visible
 	_filter_row.visible = _tools_row.visible
-	if not shown:
+	if not pal_shown:
 		_hide_card()
-	_no_match.visible = shown and _served > 0 and _found_none
-	_empty.visible = shown and _served == 0
+	_no_match.visible = pal_shown and _served > 0 and _found_none
+	_empty.visible = pal_shown and _served == 0
+
+
+## Enables or hides the Authoring-only Enterable Interiors foldout and Make Enterable button
+## (stays hidden in Play's Events drawer where enterable building placement is not wired).
+func set_enterable_available(available: bool) -> void:
+	_enterable_available = available
+	if interiors_foldout != null:
+		interiors_foldout.visible = available
+	if make_enterable_button != null:
+		make_enterable_button.visible = available
+	if not available and _enterable_mode:
+		set_enterable_mode(false)
+
+
+## Switches the Enterable Interiors mode silently and updates pane visibility.
+func set_enterable_mode(on: bool) -> void:
+	_enterable_mode = on and _enterable_available
+	if enterable_toggle != null:
+		enterable_toggle.set_pressed_no_signal(_enterable_mode)
+	if _enterable_mode and interiors_foldout != null:
+		interiors_foldout.expanded = true
+	if _enterable_mode:
+		selection_box.visible = false
+		place_strip.visible = false
+	else:
+		selection_box.visible = _has_selection and not _browsing
+		_update_place_strip()
+	_show_palette(not selection_box.visible)
+
+
+## Picks blueprint `blueprint_id` silently on the Enterable Interiors chip row.
+func select_blueprint(blueprint_id: String) -> void:
+	if not blueprint_buttons.has(blueprint_id):
+		return
+	_picked_blueprint = blueprint_id
+	for bid: String in blueprint_buttons:
+		(blueprint_buttons[bid] as Button).set_pressed_no_signal(bid == blueprint_id)
+
+
+## Picks cutaway preview floor (`0` = 1F, `1` = 2F, `>= 2` = Roof) silently on the tabs.
+func set_cutaway_preview(floor_idx: int) -> void:
+	if cutaway_tabs == null:
+		return
+	if floor_idx <= 0:
+		cutaway_tabs.select(&"f0")
+	elif floor_idx == 1:
+		cutaway_tabs.select(&"f1")
+	else:
+		cutaway_tabs.select(&"roof")
+
+
+## Shows or hides the selected enterable building action bar.
+func show_enterable_selection(rec: Dictionary) -> void:
+	if enterable_selection_box == null:
+		return
+	var has_sel := not rec.is_empty()
+	enterable_selection_box.visible = has_sel
+	if has_sel:
+		enterable_selection_title.text = String(rec.get("name", "Enterable Building"))
+		if interiors_foldout != null:
+			interiors_foldout.expanded = true
+
+
+func _build_enterable_section() -> void:
+	interiors_foldout = Foldout.new()
+	interiors_foldout.name = "EnterableInteriorsFoldout"
+	interiors_foldout.title = ENTERABLE_TITLE
+	interiors_foldout.visible = false
+	add_child(interiors_foldout)
+
+	var body_pad := MarginContainer.new()
+	body_pad.name = "EnterableBodyPad"
+	body_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_pad.theme_type_variation = &"DrawerMargin"
+	interiors_foldout.add_child(body_pad)
+
+	var body := VBoxContainer.new()
+	body.name = "EnterableBody"
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.theme_type_variation = &"BoxContainerSnug"
+	body_pad.add_child(body)
+
+	enterable_toggle = CheckButton.new()
+	enterable_toggle.name = "EnterableInteriorsToggle"
+	enterable_toggle.text = "Stamp enterable"
+	enterable_toggle.tooltip_text = (
+		"Place, move, rotate and remove multi-story enterable buildings " + "on terrain"
+	)
+	enterable_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enterable_toggle.focus_mode = Control.FOCUS_ALL
+	enterable_toggle.toggled.connect(
+		func(on: bool) -> void:
+			set_enterable_mode(on)
+			enterable_mode_changed.emit(on)
+	)
+	body.add_child(enterable_toggle)
+
+	body.add_child(_caption("EnterableHint", ENTERABLE_HINT))
+
+	var flow := HFlowContainer.new()
+	flow.name = "EnterableBlueprints"
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flow.theme_type_variation = &"FactsFlow"
+	body.add_child(flow)
+	for bp: Dictionary in BuildingCatalog.BLUEPRINTS:
+		var bid := String(bp["id"])
+		var btn := Button.new()
+		btn.name = "Blueprint_" + bid
+		btn.text = String(ENTERABLE_LABELS.get(bid, bp["name"]))
+		btn.tooltip_text = "%s: %s" % [String(bp["name"]), String(bp["summary"])]
+		btn.toggle_mode = true
+		btn.theme_type_variation = &"ToggleChip"
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.set_pressed_no_signal(bid == _picked_blueprint)
+		btn.pressed.connect(
+			func() -> void:
+				select_blueprint(bid)
+				if not _enterable_mode:
+					set_enterable_mode(true)
+					enterable_mode_changed.emit(true)
+				blueprint_selected.emit(bid)
+		)
+		flow.add_child(btn)
+		blueprint_buttons[bid] = btn
+
+	body.add_child(_caption("EnterableCutawayCaption", "Preview floor cutaway"))
+	cutaway_tabs = SegmentedTabs.new()
+	cutaway_tabs.name = "EnterableCutawayTabs"
+	cutaway_tabs.add_tab(&"f0", "1F", "Preview ground floor interior")
+	cutaway_tabs.add_tab(&"f1", "2F", "Preview second floor interior")
+	cutaway_tabs.add_tab(&"roof", "Roof", "Show full exterior with roof")
+	cutaway_tabs.select(&"roof")
+	cutaway_tabs.tab_selected.connect(
+		func(tab_id: StringName) -> void:
+			var fi := (
+				0 if tab_id == &"f0" else (1 if tab_id == &"f1" else BuildingCatalog.MAX_STORIES)
+			)
+			cutaway_preview_changed.emit(fi)
+	)
+	body.add_child(cutaway_tabs)
+
+	enterable_selection_box = VBoxContainer.new()
+	enterable_selection_box.name = "EnterableSelection"
+	enterable_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enterable_selection_box.theme_type_variation = &"BoxContainerSnug"
+	enterable_selection_box.visible = false
+	body.add_child(enterable_selection_box)
+
+	enterable_selection_title = Label.new()
+	enterable_selection_title.name = "EnterableSelectionTitle"
+	enterable_selection_title.theme_type_variation = &"Heading"
+	enterable_selection_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	enterable_selection_title.custom_minimum_size = Vector2(1, 0)
+	enterable_selection_box.add_child(enterable_selection_title)
+
+	var act_row := HBoxContainer.new()
+	act_row.name = "EnterableSelectionRow"
+	act_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enterable_selection_box.add_child(act_row)
+	enterable_turn_button = Button.new()
+	enterable_turn_button.name = "EnterableTurn"
+	enterable_turn_button.text = "Turn"
+	enterable_turn_button.tooltip_text = "Turn selected building 15 degrees (Q / E)"
+	enterable_turn_button.focus_mode = Control.FOCUS_NONE
+	enterable_turn_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enterable_turn_button.pressed.connect(func() -> void: enterable_rotate_requested.emit(1))
+	act_row.add_child(enterable_turn_button)
+	enterable_remove_button = Button.new()
+	enterable_remove_button.name = "EnterableRemove"
+	enterable_remove_button.text = "Remove"
+	enterable_remove_button.tooltip_text = "Remove selected enterable building (Delete)"
+	enterable_remove_button.focus_mode = Control.FOCUS_NONE
+	enterable_remove_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enterable_remove_button.pressed.connect(enterable_remove_requested.emit)
+	act_row.add_child(enterable_remove_button)
+	enterable_done_button = Button.new()
+	enterable_done_button.name = "EnterableDone"
+	enterable_done_button.text = "Done"
+	enterable_done_button.tooltip_text = "Deselect enterable building (Escape)"
+	enterable_done_button.focus_mode = Control.FOCUS_NONE
+	enterable_done_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enterable_done_button.pressed.connect(enterable_done_requested.emit)
+	act_row.add_child(enterable_done_button)
 
 
 ## The "Place another" strip: the armed pick's picture and name, and the button that opens the
@@ -718,6 +938,17 @@ func _build_selection() -> void:
 	ornaments_section.ornaments_requested.connect(ornaments_requested.emit)
 	ornaments_section.ivy_requested.connect(ivy_requested.emit)
 	add_selection_section(ornaments_section)
+	make_enterable_button = Button.new()
+	make_enterable_button.name = "SelectionMakeEnterable"
+	make_enterable_button.text = "Make enterable (2F)"
+	make_enterable_button.tooltip_text = (
+		"Convert this exterior footprint into an enterable " + "2-story interior"
+	)
+	make_enterable_button.focus_mode = Control.FOCUS_NONE
+	make_enterable_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	make_enterable_button.visible = false
+	make_enterable_button.pressed.connect(convert_to_enterable_requested.emit)
+	add_selection_section(make_enterable_button)
 	# The buttons sit in pairs, the safe ones first, Remove apart from Done. New actions add a row
 	# or a section to selection_box before the buttons: use add_selection_section().
 	var door_row := _button_row("SelectionRowDoor")

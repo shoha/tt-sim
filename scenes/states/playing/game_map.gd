@@ -62,12 +62,22 @@ var cutaway_view: bool = false:
 			return
 		cutaway_view = enabled
 		_apply_cutaway_to_tree(map_container, enabled)
+		if (
+			not authoring_mode
+			and building_play_controller != null
+			and building_play_controller.has_buildings()
+		):
+			building_play_controller.set_cutaway_floor(
+				0 if enabled else building_play_controller.max_floor_count()
+			)
 		cutaway_view_changed.emit(enabled)
 
 ## Live Play Dynamic Fog of War controller (default OFF, created by setup_visibility_tools()).
 var visibility_controller: VisibilityController = null
 ## 3D Line-of-Sight & Cover Sightline Preview tool (created by setup_visibility_tools()).
 var los_preview: LosPreviewOverlay = null
+## Play-mode multi-story enterable building floor switcher & clickable synced doors controller.
+var building_play_controller: BuildingPlayController = null
 ## Live VTT HUD controller (Initiative tracker, Dice roller + log, P2P sync).
 var vtt_hud: VttHudController = null
 ## Shared Networked Pings & GM Focus Beacons controller (Play mode).
@@ -343,6 +353,13 @@ func _input(event: InputEvent) -> void:
 	# Floating 3D map pins hover/click interaction when no modal tool is active.
 	if not authoring_mode and map_pins_controller != null:
 		if map_pins_controller.handle_board_input(event, over_gui):
+			get_viewport().set_input_as_handled()
+			return
+
+	# Enterable multi-story buildings: floor switcher hotkeys (PageUp/PageDown/[/]) & clickable
+	# swinging doors (click / E) in Play mode.
+	if not authoring_mode and building_play_controller != null:
+		if building_play_controller.handle_input(event):
 			get_viewport().set_input_as_handled()
 			return
 
@@ -658,6 +675,11 @@ func _setup_visibility_tools() -> void:
 		add_child(los_preview)
 		los_preview.setup(camera_node, world_viewport, self, visibility_controller)
 		los_preview.toggled.connect(_on_los_preview_toggled)
+	if not building_play_controller:
+		building_play_controller = BuildingPlayController.new()
+		building_play_controller.name = "BuildingPlayController"
+		add_child(building_play_controller)
+		building_play_controller.setup(self, camera_node, world_viewport)
 	if _camera_controller != null and is_instance_valid(_camera_controller.markers):
 		_camera_controller.markers.is_gm_view = _is_gm_perspective
 	if vtt_hud != null:
@@ -766,6 +788,8 @@ static func _board_token_from_collider(collider: Variant) -> BoardToken:
 
 
 static func _is_token_visible_to_viewer(token: BoardToken, player_view: bool) -> bool:
+	if token.is_hidden_by_cutaway():
+		return false
 	if not player_view:
 		return true
 	if token.is_hidden_by_fow() or not token.is_visible_to_players:
@@ -1046,6 +1070,11 @@ func _resolve_drag_ground(point: Vector3, draft: float = WaterSurface.DRAFT_M) -
 			structures = structures.get_node_or_null(NodePath(AuthoredStructures.NODE_NAME))
 		if structures is AuthoredStructures:
 			top = maxf(top, (structures as AuthoredStructures).world_top())
+		var buildings := _ground_terrain.get_parent()
+		if buildings != null:
+			buildings = buildings.get_node_or_null(NodePath(BuildingManager.NODE_NAME))
+		if buildings is BuildingManager:
+			top = maxf(top, (buildings as BuildingManager).world_top())
 		return WaterSurface.landing_below(space, point, top + DRAG_GROUND_CAST_CLEARANCE_M, draft)
 	if not _has_water:
 		return Vector3.INF
@@ -1112,6 +1141,10 @@ static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
 			(child as CaveView).set_cutaway(enabled)
 		elif child is CaveOverhangCollar:
 			(child as CaveOverhangCollar).set_cutaway(enabled)
+		elif child is BuildingManager:
+			var bm := child as BuildingManager
+			if bm.building_count() > 0:
+				bm.set_cutaway_floor(0 if enabled else bm.max_floor_count())
 		elif child is BuildingView:
 			var bv := child as BuildingView
 			bv.set_roof_hidden(
@@ -1129,6 +1162,8 @@ func notify_map_clearing() -> void:
 		los_preview.deactivate()
 	if visibility_controller != null:
 		visibility_controller.on_map_clearing()
+	if building_play_controller != null:
+		building_play_controller.on_map_clearing()
 	if vtt_hud != null:
 		vtt_hud.on_map_clearing()
 	if drag_and_drop_node != null:

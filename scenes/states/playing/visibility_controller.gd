@@ -64,6 +64,7 @@ var _map_bounds := Rect2(-32.0, -32.0, 64.0, 64.0)
 
 var _overlay_mesh: MeshInstance3D = null
 var _overlay_mat: ShaderMaterial = null
+var _building_skip_mask_tex: ImageTexture = null
 var _brush_canvas: CanvasLayer = null
 var _brush_draw: Control = null
 
@@ -127,6 +128,7 @@ func on_map_loaded(
 	extract_occluders()
 	_sync_existing_tokens()
 	if enabled:
+		_sync_overlay_uniforms()
 		mark_dirty()
 	else:
 		_set_overlay_visible(false)
@@ -143,9 +145,12 @@ func on_map_clearing() -> void:
 	_map_doc = null
 	_building_views.clear()
 	_room_view = null
+	_building_skip_mask_tex = null
 	if _overlay_mat != null:
 		_overlay_mat.set_shader_parameter("fow_vis", null)
 		_overlay_mat.set_shader_parameter("fow_exp", null)
+		_overlay_mat.set_shader_parameter("fow_skip_mask", null)
+		_overlay_mat.set_shader_parameter("fow_skip_on", 0.0)
 	if is_instance_valid(_own_fow):
 		_own_fow.reset_explored()
 		fow = _own_fow
@@ -177,6 +182,7 @@ func set_enabled(on: bool, broadcast := true) -> void:
 		set_process(false)
 	else:
 		_ensure_overlay_mesh()
+		_configure_fow_field()
 		_occluders_dirty = true
 		mark_dirty()
 		recompute_now()
@@ -286,7 +292,7 @@ func apply_brush_at(
 ) -> bool:
 	if fow == null:
 		return false
-	var floor_idx := forced_floor if forced_floor >= 0 else _floor_for_y(world_pos.y)
+	var floor_idx := forced_floor if forced_floor >= 0 else _floor_for_pos(world_pos)
 	var before := fow.get_explored_bitset(floor_idx) if broadcast else PackedByteArray()
 	var changed := fow.paint_explored_circle(
 		floor_idx, Vector2(world_pos.x, world_pos.z), brush_radius_m, reveal
@@ -309,12 +315,27 @@ func toggle_door(portal_id: String) -> Dictionary:
 			and bv.plan != null
 			and not bv.plan.get_portal(portal_id).is_empty()
 		):
-			stats = bv.toggle_door(portal_id)
+			stats = bv.toggle_door(portal_id, false, not enabled)
 			break
+	notify_building_door_changed()
+	return stats
+
+
+## Notifies FoW that an enterable building door opened or closed and recomputes live visibility.
+func notify_building_door_changed() -> void:
 	_occluders_dirty = true
 	if enabled:
 		recompute_now()
-	return stats
+
+
+## Refreshes discovered BuildingViews (e.g. after live map edits or dynamic mounts).
+func refresh_building_views() -> void:
+	_discover_map_views()
+	_configure_fow_field()
+	_occluders_dirty = true
+	extract_occluders()
+	if enabled:
+		recompute_now()
 
 
 ## Injects custom 2D/3D occluders (useful for scripted encounters or deterministic unit tests).
@@ -335,8 +356,24 @@ func extract_occluders() -> void:
 	if _game_map != null and _game_map.has_method(&"get_grid_ground"):
 		ground = _game_map.call(&"get_grid_ground") as GroundHeightField
 	_occluders.rebuild(_map_doc, ground, _building_views, _room_view)
-	if fow != null and _building_views.is_empty():
+	if fow == null:
+		return
+	if _building_views.is_empty():
 		var per_floor: Array[PackedVector2Array] = [_occluders.segments_2d]
+		fow.set_external_occluders(per_floor, _occluders.wall_quads_3d, _occluders.slabs_3d)
+	elif _building_views.size() == 1:
+		var per_floor: Array[PackedVector2Array] = [_occluders.segments_2d]
+		fow.set_external_occluders(
+			per_floor, _occluders.outdoor_wall_quads_3d, _occluders.outdoor_slabs_3d
+		)
+	else:
+		var per_floor: Array[PackedVector2Array] = []
+		for fi in fow.floor_count:
+			var segs := _occluders.segments_2d.duplicate() if fi == 0 else PackedVector2Array()
+			for bv in _building_views:
+				if is_instance_valid(bv) and bv.plan != null and fi < bv.plan.floor_count():
+					segs.append_array(bv.plan.occluder_segments_2d(fi, false))
+			per_floor.append(segs)
 		fow.set_external_occluders(per_floor, _occluders.wall_quads_3d, _occluders.slabs_3d)
 
 
@@ -453,6 +490,14 @@ func apply_sync_bytes(bytes: PackedByteArray) -> bool:
 					)
 				)
 				return false
+			if (
+				_building_views.size() == 1
+				and is_instance_valid(_building_views[0])
+				and _building_views[0].fow == null
+			):
+				var ensured := _building_views[0].ensure_fow()
+				if ensured != null:
+					fow = ensured
 			if not fow.deserialize_explored(explored):
 				return false
 			default_vision_radius_m = float(data["default_radius_m"])
@@ -527,7 +572,7 @@ func handle_input(event: InputEvent) -> bool:
 func _start_brush_stroke(hit: Vector3) -> void:
 	_brush_cursor_world = hit
 	_brush_dragging = true
-	_brush_stroke_floor = _floor_for_y(hit.y)
+	_brush_stroke_floor = _floor_for_pos(hit)
 	_brush_stroke_reveal = brush_mode == BrushMode.REVEAL
 	_brush_pre_stroke_bits = (
 		fow.get_explored_bitset(_brush_stroke_floor) if fow != null else PackedByteArray()
@@ -594,7 +639,7 @@ func _collect_observers() -> Array[Dictionary]:
 				{
 					"id": obs_id,
 					"pos": pos,
-					"floor": _floor_for_y(pos.y),
+					"floor": _floor_for_pos(pos),
 					"radius": eff_radius,
 					"eye_h": clampf(FowField.EYE_HEIGHT_M * scale_y, 0.6, 4.0),
 				}
@@ -648,7 +693,7 @@ func _apply_token_visibility() -> void:
 			token.set_fow_visibility(true, false)
 		else:
 			var pos := _token_world_pos(token)
-			var fi := _floor_for_y(pos.y)
+			var fi := _floor_for_pos(pos)
 			var vis_2d := fow.is_visible_2d(fi, Vector2(pos.x, pos.z))
 			var seen := vis_2d and _is_pos_visible_3d(pos + Vector3(0.0, TOKEN_CHEST_HEIGHT_M, 0.0))
 			if player_view:
@@ -724,24 +769,71 @@ func _set_overlay_visible(shown: bool) -> void:
 			bv.set_fow_enabled(shown)
 
 
+func _has_yard_building() -> bool:
+	for bv in _building_views:
+		if is_instance_valid(bv) and bv.has_yard():
+			return true
+	return false
+
+
+func _rebuild_building_skip_mask() -> void:
+	_building_skip_mask_tex = null
+	if fow == null or _building_views.is_empty() or _has_yard_building():
+		return
+	var res := fow.resolution
+	var texel_m := maxf(fow.bounds.size.x, fow.bounds.size.y) / float(maxi(res, 1))
+	if texel_m <= 0.0:
+		return
+	var grid_sz := Vector2i(res, res)
+	var step_x := fow.bounds.size.x / float(res)
+	var step_z := fow.bounds.size.y / float(res)
+	var bytes := PackedByteArray()
+	bytes.resize(res * res)
+	bytes.fill(0)
+	for bv in _building_views:
+		if not is_instance_valid(bv) or bv.plan == null or bv.plan.footprint.size() < 3:
+			continue
+		var r := bv.plan.bounds_2d()
+		var x0 := clampi(floori((r.position.x - fow.bounds.position.x) / step_x) - 1, 0, res)
+		var z0 := clampi(floori((r.position.y - fow.bounds.position.y) / step_z) - 1, 0, res)
+		var x1 := clampi(ceili((r.end.x - fow.bounds.position.x) / step_x) + 1, 0, res)
+		var z1 := clampi(ceili((r.end.y - fow.bounds.position.y) / step_z) + 1, 0, res)
+		for j in range(z0, z1):
+			var pz := fow.bounds.position.y + (float(j) + 0.5) * step_z
+			for i in range(x0, x1):
+				var px := fow.bounds.position.x + (float(i) + 0.5) * step_x
+				if bv.plan.is_inside_footprint(Vector2(px, pz)):
+					bytes[j * res + i] = 255
+	var img := Image.create_from_data(grid_sz.x, grid_sz.y, false, Image.FORMAT_L8, bytes)
+	_building_skip_mask_tex = ImageTexture.create_from_image(img)
+
+
 func _sync_overlay_uniforms() -> void:
 	if fow == null:
 		return
-	var use_building_shader := not _building_views.is_empty()
+	# Only a standalone BuildingView carrying its own SummerYard replaces FowOverlay whole-map;
+	# outdoor-mounted enterable buildings render their own per-floor FoW while FowOverlay shades
+	# the surrounding outdoor terrain and discards inside building footprints via fow_skip_mask.
+	var use_building_shader := _has_yard_building()
 	_set_overlay_visible(enabled and not use_building_shader)
 	for bv in _building_views:
 		if is_instance_valid(bv):
 			bv.set_fow_enabled(enabled)
-			bv.sync_shader_bindings()
+			bv.sync_shader_bindings(fow)
 	if not enabled or use_building_shader:
 		return
 	_ensure_overlay_mesh()
 	if _overlay_mat == null:
 		return
+	if not _building_views.is_empty() and _building_skip_mask_tex == null:
+		_rebuild_building_skip_mask()
 	_overlay_mat.set_shader_parameter("fow_vis", fow.get_visible_texture(0))
 	_overlay_mat.set_shader_parameter("fow_exp", fow.get_explored_texture(0))
 	_overlay_mat.set_shader_parameter("fow_rect", fow.shader_rect())
 	_overlay_mat.set_shader_parameter("gm_mode", 0.0 if is_player_perspective() else 1.0)
+	var skip_on := not _building_views.is_empty() and _building_skip_mask_tex != null
+	_overlay_mat.set_shader_parameter("fow_skip_mask", _building_skip_mask_tex if skip_on else null)
+	_overlay_mat.set_shader_parameter("fow_skip_on", 1.0 if skip_on else 0.0)
 	_overlay_mesh.visible = true
 
 
@@ -889,9 +981,12 @@ func _disconnect_all_tokens() -> void:
 
 
 func _disconnect_token_by_id(id: int) -> void:
-	var token: BoardToken = _tracked_tokens.get(id)
+	var raw: Variant = _tracked_tokens.get(id)
 	_tracked_tokens.erase(id)
-	if not is_instance_valid(token):
+	if not is_instance_valid(raw):
+		return
+	var token := raw as BoardToken
+	if token == null:
 		return
 	for sig: Signal in [
 		token.transform_changed,
@@ -927,14 +1022,34 @@ func _walk_map_views(node: Node) -> void:
 
 
 func _configure_fow_field() -> void:
-	if not _building_views.is_empty() and is_instance_valid(_building_views[0]):
+	_building_skip_mask_tex = null
+	if _building_views.size() == 1 and is_instance_valid(_building_views[0]):
 		var bv := _building_views[0]
 		if bv.fow != null and is_instance_valid(bv.fow):
 			fow = bv.fow
 			return
+		if enabled:
+			var prev := fow
+			var ensured := bv.ensure_fow()
+			if ensured != null:
+				if prev != null and prev != ensured:
+					ensured.deserialize_explored(prev.serialize_explored())
+				fow = ensured
+				return
+	var max_floors := 1
+	for bv in _building_views:
+		if is_instance_valid(bv) and bv.plan != null:
+			max_floors = maxi(max_floors, bv.plan.floor_count())
 	fow = _own_fow
 	if fow != null:
-		fow.setup_dynamic(_map_bounds, 1, FowField.DEFAULT_RESOLUTION)
+		var same_field := (
+			fow.bounds.is_equal_approx(_map_bounds)
+			and fow.floor_count == max_floors
+			and fow.resolution == FowField.DEFAULT_RESOLUTION
+			and not fow.get_explored_bitset(0).is_empty()
+		)
+		if not same_field:
+			fow.setup_dynamic(_map_bounds, max_floors, FowField.DEFAULT_RESOLUTION)
 
 
 func _compute_map_bounds() -> Rect2:
@@ -981,11 +1096,11 @@ func _token_world_pos(token: BoardToken) -> Vector3:
 	return token.global_position
 
 
-func _floor_for_y(y: float) -> int:
-	if not _building_views.is_empty() and is_instance_valid(_building_views[0]):
-		var bv := _building_views[0]
-		if bv.plan != null:
-			return bv.plan.floor_index_for_y(y)
+func _floor_for_pos(pos: Vector3) -> int:
+	var xz := Vector2(pos.x, pos.z)
+	for bv in _building_views:
+		if is_instance_valid(bv) and bv.plan != null and bv.plan.is_inside_footprint(xz):
+			return bv.plan.floor_index_for_y(pos.y)
 	return 0
 
 

@@ -73,6 +73,8 @@ var rooms: RoomEditor = null
 var lights: LightEditor = null
 ## The cave mouths & overhang collars' edits, made by create().
 var caves: CaveEditor = null
+## The enterable multi-story buildings' edits, made by create().
+var buildings: BuildingEditor = null
 ## The structure (building) edits, made by create().
 var structures: StructureEditor = null
 ## The fire edits, and the map's fire drawing (null without one).
@@ -136,6 +138,7 @@ static func create(
 	editor.rooms = RoomEditor.create(editor)
 	editor.lights = LightEditor.create(editor)
 	editor.caves = CaveEditor.create(editor)
+	editor.buildings = BuildingEditor.create(editor)
 	editor.fire = FireEditor.create(editor)
 	editor.terra = TerraEditor.create(editor)
 	editor.terra.water_tools.use_worker = spread_presses

@@ -137,7 +137,74 @@ func connect_pane(controller: AuthoringController, pane: Control) -> void:
 			if controller.brush != null:
 				of(controller.brush).reroll_at(controller.brush.editor, -1)
 	)
+	_connect_enterable(controller, structure_pane)
 	_connect_selection(controller, structure_pane)
+
+
+func _connect_enterable(controller: AuthoringController, pane: StructureToolPane) -> void:
+	pane.set_enterable_available(true)
+	if controller.brush == null:
+		return
+	var mode := of(controller.brush)
+	for link: Dictionary in mode.enterable_selection_changed.get_connections():
+		mode.enterable_selection_changed.disconnect(link["callable"])
+	pane.set_enterable_mode(mode.enterable_mode)
+	pane.select_blueprint(mode.blueprint_id)
+	var show_ent := func(bid: int) -> void:
+		var rec := (
+			controller.editor.buildings.record(bid)
+			if bid >= 0 and controller.editor != null
+			else {}
+		)
+		pane.show_enterable_selection(rec)
+	mode.enterable_selection_changed.connect(show_ent)
+	pane.enterable_mode_changed.connect(
+		func(on: bool) -> void:
+			mode.set_enterable_mode(on)
+			controller.pick_tool(ID)
+	)
+	pane.blueprint_selected.connect(
+		func(bp_id: String) -> void:
+			mode.pick_blueprint(bp_id)
+			controller.pick_tool(ID)
+	)
+	pane.cutaway_preview_changed.connect(
+		func(floor_idx: int) -> void:
+			if controller.editor != null:
+				var gm := controller.game_map()
+				var grid := gm.get_grid_overlay() if gm != null else null
+				var ground := gm.get_grid_ground() if gm != null else null
+				controller.editor.buildings.set_preview_floor(floor_idx, grid, ground)
+	)
+	pane.convert_to_enterable_requested.connect(
+		func() -> void:
+			if controller.editor == null or mode.selected_id < 0:
+				return
+			var bid := controller.editor.buildings.convert_structure_to_enterable(
+				mode.selected_id, 2
+			)
+			if bid >= 0:
+				mode.deselect()
+				mode.set_enterable_mode(true)
+				pane.set_enterable_mode(true)
+				mode.select_building(bid)
+	)
+	pane.enterable_rotate_requested.connect(
+		func(steps: int) -> void:
+			if controller.editor != null and mode.selected_building_id >= 0:
+				controller.editor.buildings.rotate_building(
+					mode.selected_building_id, steps * StructureBrush.YAW_STEP
+				)
+	)
+	pane.enterable_remove_requested.connect(
+		func() -> void:
+			if controller.editor != null and mode.selected_building_id >= 0:
+				if controller.editor.buildings.remove_building(mode.selected_building_id):
+					mode.deselect_building()
+	)
+	pane.enterable_done_requested.connect(mode.deselect_building)
+	if controller.editor != null:
+		show_ent.call(mode.selected_building_id)
 
 
 ## The selected building's bar, on the authoring controller's brush.

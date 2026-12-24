@@ -137,6 +137,8 @@ func set_external_occluders(
 	if _plan == null:
 		_wall_quads_3d = _ext_wall_quads_3d
 		_slabs_3d = _ext_slabs_3d
+	else:
+		_cached_plan_rev = -1
 	for fi in _last_vis_polys.size():
 		_last_vis_polys[fi] = []
 
@@ -353,7 +355,11 @@ func recompute() -> Dictionary:
 	var floor_fans: Array[Array] = []
 	for fi in floor_count:
 		if _plan != null:
-			floor_segs.append(_plan.occluder_segments_2d(fi, false))
+			var segs := _plan.occluder_segments_2d(fi, false)
+			if fi < _ext_segments_2d.size() and not _ext_segments_2d[fi].is_empty():
+				segs = segs.duplicate()
+				segs.append_array(_ext_segments_2d[fi])
+			floor_segs.append(segs)
 		elif fi < _ext_segments_2d.size():
 			floor_segs.append(_ext_segments_2d[fi])
 		else:
@@ -715,7 +721,11 @@ func _sync_plan_3d() -> void:
 		return
 	_cached_plan_rev = _plan.revision
 	_wall_quads_3d = _plan.wall_quads_3d()
-	_slabs_3d = _plan.slabs_3d(true)
+	if not _ext_wall_quads_3d.is_empty():
+		_wall_quads_3d.append_array(_ext_wall_quads_3d)
+	_slabs_3d = _plan.slabs_3d(true).duplicate()
+	if not _ext_slabs_3d.is_empty():
+		_slabs_3d.append_array(_ext_slabs_3d)
 
 
 func _create_floor_viewports(floor_idx: int) -> void:

@@ -105,6 +105,9 @@ var _is_interactive: bool = false
 ## `is_visible_to_players`.
 var _fow_hidden: bool = false
 var _fow_gm_dimmed: bool = false
+## Purely local multi-story building cutaway state (never synced or saved): hides tokens standing
+## on building floors above the active cutaway floor without touching FoW or GM hide state.
+var _cutaway_hidden: bool = false
 
 ## peer_id currently holding the drag lock on this token, or 0 if free.
 var _drag_locked_by: int = 0
@@ -323,11 +326,26 @@ func is_fow_unseen_by_players() -> bool:
 	return _fow_hidden or _fow_gm_dimmed
 
 
+## Local-only upper-floor cutaway hide state applied by BuildingPlayController. Does not touch
+## `is_visible_to_players` or Fog of War state.
+func set_cutaway_hidden(hidden: bool) -> void:
+	if _cutaway_hidden == hidden:
+		return
+	_cutaway_hidden = hidden
+	_update_visibility_visuals()
+	TokenGhost.dress(self)
+
+
+## True when local multi-story floor cutaway currently hides this token.
+func is_hidden_by_cutaway() -> bool:
+	return _cutaway_hidden
+
+
 func _update_visibility_visuals() -> void:
 	# Apply visual feedback when visibility is toggled
 	# GM sees hidden tokens as semi-transparent, players don't see them at all
 	if rigid_body:
-		if _fow_hidden:
+		if _fow_hidden or _cutaway_hidden:
 			rigid_body.visible = false
 			rigid_body.input_ray_pickable = false
 		elif is_visible_to_players:
@@ -494,7 +512,9 @@ func set_interactive(enabled: bool) -> void:
 
 	if rigid_body:
 		var hidden_locally := (
-			_fow_hidden or (not is_visible_to_players and not NetworkManager.has_gm_access())
+			_fow_hidden
+			or _cutaway_hidden
+			or (not is_visible_to_players and not NetworkManager.has_gm_access())
 		)
 		if hidden_locally:
 			rigid_body.input_ray_pickable = false

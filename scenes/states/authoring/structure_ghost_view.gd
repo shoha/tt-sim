@@ -22,6 +22,9 @@ static func draw(
 	erasing: bool,
 	units: Array
 ) -> void:
+	if brush.enterable_mode:
+		_draw_enterable(brush, canvas, camera, editor, hit, erasing, units)
+		return
 	var cell_m: float = units[0]
 	var per_cell: float = units[1]
 	var label: String = units[2]
@@ -111,3 +114,72 @@ static func _draw_hovered(
 			"Remove " + String(hovered.recipe.get_slice(":", 1)).replace("_", " "),
 			WallBrush.REFUSED_COLOR
 		)
+
+
+static func _draw_enterable(
+	brush: StructureBrush,
+	canvas: Control,
+	camera: Camera3D,
+	editor: AuthoringEditor,
+	hit: Vector3,
+	erasing: bool,
+	units: Array
+) -> void:
+	var scale := editor.map_scale()
+	if brush.selected_building_id >= 0:
+		var sel_rec := editor.buildings.record(brush.selected_building_id)
+		var sel_wp := (
+			BuildingCatalog.world_plan_for_record(sel_rec) if not sel_rec.is_empty() else null
+		)
+		if sel_wp != null and not sel_wp.footprint.is_empty():
+			StructurePlanView.draw_plan(
+				canvas,
+				camera,
+				editor,
+				sel_wp.footprint,
+				6.2 / scale,
+				StructureBrush.SELECT_TINT,
+				1.0
+			)
+	if brush.hover_building_id >= 0:
+		var hrec := editor.buildings.record(brush.hover_building_id)
+		var hwp := BuildingCatalog.world_plan_for_record(hrec) if not hrec.is_empty() else null
+		if hwp != null and not hwp.footprint.is_empty():
+			var h_tint := WallBrush.ERASE_TINT if erasing else WallBrush.STONE_TINT
+			StructurePlanView.draw_plan(canvas, camera, editor, hwp.footprint, 0.0, h_tint, 0.9)
+			if erasing and hit != Vector3.INF:
+				BridgeBrush.draw_pill(
+					canvas,
+					camera.unproject_position(hit),
+					"Remove " + String(hrec.get("name", "Building")),
+					WallBrush.REFUSED_COLOR
+				)
+		return
+	if erasing:
+		if hit != Vector3.INF:
+			BridgeBrush.draw_marker(canvas, camera, hit, WallBrush.ERASE_TINT)
+		return
+	var plan := brush.enterable_ghost_plan()
+	if plan.is_empty():
+		return
+	StructurePlanView.draw_plan(
+		canvas, camera, editor, plan, 6.2 / scale, StructureNote.ghost_tint(0), 0.85
+	)
+	var meta := BuildingCatalog.blueprint_meta(brush.blueprint_id)
+	var sz: Vector2 = meta.get("size_m", Vector2(14.0, 10.0)) as Vector2
+	var center := brush.ghost_center
+	var ground := WaterGeometry.ground_at(editor.document, center)
+	var anchor := editor.to_world(Vector3(center.x, ground, center.y))
+	var text := StructureBrush.readout(
+		String(meta.get("name", "Enterable Building")),
+		sz.x * scale,
+		sz.y * scale,
+		float(units[0]),
+		float(units[1]),
+		String(units[2])
+	)
+	StructurePlanView.draw_pills(
+		canvas,
+		camera.unproject_position(anchor),
+		[{"text": text, "color": WallBrush.READOUT_COLOR}]
+	)

@@ -18,6 +18,10 @@ const TERRAIN_LOS_TOL_M := 0.12
 var segments_2d := PackedVector2Array()
 var wall_quads_3d := PackedFloat32Array()
 var slabs_3d: Array = []
+## Non-building outdoor 3D occluders (kept apart so a single BuildingView's own FowField can
+## merge outdoor walls/structures without duplicating its own building quads/slabs).
+var outdoor_wall_quads_3d := PackedFloat32Array()
+var outdoor_slabs_3d: Array = []
 
 var _custom_segments_2d := PackedVector2Array()
 var _custom_wall_quads_3d := PackedFloat32Array()
@@ -31,6 +35,8 @@ func clear() -> void:
 	segments_2d = PackedVector2Array()
 	wall_quads_3d = PackedFloat32Array()
 	slabs_3d = []
+	outdoor_wall_quads_3d = PackedFloat32Array()
+	outdoor_slabs_3d = []
 	_custom_segments_2d = PackedVector2Array()
 	_custom_wall_quads_3d = PackedFloat32Array()
 	_custom_slabs_3d = []
@@ -61,12 +67,6 @@ func rebuild(
 	var slabs: Array = _custom_slabs_3d.duplicate(true)
 	var next_quad_id := 1000
 
-	if not building_views.is_empty():
-		var primary := building_views[0]
-		if is_instance_valid(primary) and primary.plan != null:
-			quads_3d.append_array(primary.plan.wall_quads_3d())
-			slabs.append_array(primary.plan.slabs_3d(true))
-
 	var room_plan := _active_room_plan(map_doc, room_view)
 	if room_plan != null:
 		next_quad_id = _extract_room(room_plan, room_view, segs_2d, quads_3d, next_quad_id)
@@ -75,6 +75,14 @@ func rebuild(
 		next_quad_id = _extract_walls(map_doc, segs_2d, quads_3d, next_quad_id)
 		next_quad_id = _extract_structures(map_doc, segs_2d, quads_3d, slabs, next_quad_id)
 		next_quad_id = _extract_caves(map_doc, quads_3d, slabs, next_quad_id)
+
+	outdoor_wall_quads_3d = quads_3d.duplicate()
+	outdoor_slabs_3d = slabs.duplicate(true)
+
+	for bv in building_views:
+		if is_instance_valid(bv) and bv.plan != null:
+			quads_3d.append_array(bv.plan.wall_quads_3d())
+			slabs.append_array(bv.plan.slabs_3d(true))
 
 	segments_2d = segs_2d
 	wall_quads_3d = quads_3d

@@ -41,6 +41,8 @@ extends BrushMode
 
 ## The selection changed: the selected structure's id, or -1 for none.
 signal selection_changed(structure_id: int)
+## The enterable interior building selection changed: building id, or -1 for none.
+signal enterable_selection_changed(building_id: int)
 ## A gesture was done: its id in StructureHints (&"click", &"drag", &"turn", &"again", &"remove",
 ## &"edit", &"copy", &"esc"). The hint bar fades the key of one the player has done once.
 signal gesture_done(id: StringName)
@@ -131,6 +133,11 @@ var ghost_size: Vector2 = Vector2.ZERO
 var hover_id: int = -1
 ## The selected structure's id, or -1.
 var selected_id: int = -1
+## Enterable multi-story interior placement mode (BuildingEditor).
+var enterable_mode: bool = false
+var blueprint_id: String = BuildingCatalog.BLUEPRINT_TAVERN
+var hover_building_id: int = -1
+var selected_building_id: int = -1
 ## The handle under the pointer while one is selected (StructureEdit.pick_handle), or {}.
 var hover_handle: Dictionary = {}
 ## The gesture on the selection in progress, or {}: "kind" (&"corner", &"edge" or &"move"),
@@ -164,6 +171,8 @@ var _warm_paused: bool = false
 var _heights: Dictionary = {}
 ## For each lot laid over a selection: the id that was selected then (-1 for none).
 var _came_from: Dictionary = {}
+## Active enterable building move drag state, or {}.
+var _building_drag: Dictionary = {}
 
 
 func _init() -> void:
@@ -244,6 +253,46 @@ static func faded(color: Color, alpha: float) -> Color:
 func pick(new_ref: String) -> void:
 	ref = new_ref
 	ghost_center = Vector2.INF
+
+
+## Toggles enterable multi-story interior placement mode cleanly.
+func set_enterable_mode(on: bool) -> void:
+	if enterable_mode == on:
+		return
+	enterable_mode = on
+	reset()
+	edit = {}
+	_building_drag = {}
+	if on:
+		deselect()
+	else:
+		deselect_building()
+
+
+## Picks which enterable multi-story blueprint to stamp next.
+func pick_blueprint(bp_id: String) -> void:
+	if BuildingCatalog.has_blueprint(bp_id):
+		blueprint_id = bp_id
+
+
+## Selects enterable building `building_id` (-1: none).
+func select_building(building_id: int) -> void:
+	if selected_building_id == building_id:
+		return
+	selected_building_id = building_id
+	_building_drag = {}
+	enterable_selection_changed.emit(building_id)
+
+
+func deselect_building() -> void:
+	select_building(-1)
+
+
+## Map-XZ footprint of the enterable blueprint ghost at `ghost_center`, or empty.
+func enterable_ghost_plan() -> PackedVector2Array:
+	if ghost_center == Vector2.INF:
+		return PackedVector2Array()
+	return BuildingCatalog.footprint_for(blueprint_id, ghost_center, yaw)
 
 
 ## The picked structure's palette row, {} when none is picked or no library serves it. With no
@@ -717,6 +766,8 @@ func reroll_at(editor: AuthoringEditor, under: int) -> void:
 
 ## Starts a lot, or with Ctrl erases the structure under the press (a miss says why).
 func press(brush: BrushTool) -> bool:
+	if enterable_mode:
+		return _enterable_press(brush)
 	_aim(brush)
 	if brush.press_ctrl:
 		if not erase_at(brush.editor, brush.hit, _body_id):
@@ -752,14 +803,19 @@ func press(brush: BrushTool) -> bool:
 ## True when the press began a lot or a gesture on the selection (an erase is silent, as a
 ## prop's removal is).
 func took_press() -> bool:
-	return drawing or not edit.is_empty()
+	return drawing or not edit.is_empty() or not _building_drag.is_empty()
 
 
 func has_target() -> bool:
+	if enterable_mode:
+		return hover_building_id >= 0 or selected_building_id >= 0
 	return hover_id >= 0
 
 
 func frame(brush: BrushTool) -> void:
+	if enterable_mode:
+		_enterable_frame(brush)
+		return
 	if _warm_paused and brush.editor != null:
 		_warm_paused = false
 		StructureWarmup.resume_map(brush.editor.map_root)
@@ -783,6 +839,9 @@ func frame(brush: BrushTool) -> void:
 
 ## Lays the lot being sized (a lot that fits nowhere says why).
 func end(brush: BrushTool) -> void:
+	if enterable_mode:
+		_enterable_end(brush)
+		return
 	if drawing and brush.editor != null:
 		if finish(brush.editor) < 0:
 			brush.refused.emit(message())
@@ -794,6 +853,9 @@ func end(brush: BrushTool) -> void:
 ## RMB or Escape: a drag on the selection or a lot being sized is dropped; with neither, the
 ## selection lets go.
 func cancel(brush: BrushTool) -> void:
+	if enterable_mode:
+		_enterable_cancel(brush)
+		return
 	if not edit.is_empty():
 		abort_edit(brush.editor)
 	elif drawing:
@@ -807,6 +869,11 @@ func cancel(brush: BrushTool) -> void:
 func leave(brush: BrushTool) -> void:
 	StructureWarmup.pause_map(brush.editor.map_root if brush.editor != null else null)
 	_warm_paused = true
+	if not _building_drag.is_empty() and brush.editor != null:
+		brush.editor.buildings.end_preview(int(_building_drag["id"]))
+	_building_drag = {}
+	deselect_building()
+	hover_building_id = -1
 	abort_edit(brush.editor)
 	deselect()
 	reset()
@@ -839,6 +906,13 @@ func rotates() -> bool:
 ## Q and E: the selected building turns (a notch each; no room to turn says so), else the next
 ## lot does.
 func rotate(brush: BrushTool, steps: int) -> void:
+	if enterable_mode:
+		if selected_building_id >= 0 and brush.editor != null and _building_drag.is_empty():
+			brush.editor.buildings.rotate_building(selected_building_id, steps * YAW_STEP)
+		else:
+			turn(steps)
+		brush.redraw()
+		return
 	if selected_id >= 0 and brush.editor != null:
 		if edit.is_empty():
 			if brush.editor.structures.turn(selected_id, steps * YAW_STEP):
@@ -872,10 +946,109 @@ func duplicate(brush: BrushTool) -> void:
 	brush.redraw()
 
 
-## RMB or Delete over a structure.
+## RMB or Delete over a structure or enterable building.
 func remove_target(brush: BrushTool) -> void:
+	if enterable_mode:
+		if brush.editor == null:
+			return
+		var target := hover_building_id if hover_building_id >= 0 else selected_building_id
+		if target < 0 or not brush.editor.buildings.remove_building(target):
+			brush.refused.emit(NOTHING)
+		else:
+			hover_building_id = -1
+			if target == selected_building_id:
+				deselect_building()
+		return
 	if brush.editor != null and not erase_at(brush.editor, brush.hit, _body_id):
 		brush.refused.emit(message())
+
+
+func _enterable_press(brush: BrushTool) -> bool:
+	var e := brush.editor
+	if e == null or brush.hit == Vector3.INF:
+		return false
+	var under := e.buildings.find_at(brush.hit)
+	if brush.press_ctrl:
+		if under < 0 or not e.buildings.remove_building(under):
+			brush.refused.emit(NOTHING)
+		else:
+			hover_building_id = -1
+			if under == selected_building_id:
+				deselect_building()
+		return false
+	if under >= 0:
+		select_building(under)
+		var rec := e.buildings.record(under)
+		if not rec.is_empty():
+			_building_drag = {
+				"id": under,
+				"start_map": e.to_map_xz(brush.hit),
+				"orig_center": rec["center"],
+				"orig_yaw": float(rec.get("yaw", 0.0)),
+				"dragged": false,
+			}
+		return false
+	var placed := e.buildings.place_building(blueprint_id, brush.hit, yaw)
+	if placed < 0:
+		brush.refused.emit(
+			FULL_TEXT if e.buildings.last_refusal == BuildingEditor.REFUSED_FULL else INVALID_TEXT
+		)
+	else:
+		select_building(placed)
+	return false
+
+
+func _enterable_frame(brush: BrushTool) -> void:
+	var e := brush.editor
+	if e == null:
+		return
+	if selected_building_id >= 0 and e.buildings.record(selected_building_id).is_empty():
+		deselect_building()
+	if not _building_drag.is_empty() and brush.pressed:
+		_building_drag["dragged"] = (
+			_building_drag["dragged"] or brush.pointer.distance_to(brush.press_position) >= CLICK_PX
+		)
+		if _building_drag["dragged"] and brush.hit != Vector3.INF:
+			var delta_xz := e.to_map_xz(brush.hit) - (_building_drag["start_map"] as Vector2)
+			var next_center := (_building_drag["orig_center"] as Vector2) + delta_xz
+			e.buildings.preview_building(
+				int(_building_drag["id"]), next_center, float(_building_drag["orig_yaw"])
+			)
+		return
+	hover_building_id = e.buildings.find_at(brush.hit) if brush.hit != Vector3.INF else -1
+	if brush.hit != Vector3.INF and hover_building_id < 0:
+		ghost_center = e.to_map_xz(brush.hit)
+		var meta := BuildingCatalog.blueprint_meta(blueprint_id)
+		ghost_size = meta.get("size_m", Vector2(14.0, 10.0)) as Vector2
+	else:
+		ghost_center = Vector2.INF
+
+
+func _enterable_end(brush: BrushTool) -> void:
+	if _building_drag.is_empty():
+		return
+	var info := _building_drag
+	_building_drag = {}
+	var e := brush.editor
+	if e == null:
+		return
+	var bid := int(info["id"])
+	if bool(info["dragged"]) and brush.hit != Vector3.INF:
+		var delta_xz := e.to_map_xz(brush.hit) - (info["start_map"] as Vector2)
+		var next_center := (info["orig_center"] as Vector2) + delta_xz
+		var dest_world := e.to_world(Vector3(next_center.x, brush.hit.y, next_center.y))
+		e.buildings.move_building(bid, dest_world)
+	else:
+		e.buildings.end_preview(bid)
+
+
+func _enterable_cancel(brush: BrushTool) -> void:
+	if not _building_drag.is_empty():
+		if brush.editor != null:
+			brush.editor.buildings.end_preview(int(_building_drag["id"]))
+		_building_drag = {}
+	elif selected_building_id >= 0:
+		deselect_building()
 
 
 ## The lot stays in view under a canopy: the focus is its middle.

@@ -120,6 +120,84 @@ func toggle_door(portal_id: String) -> bool:
 	return next_open
 
 
+## True when door portal `portal_id` is currently GM-locked.
+func is_door_locked(portal_id: String) -> bool:
+	var p := get_portal(portal_id)
+	return bool(p.get("locked", false))
+
+
+## Sets GM-locked state for door portal `portal_id`. Returns true if the state changed.
+func set_door_locked(portal_id: String, locked: bool) -> bool:
+	for i in portals.size():
+		if String(portals[i].get("id", "")) == portal_id:
+			if bool(portals[i].get("locked", false)) == locked:
+				return false
+			portals[i]["locked"] = locked
+			return true
+	return false
+
+
+## Returns all door portals across every floor.
+func door_portals() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in portals:
+		if String(p.get("kind", "")) == PORTAL_DOOR:
+			out.append(p)
+	return out
+
+
+## Bounding XZ Rect2 of `footprint` (or a default 16x16 rect if empty).
+func bounds_2d() -> Rect2:
+	if footprint.is_empty():
+		return Rect2(-8.0, -8.0, 16.0, 16.0)
+	return _poly_bounds(footprint)
+
+
+## Returns a deep copy of this plan transformed from local space into map/world space by
+## Godot Y-axis rotation `yaw` (radians), XZ translation `center`, and elevation offset `base_y`.
+func transformed(center: Vector2, yaw: float, base_y: float) -> BuildingPlan:
+	var out := copy()
+	if center == Vector2.ZERO and is_zero_approx(yaw) and is_zero_approx(base_y):
+		return out
+	var cy := cos(yaw)
+	var sy := sin(yaw)
+	out.footprint = _xform_poly(out.footprint, center, cy, sy)
+	if not out.roof.is_empty():
+		out.roof["base_y"] = float(out.roof.get("base_y", 6.2)) + base_y
+		out.roof["ridge_y"] = float(out.roof.get("ridge_y", 8.6)) + base_y
+		if out.roof.has("chimney") and out.roof["chimney"] is Vector2:
+			out.roof["chimney"] = _xform_pt(out.roof["chimney"] as Vector2, center, cy, sy)
+	for f in out.floors:
+		f["floor_y"] = float(f.get("floor_y", 0.0)) + base_y
+		if f.has("slab_outline"):
+			f["slab_outline"] = _xform_poly(f["slab_outline"], center, cy, sy)
+		var next_ops: Array[PackedVector2Array] = []
+		for op: PackedVector2Array in f.get("slab_openings", []):
+			next_ops.append(_xform_poly(op, center, cy, sy))
+		f["slab_openings"] = next_ops
+		for r: Dictionary in f.get("rooms", []):
+			if r.has("outline"):
+				r["outline"] = _xform_poly(r["outline"], center, cy, sy)
+		for w: Dictionary in f.get("walls", []):
+			w["a"] = _xform_pt(w["a"] as Vector2, center, cy, sy)
+			w["b"] = _xform_pt(w["b"] as Vector2, center, cy, sy)
+		for l: Dictionary in f.get("lights", []):
+			l["xz"] = _xform_pt(l["xz"] as Vector2, center, cy, sy)
+		if f.has("stairs") and f["stairs"] is Dictionary:
+			var st: Dictionary = f["stairs"]
+			st["from_y"] = float(st.get("from_y", 0.0)) + base_y
+			st["to_y"] = float(st.get("to_y", 3.2)) + base_y
+			if st.has("direction") and st["direction"] is Vector2:
+				st["direction"] = _rot_dir(st["direction"] as Vector2, cy, sy)
+	for p in out.portals:
+		p["a"] = _xform_pt(p["a"] as Vector2, center, cy, sy)
+		p["b"] = _xform_pt(p["b"] as Vector2, center, cy, sy)
+		if p.has("inward") and p["inward"] is Vector2:
+			p["inward"] = _rot_dir(p["inward"] as Vector2, cy, sy)
+	out.invalidate_caches()
+	return out
+
+
 ## Returns the floor index containing elevation `world_y` (clamped to valid floor indices).
 func floor_index_for_y(world_y: float) -> int:
 	if floors.is_empty():
@@ -571,3 +649,21 @@ static func _poly_bounds(poly: PackedVector2Array) -> Rect2:
 	for p in poly:
 		r = r.expand(p)
 	return r
+
+
+static func _xform_pt(p: Vector2, center: Vector2, cos_y: float, sin_y: float) -> Vector2:
+	return Vector2(p.x * cos_y + p.y * sin_y, -p.x * sin_y + p.y * cos_y) + center
+
+
+static func _rot_dir(d: Vector2, cos_y: float, sin_y: float) -> Vector2:
+	return Vector2(d.x * cos_y + d.y * sin_y, -d.x * sin_y + d.y * cos_y)
+
+
+static func _xform_poly(
+	poly: PackedVector2Array, center: Vector2, cos_y: float, sin_y: float
+) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(poly.size())
+	for i in poly.size():
+		out[i] = _xform_pt(poly[i], center, cos_y, sin_y)
+	return out

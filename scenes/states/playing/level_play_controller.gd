@@ -213,6 +213,9 @@ func _on_level_loader_level_loaded(level_data: LevelData) -> void:
 		var vc := _game_map.visibility_controller
 		if vc != null:
 			vc.on_map_loaded(level_data, loaded_map_instance, loaded_map_document)
+		var bpc := _game_map.building_play_controller
+		if bpc != null:
+			bpc.on_map_loaded(level_data, loaded_map_instance, loaded_map_document)
 		var los := _game_map.los_preview
 		if los != null:
 			los.configure(
@@ -236,6 +239,9 @@ func _on_level_loader_level_cleared() -> void:
 		var vc := _game_map.visibility_controller
 		if vc != null:
 			vc.on_map_clearing()
+		var bpc := _game_map.building_play_controller
+		if bpc != null:
+			bpc.on_map_clearing()
 		if _game_map.vtt_hud != null:
 			_game_map.vtt_hud.on_map_clearing()
 		var pins := _game_map.map_pins_controller
@@ -732,6 +738,11 @@ func _on_visual_settings_received(settings: Dictionary) -> void:
 		var vc := _game_map.visibility_controller if _game_map != null else null
 		if vc != null:
 			vc.apply_sync_bytes(settings["fow_sync"] as PackedByteArray)
+	if settings.has("building_doors"):
+		handled_keys += 1
+		var bpc := _game_map.building_play_controller if _game_map != null else null
+		if bpc != null:
+			bpc.apply_visual_settings_sync(settings)
 	if _game_map != null and _game_map.vtt_hud != null:
 		for vtt_key: String in ["vtt_initiative", "vtt_dice", "vtt_dice_log"]:
 			if settings.has(vtt_key):
