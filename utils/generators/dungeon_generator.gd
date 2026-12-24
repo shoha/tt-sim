@@ -27,8 +27,14 @@ const ACCENT_SURFACES: Array[String] = ["stone_tiles", "cobblestone", "dungeon_a
 const WALL_MARGIN_M := 2.2
 const DEFAULT_CEILING_M := 3.0
 const MIN_ROOM_SIDE_M := 4.0
+const MIN_SMALL_ROOM_SIDE_M := 2.6
+const MAX_ROOM_SIDE_M := 11.5
 const MIN_CORRIDOR_WIDTH_M := 2.2
+const MIN_SMALL_CORRIDOR_WIDTH_M := 1.65
 const MAX_CORRIDOR_WIDTH_M := 3.0
+## Maximum enclosed dungeon side in feet so derive rock/cut rasters stay strictly within
+## `MapRoomIO.MAX_TILES` (4096) and `MapDocument.MAX_TERRA_FLOATS` (4,194,304).
+const MAX_DUNGEON_SIDE_FT := 400
 const ROOM_ROLES: Array[String] = [
 	"entry_hall",
 	"guard_chamber",
@@ -47,13 +53,15 @@ static func generate(
 	if refusal != "":
 		push_error("DungeonGenerator: " + refusal)
 		return null
+	var eff_w := mini(size_ft, MAX_DUNGEON_SIDE_FT)
+	var eff_d := mini(depth_ft, MAX_DUNGEON_SIDE_FT) if depth_ft > 0 else 0
 	var biome_id := _resolve_enclosed_biome(root)
 	var biome := PaletteLibrary.biome(biome_id, root) if biome_id != "" else {}
 	var floor_surface := String(biome.get("ground_surface", ""))
 	if floor_surface.is_empty():
 		floor_surface = DEFAULT_FLOOR_SURFACE
 	var doc := MapDocument.create_flat(
-		NewMapSpec.size_cells(size_ft, depth_ft),
+		NewMapSpec.size_cells(eff_w, eff_d),
 		floor_surface,
 		PaletteLibrary.palette_version(root),
 		seed_value & 0x7fffffff
@@ -109,30 +117,35 @@ static func populate(
 
 	var extent := doc.extent_m()
 	var half := extent * 0.5
-	var usable_half := Vector2(maxf(half.x - WALL_MARGIN_M, 6.0), maxf(half.y - WALL_MARGIN_M, 6.0))
+	var margin := minf(WALL_MARGIN_M, minf(half.x, half.y) * 0.14)
+	var usable_half := Vector2(maxf(half.x - margin, 4.0), maxf(half.y - margin, 4.0))
 	var min_half := minf(usable_half.x, usable_half.y)
-	# Canonical coordinates span roughly [-12.0, +12.0]; scale cleanly for 100..400 ft maps.
-	var layout_scale := clampf(min_half / 12.2, 0.55, 1.95)
 	var rot_steps := rng.randi_range(0, 3)
 	var mirror_x := -1.0 if rng.randi_range(0, 1) == 1 else 1.0
 	var wall_style := "plaster" if rng.randf() < 0.25 else "masonry"
 	var accent_surface := _pick_accent_surface(rng, floor_surface, root)
-	var corridor_w := snappedf(rng.randf_range(MIN_CORRIDOR_WIDTH_M, MAX_CORRIDOR_WIDTH_M), 0.1)
+	var corr_lo := (
+		MIN_CORRIDOR_WIDTH_M
+		if min_half >= 10.0
+		else clampf(min_half * 0.24, MIN_SMALL_CORRIDOR_WIDTH_M, MIN_CORRIDOR_WIDTH_M)
+	)
+	var corr_hi := maxf(corr_lo + 0.15, minf(MAX_CORRIDOR_WIDTH_M, min_half * 0.3))
+	var corridor_w := snappedf(rng.randf_range(corr_lo, corr_hi), 0.1)
 
 	var plan := RoomPlan.new()
 	plan.base_y = 0.0
 	plan.ceiling_m = DEFAULT_CEILING_M
 	plan.board = Rect2(-half, extent)
 
-	# 5 non-overlapping canonical chambers with >= 1.8 m stone separation between every pair.
-	var room_specs := _build_room_specs(rng, layout_scale, floor_surface, accent_surface)
+	# 5 guaranteed-disjoint chambers partitioned across 3x3 bands with >= 0.85 m stone piers.
+	var room_specs := _build_room_specs(rng, min_half, floor_surface, accent_surface)
 	var rects: Array[Rect2] = []
 	var centers: Array[Vector2] = []
 	var roles: Array[String] = []
 
 	for i in room_specs.size():
 		var spec: Dictionary = room_specs[i]
-		var rect := _transform_rect(spec["rect"] as Rect2, rot_steps, mirror_x, usable_half)
+		var rect := _transform_rect(spec["rect"] as Rect2, rot_steps, mirror_x)
 		var rec := RoomPlan.rect_room(plan.next_id(), rect, String(spec["surface"]), wall_style)
 		rec["height"] = DEFAULT_CEILING_M
 		plan.rooms.append(rec)
@@ -160,8 +173,8 @@ static func populate(
 		var pts := _corridor_path(rects[edge.x], rects[edge.y], edge.x == 1 and edge.y == 4)
 		var c_w := corridor_w
 		if edge.y == 3:
-			# Vault passage stays slightly narrower while staying >= 2.1 m so doorway mouths cut.
-			c_w = maxf(MIN_CORRIDOR_WIDTH_M, snappedf(corridor_w - 0.3, 0.1))
+			# Vault passage stays slightly narrower while staying >= 1.65 m so doorway mouths cut.
+			c_w = maxf(MIN_SMALL_CORRIDOR_WIDTH_M, snappedf(corridor_w - 0.25, 0.1))
 		var corr := RoomPlan.corridor(plan.next_id(), pts, c_w)
 		corr["surface"] = floor_surface
 		corr["wall"] = wall_style
@@ -241,67 +254,92 @@ static func is_plan_connected(plan: RoomPlan) -> bool:
 	return reached == n
 
 
-## Builds canonical 5-room rectangles before seeded rotation/mirroring.
+## Builds 5 mathematically disjoint chambers partitioned into non-overlapping bands inside
+## `[-span, +span]^2` (works cleanly from 50 ft up to 400 ft+ with zero overlaps on any seed).
 static func _build_room_specs(
-	rng: RandomNumberGenerator, layout_scale: float, floor_surface: String, accent_surface: String
+	rng: RandomNumberGenerator, min_half: float, floor_surface: String, accent_surface: String
 ) -> Array[Dictionary]:
-	var s := layout_scale
-	var j_w := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(5.2, 6.2) * s, 0.1))
-	var j_d := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.8, 5.8) * s, 0.1))
-	var e_w := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(5.0, 6.2) * s, 0.1))
-	var e_d := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.0, 4.8) * s, 0.1))
-	var g_w := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.6, 5.4) * s, 0.1))
-	var g_d := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.6, 5.6) * s, 0.1))
-	var v_w := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.2, 5.0) * s, 0.1))
-	var v_d := maxf(MIN_ROOM_SIDE_M, snappedf(rng.randf_range(4.0, 4.8) * s, 0.1))
-	var b_w := maxf(MIN_ROOM_SIDE_M + 1.4, snappedf(rng.randf_range(7.0, 8.6) * s, 0.1))
-	var b_d := maxf(MIN_ROOM_SIDE_M + 0.6, snappedf(rng.randf_range(4.8, 5.8) * s, 0.1))
+	# Cap active chamber layout footprint so huge maps keep playable room proportions centered.
+	var span := minf(min_half, 26.0)
+	var gap := clampf(span * 0.14, 0.85, 2.2)
+	var row_mid_half := span * 0.34 - gap * 0.5
+	var col_mid_half := span * 0.33 - gap * 0.5
 
-	var entry_c := Vector2(snappedf(rng.randf_range(-0.6, 0.6) * s, 0.1), 8.6 * s)
-	var guard_c := Vector2(-8.0 * s, snappedf(rng.randf_range(-0.6, 1.2) * s, 0.1))
-	var junc_c := Vector2(0.0, snappedf(rng.randf_range(-0.4, 0.4) * s, 0.1))
-	var vault_c := Vector2(8.0 * s, snappedf(rng.randf_range(-0.8, 1.0) * s, 0.1))
-	var boss_c := Vector2(snappedf(rng.randf_range(-0.5, 0.5) * s, 0.1), -8.4 * s)
+	var entry_band := Rect2(
+		Vector2(-span * 0.48, row_mid_half + gap), Vector2(span * 0.96, span - (row_mid_half + gap))
+	)
+	var guard_band := Rect2(
+		Vector2(-span, -row_mid_half), Vector2(span - (col_mid_half + gap), row_mid_half * 2.0)
+	)
+	var junc_band := Rect2(
+		Vector2(-col_mid_half, -row_mid_half), Vector2(col_mid_half * 2.0, row_mid_half * 2.0)
+	)
+	var vault_band := Rect2(
+		Vector2(col_mid_half + gap, -row_mid_half),
+		Vector2(span - (col_mid_half + gap), row_mid_half * 2.0)
+	)
+	var boss_band := Rect2(
+		Vector2(-span * 0.62, -span), Vector2(span * 1.24, span - (row_mid_half + gap))
+	)
 
 	return [
 		{
 			"role": ROOM_ROLES[0],
-			"rect": Rect2(entry_c - Vector2(e_w, e_d) * 0.5, Vector2(e_w, e_d)),
+			"rect": _fit_room_in_band(entry_band, rng, 0.72, 0.92, MAX_ROOM_SIDE_M * 0.8),
 			"surface": floor_surface,
 		},
 		{
 			"role": ROOM_ROLES[1],
-			"rect": Rect2(guard_c - Vector2(g_w, g_d) * 0.5, Vector2(g_w, g_d)),
+			"rect": _fit_room_in_band(guard_band, rng, 0.76, 0.94, MAX_ROOM_SIDE_M * 0.78),
 			"surface": floor_surface,
 		},
 		{
 			"role": ROOM_ROLES[2],
-			"rect": Rect2(junc_c - Vector2(j_w, j_d) * 0.5, Vector2(j_w, j_d)),
+			"rect": _fit_room_in_band(junc_band, rng, 0.80, 0.96, MAX_ROOM_SIDE_M * 0.85),
 			"surface": accent_surface,
 		},
 		{
 			"role": ROOM_ROLES[3],
-			"rect": Rect2(vault_c - Vector2(v_w, v_d) * 0.5, Vector2(v_w, v_d)),
+			"rect": _fit_room_in_band(vault_band, rng, 0.74, 0.92, MAX_ROOM_SIDE_M * 0.72),
 			"surface": accent_surface,
 		},
 		{
 			"role": ROOM_ROLES[4],
-			"rect": Rect2(boss_c - Vector2(b_w, b_d) * 0.5, Vector2(b_w, b_d)),
+			"rect": _fit_room_in_band(boss_band, rng, 0.78, 0.95, MAX_ROOM_SIDE_M),
 			"surface": floor_surface,
 		},
 	]
 
 
-## Applies deterministic 90-degree rotation + mirror and clamps strictly inside `usable_half`.
-static func _transform_rect(
-	rect: Rect2, rot_steps: int, mirror_x: float, usable_half: Vector2
+static func _fit_room_in_band(
+	band: Rect2, rng: RandomNumberGenerator, min_fill: float, max_fill: float, max_side: float
 ) -> Rect2:
+	var min_w := minf(band.size.x, MIN_SMALL_ROOM_SIDE_M)
+	var min_h := minf(band.size.y, MIN_SMALL_ROOM_SIDE_M)
+	var w := clampf(
+		snappedf(band.size.x * rng.randf_range(min_fill, max_fill), 0.1),
+		min_w,
+		minf(band.size.x, max_side)
+	)
+	var h := clampf(
+		snappedf(band.size.y * rng.randf_range(min_fill, max_fill), 0.1),
+		min_h,
+		minf(band.size.y, max_side)
+	)
+	var slack_x := maxf(0.0, band.size.x - w)
+	var slack_y := maxf(0.0, band.size.y - h)
+	var x0 := snappedf(band.position.x + slack_x * rng.randf_range(0.15, 0.85), 0.05)
+	var y0 := snappedf(band.position.y + slack_y * rng.randf_range(0.15, 0.85), 0.05)
+	return Rect2(Vector2(x0, y0), Vector2(w, h))
+
+
+## Applies deterministic 90-degree rotation + mirror (band-fitted rects are already strictly inside
+## `[-min_half, +min_half]^2`, so rotation preserves disjointness and map bounds identically).
+static func _transform_rect(rect: Rect2, rot_steps: int, mirror_x: float) -> Rect2:
 	var c0 := _transform_pt(rect.position, rot_steps, mirror_x)
 	var c1 := _transform_pt(rect.end, rot_steps, mirror_x)
 	var lo := Vector2(minf(c0.x, c1.x), minf(c0.y, c1.y))
 	var hi := Vector2(maxf(c0.x, c1.x), maxf(c0.y, c1.y))
-	lo = lo.clamp(-usable_half, usable_half - Vector2(MIN_ROOM_SIDE_M, MIN_ROOM_SIDE_M))
-	hi = hi.clamp(lo + Vector2(MIN_ROOM_SIDE_M, MIN_ROOM_SIDE_M), usable_half)
 	return Rect2(
 		Vector2(snappedf(lo.x, 0.05), snappedf(lo.y, 0.05)),
 		Vector2(snappedf(hi.x - lo.x, 0.05), snappedf(hi.y - lo.y, 0.05))
@@ -397,33 +435,46 @@ static func _place_dungeon_lights(
 ## populates `doc.heights` cleanly so rooms have recessed floors and rock walls even without native.
 static func _apply_rock_and_cut(doc: MapDocument, plan: RoomPlan) -> void:
 	if TerraCore.native_available():
-		var prims := NewMapBuild.landform_prims()
-		if prims != null:
-			prims.call("shape", doc, [], [])
-		var terra := doc.terra as TerraDoc
-		if terra != null:
-			var carve := RoomGround.grid_of(doc)
-			carve.fill(plan.ceiling_m)
-			var rocks := RoomGround.rock_rasters(carve)
-			plan.rock_ids.clear()
-			for tile_idx: int in rocks:
-				plan.rock_ids[tile_idx] = terra.add(RoomGround.SCULPT, rocks[tile_idx])
-			var cuts := RoomGround.cut_rasters(plan, carve)
-			plan.cut_ids.clear()
-			for tile_idx: int in cuts:
-				plan.cut_ids[tile_idx] = terra.add(RoomGround.SCULPT, cuts[tile_idx])
-			var floor_tbl := RoomGround.floor_table(terra, plan)
-			terra.surfaces = floor_tbl["names"]
-			var coats := RoomGround.floor_coats(plan, carve, floor_tbl["slots"])
-			plan.floor_ids.clear()
-			for floor_idx: int in coats:
-				plan.floor_ids[floor_idx] = terra.add(RoomGround.PAINT, coats[floor_idx])
-			var derive := TerraCache.derive_for(terra, doc)
-			if derive != null:
-				doc.heights = derive.doc_heights()
-				terra.derived = TerraCache.make_record(terra, doc, derive)
-				TerraBridge.swap_surfaces(doc, derive)
-				return
+		var carve := RoomGround.grid_of(doc)
+		var tile_count := carve.all_tiles().size()
+		var floats_per_tile := RoomCarve.TILE * RoomCarve.TILE + RoomCarve.HEADER
+		var fits_terra := (
+			tile_count <= MapRoomIO.MAX_TILES
+			and tile_count * 2 + 32 <= MapDocument.MAX_TERRA_PRIMS
+			and (tile_count + 128) * floats_per_tile <= MapDocument.MAX_TERRA_FLOATS
+		)
+		if fits_terra:
+			var prims := NewMapBuild.landform_prims()
+			if prims != null:
+				prims.call("shape", doc, [], [])
+			var terra := doc.terra as TerraDoc
+			if terra != null:
+				carve.fill(plan.ceiling_m)
+				var rocks := RoomGround.rock_rasters(carve)
+				plan.rock_ids.clear()
+				for tile_idx: int in rocks:
+					plan.rock_ids[tile_idx] = terra.add(RoomGround.SCULPT, rocks[tile_idx])
+				var cuts := RoomGround.cut_rasters(plan, carve)
+				plan.cut_ids.clear()
+				for tile_idx: int in cuts:
+					plan.cut_ids[tile_idx] = terra.add(RoomGround.SCULPT, cuts[tile_idx])
+				var floor_tbl := RoomGround.floor_table(terra, plan)
+				terra.surfaces = floor_tbl["names"]
+				var coats := RoomGround.floor_coats(plan, carve, floor_tbl["slots"])
+				plan.floor_ids.clear()
+				for floor_idx: int in coats:
+					plan.floor_ids[floor_idx] = terra.add(RoomGround.PAINT, coats[floor_idx])
+				var derive := TerraCache.derive_for(terra, doc)
+				if derive != null:
+					doc.heights = derive.doc_heights()
+					terra.derived = TerraCache.make_record(terra, doc, derive)
+					TerraBridge.swap_surfaces(doc, derive)
+					return
+		# Huge existing document (e.g. 512 m): keep terra null so rock rasters never overflow caps.
+		doc.terra = null
+		plan.rock_ids.clear()
+		plan.cut_ids.clear()
+		plan.floor_ids.clear()
 
 	# Pure GDScript fallback (when native TerraDerive is not built locally): carve recessed room
 	# & corridor floors at base_y inside the ceiling_m rock block and paint accent floor surfaces.

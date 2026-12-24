@@ -183,7 +183,9 @@ static func _build_die(sides: int) -> void:
 	_mesh_cache[sides] = _assemble_mesh(faces)
 
 
-## d4 — Regular Tetrahedron (4 equilateral triangular faces, apex-up reading).
+## d4 — Regular Tetrahedron (4 equilateral faces, each subdivided into 3 corner quads around the
+## face centroid so every visible sloping face around the top apex displays the rolled value
+## upright, with exact CW outward winding).
 static func _build_d4_faces(radius: float) -> Dictionary:
 	var raw: Array[Vector3] = [
 		Vector3(1.0, 1.0, 1.0).normalized(),
@@ -197,18 +199,35 @@ static func _build_d4_faces(radius: float) -> Dictionary:
 	var faces: Array[Dictionary] = []
 	var ups: Array[Vector3] = [raw[0], raw[1], raw[2], raw[3]]
 	for opp in 4:
-		var tri: Array[Vector3] = []
+		var idxs: Array[int] = []
 		for idx in 4:
 			if idx != opp:
-				tri.append(verts[idx])
-		var n := (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
-		# Outward normal points opposite the excluded apex `raw[opp]`.
-		if n.dot(-raw[opp]) < 0.0:
-			var tmp := tri[1]
-			tri[1] = tri[2]
-			tri[2] = tmp
-			n = -n
-		faces.append({"verts": tri, "normal": n, "value": opp + 1})
+				idxs.append(idx)
+		var n := (-raw[opp]).normalized()
+		var v_a := verts[idxs[0]]
+		var v_b := verts[idxs[1]]
+		var v_c := verts[idxs[2]]
+		var center := (v_a + v_b + v_c) / 3.0
+		var tri_verts := [v_a, v_b, v_c]
+		for k in 3:
+			var corner: Vector3 = tri_verts[k]
+			var prev_v: Vector3 = tri_verts[(k + 2) % 3]
+			var next_v: Vector3 = tri_verts[(k + 1) % 3]
+			var mid_prev := (corner + prev_v) * 0.5
+			var mid_next := (corner + next_v) * 0.5
+			var quad: Array[Vector3] = [corner, mid_next, center, mid_prev]
+			var up_hint := (corner - center).normalized()
+			(
+				faces
+				. append(
+					{
+						"verts": _ensure_outward_winding(quad, n),
+						"normal": n,
+						"value": idxs[k] + 1,
+						"up_hint": up_hint,
+					}
+				)
+			)
 	return {"faces": faces, "ups": ups}
 
 
@@ -367,15 +386,15 @@ static func _build_d12_faces(radius: float) -> Array[Dictionary]:
 			verts.append(Vector3(s1 * inv_phi, s2 * phi, 0.0).normalized() * radius)
 			verts.append(Vector3(s2 * phi, 0.0, s1 * inv_phi).normalized() * radius)
 
-	# Face normals of the dodecahedron are the 12 vertices of the dual icosahedron, grouped in
-	# 6 antipodal pairs so opposite faces sum to 13.
+	# Face normals of the dodecahedron (cyclic permutation matching `(0, ±1/φ, ±φ)` vertices so
+	# every pentagon is strictly coplanar with dot == φ^2), grouped in 6 antipodal pairs summing 13.
 	var half_normals: Array[Vector3] = [
-		Vector3(0.0, 1.0, phi).normalized(),
-		Vector3(0.0, -1.0, phi).normalized(),
-		Vector3(1.0, phi, 0.0).normalized(),
-		Vector3(-1.0, phi, 0.0).normalized(),
-		Vector3(phi, 0.0, 1.0).normalized(),
-		Vector3(phi, 0.0, -1.0).normalized(),
+		Vector3(0.0, phi, 1.0).normalized(),
+		Vector3(0.0, -phi, 1.0).normalized(),
+		Vector3(phi, 1.0, 0.0).normalized(),
+		Vector3(-phi, 1.0, 0.0).normalized(),
+		Vector3(1.0, 0.0, phi).normalized(),
+		Vector3(1.0, 0.0, -phi).normalized(),
 	]
 	var faces: Array[Dictionary] = []
 	for p_idx in half_normals.size():
@@ -475,7 +494,8 @@ static func _assemble_mesh(faces: Array[Dictionary]) -> ArrayMesh:
 		var n: Vector3 = (f["normal"] as Vector3).normalized()
 		var val := int(f["value"])
 		var uv_box := _atlas_uv_rect(val)
-		var uvs := _project_face_uvs(poly, n, uv_box)
+		var up_hint: Vector3 = f.get("up_hint", Vector3.ZERO)
+		var uvs := _project_face_uvs(poly, n, uv_box, up_hint)
 		# Subtle per-facet gouache brush variation so every bevel reads crisply.
 		var shade := 0.94 + 0.08 * float((f_idx * 7) % 5) / 4.0
 		var col := Color(shade, shade * 0.995, shade * 0.98, 1.0)
@@ -558,14 +578,22 @@ static func _atlas_uv_rect(value: int) -> Rect2:
 	)
 
 
-static func _project_face_uvs(poly: Array[Vector3], normal: Vector3, box: Rect2) -> Array[Vector2]:
+static func _project_face_uvs(
+	poly: Array[Vector3], normal: Vector3, box: Rect2, up_hint: Vector3 = Vector3.ZERO
+) -> Array[Vector2]:
 	var center := Vector3.ZERO
 	for v in poly:
 		center += v
 	center /= float(maxi(poly.size(), 1))
-	var ref := Vector3.UP if absf(normal.y) < 0.92 else Vector3.FORWARD
-	var right := ref.cross(normal).normalized()
-	var up := normal.cross(right).normalized()
+	var right: Vector3
+	var up: Vector3
+	if up_hint.length_squared() > 1e-4:
+		up = (up_hint - normal * up_hint.dot(normal)).normalized()
+		right = up.cross(normal).normalized()
+	else:
+		var ref := Vector3.UP if absf(normal.y) < 0.92 else Vector3.FORWARD
+		right = ref.cross(normal).normalized()
+		up = normal.cross(right).normalized()
 	var max_r := 0.001
 	var coords: Array[Vector2] = []
 	for v in poly:

@@ -105,6 +105,8 @@ static func validate_export_path(
 		}
 
 	var root_norm := allowed_root.strip_edges().replace("\\", "/").trim_suffix("/")
+	if root_norm.is_empty():
+		return {"ok": false, "path": "", "error": "No export directory configured."}
 	var candidate := norm
 	var has_scheme := candidate.begins_with("user://")
 	var is_abs_os := candidate.begins_with("/") or (candidate.length() >= 2 and candidate[1] == ":")
@@ -117,10 +119,8 @@ static func validate_export_path(
 				"path": "",
 				"error": "Subdirectory paths are not allowed; enter a filename."
 			}
-		if root_norm.is_empty():
-			return {"ok": false, "path": "", "error": "No export directory configured."}
 		candidate = root_norm + "/" + candidate
-	elif not root_norm.is_empty():
+	else:
 		# Explicit path must stay strictly inside `allowed_root`.
 		var abs_root := _canonical_path(root_norm)
 		var abs_cand := _canonical_path(candidate)
@@ -563,6 +563,12 @@ static func render_topdown_image_async(
 	return render_topdown_image_fallback(doc, clamped)
 
 
+## Right-handed orthonormal basis looking straight down `-Y` with `-Z` (North) at image top
+## (`y = 0`) and `+X` (East) at image right, matching `_to_grid_pt()` exactly (`det == +1.0`).
+static func topdown_camera_basis() -> Basis:
+	return Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
+
+
 static func _render_live_topdown_async(
 	doc: MapDocument, map_root: Node3D, tree: SceneTree, target_size: Vector2i
 ) -> Image:
@@ -585,9 +591,8 @@ static func _render_live_topdown_async(
 	cam.size = maxf(span_z, 1.0)
 	cam.near = 0.2
 	cam.far = 250.0
-	cam.global_transform = Transform3D(
-		Basis(Vector3.RIGHT, Vector3.BACK, Vector3.UP),
-		Vector3(world_center.x, world_center.y + 80.0, world_center.z)
+	cam.transform = Transform3D(
+		topdown_camera_basis(), Vector3(world_center.x, world_center.y + 80.0, world_center.z)
 	)
 	vp.add_child(cam)
 	tree.root.add_child(vp)
@@ -697,10 +702,16 @@ static func build_dd2vtt_dict(
 	var res := compute_resolution(doc, requested_ppg, MAX_EXPORT_PX)
 	var target_size: Vector2i = res["image_size"]
 	var final_img := image
+	var out_ppg: Variant = res["pixels_per_grid"]
 	if final_img == null or final_img.is_empty():
 		final_img = render_topdown_image_fallback(doc, target_size)
 	else:
 		final_img = clamp_image(final_img, MAX_EXPORT_PX)
+		var cells_x := maxf(float((res["map_size"] as Dictionary)["x"]), 1.0)
+		var actual_ppg := snappedf(float(final_img.get_width()) / cells_x, 0.01)
+		out_ppg = actual_ppg
+		if is_equal_approx(actual_ppg, round(actual_ppg)):
+			out_ppg = int(round(actual_ppg))
 
 	var png_bytes := final_img.save_png_to_buffer()
 	var geom := extract_geometry(doc, building_floor_idx, extra_fire_clusters)
@@ -712,7 +723,7 @@ static func build_dd2vtt_dict(
 		{
 			"map_origin": res["map_origin"],
 			"map_size": res["map_size"],
-			"pixels_per_grid": res["pixels_per_grid"],
+			"pixels_per_grid": out_ppg,
 		},
 		"line_of_sight": geom["line_of_sight"],
 		"objects_line_of_sight": [],

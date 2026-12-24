@@ -227,6 +227,12 @@ static func _on_apply_requested(
 ) -> void:
 	if controller == null or controller.document == null or controller.history == null:
 		return
+	if controller.document.has_base_map:
+		UIManager.show_toast(
+			"Encounter templates are available on authored maps.", UIManager.TOAST_INFO, 4.0
+		)
+		return
+	_finish_in_progress_gestures(controller)
 	var before_look: Dictionary = controller.level.look.duplicate(true) if controller.level else {}
 	var after_look := EncounterDioramaGenerator.recommended_look(template_id)
 	var before_snap := capture_full_snapshot(controller.document)
@@ -264,19 +270,38 @@ static func _on_apply_requested(
 	)
 
 
+static func _finish_in_progress_gestures(controller: AuthoringController) -> void:
+	if controller.editor == null:
+		return
+	controller.editor.commit_prop_edit()
+	if controller.editor.is_stroking():
+		controller.editor.cancel_stroke()
+	if controller.editor.terra != null:
+		controller.editor.terra.sculpt.finish_end()
+		controller.editor.terra.finish_work()
+
+
 static func _apply_live(
 	controller: AuthoringController, snap: Dictionary, target_look: Dictionary
 ) -> void:
 	if not is_instance_valid(controller) or controller.document == null:
 		return
+	_finish_in_progress_gestures(controller)
 	restore_full_snapshot(controller.document, snap)
 	if controller.level != null:
 		controller.level.look = target_look.duplicate(true)
 		controller.offer = MapOffer.of_look(controller.level.look)
+	# Refresh live geometry/nodes BEFORE env.set_look() so PainterGlbMap scans only live nodes.
+	_refresh_live_nodes(controller)
+	if controller.level != null:
 		var env := controller.get_environment_manager()
 		if env != null:
-			env.apply_look(controller.level.look)
-	_refresh_live_nodes(controller)
+			env.set_look(controller.level.look)
+	if controller.panel != null:
+		controller.panel.apply_offer(controller.offer)
+		controller.panel.set_remix_available(AuthoringSeedRemix.can_remix(controller.document))
+	controller._refresh_tools()
+	controller._refresh_layers_pane()
 	controller.mark_edited()
 
 
@@ -285,10 +310,18 @@ static func _refresh_live_nodes(controller: AuthoringController) -> void:
 	var root := controller.map_root
 	if not is_instance_valid(root) or doc == null:
 		return
+	# Rebind TerraSession so sculpt/paint/water tools track the newly generated or restored terra.
+	var old_session := root.get_node_or_null(TerraSession.NODE_NAME) as TerraSession
+	if is_instance_valid(old_session):
+		root.remove_child(old_session)
+		old_session.free()
+	if doc.terra != null and TerraCore.native_available():
+		MapSourceLoader.add_terra_session(root, doc)
 	var full_rect := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	var terrain := root.get_node_or_null("AuthoredTerrain") as AuthoredTerrain
 	if is_instance_valid(terrain):
 		terrain.rebuild_chunks(terrain.chunk_cells())
+		terrain.update_collision()
 		terrain.refresh_skirt()
 		terrain.update_ground_region(full_rect)
 		var mat := terrain.get_material()
@@ -308,6 +341,7 @@ static func _refresh_live_nodes(controller: AuthoringController) -> void:
 		structs.refresh(doc)
 	elif not doc.structures.is_empty():
 		MapSourceLoader.add_authored_structures(root, doc)
+	AuthoredSettlements.refresh_map(root, doc)
 	var crossings := (
 		root.get_node_or_null(NodePath(AuthoredCrossings.NODE_NAME)) as AuthoredCrossings
 	)
@@ -318,9 +352,16 @@ static func _refresh_live_nodes(controller: AuthoringController) -> void:
 	var bm := root.get_node_or_null(NodePath(BuildingManager.NODE_NAME)) as BuildingManager
 	if is_instance_valid(bm):
 		bm.sync(doc)
+	elif not doc.buildings.is_empty():
+		MapSourceLoader.add_building_manager(root, doc)
+	var cv := root.get_node_or_null(NodePath(CaveView.NODE_NAME)) as CaveView
+	if is_instance_valid(cv):
+		cv.sync(doc)
 	var rv := root.get_node_or_null(NodePath(RoomView.NODE_NAME)) as RoomView
 	if is_instance_valid(rv):
 		rv.rebuild()
+	elif doc.rooms != null:
+		MapSourceLoader.add_room_view(root, doc)
 	var lv := root.get_node_or_null(NodePath(LightView.NODE_NAME)) as LightView
 	if is_instance_valid(lv):
 		lv.rebuild()

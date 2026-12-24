@@ -53,6 +53,7 @@ var splash_count: int = 0
 var _game_map: GameMap = null
 var _active_dice: Array[Dictionary] = []
 var _splash_nodes: Array[Dictionary] = []  # [{"node": Node3D, "id": int, "age": float}]
+var _active_bursts: Array[Node] = []
 var _settled_ids: int = 0
 
 
@@ -285,6 +286,10 @@ func clear() -> void:
 	var had_splashes := not _splash_nodes.is_empty()
 	for i in range(_splash_nodes.size() - 1, -1, -1):
 		_remove_splash_at(i)
+	for burst in _active_bursts:
+		if is_instance_valid(burst):
+			burst.queue_free()
+	_active_bursts.clear()
 	if had_splashes:
 		WaterRippleRegistry.flush_disturbances(true)
 	splash_count = 0
@@ -477,9 +482,9 @@ func _trigger_water_splash(world_pos: Vector3) -> void:
 	WaterRippleRegistry.flush_disturbances()
 	_splash_nodes.append({"node": emitter, "id": rid, "age": 0.0})
 	if is_inside_tree():
-		var burst := SplashBurst.new()
-		burst.position = world_pos
+		var burst := SplashBurst.create_at(world_pos, true)
 		add_child(burst)
+		_active_bursts.append(burst)
 	die_splashed.emit(world_pos)
 
 
@@ -491,6 +496,9 @@ func _step_splashes(dt: float) -> bool:
 		if float(s["age"]) >= SPLASH_RIPPLE_S:
 			_remove_splash_at(i)
 			changed = true
+	for i in range(_active_bursts.size() - 1, -1, -1):
+		if not is_instance_valid(_active_bursts[i]):
+			_active_bursts.remove_at(i)
 	return changed
 
 

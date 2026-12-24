@@ -11,6 +11,7 @@ extends GutTest
 const ScratchDir := preload("res://tests/unit/scratch_dir.gd")
 const NEW_MAP_SCENE := preload("res://scenes/states/authoring/new_map_dialog.tscn")
 const PLAY_SCENE := preload("res://scenes/states/playing/gameplay_menu.tscn")
+const GAME_MAP_SCENE := preload("res://scenes/states/playing/game_map.tscn")
 const EXPORT_ROOT := "user://test_c2_exports"
 const PREFS_FILE := "user://test_c2_exports/prefs.cfg"
 
@@ -62,6 +63,8 @@ func test_all_five_encounter_presets_generate_valid_serializable_maps() -> void:
 				assert_gt(
 					_height_span(doc.heights), 2.5, "Ruined Watchtower builds hilltop plateau"
 				)
+				if TerraCore.native_available():
+					assert_not_null(doc.terra, "Ruined Watchtower populates native TerraDoc")
 				assert_eq(doc.buildings.size(), 1, "Ruined Watchtower mounts W2 2-Story Watchtower")
 				assert_eq(
 					String(doc.buildings[0].get("blueprint", "")),
@@ -513,6 +516,296 @@ func test_export_security_rejects_path_traversal_bad_extensions_and_res_writes()
 	)
 	assert_true(bool(good.get("ok", false)), "accepted clean filename stem")
 	assert_eq(String(good["path"]), EXPORT_ROOT + "/ambush_battle.dd2vtt")
+
+	# Empty allowed_root must be unconditionally rejected (prevents absolute path bypass).
+	var empty_root_res := Dd2vttExporter.validate_export_path(
+		"/etc/passwd.png", Dd2vttExporter.EXT_PNG, ""
+	)
+	assert_false(
+		bool(empty_root_res.get("ok", false)), "empty allowed_root rejected unconditionally"
+	)
+
+
+func test_review_dice_meshes_cw_outward_winding_coplanarity_and_d4_apex_labels() -> void:
+	for sides in Dice3DMeshes.SUPPORTED_SIDES:
+		var mesh := Dice3DMeshes.get_mesh(sides)
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var tri_count := verts.size() / 3
+		assert_gt(tri_count, 0, "d%d has triangles" % sides)
+		for t in tri_count:
+			var v0 := verts[t * 3]
+			var v1 := verts[t * 3 + 1]
+			var v2 := verts[t * 3 + 2]
+			var n := norms[t * 3].normalized()
+			var centroid := (v0 + v1 + v2) / 3.0
+			assert_gt(n.dot(centroid), 0.0, "d%d tri %d normal points outward" % [sides, t])
+			var cross := (v1 - v0).cross(v2 - v0)
+			# Godot front-face winding is CW seen from outside -> (v1-v0)x(v2-v0) opposes +normal.
+			assert_lt(
+				cross.dot(n), -1e-6, "d%d tri %d uses CW outward front-face winding" % [sides, t]
+			)
+		if sides == 12:
+			# Every d12 pentagon (3 fan triangles = 9 vertices per face) must be strictly coplanar.
+			assert_eq(tri_count, 36, "d12 has 12 pentagons * 3 triangles")
+			for f in 12:
+				var base := f * 9
+				var fn := norms[base].normalized()
+				var plane_d := verts[base].dot(fn)
+				for k in 9:
+					assert_almost_eq(
+						verts[base + k].dot(fn),
+						plane_d,
+						1e-4,
+						"d12 face %d vert %d strictly coplanar" % [f, k]
+					)
+		elif sides == 4:
+			# Each of d4's 4 faces has 3 apex-labeled quads -> 24 triangles total; when value 1..4
+			# points UP, the 3 visible sloping faces all carry that rolled value's atlas UV cell.
+			assert_eq(tri_count, 24, "d4 has 4 faces * 3 corner quads * 2 triangles")
+			for val in range(1, 5):
+				var b := Dice3DMeshes.basis_for_rolled_value(4, val, Vector3.UP, 0.0)
+				var cell := Dice3DMeshes._atlas_uv_rect(val)
+				var visible_val_tris := 0
+				for t in tri_count:
+					var world_n := (b * norms[t * 3]).normalized()
+					if world_n.y > 0.0:
+						var uv_mid := (uvs[t * 3] + uvs[t * 3 + 1] + uvs[t * 3 + 2]) / 3.0
+						if cell.has_point(uv_mid):
+							visible_val_tris += 1
+				assert_eq(
+					visible_val_tris,
+					6,
+					"d4 value %d sits upright on all 3 visible sloping faces (6 tris)" % val
+				)
+
+
+func test_review_splash_burst_position_and_cleanup_and_topdown_camera_basis_and_ppg() -> void:
+	# 1. Water SplashBurst spawns at exact world impact position (never 0,0,0) and frees on clear().
+	var tray := Dice3DTray.new()
+	tray.height_fn = func(_xz: Vector2) -> float: return -0.8
+	tray.water_fn = func(_xz: Vector2) -> Dictionary: return {"wet": true, "level_y": 0.0}
+	add_child_autofree(tray)
+	var impact_origin := Vector3(5.0, 0.0, -4.0)
+	tray.launch_specs([{"sides": 6, "value": 4}], impact_origin, 4242)
+	for _s in 60:
+		tray.step(0.025)
+	assert_gt(tray.splash_count, 0, "die splashed into water")
+	var found_burst: SplashBurst = null
+	for child in tray.get_children():
+		if child is SplashBurst:
+			found_burst = child as SplashBurst
+			break
+	assert_not_null(found_burst, "SplashBurst child spawned on water impact")
+	assert_gt(
+		found_burst.global_position.length(),
+		0.5,
+		"SplashBurst spawned at real impact world_pos, not Vector3.ZERO"
+	)
+	tray.clear()
+	await wait_process_frames(2)
+	var bursts_left := 0
+	for child in tray.get_children():
+		if child is SplashBurst and not child.is_queued_for_deletion():
+			bursts_left += 1
+	assert_eq(bursts_left, 0, "clear() frees all active SplashBursts without leaking")
+
+	# 2. Top-down orthographic camera basis is right-handed (det == +1) with -Z North at image top.
+	var cam_basis := Dd2vttExporter.topdown_camera_basis()
+	assert_almost_eq(cam_basis.determinant(), 1.0, 1e-5, "top-down basis is right-handed (+1)")
+	assert_almost_eq(
+		(cam_basis * Vector3.FORWARD).dot(Vector3.DOWN), 1.0, 1e-5, "camera looks straight down -Y"
+	)
+	assert_almost_eq(
+		(cam_basis * Vector3.UP).dot(Vector3.FORWARD), 1.0, 1e-5, "image top aligns to North (-Z)"
+	)
+	assert_almost_eq(
+		(cam_basis * Vector3.RIGHT).dot(Vector3.RIGHT), 1.0, 1e-5, "image right aligns to East (+X)"
+	)
+
+	# 3. Explicit override image updates resolution.pixels_per_grid from actual encoded PNG width.
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "", 7)
+	var custom_img := Image.create(400, 400, false, Image.FORMAT_RGB8)
+	var dd := Dd2vttExporter.build_dd2vtt_dict(doc, custom_img, 140)
+	var res: Dictionary = dd["resolution"]
+	assert_eq(
+		int(res["pixels_per_grid"]),
+		20,
+		"pixels_per_grid matches explicit 400px image / 20 cells (not stale 140)"
+	)
+
+
+func test_review_dungeon_boundary_sizes_50ft_disjoint_and_512m_serializable() -> void:
+	# 50 ft (10x10 cells) across 10 seeds: 0 overlapping room pairs, connected, serializable.
+	for seed_i in 10:
+		var small := DungeonGenerator.generate(50, 1000 + seed_i * 7919)
+		assert_not_null(small, "50 ft dungeon seed %d created" % seed_i)
+		var plan := small.rooms as RoomPlan
+		assert_eq(plan.rooms.size(), 5, "50 ft dungeon has 5 rooms")
+		assert_true(
+			DungeonGenerator.is_plan_connected(plan), "50 ft dungeon seed %d connected" % seed_i
+		)
+		for a in plan.rooms.size():
+			var poly_a: PackedVector2Array = plan.rooms[a]["outline"]
+			for b in range(a + 1, plan.rooms.size()):
+				var poly_b: PackedVector2Array = plan.rooms[b]["outline"]
+				assert_true(
+					Geometry2D.intersect_polygons(poly_a, poly_b).is_empty(),
+					"50 ft seed %d rooms %d and %d do not overlap" % [seed_i, a, b]
+				)
+		assert_eq(MapRoomIO.problem(small), "", "50 ft seed %d passes MapRoomIO" % seed_i)
+		assert_eq(
+			String(MapDocumentIO.serialize(small).get("error", "")),
+			"",
+			"50 ft seed %d serializes cleanly" % seed_i
+		)
+
+	# 512 m preset via generate() clamps safely within MAX_DUNGEON_SIDE_FT and serializes cleanly.
+	var huge_gen := DungeonGenerator.generate(NewMapSpec.SIZE_512M_FT, 4242)
+	assert_not_null(huge_gen, "512 m dungeon generate() succeeds safely")
+	assert_eq(MapRoomIO.problem(huge_gen), "", "512 m generate() passes MapRoomIO")
+	assert_eq(
+		String(MapDocumentIO.serialize(huge_gen).get("error", "")),
+		"",
+		"512 m generate() serializes cleanly"
+	)
+
+	# populate() onto an already-existing 512 m MapDocument never overflows MAX_TILES / MAX_TERRA.
+	var existing_512 := MapDocument.create_flat(Vector2i(336, 336), "flagstone", "", 7)
+	var pop_res := DungeonGenerator.populate(existing_512, 4242)
+	assert_true(bool(pop_res.get("ok", false)), "512 m populate() succeeded")
+	assert_eq(MapRoomIO.problem(existing_512), "", "512 m populate() passes MapRoomIO")
+	assert_eq(
+		String(MapDocumentIO.serialize(existing_512).get("error", "")),
+		"",
+		"512 m populate() serializes cleanly"
+	)
+
+
+func test_review_vtt_hud_suppresses_3d_dice_on_late_joiner_snapshot_and_secret_rolls() -> void:
+	var game_map := GAME_MAP_SCENE.instantiate() as GameMap
+	add_child_autofree(game_map)
+	await wait_process_frames(2)
+
+	var vtt := game_map.vtt_hud
+	assert_not_null(vtt, "GameMap owns VttHudController")
+	vtt.setup(game_map)
+	vtt.set_board_dice_enabled(true)
+
+	# 1. Late-joiner snapshot replay must NOT spawn 3D board dice.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var e1 := DiceRoller.roll("2d6+1", "Ranger", false, rng)
+	var e2 := DiceRoller.roll("1d20", "Wizard", false, rng)
+	var snap_bytes := DiceRoller.encode_log_snapshot([e1, e2])
+	assert_true(vtt.apply_visual_settings_sync({"vtt_dice_log": snap_bytes}))
+	assert_eq(vtt.dice.roll_history.size(), 2, "late-joiner snapshot populated roll log")
+	var tray_count_after_snap := (
+		game_map.dice_tray.active_dice_count() if is_instance_valid(game_map.dice_tray) else 0
+	)
+	assert_eq(tray_count_after_snap, 0, "late-joiner dice snapshot spawns 0 3D board dice")
+
+	# 2. GM secret roll must NOT spawn 3D board dice on shared screens.
+	vtt.roll_expression("1d20", true, rng)
+	var tray_count_after_secret := (
+		game_map.dice_tray.active_dice_count() if is_instance_valid(game_map.dice_tray) else 0
+	)
+	assert_eq(tray_count_after_secret, 0, "secret GM roll spawns 0 3D board dice")
+
+	# 3. Normal public roll DOES spawn 3D board dice cleanly.
+	vtt.roll_expression("2d6", false, rng)
+	assert_not_null(game_map.dice_tray, "public roll lazily mounted Dice3DTray")
+	assert_eq(game_map.dice_tray.active_dice_count(), 2, "public 2d6 roll spawned 2 3D dice")
+	game_map.dice_tray.clear()
+
+
+func test_review_live_authoring_controller_template_apply_refresh_undo_redo_and_base_map_guard(
+) -> void:
+	var prev_sun := FoliageLight.last_sun
+	var game_map := GAME_MAP_SCENE.instantiate() as GameMap
+	add_child_autofree(game_map)
+	var controller := AuthoringController.new()
+	add_child_autofree(controller)
+	controller.setup(game_map)
+	await wait_process_frames(2)
+
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "", 55)
+	var lvl := LevelData.new()
+	lvl.level_name = "Live Template Test"
+	controller.level = lvl
+	controller.offer = MapOffer.of_look(lvl.look)
+	var map_root := Node3D.new()
+	map_root.name = "LevelMap"
+	game_map.map_container.add_child(map_root)
+	var terrain := AuthoredTerrain.create(doc)
+	map_root.add_child(terrain)
+	var scatter := AuthoredScatter.create()
+	scatter.name = MapSourceLoader.SCATTER_NODE
+	scatter.grow_seconds = 0.0
+	map_root.add_child(scatter)
+	var props := AuthoredScatter.create()
+	props.name = MapSourceLoader.PROPS_NODE
+	props.grow_seconds = 0.0
+	map_root.add_child(props)
+	MapSourceLoader.add_room_view(map_root, doc)
+	MapSourceLoader.add_light_view(map_root, doc)
+	MapSourceLoader.add_fire_field(map_root, doc)
+	MapSourceLoader.add_building_manager(map_root, doc)
+	controller.map_root = map_root
+	controller.document = doc
+	controller.scatter = scatter
+	controller.props = props
+	controller.editor = AuthoringEditor.create(doc, map_root, controller.history)
+
+	var orig_digest := _doc_digest(doc)
+
+	# Guard: has_base_map refuses template apply without mutating document.
+	doc.has_base_map = true
+	AuthoringTemplateApplier._on_apply_requested(
+		EncounterDioramaGenerator.RUINED_WATCHTOWER, 99, controller
+	)
+	assert_eq(doc.buildings.size(), 0, "has_base_map map refused template apply")
+	doc.has_base_map = false
+
+	# Apply Ruined Watchtower live -> exercises env.set_look(), terrain collision, BuildingManager,
+	# TerraSession rebind, panel.apply_offer, set_remix_available, _refresh_tools!
+	AuthoringTemplateApplier._on_apply_requested(
+		EncounterDioramaGenerator.RUINED_WATCHTOWER, 101, controller
+	)
+	assert_eq(doc.buildings.size(), 1, "live Watchtower mounted enterable building")
+	assert_gt(terrain.get_collision_bodies().size(), 0, "terrain collision rebuilt live")
+	var watchtower_digest := _doc_digest(doc)
+
+	# Apply 5-Room Dungeon live -> switches offer to enclosed look & rebuilds RoomView!
+	AuthoringTemplateApplier._on_apply_requested(
+		EncounterDioramaGenerator.FIVE_ROOM_DUNGEON, 202, controller
+	)
+	assert_true(RenderStyle.is_enclosed_look(controller.level.look), "live look switched enclosed")
+	assert_true(doc.rooms is RoomPlan, "live dungeon populated RoomPlan")
+	var dungeon_digest := _doc_digest(doc)
+
+	# Undo twice -> restores Watchtower then exact original flat map cleanly.
+	assert_ne(controller.history.undo(), "", "live undo 5-Room Dungeon")
+	assert_eq(_doc_digest(doc), watchtower_digest, "live undo restored Watchtower")
+	assert_false(
+		RenderStyle.is_enclosed_look(controller.level.look), "live undo restored open look"
+	)
+	assert_ne(controller.history.undo(), "", "live undo Watchtower")
+	assert_eq(_doc_digest(doc), orig_digest, "live undo restored original flat map")
+
+	# Redo twice -> replays cleanly.
+	assert_ne(controller.history.redo(), "", "live redo Watchtower")
+	assert_eq(_doc_digest(doc), watchtower_digest, "live redo restored Watchtower")
+	assert_ne(controller.history.redo(), "", "live redo 5-Room Dungeon")
+	assert_eq(_doc_digest(doc), dungeon_digest, "live redo restored 5-Room Dungeon")
+	var env := controller.get_environment_manager()
+	if env != null:
+		env.clear()
+	await wait_process_frames(2)
+	PainterStateReset.reset()
+	FoliageLight.last_sun = prev_sun
 
 
 # =============================================================================

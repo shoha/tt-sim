@@ -31,6 +31,7 @@ var _dice_pane: VttDicePane = null
 var _client_roll_times: Dictionary = {}  # peer_id -> last roll time (s)
 var _visibility_controller: VisibilityController = null
 var _last_broadcast_hidden_ids: Dictionary = {}
+var _replaying_dice_log: bool = false
 
 
 func _exit_tree() -> void:
@@ -184,8 +185,10 @@ func apply_visual_settings_sync(settings: Dictionary) -> bool:
 		handled = true
 		var snap := DiceRoller.decode_log_snapshot(settings["vtt_dice_log"] as PackedByteArray)
 		if bool(snap["ok"]):
+			_replaying_dice_log = true
 			for entry: Dictionary in snap["entries"]:
 				dice.append_entry(entry)
+			_replaying_dice_log = false
 		else:
 			push_warning("VttHudController: refused dice snapshot: %s" % String(snap["problem"]))
 	return handled
@@ -410,7 +413,13 @@ func set_board_dice_enabled(enabled: bool) -> void:
 
 
 func _launch_board_dice(entry: Dictionary) -> void:
-	if not board_dice_enabled or not is_instance_valid(_game_map) or _game_map.authoring_mode:
+	if (
+		_replaying_dice_log
+		or bool(entry.get("secret", false))
+		or not board_dice_enabled
+		or not is_instance_valid(_game_map)
+		or _game_map.authoring_mode
+	):
 		return
 	var tray := _ensure_dice_tray()
 	if tray == null:

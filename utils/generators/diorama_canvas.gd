@@ -77,6 +77,10 @@ static func shape_outdoor_terrain(
 							}
 						)
 					)
+					var crown_noise := FastNoiseLite.new()
+					crown_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+					crown_noise.seed = (doc.map_seed ^ 0x51A7) & 0x7fffffff
+					crown_noise.frequency = 1.0 / maxf(float(h["crown_radius"]), 4.0)
 					(
 						form_hints
 						. append(
@@ -84,7 +88,9 @@ static func shape_outdoor_terrain(
 								"type": "crown",
 								"at": h["at"],
 								"radius": float(h["crown_radius"]),
-								"height": float(h["height"]),
+								"target": float(h["height"]),
+								"warp": 0.05,
+								"noise": crown_noise,
 							}
 						)
 					)
