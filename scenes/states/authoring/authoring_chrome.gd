@@ -45,7 +45,9 @@ const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
 const ACTION_TOKENS := &"tokens"
+const ACTION_TEMPLATES := &"templates"
 const ACTION_REMIX := &"remix_seed"
+const ACTION_EXPORT := &"export_map"
 const ACTION_ATMOSPHERE := &"atmosphere"
 const ACTION_CONTOURS := &"contours"
 const ACTION_CUTAWAY := &"cutaway"
@@ -76,10 +78,22 @@ const UTILITY_ITEMS: Array[Dictionary] = [
 		"tooltip": "Stage encounter tokens: place, hide for ambush, edit HP, duplicate or remove",
 	},
 	{
+		"id": ACTION_TEMPLATES,
+		"icon": "sparkles",
+		"word": "Templates",
+		"tooltip": "Generate an encounter diorama or 5-room dungeon template (undoable)",
+	},
+	{
 		"id": ACTION_REMIX,
 		"icon": "rotate-clockwise",
 		"word": "Remix",
 		"tooltip": "Remix map seed: regenerate scatter while preserving sculpted and built layers",
+	},
+	{
+		"id": ACTION_EXPORT,
+		"icon": "download",
+		"word": "Export",
+		"tooltip": "Export Universal VTT (.dd2vtt), top-down battlemap PNG, or diorama postcard",
 	},
 	{
 		"id": ACTION_ATMOSPHERE,

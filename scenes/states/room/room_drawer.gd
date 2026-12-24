@@ -17,6 +17,8 @@ signal move_table_requested(key: String)
 signal leave_requested
 ## The GM's Save map was pressed.
 signal save_requested
+## Export map (.dd2vtt / top-down PNG / diorama postcard) was pressed.
+signal export_requested
 ## The panel finished opening or closing (the HUD's pebble follows it).
 signal drawer_moved
 
@@ -41,6 +43,7 @@ var available := false
 
 var panel: RoomPanel
 var save_pebble: Pebble
+var export_pebble: Pebble
 var offline_label: Label
 
 var _fit_queued := false
@@ -60,6 +63,13 @@ func _on_ready() -> void:
 	save_pebble.visible = false
 	save_pebble.pressed.connect(func() -> void: save_requested.emit())
 	content_container.add_child(save_pebble)
+	export_pebble = Pebble.make("Export...", "download")
+	export_pebble.name = "ExportMapPebble"
+	export_pebble.hint = "Export Universal VTT (.dd2vtt), top-down PNG, or diorama postcard"
+	export_pebble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	export_pebble.visible = false
+	export_pebble.pressed.connect(func() -> void: export_requested.emit())
+	content_container.add_child(export_pebble)
 	offline_label = Label.new()
 	offline_label.name = "OfflineWords"
 	offline_label.theme_type_variation = &"SettingSentence"
@@ -153,6 +163,8 @@ func update_visibility() -> void:
 	var in_session := not connect_network or NetworkManager.is_networked()
 	panel.visible = in_session
 	offline_label.visible = not in_session
+	if export_pebble != null:
+		export_pebble.visible = available
 	_queue_fit()
 	if not available and is_open:
 		close()

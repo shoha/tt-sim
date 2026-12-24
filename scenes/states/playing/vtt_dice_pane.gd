@@ -9,6 +9,7 @@ extends VBoxContainer
 
 signal roll_requested(expression: String, secret: bool)
 signal clear_log_requested
+signal board_dice_toggled(enabled: bool)
 
 const TITLE := "Dice Roller"
 const SUMMARY := "Roll standard RPG dice for the table."
@@ -28,6 +29,7 @@ const QUICK_PILLS: Array[Array] = [
 
 var expression_input: LineEdit
 var roll_button: Button
+var board_dice_check: CheckBox
 var secret_check: CheckBox
 var error_label: Label
 var clear_button: Button
@@ -97,6 +99,14 @@ func _ready() -> void:
 	error_label.visible = false
 	add_child(error_label)
 
+	board_dice_check = CheckBox.new()
+	board_dice_check.name = "BoardDice3DCheck"
+	board_dice_check.text = "3D Board Dice"
+	board_dice_check.tooltip_text = "Toss 3D painted dice onto the live map terrain when rolling"
+	board_dice_check.button_pressed = UiPreferences.load_dice_3d_enabled()
+	board_dice_check.toggled.connect(func(on: bool) -> void: board_dice_toggled.emit(on))
+	add_child(board_dice_check)
+
 	secret_check = CheckBox.new()
 	secret_check.name = "SecretRollCheck"
 	secret_check.text = "GM Secret Roll (local only)"
@@ -146,6 +156,12 @@ func _ready() -> void:
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_log_box.theme_type_variation = &"BoxContainerSnug"
 	_log_scroll.add_child(_log_box)
+
+
+## Syncs the 3D Board Dice toggle without emitting `board_dice_toggled`.
+func set_board_dice_enabled(enabled: bool) -> void:
+	if board_dice_check != null:
+		board_dice_check.set_pressed_no_signal(enabled)
 
 
 ## Shows or hides the GM-only secret roll toggle.

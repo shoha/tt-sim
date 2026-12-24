@@ -23,6 +23,7 @@ const CLIENT_ROLL_MIN_INTERVAL_S := 0.2
 
 var initiative: InitiativeTracker = InitiativeTracker.new()
 var dice: DiceRoller = DiceRoller.new()
+var board_dice_enabled: bool = true
 
 var _game_map: GameMap = null
 var _initiative_bar: VttInitiativeBar = null
@@ -30,6 +31,7 @@ var _dice_pane: VttDicePane = null
 var _client_roll_times: Dictionary = {}  # peer_id -> last roll time (s)
 var _visibility_controller: VisibilityController = null
 var _last_broadcast_hidden_ids: Dictionary = {}
+var _replaying_dice_log: bool = false
 
 
 func _exit_tree() -> void:
@@ -40,12 +42,13 @@ func _exit_tree() -> void:
 ## Wires this controller to `game_map` and connects autoload & model listeners.
 func setup(game_map: GameMap) -> void:
 	_game_map = game_map
+	board_dice_enabled = UiPreferences.load_dice_3d_enabled()
 	if not initiative.changed.is_connected(_on_initiative_changed):
 		initiative.changed.connect(_on_initiative_changed)
 	if not initiative.turn_changed.is_connected(_on_turn_changed):
 		initiative.turn_changed.connect(_on_turn_changed)
-	if not dice.roll_logged.is_connected(_on_dice_changed):
-		dice.roll_logged.connect(_on_dice_changed)
+	if not dice.roll_logged.is_connected(_on_dice_roll_logged):
+		dice.roll_logged.connect(_on_dice_roll_logged)
 	if not dice.log_cleared.is_connected(_on_dice_changed):
 		dice.log_cleared.connect(_on_dice_changed)
 	_connect_autoload_signals()
@@ -87,6 +90,9 @@ func attach_dice_pane(pane: VttDicePane) -> void:
 		pane.roll_requested.connect(_on_pane_roll_requested)
 	if not pane.clear_log_requested.is_connected(_on_clear_dice_log):
 		pane.clear_log_requested.connect(_on_clear_dice_log)
+	if not pane.board_dice_toggled.is_connected(_on_board_dice_toggled):
+		pane.board_dice_toggled.connect(_on_board_dice_toggled)
+	pane.set_board_dice_enabled(board_dice_enabled)
 	refresh_ui()
 
 
@@ -99,6 +105,8 @@ func on_map_clearing() -> void:
 	_set_marker_active_turn("")
 	if is_instance_valid(_initiative_bar):
 		_initiative_bar.visible = false
+	if is_instance_valid(_game_map) and is_instance_valid(_game_map.dice_tray):
+		_game_map.dice_tray.clear()
 	refresh_ui()
 
 
@@ -177,8 +185,10 @@ func apply_visual_settings_sync(settings: Dictionary) -> bool:
 		handled = true
 		var snap := DiceRoller.decode_log_snapshot(settings["vtt_dice_log"] as PackedByteArray)
 		if bool(snap["ok"]):
+			_replaying_dice_log = true
 			for entry: Dictionary in snap["entries"]:
 				dice.append_entry(entry)
+			_replaying_dice_log = false
 		else:
 			push_warning("VttHudController: refused dice snapshot: %s" % String(snap["problem"]))
 	return handled
@@ -381,6 +391,57 @@ func _on_turn_changed(_entry: Dictionary, _round: int) -> void:
 
 func _on_dice_changed(_arg: Variant = null) -> void:
 	refresh_ui()
+
+
+func _on_dice_roll_logged(entry: Dictionary) -> void:
+	refresh_ui()
+	_launch_board_dice(entry)
+
+
+func _on_board_dice_toggled(enabled: bool) -> void:
+	set_board_dice_enabled(enabled)
+
+
+## Enables or disables 3D board dice launches (persisted in `UiPreferences`).
+func set_board_dice_enabled(enabled: bool) -> void:
+	board_dice_enabled = enabled
+	UiPreferences.save_dice_3d_enabled(enabled)
+	if is_instance_valid(_dice_pane):
+		_dice_pane.set_board_dice_enabled(enabled)
+	if not enabled and is_instance_valid(_game_map) and is_instance_valid(_game_map.dice_tray):
+		_game_map.dice_tray.clear()
+
+
+func _launch_board_dice(entry: Dictionary) -> void:
+	if (
+		_replaying_dice_log
+		or bool(entry.get("secret", false))
+		or not board_dice_enabled
+		or not is_instance_valid(_game_map)
+		or _game_map.authoring_mode
+	):
+		return
+	var tray := _ensure_dice_tray()
+	if tray == null:
+		return
+	var origin := Vector3.ZERO
+	if is_instance_valid(_game_map.cameraholder_node):
+		origin = _game_map.cameraholder_node.global_position
+	tray.launch_roll_entry(entry, origin)
+
+
+func _ensure_dice_tray() -> Dice3DTray:
+	if not is_instance_valid(_game_map):
+		return null
+	if is_instance_valid(_game_map.dice_tray):
+		return _game_map.dice_tray
+	if not is_instance_valid(_game_map.world_viewport):
+		return null
+	var tray := Dice3DTray.new()
+	_game_map.world_viewport.add_child(tray)
+	tray.setup(_game_map)
+	_game_map.dice_tray = tray
+	return tray
 
 
 func _on_late_joiner_connected(_peer_id: int) -> void:

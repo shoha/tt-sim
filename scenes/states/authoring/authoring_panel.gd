@@ -58,7 +58,9 @@ signal leave_pressed
 signal undo_pressed
 signal redo_pressed
 signal tokens_pressed
+signal templates_pressed
 signal remix_pressed
+signal export_pressed
 signal atmosphere_pressed
 signal contours_pressed
 signal cutaway_pressed
@@ -217,7 +219,9 @@ var _stack: PaneStack
 var _actions: AuthoringActions
 var _utilities: HBoxContainer
 var _tokens_pebble: Pebble
+var _templates_pebble: Pebble
 var _remix_pebble: Pebble
+var _export_pebble: Pebble
 var _atmosphere_pebble: Pebble
 var _contour_pebble: Pebble
 var _cutaway_pebble: Pebble
@@ -225,6 +229,7 @@ var _measure_pebble: Pebble
 var _settings_pebble: Pebble
 var _atmosphere_card: AuthoringAtmosphereCard
 var _tokens_card: AuthoringTokensCard
+var _templates_card: AuthoringTemplatesCard
 var _name_pebble: AuthoringNamePebble
 ## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
 var _hubs: AuthoringHubs = AuthoringHubs.new(self)
@@ -284,6 +289,7 @@ func _on_ready() -> void:
 	_build_utilities()
 	_build_atmosphere_card()
 	_build_tokens_card()
+	_build_templates_card()
 	_stack = PaneStack.new()
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = false
@@ -385,11 +391,19 @@ func _build_utilities() -> void:
 			pebble.name = "TokensPebble"
 			_tokens_pebble = pebble
 			pebble.pressed.connect(func() -> void: tokens_pressed.emit())
+		elif id == AuthoringChrome.ACTION_TEMPLATES:
+			pebble.name = "TemplatesPebble"
+			_templates_pebble = pebble
+			pebble.pressed.connect(func() -> void: templates_pressed.emit())
 		elif id == AuthoringChrome.ACTION_REMIX:
 			pebble.name = "RemixPebble"
 			pebble.visible = false
 			_remix_pebble = pebble
 			pebble.pressed.connect(func() -> void: remix_pressed.emit())
+		elif id == AuthoringChrome.ACTION_EXPORT:
+			pebble.name = "ExportPebble"
+			_export_pebble = pebble
+			pebble.pressed.connect(func() -> void: export_pressed.emit())
 		elif id == AuthoringChrome.ACTION_ATMOSPHERE:
 			pebble.name = "AtmospherePebble"
 			_atmosphere_pebble = pebble
@@ -420,8 +434,7 @@ func _build_atmosphere_card() -> void:
 	_atmosphere_card.set_place_callback(_place_right_card)
 	_atmosphere_card.opened.connect(
 		func() -> void:
-			if _tokens_card != null and _tokens_card.visible:
-				_tokens_card.close()
+			_close_right_cards(_atmosphere_card)
 			set_atmosphere_active(true)
 	)
 	_atmosphere_card.closed.connect(func() -> void: set_atmosphere_active(false))
@@ -433,12 +446,29 @@ func _build_tokens_card() -> void:
 	_tokens_card.set_place_callback(_place_right_card)
 	_tokens_card.opened.connect(
 		func() -> void:
-			if _atmosphere_card != null and _atmosphere_card.visible:
-				_atmosphere_card.close()
+			_close_right_cards(_tokens_card)
 			set_tokens_active(true)
 	)
 	_tokens_card.closed.connect(func() -> void: set_tokens_active(false))
 	add_child(_tokens_card)
+
+
+func _build_templates_card() -> void:
+	_templates_card = AuthoringTemplatesCard.new()
+	_templates_card.set_place_callback(_place_right_card)
+	_templates_card.opened.connect(
+		func() -> void:
+			_close_right_cards(_templates_card)
+			set_templates_active(true)
+	)
+	_templates_card.closed.connect(func() -> void: set_templates_active(false))
+	add_child(_templates_card)
+
+
+func _close_right_cards(keep: Control) -> void:
+	for card: Control in [_atmosphere_card, _tokens_card, _templates_card]:
+		if card != null and card != keep and card.visible:
+			card.call(&"close")
 
 
 ## The rail's capsule rounded to AuthoringChrome.RAIL_RADIUS (the theme's DrawerRailFloat with its
@@ -1078,6 +1108,7 @@ func _place_utilities() -> void:
 	_utilities.visible = is_revealed
 	_place_right_card(_atmosphere_card)
 	_place_right_card(_tokens_card)
+	_place_right_card(_templates_card)
 
 
 func _place_right_card(card: Control) -> void:
@@ -1113,6 +1144,7 @@ func _place_right_card(card: Control) -> void:
 func refresh_atmosphere_layout() -> void:
 	_place_right_card(_atmosphere_card)
 	_place_right_card(_tokens_card)
+	_place_right_card(_templates_card)
 
 
 ## The Tokens staging pebble bottom right.
@@ -1129,6 +1161,17 @@ func tokens_card() -> AuthoringTokensCard:
 func set_tokens_active(active: bool) -> void:
 	if _tokens_pebble != null:
 		_tokens_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
+
+
+## The Encounter Templates popover card.
+func templates_card() -> AuthoringTemplatesCard:
+	return _templates_card
+
+
+## Marks the Templates pebble picked while its card is open, quiet otherwise.
+func set_templates_active(active: bool) -> void:
+	if _templates_pebble != null:
+		_templates_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
 
 
 ## The Remix Seed pebble bottom right (shown when the open map has a MapDocument terrain recipe).
@@ -1423,10 +1466,7 @@ func begin_session() -> void:
 
 ## Releases Escape (the session is over).
 func end_session() -> void:
-	if _atmosphere_card != null and _atmosphere_card.visible:
-		_atmosphere_card.close()
-	if _tokens_card != null and _tokens_card.visible:
-		_tokens_card.close()
+	_close_right_cards(null)
 	UIManager.unregister_overlay(self)
 
 
@@ -1436,12 +1476,10 @@ func request_close() -> void:
 	UIManager.register_overlay(self)
 	if _leave_pending:
 		return
-	if _tokens_card != null and _tokens_card.visible:
-		_tokens_card.close()
-		return
-	if _atmosphere_card != null and _atmosphere_card.visible:
-		_atmosphere_card.close()
-		return
+	for card: Control in [_tokens_card, _templates_card, _atmosphere_card]:
+		if card != null and card.visible:
+			card.call(&"close")
+			return
 	if _is_animating:
 		return
 	if is_open:
