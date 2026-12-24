@@ -117,6 +117,7 @@ var _settings_menu: Node = null
 var _crossings_warmed: bool = false
 ## Live GPU contour & slope overlay mode (0 off, 1 contours, 2 slope, 3 both; authoring only).
 var _contour_mode: int = 0
+var _last_building_cam_basis := Basis()
 
 
 func _ready() -> void:
@@ -742,6 +743,13 @@ func _process(_delta: float) -> void:
 	_view_fit.follow()
 	if _bounds_stale:
 		_refresh_bounds_after_edit()
+	if map_root != null and is_instance_valid(_game_map.camera_node):
+		var bmgr := BuildingManager.of_map(map_root)
+		if bmgr != null and bmgr.building_count() > 0:
+			var cb := _game_map.camera_node.global_basis
+			if cb != _last_building_cam_basis:
+				_last_building_cam_basis = cb
+				bmgr.apply_camera(_game_map.camera_node)
 
 
 func _unhandled_input(event: InputEvent) -> void:

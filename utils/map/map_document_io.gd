@@ -109,6 +109,8 @@ const ROOMS_ENTRY := "rooms.json"
 const LIGHTS_ENTRY := "lights.json"
 ## Cave mouths & overhang collars (MapCaveIO.ENTRY, through caves_io()).
 const CAVES_ENTRY := "caves.json"
+## Enterable multi-story buildings (BuildingCatalog.ENTRY, through buildings_io()).
+const BUILDINGS_ENTRY := "buildings.json"
 ## Every entry this format reads, in the order they are written and read.
 const KNOWN_ENTRIES: Array[String] = [
 	MANIFEST_ENTRY,
@@ -131,6 +133,7 @@ const KNOWN_ENTRIES: Array[String] = [
 	ROOMS_ENTRY,
 	LIGHTS_ENTRY,
 	CAVES_ENTRY,
+	BUILDINGS_ENTRY,
 	FIRE_ENTRY,
 	MapAnchorsIO.ENTRY,
 	TERRAIN_ENTRY,
@@ -169,6 +172,7 @@ const ENTRY_CAPS := {
 	ROOMS_ENTRY: 1024 * 1024,
 	LIGHTS_ENTRY: 256 * 1024,
 	CAVES_ENTRY: 256 * 1024,
+	BUILDINGS_ENTRY: 512 * 1024,
 	FIRE_ENTRY: 8 * 1024 * 1024,
 	MapAnchorsIO.ENTRY: 32 * 1024 * 1024,
 	TERRAIN_ENTRY: MapDocument.MAX_TERRA_SECTION_BYTES,
@@ -708,6 +712,7 @@ static func capture_problem(doc: MapDocument) -> String:
 		"" if doc.rooms == null else rooms_io().problem(doc),
 		"" if doc.lights.is_empty() else lights_io().problem(doc),
 		"" if doc.caves.is_empty() else caves_io().problem(doc),
+		"" if doc.buildings.is_empty() else buildings_io().problem(doc),
 	]:
 		if problem != "":
 			return problem
@@ -910,6 +915,8 @@ static func _parse_document(entries: Dictionary, warn_log: _WarningLog) -> MapDo
 		lights_io().parse(blobs, doc, warn_log)
 	if blobs.has(CAVES_ENTRY):
 		caves_io().parse(blobs, doc, warn_log)
+	if blobs.has(BUILDINGS_ENTRY):
+		buildings_io().parse(blobs, doc, warn_log)
 	if blobs.has(FIRE_ENTRY):
 		var fire := _parse_mask(blobs[FIRE_ENTRY], doc, Image.FORMAT_L8, FIRE_ENTRY, warn_log)
 		doc.fire_mask = fire if has_fire(fire) else PackedByteArray()
@@ -1128,6 +1135,11 @@ static func lights_io() -> Variant:
 ## MapCaveIO, loaded by path as lights_io() is: only a map with caves needs it.
 static func caves_io() -> Variant:
 	return load("res://utils/map/map_cave_io.gd")
+
+
+## BuildingCatalog, loaded by path so the start-up script graph never compiles BuildingPlan code.
+static func buildings_io() -> Variant:
+	return load("res://utils/buildings/building_catalog.gd")
 
 
 ## MapRecipeRegen, loaded by path so the start-up script graph never compiles TerraDerive/Scatter.

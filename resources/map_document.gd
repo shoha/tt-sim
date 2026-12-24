@@ -139,6 +139,9 @@ const MAX_CROSSINGS := 64
 const MAX_WALLS := 64
 ## Structures (buildings built from a library recipe) per document.
 const MAX_STRUCTURES := 128
+## Enterable multi-story buildings (BuildingPlan) per document, and max stories per building.
+const MAX_BUILDINGS := 16
+const MAX_BUILDING_STORIES := 4
 ## Dressed streets (Settlement) per document.
 const MAX_SETTLEMENTS := 8
 ## The terrain document (TerraDoc): primitives, floats in one primitive and floats in all
@@ -226,6 +229,10 @@ var lights: Array[Dictionary] = []
 ## Placed cave mouths & overhang collars (MapCaveIO's records: id, hole_id, center, yaw, width,
 ## depth, floor_y, arch_height, roof_y), saved as caves.json and drawn by CaveView.
 var caves: Array[Dictionary] = []
+## Placed enterable multi-story buildings (BuildingCatalog's records: id, blueprint, name, center,
+## yaw, base_y, door_states, optional custom plan), saved as buildings.json and drawn by
+## BuildingManager. Typed as Array[Dictionary] so the start-up script graph stays unchanged.
+var buildings: Array[Dictionary] = []
 ## One byte per sample: the persistent ground fire's intensity 0..255 (0 = no fire), painted by
 ## the Fire tool and drawn by FireField. Empty = no fire. The ash it leaves is a painted
 ## surface, a separate layer, so putting fire out never touches it.
@@ -672,6 +679,32 @@ func next_structure_id() -> int:
 	if highest < Structure.MAX_ID:
 		return highest + 1
 	for candidate in range(1, Structure.MAX_ID + 1):
+		if not used.has(candidate):
+			return candidate
+	return -1
+
+
+## The enterable building record with id `building_id`, or an empty Dictionary.
+func building(building_id: int) -> Dictionary:
+	for entry in buildings:
+		if int(entry.get("id", -1)) == building_id:
+			return entry
+	return {}
+
+
+## The id a new enterable building gets, or -1 when the document holds MAX_BUILDINGS.
+func next_building_id() -> int:
+	if buildings.size() >= MAX_BUILDINGS:
+		return -1
+	var used := {}
+	var highest := 0
+	for entry in buildings:
+		var eid := int(entry.get("id", 0))
+		used[eid] = true
+		highest = maxi(highest, eid)
+	if highest < 65535:
+		return highest + 1
+	for candidate in range(1, 65536):
 		if not used.has(candidate):
 			return candidate
 	return -1

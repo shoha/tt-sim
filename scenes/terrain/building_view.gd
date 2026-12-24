@@ -24,21 +24,37 @@ const WALL_STYLES := {
 	"plaster": {"lit": Color(0.86, 0.80, 0.68), "shd": Color(0.46, 0.44, 0.54), "pat": 2},
 	"wood": {"lit": Color(0.48, 0.33, 0.21), "shd": Color(0.24, 0.18, 0.19), "pat": 3},
 }
+const DOOR_SWING_DEG := 82.0
+const DOOR_SWING_DURATION_S := 0.22
 
+var building_id := 0
 var plan: BuildingPlan = null
 var light_pools: FloorLightPools = null
 var fow: FowField = null
 var grid_overlay: GridOverlay = null
 var world_bounds := Rect2(-16.0, -16.0, 32.0, 32.0)
 var view_floor := 0
+## Alias for `view_floor` (`0` = 1F, `1` = 2F, ..., `plan.floor_count()` = Roof/Exterior).
+var cutaway_floor: int:
+	get:
+		return view_floor
+	set(value):
+		set_view_floor(value)
 var roof_hidden := true
 var fow_enabled := true
 var sun_dir := Vector3(0.45, 0.72, 0.52)
 
+var _local_plan: BuildingPlan = null
+var _include_yard := true
+var _placement_center := Vector2.ZERO
+var _placement_yaw := 0.0
+var _placement_base_y := 0.0
 var _yard_node: MeshInstance3D = null
 var _floor_nodes: Array[Node3D] = []
+var _floor_colliders: Array[CollisionShape3D] = []
 var _roof_node: Node3D = null
 var _door_pivots: Dictionary = {}
+var _door_tweens: Dictionary = {}
 var _target_tokens: Array[Dictionary] = []
 
 ## Per-floor RoomCutaway state: {"cutaway": RoomCutaway, "runs": Array, "img": Image,
@@ -52,21 +68,43 @@ var _saved_cam_view := Vector3(-0.707, -0.707, 1.8)
 
 
 ## Builds the full multi-story scene from `building_plan`, attaching `FloorLightPools` and
-## `FowField` and wiring all shader uniforms.
+## `FowField` and wiring all shader uniforms. Pass `include_yard = false` and `placement`
+## (`{"id", "center", "yaw", "base_y"}`) when mounting onto an outdoor authored map.
 func setup(
 	building_plan: BuildingPlan,
 	bounds := Rect2(-16.0, -16.0, 32.0, 32.0),
 	grid: GridOverlay = null,
-	open_sky := true
+	open_sky := true,
+	include_yard := true,
+	placement := {},
+	light_bounds := Rect2()
 ) -> void:
-	plan = building_plan
+	_include_yard = include_yard
+	_local_plan = building_plan
+	if placement.is_empty():
+		building_id = 0
+		_placement_center = Vector2.ZERO
+		_placement_yaw = 0.0
+		_placement_base_y = 0.0
+		position = Vector3.ZERO
+		rotation = Vector3.ZERO
+		plan = building_plan
+	else:
+		building_id = int(placement.get("id", 0))
+		_placement_center = placement.get("center", Vector2.ZERO) as Vector2
+		_placement_yaw = float(placement.get("yaw", 0.0))
+		_placement_base_y = float(placement.get("base_y", 0.0))
+		position = Vector3(_placement_center.x, _placement_base_y, _placement_center.y)
+		rotation = Vector3(0.0, _placement_yaw, 0.0)
+		plan = building_plan.transformed(_placement_center, _placement_yaw, _placement_base_y)
 	world_bounds = bounds
 	grid_overlay = grid
 
+	var lp_bounds := light_bounds if light_bounds.has_area() else world_bounds
 	FloorLightPools.publish_default_palette()
 	light_pools = FloorLightPools.new()
 	light_pools.sun_dir = sun_dir
-	light_pools.setup(plan, world_bounds, FloorLightPools.TEXEL_M, open_sky)
+	light_pools.setup(plan, lp_bounds, FloorLightPools.TEXEL_M, open_sky)
 
 	if fow != null and is_instance_valid(fow):
 		if fow.get_parent() == self:
@@ -80,7 +118,7 @@ func setup(
 	_build_scene_geometry()
 	_build_grid_decks()
 	sync_shader_bindings()
-	set_view_floor(0)
+	set_view_floor(0 if include_yard else plan.floor_count())
 	apply_cutaway_view(Vector3(0.55, 0.55, 1.8))
 
 
@@ -120,6 +158,11 @@ func apply_cutaway_view(view: Vector3) -> void:
 
 func _apply_cutaway_raw(view: Vector3) -> void:
 	_last_view = view
+	var local_view := view
+	if not is_zero_approx(_placement_yaw) and view != Vector3.ZERO:
+		var cy := cos(_placement_yaw)
+		var sy := sin(_placement_yaw)
+		local_view = Vector3(view.x * cy - view.y * sy, view.x * sy + view.y * cy, view.z)
 	for fi in _floor_cutaways.size():
 		var fc: Dictionary = _floor_cutaways[fi]
 		var cut: RoomCutaway = fc["cutaway"]
@@ -130,7 +173,7 @@ func _apply_cutaway_raw(view: Vector3) -> void:
 			continue
 		for ri in runs.size():
 			var run: Dictionary = runs[ri]
-			var whole := cut.whole_sides(run, view, float(run["height"]))
+			var whole := cut.whole_sides(run, local_view, float(run["height"]))
 			for k in whole.size():
 				img.set_pixel(k, ri * 2 + 1, Color(float(whole[k]), 0.0, 0.0, 1.0))
 		tex.update(img)
@@ -145,17 +188,24 @@ func apply_camera(cam: Camera3D) -> void:
 
 ## Toggles door `portal_id` open/closed and updates door mesh, LoS/FoW, and `FloorLightPools`
 ## incrementally. Returns timing stats in milliseconds.
-func toggle_door(portal_id: String) -> Dictionary:
-	return set_door_open(portal_id, not plan.is_door_open(portal_id))
+func toggle_door(portal_id: String, animate := false, recompute_fow := true) -> Dictionary:
+	return set_door_open(portal_id, not plan.is_door_open(portal_id), animate, recompute_fow)
 
 
 ## Sets door `portal_id` to `is_open` and updates door leaf, LoS/FoW, and `FloorLightPools`.
-func set_door_open(portal_id: String, is_open: bool) -> Dictionary:
+func set_door_open(
+	portal_id: String, is_open: bool, animate := false, recompute_fow := true
+) -> Dictionary:
 	var t_total0 := Time.get_ticks_usec()
 	plan.set_door_open(portal_id, is_open)
-	_update_door_visual(portal_id, is_open)
+	if _local_plan != null and _local_plan != plan:
+		_local_plan.set_door_open(portal_id, is_open)
+	_update_door_visual(portal_id, is_open, animate)
 
-	var fow_stats := fow.recompute()
+	var fow_ms := 0.0
+	if recompute_fow and fow != null:
+		var fow_stats := fow.recompute()
+		fow_ms = float(fow_stats["ms"])
 	var light_stats := light_pools.update_for_portal(portal_id)
 	update_token_visibility()
 
@@ -163,10 +213,32 @@ func set_door_open(portal_id: String, is_open: bool) -> Dictionary:
 	return {
 		"portal_id": portal_id,
 		"open": is_open,
-		"los_fow_cpu_ms": float(fow_stats["ms"]),
+		"los_fow_cpu_ms": fow_ms,
 		"light_cpu_ms": float(light_stats["ms"]),
 		"total_cpu_ms": total_ms,
 	}
+
+
+## Sets GM lock state on door `portal_id` (both world and local plan copies).
+func set_door_locked(portal_id: String, locked: bool) -> bool:
+	var changed := plan.set_door_locked(portal_id, locked)
+	if _local_plan != null and _local_plan != plan:
+		_local_plan.set_door_locked(portal_id, locked)
+	return changed
+
+
+## Returns the hinged door pivot Node3D for `portal_id`, or null.
+func get_door_pivot(portal_id: String) -> Node3D:
+	return _door_pivots.get(portal_id) as Node3D
+
+
+## Target Y rotation (radians) of `portal_id` for its current open/closed state.
+func door_target_yaw(portal_id: String) -> float:
+	var pivot := get_door_pivot(portal_id)
+	if pivot == null:
+		return 0.0
+	var base_yaw := float(pivot.get_meta(&"base_yaw", 0.0))
+	return base_yaw + (deg_to_rad(DOOR_SWING_DEG) if plan.is_door_open(portal_id) else 0.0)
 
 
 ## Registers a target token node whose visibility is strictly driven by authoritative 3D LoS
@@ -189,15 +261,19 @@ func update_token_visibility() -> void:
 
 
 ## Pushes FloorLightPools Texture2DArrays and FowField ViewportTextures onto all building materials.
-func sync_shader_bindings() -> void:
+func sync_shader_bindings(external_fow: FowField = null) -> void:
+	var active_fow := external_fow if external_fow != null else fow
 	var pool_arr := light_pools.get_pool_texture_array()
 	var mask_arr := light_pools.get_mask_texture_array()
 	var pool_rect := light_pools.shader_rect()
-	var fow_rect := fow.shader_rect()
-	var vis0 := fow.get_visible_texture(0)
-	var exp0 := fow.get_explored_texture(0)
-	var vis1 := fow.get_visible_texture(mini(1, plan.floor_count() - 1))
-	var exp1 := fow.get_explored_texture(mini(1, plan.floor_count() - 1))
+	var fow_rect := active_fow.shader_rect() if active_fow != null else Vector4.ZERO
+	var max_fi := maxi(
+		0, (active_fow.floor_count if active_fow != null else plan.floor_count()) - 1
+	)
+	var vis0 := active_fow.get_visible_texture(0) if active_fow != null else null
+	var exp0 := active_fow.get_explored_texture(0) if active_fow != null else null
+	var vis1 := active_fow.get_visible_texture(mini(1, max_fi)) if active_fow != null else null
+	var exp1 := active_fow.get_explored_texture(mini(1, max_fi)) if active_fow != null else null
 	for mat in _all_materials:
 		mat.set_shader_parameter("floor_light_pools", pool_arr)
 		mat.set_shader_parameter("floor_interior_masks", mask_arr)
@@ -210,6 +286,16 @@ func sync_shader_bindings() -> void:
 		mat.set_shader_parameter("fow_exp_f1", exp1)
 		mat.set_shader_parameter("fow_rect", fow_rect)
 		mat.set_shader_parameter("fow_on", 1.0 if fow_enabled else 0.0)
+
+
+## Updates sun direction on materials and window daylight shafts in place.
+func apply_sun_direction(direction: Vector3) -> void:
+	sun_dir = direction
+	for mat in _all_materials:
+		if mat.shader != null and mat.shader.resource_path == WALL_SHADER:
+			mat.set_shader_parameter("sun_dir", sun_dir)
+	if light_pools != null:
+		light_pools.set_sun(sun_dir)
 
 
 ## Returns the GroundHeightField covering the yard and Floor 0 slab (used by GridOverlay).
@@ -231,12 +317,19 @@ func is_roof_node_visible() -> bool:
 
 func _apply_floor_visibility() -> void:
 	for fi in _floor_nodes.size():
-		_floor_nodes[fi].visible = fi <= view_floor
+		var shown := fi <= view_floor
+		_floor_nodes[fi].visible = shown
+		if fi < _floor_colliders.size() and is_instance_valid(_floor_colliders[fi]):
+			_floor_colliders[fi].disabled = not shown
 	if _roof_node != null:
 		_roof_node.visible = not roof_hidden
 
 
 func _build_grid_decks() -> void:
+	if not _include_yard:
+		_ground_field = null
+		_floor_deck_images.clear()
+		return
 	var step_m := 0.25
 	var cols := ceili(world_bounds.size.x / step_m) + 1
 	var rows := ceili(world_bounds.size.y / step_m) + 1
@@ -257,7 +350,7 @@ func _build_grid_decks() -> void:
 
 
 func _sync_grid_overlay_decks() -> void:
-	if grid_overlay == null or _floor_deck_images.is_empty():
+	if not _include_yard or grid_overlay == null or _floor_deck_images.is_empty():
 		return
 	var max_layer := mini(view_floor, _floor_deck_images.size() - 1)
 	var active: Array[Image] = []
@@ -272,35 +365,44 @@ func _build_scene_geometry() -> void:
 			remove_child(child)
 			child.queue_free()
 	_floor_nodes.clear()
+	_floor_colliders.clear()
 	_floor_cutaways.clear()
 	_all_materials.clear()
 	_door_pivots.clear()
+	for tw: Tween in _door_tweens.values():
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_door_tweens.clear()
 
+	var geom_plan := _local_plan if _local_plan != null else plan
 	var surf_shader := load(SURFACE_SHADER) as Shader
 	var wall_shader := load(WALL_SHADER) as Shader
 	var ghost_depth_shader := load(GHOST_DEPTH_SHADER) as Shader
 	var ghost_shader := load(GHOST_SHADER) as Shader
 
-	# 1. Sunlit summer meadow yard around the tavern.
+	# 1. Sunlit summer meadow yard around standalone fixture scenes (omitted on outdoor maps).
 	var yard_mat := _make_surface_mat(
 		surf_shader, Color(0.45, 0.64, 0.30), Color(0.24, 0.37, 0.30), 3
 	)
-	var yard_outline := PackedVector2Array(
-		[
-			world_bounds.position,
-			Vector2(world_bounds.end.x, world_bounds.position.y),
-			world_bounds.end,
-			Vector2(world_bounds.position.x, world_bounds.end.y),
-		]
-	)
-	_yard_node = MeshInstance3D.new()
-	_yard_node.name = "SummerYard"
-	_yard_node.mesh = BuildingMeshBuilder.build_punched_slab(yard_outline, [], -0.02, 0.15)
-	_yard_node.material_override = yard_mat
-	_yard_node.set_instance_shader_parameter(&"floor_idx", 0)
-	_yard_node.set_instance_shader_parameter(&"indoor_surface", 0.0)
-	_yard_node.set_instance_shader_parameter(&"apply_fow", 1.0)
-	add_child(_yard_node)
+	if _include_yard:
+		var yard_outline := PackedVector2Array(
+			[
+				world_bounds.position,
+				Vector2(world_bounds.end.x, world_bounds.position.y),
+				world_bounds.end,
+				Vector2(world_bounds.position.x, world_bounds.end.y),
+			]
+		)
+		_yard_node = MeshInstance3D.new()
+		_yard_node.name = "SummerYard"
+		_yard_node.mesh = BuildingMeshBuilder.build_punched_slab(yard_outline, [], -0.02, 0.15)
+		_yard_node.material_override = yard_mat
+		_yard_node.set_instance_shader_parameter(&"floor_idx", 0)
+		_yard_node.set_instance_shader_parameter(&"indoor_surface", 0.0)
+		_yard_node.set_instance_shader_parameter(&"apply_fow", 1.0)
+		add_child(_yard_node)
+	else:
+		_yard_node = null
 
 	var plank_mat := _make_surface_mat(
 		surf_shader, Color(0.46, 0.31, 0.18), Color(0.24, 0.19, 0.22), 2
@@ -315,9 +417,9 @@ func _build_scene_geometry() -> void:
 		surf_shader, Color(1.0, 0.58, 0.20), Color(0.85, 0.36, 0.12), 0
 	)
 
-	# 2. Build each floor independently.
-	for fi in plan.floor_count():
-		var f := plan.get_floor(fi)
+	# 2. Build each floor independently in local building space.
+	for fi in geom_plan.floor_count():
+		var f := geom_plan.get_floor(fi)
 		var fy := float(f["floor_y"])
 		var ch := float(f["ceiling_h"])
 		var fnode := Node3D.new()
@@ -325,19 +427,32 @@ func _build_scene_geometry() -> void:
 		add_child(fnode)
 		_floor_nodes.append(fnode)
 
-		# Punched floor slab (balcony openings punched cleanly on Floor 1).
-		var slab_mi := MeshInstance3D.new()
-		slab_mi.name = "Slab"
-		slab_mi.mesh = BuildingMeshBuilder.build_punched_slab(
+		# Punched floor slab (balcony openings punched cleanly on upper stories).
+		var slab_mesh := BuildingMeshBuilder.build_punched_slab(
 			f["slab_outline"], f.get("slab_openings", []), fy, float(f.get("slab_thickness", 0.22))
 		)
+		var slab_mi := MeshInstance3D.new()
+		slab_mi.name = "Slab"
+		slab_mi.mesh = slab_mesh
 		slab_mi.material_override = plank_mat
 		slab_mi.set_instance_shader_parameter(&"floor_idx", fi)
 		slab_mi.set_instance_shader_parameter(&"indoor_surface", 1.0)
 		slab_mi.set_instance_shader_parameter(&"apply_fow", 1.0)
 		fnode.add_child(slab_mi)
+		if not _include_yard and slab_mesh.get_surface_count() > 0:
+			var body := StaticBody3D.new()
+			body.name = "SlabCollision"
+			body.collision_layer = 1
+			body.collision_mask = 0
+			var shape := CollisionShape3D.new()
+			shape.shape = slab_mesh.create_trimesh_shape()
+			body.add_child(shape)
+			slab_mi.add_child(body)
+			_floor_colliders.append(shape)
+		else:
+			_floor_colliders.append(null)
 
-		# Storeroom flagstone patch on Floor 0 for distinct room readability.
+		# Flagstone room patches on Floor 0 for distinct room readability.
 		if fi == 0:
 			for room: Dictionary in f.get("rooms", []):
 				if String(room.get("surface", "")) == "flagstone":
@@ -374,14 +489,14 @@ func _build_scene_geometry() -> void:
 		# Toggleable hinged doors on this floor.
 		_build_floor_doors(fnode, fi, fy, wood_mat)
 
-		# Props for clear architectural landmarks (hearth, tables, upstairs bed).
-		_build_floor_props(fnode, fi, fy, stone_mat, wood_mat, ember_mat)
+		# Props for clear architectural landmarks (blueprint props or Tavern defaults).
+		_build_floor_props(fnode, fi, f, fy, stone_mat, wood_mat, ember_mat)
 
 	# 3. Gabled terracotta roof + chimney (hidden when view_floor < floor_count).
 	_roof_node = Node3D.new()
 	_roof_node.name = "Roof"
 	add_child(_roof_node)
-	var roof_meshes := BuildingMeshBuilder.build_gabled_roof(plan.footprint, plan.roof)
+	var roof_meshes := BuildingMeshBuilder.build_gabled_roof(geom_plan.footprint, geom_plan.roof)
 	var roof_mat := _make_surface_mat(
 		surf_shader, Color(0.72, 0.36, 0.24), Color(0.36, 0.22, 0.28), 4
 	)
@@ -397,7 +512,7 @@ func _build_scene_geometry() -> void:
 		mi.name = entry[0]
 		mi.mesh = entry[1]
 		mi.material_override = entry[2]
-		mi.set_instance_shader_parameter(&"floor_idx", plan.floor_count() - 1)
+		mi.set_instance_shader_parameter(&"floor_idx", geom_plan.floor_count() - 1)
 		mi.set_instance_shader_parameter(&"indoor_surface", 0.0)
 		mi.set_instance_shader_parameter(&"apply_fow", 0.0)
 		_roof_node.add_child(mi)
@@ -414,9 +529,10 @@ func _build_floor_walls(
 	ghost_shader: Shader,
 	wood_mat: ShaderMaterial
 ) -> void:
-	var runs := plan.cutaway_runs(fi)
+	var geom_plan := _local_plan if _local_plan != null else plan
+	var runs := geom_plan.cutaway_runs(fi)
 	var floor_portals: Array = []
-	for p in plan.portals:
+	for p in geom_plan.portals:
 		if int(p.get("floor", -1)) == fi:
 			floor_portals.append(p)
 
@@ -500,7 +616,7 @@ func _build_floor_walls(
 			mi.set_instance_shader_parameter(&"floor_idx", fi)
 			mi.set_instance_shader_parameter(&"run_row", ri)
 			mi.set_instance_shader_parameter(&"side_count", 1)
-			mi.set_instance_shader_parameter(&"foot_y", fy)
+			mi.set_instance_shader_parameter(&"foot_y", _placement_base_y + fy)
 			mi.set_instance_shader_parameter(&"cut_y", fy + stub_h)
 			mi.set_instance_shader_parameter(&"top_y", fy + wh)
 			mi.set_instance_shader_parameter(&"apply_fow", 1.0)
@@ -511,7 +627,7 @@ func _build_floor_walls(
 		_floor_cutaways
 		. append(
 			{
-				"cutaway": RoomCutaway.new(plan.floor_room_outlines(fi)),
+				"cutaway": RoomCutaway.new(geom_plan.floor_room_outlines(fi)),
 				"runs": runs,
 				"img": sides_img,
 				"tex": sides_tex,
@@ -521,7 +637,8 @@ func _build_floor_walls(
 
 
 func _build_floor_doors(fnode: Node3D, fi: int, fy: float, wood_mat: ShaderMaterial) -> void:
-	for p in plan.portals:
+	var geom_plan := _local_plan if _local_plan != null else plan
+	for p in geom_plan.portals:
 		if int(p.get("floor", -1)) != fi:
 			continue
 		if String(p.get("kind", "")) != BuildingPlan.PORTAL_DOOR:
@@ -545,25 +662,47 @@ func _build_floor_doors(fnode: Node3D, fi: int, fy: float, wood_mat: ShaderMater
 		pivot.add_child(leaf)
 		fnode.add_child(pivot)
 		_door_pivots[String(p["id"])] = pivot
-		_update_door_visual(String(p["id"]), bool(p.get("open", false)))
+		_update_door_visual(String(p["id"]), bool(p.get("open", false)), false)
 
 
-func _update_door_visual(portal_id: String, is_open: bool) -> void:
+func _update_door_visual(portal_id: String, is_open: bool, animate := false) -> void:
 	if not _door_pivots.has(portal_id):
 		return
 	var pivot: Node3D = _door_pivots[portal_id]
+	if not is_instance_valid(pivot):
+		return
+	var old_tw: Tween = _door_tweens.get(portal_id)
+	if old_tw != null and old_tw.is_valid():
+		old_tw.kill()
+	_door_tweens.erase(portal_id)
 	var base_yaw := float(pivot.get_meta(&"base_yaw", 0.0))
-	pivot.rotation.y = base_yaw + (deg_to_rad(82.0) if is_open else 0.0)
+	var target_yaw := base_yaw + (deg_to_rad(DOOR_SWING_DEG) if is_open else 0.0)
+	if animate and is_inside_tree() and not UiMotion.reduced():
+		var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(pivot, "rotation:y", target_yaw, DOOR_SWING_DURATION_S)
+		_door_tweens[portal_id] = tw
+	else:
+		pivot.rotation.y = target_yaw
 
 
 func _build_floor_props(
 	fnode: Node3D,
 	fi: int,
+	f: Dictionary,
 	fy: float,
 	stone_mat: ShaderMaterial,
 	wood_mat: ShaderMaterial,
 	ember_mat: ShaderMaterial
 ) -> void:
+	if f.has("props") and f["props"] is Array:
+		var mat_map := {"stone": stone_mat, "wood": wood_mat, "ember": ember_mat}
+		for pr: Dictionary in f["props"]:
+			var mat: ShaderMaterial = mat_map.get(String(pr.get("mat", "wood")), wood_mat)
+			_add_prop_box(fnode, String(pr.get("name", "Prop")), pr["min"], pr["max"], mat, fi)
+		return
+	var geom_plan := _local_plan if _local_plan != null else plan
+	if geom_plan.name != "two_story_tavern":
+		return
 	if fi == 0:
 		# Stone hearth + glowing fire embers on north wall of Main Hall.
 		_add_prop_box(
