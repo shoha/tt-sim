@@ -59,6 +59,12 @@ const FOOTSTEP_COOLDOWN_S := 0.18
 const TOKEN_SFX_COOLDOWN_S := 0.08
 const THUNDER_MIN_S := 9.0
 const THUNDER_MAX_S := 20.0
+const BIRD_ACCENT_MIN_S := 4.5
+const BIRD_ACCENT_MAX_S := 11.0
+const DRIP_ACCENT_MIN_S := 3.5
+const DRIP_ACCENT_MAX_S := 9.5
+const BIRD_BASE_DB := -17.5
+const DRIP_BASE_DB := -16.5
 
 ## True when this director drives `AudioManager.play_music_mood()` automatically (Play mode).
 var drive_music: bool = true
@@ -101,8 +107,10 @@ var _last_elevated_rev: int = -1
 var _view_eye := Vector3.INF
 var _view_size := 0.0
 
-## Thunder scheduler, EyeView footsteps, and token animation tree subscriptions.
+## Thunder & biome accent schedulers, EyeView footsteps, and token animation tree subscriptions.
 var _thunder_timer: float = 6.0
+var _bird_timer: float = 3.5
+var _drip_timer: float = 3.0
 var _rng := RandomNumberGenerator.new()
 var _step_accum_m: float = 0.0
 var _step_has_prev: bool = false
@@ -371,6 +379,7 @@ func advance(delta: float) -> void:
 		_step_water_players(delta)
 
 	_step_thunder(delta)
+	_step_ambient_accents(delta)
 	_step_eye_footsteps()
 
 
@@ -481,15 +490,41 @@ func _refresh_targets(view: Dictionary = {}) -> void:
 	var wind_speed := 1.5
 	if Wind != null:
 		wind_speed = maxf(Wind.state.speed, Wind.wind_at(listener_pos).length())
-	var time_of_day := _time_of_day
-	if (
-		_level_data != null
-		and _level_data.visual_settings != null
-		and _level_data.visual_settings.sun != null
-	):
-		time_of_day = _level_data.visual_settings.sun.time_of_day
-		if _environment != null:
+	# Re-read live preset, look, mood, elevation, and time of day so live environment edits
+	# (including preset swaps that keep the same painted mood) take effect immediately.
+	if _environment != null and is_instance_valid(_environment):
+		var env_live := is_instance_valid(_environment.get_world_environment())
+		if env_live:
+			_preset = _environment.current_preset()
+			_look = _environment.current_look()
 			_elevation_deg = _environment.current_sun_elevation()
+			_time_of_day = _environment.current_time_of_day()
+		elif _level_data != null:
+			_preset = _level_data.environment_preset
+			_look = _level_data.look.duplicate(true)
+			if _level_data.visual_settings != null and _level_data.visual_settings.sun != null:
+				_elevation_deg = _level_data.visual_settings.sun.elevation_degrees
+				_time_of_day = _level_data.visual_settings.sun.time_of_day
+		else:
+			var env_preset := _environment.current_preset()
+			if not env_preset.is_empty():
+				_preset = env_preset
+			var env_look := _environment.current_look()
+			if not env_look.is_empty():
+				_look = env_look
+			_elevation_deg = _environment.current_sun_elevation()
+			_time_of_day = _environment.current_time_of_day()
+		var resolved := RenderStyle.resolve(_look, _preset)
+		_mood = str(resolved.get("mood", _mood))
+	elif _level_data != null:
+		_preset = _level_data.environment_preset
+		_look = _level_data.look.duplicate(true)
+		var resolved := RenderStyle.resolve(_look, _preset)
+		_mood = str(resolved.get("mood", _mood))
+		if _level_data.visual_settings != null and _level_data.visual_settings.sun != null:
+			_elevation_deg = _level_data.visual_settings.sun.elevation_degrees
+			_time_of_day = _level_data.visual_settings.sun.time_of_day
+	var time_of_day := _time_of_day
 	var near_cave := 0.0
 	if _document != null and not _document.caves.is_empty():
 		var probe_pos: Vector3 = (
@@ -606,6 +641,29 @@ func _step_thunder(delta: float) -> void:
 	)
 
 
+func _step_ambient_accents(delta: float) -> void:
+	if AudioManager == null or AudioManager.focus_gain() < 0.5:
+		return
+	var forest_gain := float(_bed_gains.get(ProceduralSoundBank.ENV_FOREST_DAY, 0.0))
+	if forest_gain >= 0.20:
+		_bird_timer -= delta
+		if _bird_timer <= 0.0:
+			_bird_timer = _rng.randf_range(BIRD_ACCENT_MIN_S, BIRD_ACCENT_MAX_S)
+			var vol_db := BIRD_BASE_DB + linear_to_db(forest_gain) - (4.0 if _authoring else 0.0)
+			AudioManager.play_procedural_sfx(
+				ProceduralSoundBank.SFX_BIRD_CHIRP, vol_db, _rng.randf_range(0.86, 1.18), 2.0
+			)
+	var cave_gain := float(_bed_gains.get(ProceduralSoundBank.ENV_CAVE, 0.0))
+	if cave_gain >= 0.20:
+		_drip_timer -= delta
+		if _drip_timer <= 0.0:
+			_drip_timer = _rng.randf_range(DRIP_ACCENT_MIN_S, DRIP_ACCENT_MAX_S)
+			var vol_db := DRIP_BASE_DB + linear_to_db(cave_gain) - (4.0 if _authoring else 0.0)
+			AudioManager.play_procedural_sfx(
+				ProceduralSoundBank.SFX_CAVE_DRIP, vol_db, _rng.randf_range(0.82, 1.24), 1.5
+			)
+
+
 func _step_eye_footsteps() -> void:
 	if _game_map == null or not is_instance_valid(_game_map) or _authoring:
 		return
@@ -615,8 +673,9 @@ func _step_eye_footsteps() -> void:
 		_step_accum_m = 0.0
 		return
 	var eye := cam_ctrl.eye
-	if eye.is_view_gliding() or eye.is_leaving():
+	if eye.is_view_gliding() or eye.is_leaving() or eye.is_panning() or eye.get(&"_glide") != null:
 		_step_has_prev = false
+		_step_accum_m = 0.0
 		return
 	step_footsteps(eye.foot(), float(eye.get(&"_foot_y")), bool(eye.get(&"_running")))
 

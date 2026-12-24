@@ -342,11 +342,11 @@ combat/emote reactions, and ambient tabletop music are synthesized deterministic
 22050 Hz (16-bit PCM `AudioStreamWAV`) with zero checked-in binary audio assets:
 
 - **`ProceduralSoundBank`** (`utils/audio/procedural_sound_bank.gd`): lazy-loaded static cache of
-  seamless circular-crossfaded environmental loops (`env_wind`, `env_rain`, `env_storm`,
+  seamless DC-centered circular-crossfaded environmental loops (`env_wind`, `env_rain`, `env_storm`,
   `env_river`, `env_waterfall`, `env_forest_day`, `env_night`, `env_cave`, `env_hearth`), one-shot
-  SFX (`sfx_thunder`, `footstep_grass`, `footstep_stone`, `footstep_wood`, `footstep_water`,
-  `token_damage`, `token_down`, `token_emote`), and stereo modal ambient pads (`music_day`,
-  `music_dusk`, `music_night`, `music_storm` + `music_pluck` accents).
+  SFX (`sfx_thunder`, `sfx_bird_chirp`, `sfx_cave_drip`, `footstep_grass`, `footstep_stone`,
+  `footstep_wood`, `footstep_water`, `token_damage`, `token_down`, `token_emote`), and stereo modal
+  ambient pads (`music_day`, `music_dusk`, `music_night`, `music_storm` + `music_pluck` accents).
 - **`AmbienceDirector`** (`scenes/audio/ambience_director.gd`): attached under
   `GameMap.world_viewport` (sharing its 3D audio listener) when a map installs, reading `Wind`,
   `WeatherSettings`, `WaterField` / `BallisticWaterfall`, painted mood / time-of-day / enclosed

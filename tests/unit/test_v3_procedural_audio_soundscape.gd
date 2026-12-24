@@ -110,10 +110,14 @@ func test_bank_synthesizes_all_valid_non_silent_finite_pcm16_streams() -> void:
 		assert_gt(samples.size(), 100, "%s decodes frames" % String(id))
 		var peak := 0.0
 		var sq := 0.0
+		var sum := 0.0
 		for v in samples:
 			assert_true(is_finite(v), "%s sample is finite" % String(id))
 			peak = maxf(peak, absf(v))
 			sq += v * v
+			sum += v
+		var mean := sum / float(samples.size())
+		assert_lt(absf(mean), 1e-3, "%s has negligible DC offset (mean %.6f)" % [String(id), mean])
 		var rms := sqrt(sq / float(samples.size()))
 		assert_gt(rms, 0.02, "%s is non-silent (rms %.4f)" % [String(id), rms])
 		assert_lte(peak, 0.99, "%s stays within headroom (peak %.4f)" % [String(id), peak])
@@ -437,6 +441,51 @@ func test_spatial_water_anchor_extraction_camera_attenuation_pooling_and_teardow
 	assert_gt(persp_near.size(), 0, "PerspectiveOrbitView hears water near pivot")
 	assert_eq(persp_far.size(), 0, "PerspectiveOrbitView drops water far from pivot")
 
+	# Regression #4: elevated waterfall at (0, 22, 0) centered over y=0 pivot stays loud.
+	var elevated_only: Array[Dictionary] = [
+		{"id": "high_fall", "kind": &"waterfall", "at": Vector3(0.0, 22.0, 0.0), "strength": 0.9}
+	]
+	var persp_elevated := AmbienceDirector.pick_water_anchors(
+		elevated_only,
+		&"perspective_orbit",
+		Vector3(0.0, 28.0, 24.0),
+		Vector3(0.0, -0.7, -0.7),
+		18.0,
+		Vector3.ZERO
+	)
+	assert_eq(persp_elevated.size(), 1, "elevated waterfall over y=0 pivot is picked")
+	assert_gt(float(persp_elevated[0]["gain"]), 0.75, "XZ pivot distance keeps high fall loud")
+
+	# Regression #3: stepped river drops (WaterFalls.drops) emit waterfall anchors directly.
+	var stepped_doc := MapDocument.create_flat(Vector2i(20, 20), "grass_alpine", "1", 99)
+	var upper_reach := WaterBody.river(
+		1,
+		PackedVector2Array([Vector2(-8.0, 0.0), Vector2(0.0, 0.0)]),
+		PackedFloat32Array([2.0, 2.0]),
+		WaterBody.Depth.WAIST,
+		3.0,
+		1.0
+	)
+	var lower_reach := WaterBody.river(
+		2,
+		PackedVector2Array([Vector2(0.0, 0.0), Vector2(8.0, 0.0)]),
+		PackedFloat32Array([2.0, 2.0]),
+		WaterBody.Depth.WAIST,
+		0.5,
+		1.0
+	)
+	stepped_doc.water_bodies = [upper_reach, lower_reach]
+	var stepped_anchors := AmbienceDirector.collect_water_anchors(stepped_doc, null, null)
+	var found_stepped_fall := false
+	for anchor in stepped_anchors:
+		if anchor["kind"] == &"waterfall":
+			found_stepped_fall = true
+			var at: Vector3 = anchor["at"]
+			assert_almost_eq(at.x, 0.0, 0.05, "stepped waterfall sits at lip X")
+			assert_almost_eq(at.z, 0.0, 0.05, "stepped waterfall sits at lip Z")
+			assert_between(at.y, 0.5, 3.0, "stepped waterfall height lies along drop")
+	assert_true(found_stepped_fall, "WaterFalls.drops produces a spatial waterfall anchor")
+
 	# Live AmbienceDirector node creates <= 4 AudioStreamPlayer3D on BUS_SFX and frees all on clear.
 	var director := AmbienceDirector.new()
 	director.drive_music = false
@@ -507,6 +556,20 @@ func test_audio_manager_music_mood_crossfade_bus_routing_mute_and_focus_duck() -
 	AudioManager.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	AudioManager.advance_music(0.5)
 	assert_almost_eq(AudioManager.focus_gain(), 1.0, 0.01, "focus return restores gain")
+
+	# Regression #2: rapid switch day (0s) -> storm (2s) -> advance(0.2) -> night (0s) must leave
+	# the active BUS_MUSIC voice playing night (not silent from stale _music_started).
+	assert_true(AudioManager.play_music_mood(&"day", 0.0), "instant day")
+	assert_true(AudioManager.play_music_mood(&"storm", 2.0), "crossfade to storm")
+	AudioManager.advance_music(0.2)
+	assert_true(AudioManager.play_music_mood(&"night", 0.0), "instant cut to night mid-fade")
+	assert_eq(AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_NIGHT)
+	var night_stream := ProceduralSoundBank.get_stream(ProceduralSoundBank.MUSIC_NIGHT)
+	var playing_night := false
+	for p in AudioManager.music_players():
+		if p.stream == night_stream and p.playing:
+			playing_night = true
+	assert_true(playing_night, "active BUS_MUSIC player is playing night after rapid 0s cut")
 
 	# stop_music fades to zero cleanly.
 	AudioManager.stop_music(0.5)
@@ -672,3 +735,129 @@ func test_game_map_setup_ambience_lives_in_world_viewport_and_cleans_up() -> voi
 	assert_eq(_procedural_played.size(), 0, "detached director no longer receives token events")
 	token.queue_free()
 	await wait_process_frames(1)
+
+
+# ============================================================================
+# 7. Live Preset Transitions, EyeView Glide Suppression & Organic Accents
+# ============================================================================
+
+
+func test_live_preset_transitions_update_beds_and_music_immediately() -> void:
+	var env_mgr := LevelEnvironmentManager.new()
+	env_mgr.setup(_game_map)
+	var level := LevelData.new()
+	level.environment_preset = "cave"
+	level.look = {}
+	level.weather = WeatherSettings.default()
+	env_mgr.apply_level_environment(level, _game_map.world_viewport)
+
+	# Pass level_data = null to confirm AmbienceDirector stays synced through LevelEnvironmentManager
+	# alone as well as when LevelData is present.
+	var director := AmbienceDirector.attach(_game_map, env_mgr, _game_map.map_container, null, null)
+	director.advance(2.0)
+	assert_gt(
+		float(director.bed_targets()[ProceduralSoundBank.ENV_CAVE]), 0.3, "starts in cave bed"
+	)
+	assert_eq(AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_NIGHT, "cave -> Night music")
+
+	# cave -> outdoor_day
+	env_mgr.apply_environment_settings("outdoor_day", {})
+	director.advance(0.1)
+	assert_eq(float(director.bed_targets()[ProceduralSoundBank.ENV_CAVE]), 0.0, "cave silenced")
+	assert_gt(
+		float(director.bed_targets()[ProceduralSoundBank.ENV_FOREST_DAY]),
+		0.3,
+		"outdoor_day enables forest bed"
+	)
+	assert_eq(AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_DAY, "outdoor_day -> Day")
+
+	# outdoor_day -> tavern
+	env_mgr.apply_environment_settings("tavern", {})
+	director.advance(0.1)
+	assert_gt(
+		float(director.bed_targets()[ProceduralSoundBank.ENV_HEARTH]),
+		0.3,
+		"tavern enables hearth bed"
+	)
+	assert_eq(AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_DUSK, "tavern -> Dusk")
+
+	# tavern -> outdoor_night (note: outdoor_day and outdoor_night share mood "summer")
+	env_mgr.apply_environment_settings("outdoor_day", {})
+	director.advance(0.1)
+	assert_eq(AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_DAY)
+	env_mgr.apply_environment_settings("outdoor_night", {})
+	director.advance(0.1)
+	assert_gt(
+		float(director.bed_targets()[ProceduralSoundBank.ENV_NIGHT]),
+		0.3,
+		"outdoor_night enables night crickets bed"
+	)
+	assert_eq(
+		float(director.bed_targets()[ProceduralSoundBank.ENV_FOREST_DAY]),
+		0.0,
+		"outdoor_night silences daytime forest bed"
+	)
+	assert_eq(
+		AudioManager.get_music_mood(), ProceduralSoundBank.MOOD_NIGHT, "outdoor_night -> Night"
+	)
+
+	# Verify organic cave drip / forest bird accents trigger when their beds are audible.
+	env_mgr.apply_environment_settings("outdoor_day", {})
+	_procedural_played.clear()
+	for _i in 24:
+		director.advance(0.6)
+	assert_has(_procedural_played, ProceduralSoundBank.SFX_BIRD_CHIRP, "organic forest bird accent")
+
+	env_mgr.apply_environment_settings("cave", {})
+	_procedural_played.clear()
+	for _i in 24:
+		director.advance(0.6)
+	assert_has(_procedural_played, ProceduralSoundBank.SFX_CAVE_DRIP, "organic cave drip accent")
+
+	AmbienceDirector.detach(_game_map)
+	env_mgr.clear()
+	await wait_process_frames(2)
+
+
+func test_eye_view_glide_to_emits_zero_footsteps_while_walking_emits_footsteps() -> void:
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_alpine", "1", 11)
+	var cam_ctrl := _game_map.get_camera_controller()
+	cam_ctrl.set_view_mode(cam_ctrl.eye)
+	var eye := cam_ctrl.eye
+	eye.frame_ground(Vector2.ZERO, 0.0)
+
+	var director := AmbienceDirector.attach(_game_map, null, _game_map.map_container, null, doc)
+	director.drive_music = false
+	_procedural_played.clear()
+
+	# Double-click glide_to moves EyeView.foot() across > 4 m and must emit 0 footsteps.
+	eye.glide_to(Vector2(6.0, 0.0))
+	for _i in 25:
+		eye.process(0.05)
+		director.advance(0.05)
+	assert_gt(eye.foot().x, 2.0, "EyeView glide_to actually moved the foot")
+	var glide_steps := _procedural_played.filter(
+		func(s: StringName) -> bool: return String(s).begins_with("footstep_")
+	)
+	assert_eq(glide_steps.size(), 0, "EyeView glide_to emits 0 footsteps")
+
+	# Normal WASD walking after stopping glide emits surface-aware footsteps.
+	eye.cancel_glide()
+	_procedural_played.clear()
+	eye.set_walk(Vector2(0.0, 1.0), false)
+	for _i in 30:
+		eye.process(0.05)
+		director.advance(0.05)
+	eye.set_walk(Vector2.ZERO, false)
+	var walk_steps := _procedural_played.filter(
+		func(s: StringName) -> bool: return String(s).begins_with("footstep_")
+	)
+	assert_gt(walk_steps.size(), 0, "WASD walking in EyeView emits footsteps")
+
+	cam_ctrl.set_view_mode(cam_ctrl.orbit_view())
+	AmbienceDirector.detach(_game_map)
+	UIManager.set_street_hints(false)
+	UIManager.clear_hints()
+	CanopyFade.reset_windows()
+	FoliageLight.last_sun = PainterStateReset.LAST_SUN_FRESH
+	await wait_process_frames(2)

@@ -91,6 +91,8 @@ var _music_mood: StringName = &""
 var _music_accent_player: AudioStreamPlayer = null
 var _music_accent_timer: float = 0.0
 var _music_accent_rng := RandomNumberGenerator.new()
+## Slow organic breathing LFO phase (radians, ~12.5 s period) applied to active music pad gain.
+var _music_breath_phase: float = 0.0
 ## Per-sound last play timestamp (s) for procedural SFX cooldowns.
 var _procedural_cooldowns: Dictionary = {}
 ## Window focus state and smoothed duck multiplier (non-destructive; never mutates bus mute).
@@ -406,6 +408,11 @@ func play_music_mood(mood_key: StringName, fade_seconds: float = MUSIC_DEFAULT_F
 	_music_mood = canonical
 	var rate := 1.0 / maxf(fade_seconds, 0.001)
 	var incoming := _music_players[next_slot]
+	# Assigning a new stream stops AudioStreamPlayer internally; reset _music_started so
+	# _sync_music_voice() always restarts playback even when cutting over an active fading slot.
+	if _music_started[next_slot]:
+		incoming.stop()
+		_music_started[next_slot] = false
 	incoming.stream = stream
 	_music_fade_rates[old_slot] = rate
 	_music_targets[old_slot] = 0.0
@@ -470,6 +477,7 @@ func advance_music(delta: float) -> void:
 	var target_focus := 1.0 if _app_focused else 0.0
 	if _focus_gain != target_focus:
 		_focus_gain = move_toward(_focus_gain, target_focus, FOCUS_FADE_RATE * delta)
+	_music_breath_phase = fposmod(_music_breath_phase + delta * 0.5, TAU)
 	var active_gain := 0.0
 	for slot in _music_players.size():
 		var cur := _music_gains[slot]
@@ -553,7 +561,8 @@ func _sync_music_voice(slot: int) -> void:
 		return
 	var player := _music_players[slot]
 	var effective := _music_gains[slot] * _focus_gain
-	player.volume_db = MUSIC_BASE_DB + linear_to_db(maxf(effective, MUSIC_SILENT_GAIN))
+	var breath_db := 1.2 * sin(_music_breath_phase)
+	player.volume_db = MUSIC_BASE_DB + breath_db + linear_to_db(maxf(effective, MUSIC_SILENT_GAIN))
 	var audible := effective >= MUSIC_SILENT_GAIN and player.stream != null
 	if audible and not _music_started[slot] and is_inside_tree():
 		player.play()

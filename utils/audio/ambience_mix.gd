@@ -284,7 +284,9 @@ static func pick_water_anchors(
 			var reach := EYE_FALL_REACH_M if kind == &"waterfall" else EYE_RIVER_REACH_M
 			atten = 1.0 - smoothstep(full, reach, dist)
 		elif camera_mode == &"perspective_orbit":
-			var dist_pivot := pivot_pos.distance_to(at)
+			# Use horizontal XZ distance so elevated waterfalls/rivers centered in the tabletop
+			# view are never silenced by CameraHolder standing at y = 0.
+			var dist_pivot := Vector2(pivot_pos.x, pivot_pos.z).distance_to(Vector2(at.x, at.z))
 			var radius_mult := 1.35 if kind == &"waterfall" else 1.0
 			var full := maxf(ORBIT_FULL_SHARE * view_m, ORBIT_FULL_MIN_M) * radius_mult
 			var reach := maxf(ORBIT_REACH_SHARE * view_m, ORBIT_REACH_MIN_M) * radius_mult
@@ -518,6 +520,30 @@ static func _collect_document_water_anchors(
 	fall_positions: Array[Vector3],
 	anchors: Array[Dictionary]
 ) -> void:
+	# 1. Stepped waterfalls between joined river reaches (WaterFalls.drops).
+	for drop in WaterFalls.drops(doc.water_bodies):
+		var lip: Vector2 = drop["lip"]
+		var top_y := float(drop["top"])
+		var bot_y := float(drop["bottom"])
+		var world_pos := map_xform * Vector3(lip.x, lerpf(bot_y, top_y, 0.3), lip.y)
+		if _near_any(world_pos, fall_positions, 2.5):
+			continue
+		var drop_m := maxf(top_y - bot_y, 0.5)
+		var width_m := maxf(float(drop.get("half_width", 1.5)) * 2.0, 0.6)
+		(
+			anchors
+			. append(
+				{
+					"id": "doc_fall_%d_%d" % [int(drop["upper_index"]), int(drop["lower_index"])],
+					"kind": &"waterfall",
+					"at": world_pos,
+					"strength": clampf(sqrt(width_m * drop_m / 8.0), 0.40, 1.0),
+				}
+			)
+		)
+		fall_positions.append(world_pos)
+
+	# 2. Flowing river segments along control polylines.
 	for body in doc.water_bodies:
 		if not body.is_river() or body.points.size() < 2:
 			continue

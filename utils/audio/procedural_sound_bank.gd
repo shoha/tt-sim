@@ -23,8 +23,10 @@ const ENV_NIGHT := &"env_night"
 const ENV_CAVE := &"env_cave"
 const ENV_HEARTH := &"env_hearth"
 
-# One-shot SFX (thunder, EyeView footsteps, token combat / emote feedback)
+# One-shot SFX (thunder, biome accents, EyeView footsteps, token combat / emote feedback)
 const SFX_THUNDER := &"sfx_thunder"
+const SFX_BIRD_CHIRP := &"sfx_bird_chirp"
+const SFX_CAVE_DRIP := &"sfx_cave_drip"
 const FOOTSTEP_GRASS := &"footstep_grass"
 const FOOTSTEP_STONE := &"footstep_stone"
 const FOOTSTEP_WOOD := &"footstep_wood"
@@ -64,6 +66,8 @@ const LOOP_SOUNDS: Array[StringName] = [
 
 const ONESHOT_SOUNDS: Array[StringName] = [
 	SFX_THUNDER,
+	SFX_BIRD_CHIRP,
+	SFX_CAVE_DRIP,
 	FOOTSTEP_GRASS,
 	FOOTSTEP_STONE,
 	FOOTSTEP_WOOD,
@@ -270,6 +274,10 @@ static func _synthesize(sound_id: StringName) -> AudioStreamWAV:
 			return _synth_hearth()
 		SFX_THUNDER:
 			return _synth_thunder()
+		SFX_BIRD_CHIRP:
+			return _synth_bird_chirp()
+		SFX_CAVE_DRIP:
+			return _synth_cave_drip()
 		FOOTSTEP_GRASS:
 			return _synth_footstep_grass()
 		FOOTSTEP_STONE:
@@ -286,16 +294,16 @@ static func _synthesize(sound_id: StringName) -> AudioStreamWAV:
 			return _synth_token_emote()
 		MUSIC_DAY:
 			# C Lydian / C major9 pastoral drone (C3, G3, D4, E4)
-			return _synth_music_pad(130.81, 1.5, 2.25, 2.5, 0.28, 701)
+			return _synth_music_pad(130.81, 1.5, 2.25, 2.5, 0.04, 701)
 		MUSIC_DUSK:
 			# D Dorian / mystery warm pad (D3, A3, E4, F4)
-			return _synth_music_pad(146.83, 1.5, 2.25, 2.3784, 0.24, 709)
+			return _synth_music_pad(146.83, 1.5, 2.25, 2.3784, 0.04, 709)
 		MUSIC_NIGHT:
 			# A Aeolian / dark cavern pad (A2, E3, B3, C4)
-			return _synth_music_pad(110.0, 1.5, 2.25, 2.3784, 0.20, 719)
+			return _synth_music_pad(110.0, 1.5, 2.25, 2.3784, 0.03, 719)
 		MUSIC_STORM:
 			# G/D brooding low drone (G2, D3, G3, Bb3)
-			return _synth_music_pad(98.0, 1.5, 2.0, 2.3784, 0.26, 727)
+			return _synth_music_pad(98.0, 1.5, 2.0, 2.3784, 0.04, 727)
 		MUSIC_PLUCK:
 			return _synth_music_pluck()
 		_:
@@ -458,7 +466,8 @@ static func _synth_waterfall() -> AudioStreamWAV:
 	return _pack_mono_4x(buf, n, true, 0.78)
 
 
-## Forest day bed: gentle sunlit leaf rustle + sparse soft pentatonic bird chirps.
+## Forest day bed: smooth sunlit foliage wind / leaf rustle (discrete songbird calls are
+## triggered organically by AmbienceDirector via SFX_BIRD_CHIRP).
 static func _synth_forest_day() -> AudioStreamWAV:
 	var n := 3308  # 0.60 s at 4x upsample -> 13,232 samples at 22050 Hz
 	var xfade := 420
@@ -478,12 +487,9 @@ static func _synth_forest_day() -> AudioStreamWAV:
 		lp += (white - lp) * 0.30
 		hp = 0.88 * (hp + lp - prev_lp)
 		prev_lp = lp
-		var breeze := 0.55 + 0.45 * lut[int(plfo) & _LUT_MASK]
+		var breeze := 0.72 + 0.28 * lut[int(plfo) & _LUT_MASK]
 		plfo += lfo_step
-		buf[i] = hp * 0.36 * breeze
-	var eff_rate := float(SAMPLE_RATE) * 0.25
-	_add_bird_chirp(buf, int(n * 0.22), 260, 1568.0, 2093.0, 0.26, eff_rate)
-	_add_bird_chirp(buf, int(n * 0.66), 220, 1760.0, 1318.5, 0.22, eff_rate)
+		buf[i] = hp * 0.42 * breeze
 	_apply_circular_xfade(buf, n, xfade)
 	return _pack_mono_4x(buf, n, true, 0.65)
 
@@ -524,7 +530,8 @@ static func _synth_night() -> AudioStreamWAV:
 	return _pack_mono_2x(buf, n, true, 0.62)
 
 
-## Cave / dungeon bed: dark cavernous air resonance + sparse echoing stone water drips.
+## Cave / dungeon bed: dark cavernous air resonance (discrete stone water drips are
+## triggered organically by AmbienceDirector via SFX_CAVE_DRIP).
 static func _synth_cave() -> AudioStreamWAV:
 	var n := 2205  # 0.80 s at 8x upsample -> 17,640 samples at 22050 Hz
 	var xfade := 320
@@ -545,9 +552,6 @@ static func _synth_cave() -> AudioStreamWAV:
 		air += (white - air) * 0.15
 		buf[i] = drone * 1.15 + air * 0.18 + lut[int(ph) & _LUT_MASK] * 0.06
 		ph += hum_step
-	_add_water_drip(buf, int(n * 0.28), 80, 540.0, 980.0, 0.34, eff_rate)
-	_add_water_drip(buf, int(n * 0.28) + 190, 80, 540.0, 980.0, 0.14, eff_rate)
-	_add_water_drip(buf, int(n * 0.72), 72, 660.0, 1120.0, 0.26, eff_rate)
 	_apply_circular_xfade(buf, n, xfade)
 	return _pack_mono_8x(buf, n, true, 0.68)
 
@@ -609,6 +613,30 @@ static func _synth_thunder() -> AudioStreamWAV:
 		buf[i] = (brown * 1.8 * roll + crack) * attack * decay
 	_fade_ends(buf, 24, 110)
 	return _pack_mono_8x(buf, n, false, 0.80)
+
+
+## Distant songbird one-shot: two gentle pentatonic sine-glide chirps (organic forest accent).
+static func _synth_bird_chirp() -> AudioStreamWAV:
+	var n := 1324  # 0.24 s at 4x upsample -> 5,296 samples at 22050 Hz
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var eff_rate := float(SAMPLE_RATE) * 0.25
+	_add_bird_chirp(buf, 60, 460, 1568.0, 2093.0, 0.75, eff_rate)
+	_add_bird_chirp(buf, 680, 480, 1975.5, 1568.0, 0.62, eff_rate)
+	_fade_ends(buf, 30, 120)
+	return _pack_mono_4x(buf, n, false, 0.68)
+
+
+## Echoing stone cavern water drip one-shot (organic cave/dungeon accent).
+static func _synth_cave_drip() -> AudioStreamWAV:
+	var n := 1544  # 0.28 s at 4x upsample -> 6,176 samples at 22050 Hz
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var eff_rate := float(SAMPLE_RATE) * 0.25
+	_add_water_drip(buf, 40, 280, 620.0, 1240.0, 0.85, eff_rate)
+	_add_water_drip(buf, 640, 280, 620.0, 1240.0, 0.34, eff_rate)
+	_fade_ends(buf, 20, 160)
+	return _pack_mono_4x(buf, n, false, 0.70)
 
 
 ## Footstep on grass / earth: soft muffled turf thump + brief leafy brush.
@@ -1018,26 +1046,55 @@ static func _fade_ends(buf: PackedFloat32Array, fade_in: int, fade_out: int) -> 
 		buf[n - 1 - i] *= float(i) * inv_fo
 
 
-static func _peak_gain(src: PackedFloat32Array, n: int, target_peak: float) -> float:
-	var peak := 1e-6
+## Computes `(mean, gain)` over `0..n` in a single pass so DC removal and normalization need no
+## extra scan over the buffer.
+static func _dc_and_gain(src: PackedFloat32Array, n: int, target_peak: float) -> Vector2:
+	if n <= 0:
+		return Vector2(0.0, 1.0)
+	var sum := 0.0
+	var lo := src[0]
+	var hi := src[0]
 	for i in n:
-		var a := absf(src[i])
-		if a > peak:
-			peak = a
-	return (target_peak * _PCM_SCALE) / peak
+		var v := src[i]
+		sum += v
+		if v < lo:
+			lo = v
+		if v > hi:
+			hi = v
+	var mean := sum / float(n)
+	var peak := maxf(maxf(hi - mean, mean - lo), 1e-6)
+	return Vector2(mean, (minf(target_peak, 0.90) * _PCM_SCALE) / peak)
+
+
+static func _center_oneshot(src: PackedFloat32Array, n: int) -> void:
+	if n <= 0:
+		return
+	var sum := 0.0
+	for i in n:
+		sum += src[i]
+	var mean := sum / float(n)
+	for i in n:
+		src[i] -= mean
+	_fade_ends(src, mini(16, n), mini(32, n))
 
 
 ## Packs `n` mono samples with 2x linear upsampling into `n` int32 pairs -> PCM16 `AudioStreamWAV`.
 static func _pack_mono_2x(
 	src: PackedFloat32Array, n: int, loop: bool, target_peak: float
 ) -> AudioStreamWAV:
-	var gain := _peak_gain(src, n, minf(target_peak, 0.90))
+	var mean := 0.0
+	if not loop:
+		_center_oneshot(src, n)
+	var mg := _dc_and_gain(src, n, target_peak)
+	if loop:
+		mean = mg.x
+	var gain := mg.y
 	var words := PackedInt32Array()
 	words.resize(n)
 	for i in n:
-		var a := src[i] * gain
+		var a := (src[i] - mean) * gain
 		var next_i := (i + 1) if i + 1 < n else (0 if loop else n - 1)
-		var b := src[next_i] * gain
+		var b := (src[next_i] - mean) * gain
 		words[i] = (int(a) & 0xFFFF) | ((int((a + b) * 0.5) & 0xFFFF) << 16)
 	return _build_wav(words.to_byte_array(), n * 2, false, loop)
 
@@ -1046,13 +1103,19 @@ static func _pack_mono_2x(
 static func _pack_mono_4x(
 	src: PackedFloat32Array, n: int, loop: bool, target_peak: float
 ) -> AudioStreamWAV:
-	var gain := _peak_gain(src, n, minf(target_peak, 0.90))
+	var mean := 0.0
+	if not loop:
+		_center_oneshot(src, n)
+	var mg := _dc_and_gain(src, n, target_peak)
+	if loop:
+		mean = mg.x
+	var gain := mg.y
 	var words := PackedInt32Array()
 	words.resize(n * 2)
 	for i in n:
-		var a := src[i] * gain
+		var a := (src[i] - mean) * gain
 		var next_i := (i + 1) if i + 1 < n else (0 if loop else n - 1)
-		var d := (src[next_i] * gain - a) * 0.25
+		var d := ((src[next_i] - mean) * gain - a) * 0.25
 		var wi := i << 1
 		words[wi] = (int(a) & 0xFFFF) | ((int(a + d) & 0xFFFF) << 16)
 		words[wi + 1] = (int(a + d * 2.0) & 0xFFFF) | ((int(a + d * 3.0) & 0xFFFF) << 16)
@@ -1063,13 +1126,19 @@ static func _pack_mono_4x(
 static func _pack_mono_8x(
 	src: PackedFloat32Array, n: int, loop: bool, target_peak: float
 ) -> AudioStreamWAV:
-	var gain := _peak_gain(src, n, minf(target_peak, 0.90))
+	var mean := 0.0
+	if not loop:
+		_center_oneshot(src, n)
+	var mg := _dc_and_gain(src, n, target_peak)
+	if loop:
+		mean = mg.x
+	var gain := mg.y
 	var words := PackedInt32Array()
 	words.resize(n * 4)
 	for i in n:
-		var a := src[i] * gain
+		var a := (src[i] - mean) * gain
 		var next_i := (i + 1) if i + 1 < n else (0 if loop else n - 1)
-		var d := (src[next_i] * gain - a) * 0.125
+		var d := ((src[next_i] - mean) * gain - a) * 0.125
 		var wi := i << 2
 		var v := a
 		var s0 := int(v)
