@@ -101,6 +101,7 @@ const LIGHT_GATE := Vector2(0.1, 0.35)
 ## Classic, so bind_glow does what it always did.
 static var glow_mirrors: Array[ShaderMaterial] = []
 static var _mesh: QuadMesh = null
+static var _flame_mesh: ArrayMesh = null
 static var _material: ShaderMaterial = null
 ## The book's state, its texture once bound, the FireFields in the tree, and the load's timings
 ## (when it was asked for; milliseconds to land and to build and bind the texture).
@@ -120,6 +121,43 @@ static func mesh() -> QuadMesh:
 		_mesh.size = Vector2.ONE
 		_mesh.subdivide_depth = ROW_CUTS
 	return _mesh
+
+
+## The multi-layered V2 flame mesh (shared): two segmented ribbons per instance — primary flame
+## card (`UV2.x = 0.0`) plus a companion angled/offset outer layer (`UV2.x = 1.0`) for close-up
+## 3D volume that collapses cleanly to 1 single billboard past 45 m LOD in fire_flames.gdshader.
+static func flame_mesh() -> ArrayMesh:
+	if _flame_mesh != null:
+		return _flame_mesh
+	var rows := ROW_CUTS + 1
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for card in 2:
+		var base := verts.size()
+		var flag := float(card)
+		for r in rows + 1:
+			var t := float(r) / float(rows)
+			var y := t - 0.5
+			verts.append(Vector3(-0.5, y, 0.0))
+			verts.append(Vector3(0.5, y, 0.0))
+			uvs.append(Vector2(0.0, 1.0 - t))
+			uvs.append(Vector2(1.0, 1.0 - t))
+			uv2s.append(Vector2(flag, t))
+			uv2s.append(Vector2(flag, t))
+		for r in rows:
+			var i0 := base + r * 2
+			indices.append_array(PackedInt32Array([i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_flame_mesh = ArrayMesh.new()
+	_flame_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _flame_mesh
 
 
 ## The flames' material (shared).
@@ -275,14 +313,13 @@ static func light_energy(size: float) -> float:
 static func flicker(t: float, slot: int) -> float:
 	var phase := slot * 2.39
 	var wave := (
-		0.5
-		+ 0.3 * sin(t * FLICKER_RATES.x + phase)
-		+ 0.2 * sin(t * FLICKER_RATES.y + phase * 1.7)
+		0.5 + 0.3 * sin(t * FLICKER_RATES.x + phase) + 0.2 * sin(t * FLICKER_RATES.y + phase * 1.7)
 	)
 	return 1.0 - FLICKER_DEPTH * wave
 
 
-## A chunk for one burning block, empty until fill_chunk.
+## A batched flame MultiMeshInstance3D (1 single draw call for the whole map's flames),
+## using the 2-card close-up / 1-billboard far LOD flame_mesh().
 static func make_chunk(chunk_name: String) -> MultiMeshInstance3D:
 	var chunk := MultiMeshInstance3D.new()
 	chunk.name = chunk_name
@@ -291,7 +328,7 @@ static func make_chunk(chunk_name: String) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
-	multimesh.mesh = mesh()
+	multimesh.mesh = flame_mesh()
 	chunk.multimesh = multimesh
 	return chunk
 
@@ -471,8 +508,19 @@ static func raster_texture(
 	return ImageTexture.create_from_image(image)
 
 
-## Binds the ground fire's sim bake (FireNoiseBake: its texture, null until drawn or with no
-## fire, and one tile's frame) to the ground material `ground`; null turns the ground's fire off.
+## The compact RG8 fire_state texture (<= 512x512 = 0.5 MB max on 512 m maps: R = active fire
+## intensity, G = char progression), updated in place when dimensions match.
+static func state_texture(
+	bytes: PackedByteArray, size: Vector2i, texture: ImageTexture
+) -> ImageTexture:
+	if bytes.size() != size.x * size.y * 2 or size.x <= 0 or size.y <= 0:
+		return null
+	return raster_texture(bytes, size, texture)
+
+
+## Binds the compact RG8 fire_state texture (replacing the 32 MB FireNoiseBake SubViewport) to
+## the ground material `ground` and mirrors it to all Painted ground materials; null turns ground
+## fire off.
 static func bind_glow(ground: ShaderMaterial, sim_map: Texture2D, sim_rect: Vector4) -> void:
 	ground.set_shader_parameter("fire_sim_map", sim_map)
 	ground.set_shader_parameter("fire_sim_rect", sim_rect)

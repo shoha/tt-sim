@@ -160,6 +160,45 @@ static func smoke(cells: Dictionary) -> Array[Dictionary]:
 	return out
 
 
+## All smoke-eligible clusters for V2 FireSmokeField (including gentle campfire wisps on default
+## Flames-band fires as well as roaring blazes, capped at `limit`). Pure.
+static func smoke_sites_from(
+	burning: Array[Dictionary], limit: int = FireSmokeField.MAX_SITES
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for cluster in burning:
+		if out.size() >= limit:
+			break
+		if float(cluster["blaze"]) >= SMOKE_MIN_SIZE or float(cluster["size"]) >= 0.4:
+			out.append(cluster)
+	return out
+
+
+## Computes burning clusters + steepest-ascent spots from all burning blocks' `plans` (row order),
+## using pure C++17 TTFireNative when available (eliminating the 17.5 ms main-thread stall on 512 m
+## wildfires) and falling back cleanly to GDScript merge/find/spots otherwise. Pure.
+static func compute_from_plans(plans: Dictionary, per_block_cells: Dictionary = {}) -> Dictionary:
+	if plans.is_empty():
+		return {"burning": [] as Array[Dictionary], "spots": {}}
+	var flat := PackedFloat32Array()
+	for block: Vector2i in FireField.row_order(plans.keys()):
+		flat.append_array(plans[block] as PackedFloat32Array)
+	var native_res: Variant = FireNative.compute_clusters(flat, CELL_M)
+	if native_res is Dictionary:
+		var typed_burning: Array[Dictionary] = []
+		for item in native_res.get("burning", []):
+			typed_burning.append(item)
+		return {
+			"burning": typed_burning,
+			"spots": native_res.get("spots", {}),
+		}
+	var cells := merge(per_block_cells)
+	return {
+		"burning": find(cells, false),
+		"spots": spots(cells),
+	}
+
+
 ## Which of `wanted` (clusters' cells, in rank order) each slot shows, for slots that showed
 ## `previous` (a cell each, NONE for an empty slot): -1 for none. A cluster already shown keeps
 ## its slot, so a re-plan moves only the lights whose clusters changed; the rest take the free

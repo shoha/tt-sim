@@ -111,7 +111,7 @@ var entries: Array[Dictionary] = []
 
 var _host: PaintedBuildingsView = null
 var _flames: EventPuffs = null
-var _smoke: SmokePuffs = null
+var _smoke: FireSmokeField = null
 var _tick := -1
 var _drift := Vector3.ZERO
 
@@ -245,7 +245,7 @@ func setup(
 	structures: AuthoredStructures,
 	found: Array[Dictionary],
 	flames: EventPuffs,
-	smoke: SmokePuffs,
+	smoke: FireSmokeField,
 	rng: RandomNumberGenerator,
 	drift: Vector3
 ) -> int:

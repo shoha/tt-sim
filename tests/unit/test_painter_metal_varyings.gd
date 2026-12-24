@@ -146,6 +146,20 @@ func test_packed_varying_budgets_preserve_metal_headroom() -> void:
 		8,
 		"painter_yard user varyings stay <= 8 (23/31 Metal slots)"
 	)
+	# V2 fire / smoke / ember shaders: strictly <= 6 user varyings (<= 21/31 Metal slots).
+	for fire_shader: String in [
+		"res://shaders/fire_flames.gdshader",
+		"res://shaders/fire_smoke_v2.gdshader",
+		"res://shaders/fire_embers.gdshader",
+	]:
+		var sh := load(fire_shader) as Shader
+		assert_not_null(sh, "%s loads" % fire_shader)
+		assert_true(sh.get_rid().is_valid(), "%s compiles" % fire_shader)
+		assert_lte(
+			_count_varyings(fire_shader),
+			6,
+			"%s user varyings stay <= 6 (<= 21/31 Metal slots)" % fire_shader
+		)
 
 
 ## Regression guard for Forward+ depth pre-pass DCE in painter_tree_stroke_body.gdshaderinc:

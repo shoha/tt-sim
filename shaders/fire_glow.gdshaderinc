@@ -177,34 +177,48 @@ void fire_sim_bake(vec4 a, vec4 b, vec4 c, vec4 fine, out vec4 albedo_terms, out
 	glow_terms = vec4(sqrt(clamp(glow / FIRE_SIM_GLOW_MAX, 0.0, 1.0)), c.w);
 }
 
-// The fire at map-frame XZ `at` at time `clock`, read from the sim bake: turns `albedo` to char
-// where it burns, sets `charred` to how much (0..1, for the matte finish) and returns the fire
-// (emission). One fetch where nothing burns or dries, two where it burns; the dried band and the
-// scorch go on the ground's own albedo, then the char's tone, then the glow times the breathing.
+// The fire at map-frame XZ `at` at time `clock`, read from the compact RG8 fire_state texture
+// (`fire_sim_map`: R = active fire intensity, G = char progression): turns `albedo` through
+// dried straw -> coal crust -> ash -> blackened char and returns pulsing coal-fissure emission.
 vec3 fire_glow(vec2 at, float clock, inout vec3 albedo, out float charred) {
 	charred = 0.0;
 	if (fire_present == 0) {
 		return vec3(0.0);
 	}
-	// The albedo tile here, kept half a texel inside it (off the tiles' seam).
 	vec2 st = (at - fire_sim_rect.xy) / fire_sim_rect.zw;
-	float edge = 1.0 / float(textureSize(fire_sim_map, 0).x);
-	st.x = clamp(st.x, edge, 1.0 - edge) * 0.5;
-	vec4 terms = texture(fire_sim_map, st);
-	if (terms.x + terms.y + terms.z <= 0.0) {
+	if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0) {
 		return vec3(0.0);
 	}
+	vec2 fs = texture(fire_sim_map, st).rg;
+	float fire_i = fs.r;
+	float char_p = fs.g;
+	if (fire_i <= 0.004 && char_p <= 0.004) {
+		return vec3(0.0);
+	}
+	float edge_n = glow_noise(at * 0.65);
+	float coal_n = glow_noise(at * 3.1 + vec2(7.1, 53.9));
+	float crack_n = glow_noise(at * 5.4 + vec2(41.2, 17.5));
+	float ragged = clamp(char_p + (edge_n - 0.5) * 0.14, 0.0, 1.0);
+	float dry = smoothstep(0.02, 0.18, ragged) * (1.0 - smoothstep(0.24, 0.36, ragged));
+	float scorch = smoothstep(0.10, 0.30, ragged) * (1.0 - smoothstep(0.32, 0.44, ragged));
 	vec3 dried = FIRE_DRY * clamp(dot(albedo, FIRE_LUMA) / 0.1, 0.6, 1.3);
-	albedo = mix(albedo, dried, terms.y);
-	albedo *= mix(vec3(1.0), FIRE_SCORCH, terms.z);
-	if (terms.x <= 0.0) {
+	albedo = mix(albedo, dried, dry * FIRE_DRY_MIX);
+	albedo *= mix(vec3(1.0), FIRE_SCORCH, scorch);
+	float burnt = smoothstep(0.22, 0.36, ragged);
+	if (burnt <= 0.0) {
 		return vec3(0.0);
 	}
-	albedo = mix(albedo, fire_char_of(terms.w), terms.x);
-	charred = terms.x;
-	vec4 glow = texture(fire_sim_map, st + vec2(0.5, 0.0));
-	// One rate everywhere, the phase by place (a rate that varied by place wound the phase up
-	// into fine ripples as the clock ran on).
-	float breathe = 0.86 + 0.14 * sin(clock * FIRE_BREATHE + glow.w * 12.0);
-	return glow.rgb * glow.rgb * (FIRE_SIM_GLOW_MAX * breathe);
+	vec3 char_col = mix(FIRE_CHAR_DEEP, FIRE_CHAR_WARM, coal_n);
+	float ash_stage = smoothstep(0.56, 0.76, char_p) * (1.0 - 0.5 * smoothstep(0.84, 0.98, char_p));
+	char_col = mix(char_col, FIRE_ASH, ash_stage * smoothstep(0.45, 0.7, edge_n) * FIRE_ASH_SHARE);
+	albedo = mix(albedo, char_col, burnt);
+	charred = burnt;
+	if (fire_i <= 0.015) {
+		return vec3(0.0);
+	}
+	float plate = smoothstep(0.44, 0.68, coal_n);
+	float fissure = 1.0 - smoothstep(0.025, 0.145, abs(crack_n - 0.5));
+	float breathe = 0.86 + 0.14 * sin(clock * FIRE_BREATHE + edge_n * 10.0);
+	float glow_k = clamp(fire_i * mix(1.0, 0.35, plate) + fire_i * fissure * 0.65, 0.0, 1.0);
+	return fire_ramp(glow_k) * breathe;
 }

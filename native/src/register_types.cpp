@@ -9,6 +9,7 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include "fire_native.h"
 #include "manner_native.h"
 #include "map_codec_native.h"
 #include "scatter_native.h"
@@ -30,6 +31,7 @@ static void initialize_ttscatter(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(TTVisibilityNative);
 	GDREGISTER_CLASS(TTWaterBodiesNative);
 	GDREGISTER_CLASS(TTTreeTablesNative);
+	GDREGISTER_CLASS(TTFireNative);
 }
 
 static void uninitialize_ttscatter(ModuleInitializationLevel p_level) {

@@ -109,6 +109,7 @@
 		"res://tests/unit/test_fire_smoke_book.gd",
 		"res://tests/unit/test_fire_sound.gd",
 		"res://tests/unit/test_fire_stroke.gd",
+		"res://tests/unit/test_v2_fire_burning_overhaul.gd",
 		"res://tests/unit/test_foliage_budget.gd",
 		"res://tests/unit/test_foliage_library.gd",
 		"res://tests/unit/test_foliage_light.gd",

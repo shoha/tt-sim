@@ -36,7 +36,9 @@ func _plan(at: Vector2) -> PackedVector2Array:
 ## Three houses at x = -9, 0 and 9 (ids 1 to 3) in the document.
 func _village() -> void:
 	for i in HOUSES.size():
-		_doc.structures.append(Structure.make(i + 1, HOUSES[i], _plan(Vector2(i * 9.0 - 9.0, 0)), 5))
+		_doc.structures.append(
+			Structure.make(i + 1, HOUSES[i], _plan(Vector2(i * 9.0 - 9.0, 0)), 5)
+		)
 
 
 func _built() -> AuthoredStructures:
@@ -53,7 +55,7 @@ func _editor() -> AuthoringEditor:
 
 func _puffs() -> Array:
 	var flames := EventPuffs.new(120, FireSweep.FLAME_PRIORITY)
-	var smoke := SmokePuffs.new(24)
+	var smoke := FireSmokeField.new(24)
 	add_child_autofree(flames)
 	add_child_autofree(smoke)
 	return [flames, smoke]
@@ -69,7 +71,9 @@ func _rng() -> RandomNumberGenerator:
 func _painted(structures: AuthoredStructures) -> PainterBuildings:
 	var buildings := PainterBuildings.new()
 	assert_true(buildings.paint(_map, STATE))
-	assert_eq(PaintedBuildingsView.of(structures), buildings, "the view is found by the node's mark")
+	assert_eq(
+		PaintedBuildingsView.of(structures), buildings, "the view is found by the node's mark"
+	)
 	return buildings
 
 
@@ -106,7 +110,11 @@ func test_the_burn_runs_on_the_trees_scale_and_the_collapse_follows_it() -> void
 		StructureBurn.end_after(burn_s), start + StructureBurn.COLLAPSE_S, 0.001, "its end"
 	)
 	assert_lt(
-		StructureBurn.end_after(StructureBurn.BURN_S.y) + FireSweep.SPREAD_S + FireSweep.SPREAD_JITTER,
+		(
+			StructureBurn.end_after(StructureBurn.BURN_S.y)
+			+ FireSweep.SPREAD_S
+			+ FireSweep.SPREAD_JITTER
+		),
 		7.0,
 		"the longest a building takes after the front, inside a few seconds"
 	)
@@ -309,8 +317,12 @@ func test_a_circle_reaches_the_buildings_whose_footprint_it_touches() -> void:
 	assert_eq(wide[0].id, 2, "nearest the start first")
 	var missed := StructureBurn.find(_doc, TerrainEvent.fire(Vector2(0.0, 12.0), 3.0, 1))
 	assert_true(missed.is_empty())
-	assert_eq(StructureBurn.find(_doc, TerrainEvent.fire(Vector2.ZERO, 8.0, 1), 2).size(), 2, "limit")
-	assert_eq(StructureBurn.ids_in(_doc, TerrainEvent.fire(Vector2.ZERO, 2.0, 1)), [2] as Array[int])
+	assert_eq(
+		StructureBurn.find(_doc, TerrainEvent.fire(Vector2.ZERO, 8.0, 1), 2).size(), 2, "limit"
+	)
+	assert_eq(
+		StructureBurn.ids_in(_doc, TerrainEvent.fire(Vector2.ZERO, 2.0, 1)), [2] as Array[int]
+	)
 
 
 func test_a_path_reaches_the_buildings_it_passes_and_a_ruin_is_passed_over() -> void:
@@ -482,7 +494,9 @@ func test_pieces_made_early_are_hidden_and_follow_the_burn() -> void:
 	var made: Array = entry.piece_nodes
 	assert_gt(made.size(), 6, "made the step its worker was done")
 	var part := (made[1] as Node).get_child(0) as MeshInstance3D
-	assert_eq((made[1] as Node3D).transform, StructureCollapse.PARKED, "out of sight while it stands")
+	assert_eq(
+		(made[1] as Node3D).transform, StructureCollapse.PARKED, "out of sight while it stands"
+	)
 	assert_true((entry.actor.nodes as Array).has(part), "taken with the building's parts")
 	burn.step(burn.end_at() - 0.3)
 	assert_gt((made[1] as Node3D).transform.origin.y, -50.0, "in place as it falls")
@@ -500,7 +514,10 @@ func test_a_piece_casts_as_its_part_so_a_shadow_caster_stays_unseen() -> void:
 	var node := structures.get_structure_node(2)
 	var part: MeshInstance3D = null
 	for found: Node in node.get_children():
-		if found is MeshInstance3D and (found as MeshInstance3D).material_override is ShaderMaterial:
+		if (
+			found is MeshInstance3D
+			and (found as MeshInstance3D).material_override is ShaderMaterial
+		):
 			part = found
 			break
 	assert_not_null(part, "a painted part")

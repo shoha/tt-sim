@@ -162,10 +162,14 @@ const EMBER := Color(1.0, 0.35, 0.036, 1.0)
 const BURN_SHADER := preload("res://shaders/wind_foliage_burn.gdshader")
 
 var _flames: EventPuffs = null
-var _smoke: SmokePuffs = null
+var _smoke: FireSmokeField = null
 ## The buildings the fire burns (StructureBurn), made in setup.
 var _structures := StructureBurn.new()
 var _ground: GroundBurn = null
+var _fire_field: FireField = null
+var _event_center := Vector2.ZERO
+var _event_radius := 1.0
+var _event_seed := 0
 ## The way the smoke drifts (map frame, horizontal, meters a second), the stand's middle on
 ## the ground and its trees' mean height, drawn in setup. The drift follows the global wind
 ## (WindDrift.event_drift, sampled every WIND_SAMPLE_S at the middle, so a billow born in a gust
@@ -310,23 +314,34 @@ func setup(editor: AuthoringEditor, event: TerrainEvent) -> bool:
 	)
 	if plan.biome != "":
 		editor.prepare_biome(plan.biome)
-	_ground = GroundBurn.new()
-	add_child(_ground)
+	_event_center = event.center
+	_event_radius = maxf(event.radius_m, 0.5)
+	_event_seed = event.seed_value
+	_fire_field = (
+		editor.map_root.get_node_or_null(FireField.NODE_NAME) as FireField
+		if is_instance_valid(editor.map_root)
+		else null
+	)
+	if _fire_field == null:
+		_ground = GroundBurn.new()
+		add_child(_ground)
+		if _path.is_empty():
+			_ground.setup(
+				Vector3(event.center.x, _middle.y, event.center.y),
+				_nearest,
+				event.radius_m,
+				SPREAD_S,
+				duration,
+				event.seed_value
+			)
+		else:
+			var heights := PackedFloat32Array()
+			for p in _path:
+				heights.append(_ground_y(editor.document, p))
+			_ground.setup_path(_path, heights, event.radius_m, _spread, duration, event.seed_value)
 	if _path.is_empty():
-		_ground.setup(
-			Vector3(event.center.x, _middle.y, event.center.y),
-			_nearest,
-			event.radius_m,
-			SPREAD_S,
-			duration,
-			event.seed_value
-		)
 		_place_front(editor.document, event)
 	else:
-		var heights := PackedFloat32Array()
-		for p in _path:
-			heights.append(_ground_y(editor.document, p))
-		_ground.setup_path(_path, heights, event.radius_m, _spread, duration, event.seed_value)
 		_place_path_front(editor.document, event)
 	_light_structures(editor, event)
 	return true
@@ -392,7 +407,21 @@ func step(elapsed: float, delta: float) -> void:
 	_structures.step(elapsed)
 	_smoke.step(delta)
 	_flames.step(delta)
-	_ground.step(elapsed, end)
+	if _ground != null:
+		_ground.step(elapsed, end)
+	elif is_instance_valid(_fire_field):
+		var span := _length if not _path.is_empty() else _event_radius
+		var near_d := 0.0 if not _path.is_empty() else _nearest
+		_fire_field.set_event_burn(
+			_event_center,
+			_event_radius,
+			GroundBurn.front_radius(elapsed, near_d, span, _spread),
+			GroundBurn.glow_at(elapsed, _spread),
+			GroundBurn.char_at(elapsed, end),
+			GroundBurn.ashen_at(elapsed, duration),
+			_event_seed,
+			_path
+		)
 	if elapsed >= end and not _gone:
 		_gone = true
 		for tree in _trees:
@@ -425,11 +454,15 @@ func is_removed() -> bool:
 ## Lets go of what the fire held: its buildings stand again if the change never came (once it did,
 ## their nodes are gone), then the trees (ForestFall.release).
 func release() -> void:
+	if is_instance_valid(_fire_field):
+		_fire_field.clear_event_burn()
 	_structures.release()
 	super()
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_fire_field):
+		_fire_field.clear_event_burn()
 	_structures.release()
 	super()
 
@@ -465,10 +498,10 @@ func _burns() -> bool:
 	return true
 
 
-## The fire's two pools (see the header); a path's sized for its trees.
+## The fire's two pools (unified V2 FireSmokeField + EventPuffs); a path's sized for its trees.
 func _make_puffs() -> void:
 	var on_path := not _path.is_empty()
-	_smoke = SmokePuffs.new(PATH_SMOKE_POOL if on_path else SMOKE_POOL)
+	_smoke = FireSmokeField.new(PATH_SMOKE_POOL if on_path else SMOKE_POOL)
 	_flames = EventPuffs.new(PATH_FLAME_POOL if on_path else FLAME_POOL, FLAME_PRIORITY)
 	add_child(_smoke)
 	add_child(_flames)

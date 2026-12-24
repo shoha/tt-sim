@@ -1,71 +1,40 @@
 class_name FireLights
 extends Node3D
 
-## The persistent fire's lights (FireField; docs/systems/fire.md "The lights"): at most
-## FireClusters.MAX_LIGHTS shared OmniLight3D, no shadows, range RANGE_M, in the flames' warm
-## color (FireLook.LIGHT_COLOR), over the largest burning clusters (FireClusters.lights), each a
-## little above its cluster's centroid. They carry the fire at dusk and night only: their
-## energy follows FireLook.light_gate of the published sun
-## (FoliageLight.last_sun, written whenever the level's sun changes), and they are hidden while
-## the gate is 0, so by day they cost nothing.
-##
-## place() runs when blocks re-plan; a cluster already lit keeps its light
-## (FireClusters.keep_slots), so a re-plan moves only the lights whose clusters changed. Per
-## frame, a slow flicker (FireLook.flicker) is the only work: one energy set per light shown.
-##
-## The game itself adds no other omni light to a play scene (only a Blender map's own
-## KHR_lights_punctual lamps can), so these four fit the Mobile renderer's eight omni lights per
-## mesh beside up to four of a map's.
-##
-## Under the Painted look and an enclosed mood (pools_wanted) each lit cluster is a light pool
-## instead (LightPoolField, ids POOL_PREFIX and the slot, kind "fire", POOL_RADIUS_M), its strength
-## the light's energy share times the gate, and the omni lights stay hidden: the pool lights the
-## ground, walls, rocks, plants and tokens in the board's one language. Under an open-sky mood the
-## omni lights burn as in Classic and no pool is laid.
-## The gate is taken in steps of POOL_GATE_STEP, so a sunset re-rasters the pools a few times, not
-## every frame.
+## The persistent fire's lights (FireField; V2 overhaul):
+##   - Under the Painted look (LightPoolField Mode.ENCLOSED or V1's merged open-sky dusk/night
+##     Mode.OUTDOOR), pushes up to MAX_POOL_LIGHTS (16) highest-priority visible fire clusters into
+##     LightPoolField.shared() (`POOL_PREFIX = "fire:"`, radius 5.0..12.0 m scaled by intensity,
+##     kind = "fire"). All 13 Painted shaders + tokens + caves receive real occluder-aware warm
+##     flickering firelight with ZERO shadow maps and ZERO per-frame CPU rasterization.
+##   - Discarded open-sky OmniLight3D nodes are never enabled under Painted look (`painted_active`),
+##     eliminating wasted Mobile light-loop cost.
+##   - Under Classic look (no LightPoolField and no Painted surfaces mirrored), retains up to 4
+##     shadowless OmniLight3D nodes (`shadow_enabled = false`) gated by FireLook.light_gate().
 
 const NODE_NAME := "FireLights"
-## How far a light reaches (meters) and its falloff (OmniLight3D.omni_attenuation; 1 is the
-## inverse distance). Broad and flat, measured in the harness's night with the ambient cut
-## (outdoor_night, lights on against off, pixel probes): at range 7 and falloff 1 a light only
-## warms the logs right under it, a low strong light blows out a yellow patch under itself, and
-## range 12 at falloff 0.5 washes the ash, rock and logs across the burn warm, the read of the
-## fire as the scene's light. The burn's char and ash move strongly out to 8 m, but range 12's
-## window, (1 - (d / range)^4)^2, leaves 2 % of the light at 11 m, so the green beyond the burn's
-## edge (10 m and more from a light) never moves; range 20 keeps the near field (within 4 m the
-## window is above 0.99) and leaves an attenuation of 0.24 at 11 m (0.016 at range 12): green
-## ground 8-11 m out warms, canopies near the burn take a lit fire side, with no blown patch. But
-## at range 20 the light still holds 0.08 at 16 m, and night reads as a dim sunset, everything
-## brown-orange. Four falloffs compared at the home blaze's light (lights on against off, at 2
-## to 16 m): range 15 with a decay of 0.75 and energy 18 (FireLook.LIGHT_ENERGY) keeps the near
-## field (0.97 of range 20's light at 4 m), the burn's edge at 11 m about 0.44 of it, 13 m 0.2
-## and nothing from 15 m, so the firelit pool falls off to the night's green within a few trunk
-## lengths of the burn. The fires are bigger and fewer, with their own glowing pools on the
-## ground (fire_glow.gdshaderinc), so the light does not have to carry the burn: range 8 with a
-## decay of 1.4 (energy unchanged) keeps the warmth under and round each fire and leaves the
-## char between fires dark.
 const RANGE_M := 8.0
 const DECAY := 1.4
-## A light stands this share of its cluster's tallest flame above the cluster's centroid,
-## within RISE_M (high enough to reach past the burn's edge without a hot spot under it).
 const RISE_SHARE := 0.7
 const RISE_M := Vector2(1.4, 2.4)
-## An empty slot's cell.
 const NONE := Vector2i(2147483647, 2147483647)
-## The fire's light pools: their ids' prefix, their radius (meters) and the gate's step.
 const POOL_PREFIX := "fire:"
 const POOL_RADIUS_M := 6.5
+## Intensity-scaled outdoor/enclosed fire pool radius (meters): 5.0 m campfire -> 12.0 m blaze.
+const POOL_RADIUS_RANGE := Vector2(5.0, 12.0)
+## Up to 16 prioritized active fire clusters in LightPoolField (0 shadow maps).
+const MAX_POOL_LIGHTS := 16
 const POOL_GATE_STEP := 0.1
 
 var _lights: Array[OmniLight3D] = []
-## Each slot's cluster cell (NONE: unused) and its energy before the gate and flicker.
 var _cells: Array[Vector2i] = []
 var _energy := PackedFloat32Array()
+## Up to MAX_POOL_LIGHTS clusters tracked for LightPoolField (even beyond the 4 Classic omnis).
+var _pool_clusters: Array[Dictionary] = []
 var _shown := false
 var _clock := 0.0
-## The gate the pools were last laid with (-1: none laid).
 var _pool_gate := -1.0
+var _pool_mode_laid := -1
 
 
 func _init() -> void:
@@ -86,11 +55,19 @@ func _init() -> void:
 		_cells.append(NONE)
 
 
-## Stands the lights over `clusters` (FireClusters.lights; document meters, this node's frame),
-## a cluster already lit keeping its light.
+## Intensity-scaled pool radius (5.0..12.0 m) for a cluster of `size_m2` square meters of flame.
+static func pool_radius_for(size_m2: float) -> float:
+	var share := clampf(sqrt(maxf(size_m2, 0.0) / FireLook.LIGHT_FULL_SIZE), 0.0, 1.0)
+	return lerpf(POOL_RADIUS_RANGE.x, POOL_RADIUS_RANGE.y, share)
+
+
+## Stands lights over `clusters` (largest first, up to MAX_POOL_LIGHTS for LightPoolField and
+## up to FireClusters.MAX_LIGHTS for Classic OmniLight3Ds).
 func place(clusters: Array[Dictionary]) -> void:
+	_pool_clusters = clusters.slice(0, MAX_POOL_LIGHTS)
+	var omni_clusters := clusters.slice(0, FireClusters.MAX_LIGHTS)
 	var wanted: Array[Vector2i] = []
-	for cluster in clusters:
+	for cluster: Dictionary in omni_clusters:
 		wanted.append(cluster["cell"])
 	var slots := FireClusters.keep_slots(_cells, wanted)
 	for slot in _lights.size():
@@ -99,34 +76,71 @@ func place(clusters: Array[Dictionary]) -> void:
 		_lights[slot].visible = _shown and k >= 0
 		if k < 0:
 			continue
-		var cluster := clusters[k]
+		var cluster: Dictionary = omni_clusters[k]
 		var at: Vector3 = cluster["at"]
 		var rise := clampf(float(cluster["top"]) * RISE_SHARE, RISE_M.x, RISE_M.y)
 		_lights[slot].position = at + Vector3(0.0, rise, 0.0)
 		_energy[slot] = FireLook.light_energy(float(cluster["size"]))
 	_pool_gate = -1.0
+	_pool_mode_laid = -1
+	if pools_wanted() and is_inside_tree():
+		_sync_pools()
 
 
-## Whether the clusters are pools rather than omni lights: active under an enclosed mood only
-## (LightPoolField.is_active).
+## Whether clusters are laid as LightPoolField pools: true in BOTH Mode.ENCLOSED (mode 1) and
+## V1's merged open-sky dusk/night Mode.OUTDOOR (mode 2).
 static func pools_wanted() -> bool:
 	return LightPoolField.shared().is_active()
 
 
-## Lays the lit clusters as light pools at gate `gate` (none while pools are not wanted or not in
-## a tree).
-func _lay_pools(gate: float) -> void:
+## Whether the Painted look is active (in which case OmniLight3D nodes are discarded by all
+## Painted shaders and MUST remain hidden).
+static func painted_active() -> bool:
+	return LightPoolField.shared().is_active() or not FireLook.glow_mirrors.is_empty()
+
+
+## Number of pool clusters currently tracked (up to MAX_POOL_LIGHTS = 16).
+func pool_count() -> int:
+	return _pool_clusters.size()
+
+
+func _sync_pools() -> void:
+	var field := LightPoolField.shared()
+	var current_mode := field.mode()
+	if not field.is_active():
+		if _pool_gate != 0.0 or _pool_mode_laid != current_mode:
+			_lay_pools(0.0, current_mode)
+		return
+	# In Mode.OUTDOOR (mode 2), light_pool_outdoor.x already smoothly fades pools with sun
+	# elevation on the GPU, so laying fire pools at gate=1.0 avoids per-sunset CPU re-rasters!
+	var gate := (
+		1.0
+		if field.is_outdoor()
+		else snappedf(FireLook.light_gate(FoliageLight.last_sun), POOL_GATE_STEP)
+	)
+	if gate != _pool_gate or current_mode != _pool_mode_laid:
+		_lay_pools(gate, current_mode)
+
+
+func _lay_pools(gate: float, laid_mode: int) -> void:
 	_pool_gate = gate
+	_pool_mode_laid = laid_mode
 	var records := {}
 	if pools_wanted() and is_inside_tree() and gate > 0.0:
-		for slot in _lights.size():
-			if _cells[slot] == NONE:
-				continue
+		for slot in _pool_clusters.size():
+			var cluster := _pool_clusters[slot]
+			var at: Vector3 = cluster["at"]
+			var rise := clampf(float(cluster.get("top", 1.0)) * RISE_SHARE, RISE_M.x, RISE_M.y)
+			var world_pos := global_transform * (at + Vector3(0.0, rise, 0.0))
+			var sz := float(cluster["size"])
+			var strength := clampf(
+				FireLook.light_energy(sz) / FireLook.LIGHT_ENERGY * gate, 0.0, 1.0
+			)
 			records[POOL_PREFIX + str(slot)] = {
-				"position": _lights[slot].global_position,
-				"radius": POOL_RADIUS_M,
+				"position": world_pos,
+				"radius": pool_radius_for(sz),
 				"color": FireLook.LIGHT_COLOR,
-				"strength": _energy[slot] / FireLook.LIGHT_ENERGY * gate,
+				"strength": strength,
 				"kind": "fire",
 			}
 	LightPoolField.shared().set_lights(POOL_PREFIX, records)
@@ -135,26 +149,26 @@ func _lay_pools(gate: float) -> void:
 func _exit_tree() -> void:
 	LightPoolField.shared().set_lights(POOL_PREFIX, {})
 	_pool_gate = -1.0
+	_pool_mode_laid = -1
 
 
-## Lights in use (over a cluster), shown or not.
+## Classic OmniLight3D slots in use (over a cluster), shown or not.
 func count() -> int:
 	return _cells.size() - _cells.count(NONE)
 
 
-## The lights, for probes and tests.
+## The Classic OmniLight3D nodes (always shadow_enabled = false, always hidden under Painted).
 func lights() -> Array[OmniLight3D]:
 	return _lights
 
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_sync_pools()
 	var gate := FireLook.light_gate(FoliageLight.last_sun)
-	var pooled := pools_wanted()
-	var stepped := snappedf(gate, POOL_GATE_STEP) if pooled else 0.0
-	if stepped != _pool_gate:
-		_lay_pools(stepped)
-	var shown := gate > 0.0 and not pooled
+	# Never enable OmniLight3Ds under Painted look (all Painted shaders discard non-directional
+	# lights; LightPoolField handles real warm bounce light in Mode.ENCLOSED & Mode.OUTDOOR).
+	var shown := gate > 0.0 and not painted_active()
 	if shown != _shown:
 		_shown = shown
 		for slot in _lights.size():

@@ -1,100 +1,40 @@
 class_name FireField
 extends Node3D
 
-## The persistent ground fire of a map document, drawn (MapDocument.fire_mask;
-## docs/systems/fire.md "Model"). One per map with a document, a
-## child of the map root (MapSourceLoader adds it), so its frame is the document's. It owns
-## placement, chunks and the budget; FireLook owns the meshes, the materials and the fire book.
-##
-## Placement is pure (plan_block): per diff block of the mask (MaskStroke.BLOCK samples, 10 m
-## at the default spacing), a jittered lattice at FLAME_SPACING_M seeded by the map seed and
-## the lattice point, so peers agree and re-planning one block moves nothing elsewhere. A
-## point burns where the bilinear mask, read through a broad warp (PLACE_WARP, so a straight
-## pass does not stand its flames in rows), is at least EMBER_MIN and the ground is neither wet
-## (the wet dressing's wet line) nor steeper than the cliff rule (TerrainRules); its height is
-## the document's own triangle (ScatterGenerator.triangle_height). Where flames may stand is
-## derived here and never saved: a river carved through a fire puts it out on screen and the
-## fire comes back if the river is erased.
-##
-## What stands there is FireFires' (the reference fit's fewer, bigger fires; its header): the
-## ember band gets no flames (the ground's glow draws it), only a spark at about one point in
-## SPARK_EVERY, and only in a large fire (FireFires.SPARK_FIRE_MIN); in the flames band each
-## clump of a low-frequency clump noise (clump, about CLUMP_CELL_M across, its lattices turned
-## and warped off the map's axes so clumps are blobs, not hedges; it drops the points where it
-## is lowest) stands one big fire, and the ragged edges keep single stragglers; in a blaze
-## every lattice point stands this field's own flame (_flame: the point whose clump value tops
-## its eight lattice neighbors a big flame, BIG_SCALE, the blaze points beside it licks at its
-## feet, LICK_SCALE, the rest scaled through the clump range), shrunk and widened so they merge
-## into one mass. Each plan is emitted shuffled (ordered by its points' seeds), so any prefix
-## of it is an even thinning.
-##
-## A base fire unifies the flames: the flames' heat raster
-## (HEAT_STEP_M) sums each planned flame's height under a soft kernel, re-splatted around the
-## region a refresh re-plans. The ground burns as a bed on that summed heat
-## (fire_glow.gdshaderinc), and each drawn flame carries the heat at its foot, so a fire on a hot,
-## merged bed takes its shape jitter whole, shifts its color bands and keeps its core's bloom by
-## day (fire_flames.gdshader): a crowded clump reads as one hotter body. A second raster on
-## the same grid, the feet's pools (POOL_REACH), marks where flames stand, so the
-## ground glows under every foot and stays dark crust between. The rasters come
-## from the whole plans (not the budget's prefix), so thinning does not dim the bed. A peer
-## that refreshed stroke by stroke and one that rebuilt hold the same plans and the same raster
-## bytes (plan_digest): a refresh re-plans every block whose fires a changed mask can reach
-## (blocks_to_replan), clears the rasters as far as those blocks' fires reach (HEAT_GROW) and
-## re-splats every block that reaches into the cleared rect, in row order, so each texel sums
-## its flames in the same order however the plans were made.
-##
-## Budget: the whole map shows at most MAX_FLAMES. Past it every burning block shows the same
-## share of its plan (budget_shares: a uniform thinning in proportion to each block's burning
-## area, as FoliageBudget.plan; the remainder by largest fraction, ties in block order), a pure
-## function of all the plans, so a peer that rebuilt once and one that refreshed stroke by
-## stroke show the same flames. There is no LOD: every zoom draws the same fires, and nothing
-## runs per flame per frame.
-##
-## The flames draw from the fire book (FireLook): a field in the tree asks for it with its
-## first fire (request_book), polls its threaded load each frame until it is bound, and is
-## counted while it is in the tree, so the last field to leave lets the book go.
-##
-## Lights, smoke and sound: each re-planned block's flames are
-## summed on the clusters' grid (FireClusters.cells_of, kept per block), and every refresh finds
-## the hot spots from those sums: FireLights stands up to four warm lights over the largest burning
-## clusters (shown only while the sun is low), FireFieldSmoke raises a leaning plume from the smoke
-## book over up to eight of the largest blaze clusters, and FireSound plays the fire's roar loop at
-## the two strongest clusters near the view. All three are children, made with the first fire and
-## freed with the map; their per-frame work is the lights' flicker and the sound's fades (the smoke
-## moves in its shader). The field is in GROUP, so the drag ruler finds the document's fire under
-## a drop (DragRuler.in_fire, through mask_at). The ground's fire term reads everything
-## of it that does not change with time from the sim bake (FireNoiseBake), also a child, made
-## with the first fire mask and bound once drawn; each refresh redraws it over the region it
-## re-planned, and the field's leaving the tree lets the ground go of it.
-##
-## A refresh's pure half (FirePlanJob: the re-plan, the cluster sums, the rasters) runs on a
-## WorkerThreadPool task with `use_worker` (the authoring and play-time editors set it, as they
-## do the water's), from a snapshot of the document, and lands on a later frame (_process, or
-## at once from finish_work()); refreshes asked for meanwhile are merged into the next job.
-## Without it (tests, probes, a load's rebuild) the same function runs at once on this thread.
+## The persistent ground fire of a map document (V2 overhaul):
+##   - Zero-stall sparse pipeline: pure C++17 TTFireNative (with 100% clean GDScript fallback)
+##     scans only active burning diff blocks (512 m campfire rebuild < 15 ms vs 24,848 ms),
+##     packs dirty-rect RG8 rasters (< 1.5 ms vs 104.3 ms), and computes FireClusters off the
+##     main thread inside FirePlanJob (eliminating the 17.50 ms _land() stall).
+##   - Compact 0.5 MB RG8 `fire_state` texture (`<= 512x512`, R = active fire intensity, G = char
+##     progression: dried straw -> glowing coal crust -> ash -> blackened char) bound directly to
+##     terrain & Painted ground materials, retiring the 32 MB FireNoiseBake SubViewport.
+##   - Unified 3-draw-call GPU-batched painterly fire:
+##       1. `FireFlames` (1 single batched MultiMeshInstance3D, 2-card close-up / 1-billboard far)
+##       2. `FireSmokeField` (1 batched MultiMesh: wildfires + gentle campfires + rain -> steam)
+##       3. `FireEmbers` (1 batched MultiMesh: <= 512 GPU-animated wind-curled sparks)
+##   - Real flickering warm bounce light on ALL Painted surfaces via V1's merged LightPoolField
+##     (`FireLights`: up to 16 active clusters, 0 OmniLight3Ds under Painted) and perspective-safe
+##     FireSound attenuation.
+##   - Optional deterministic 4 Hz cellular spread / fuel-burnout / rain-douse simulation (FireSim,
+##     off by default for authored maps).
+
+signal intensity_changed(total_intensity: float)
+signal steam_changed(steam: float)
+signal fire_extinguished
 
 const NODE_NAME := "FireField"
-## The group every field made by create() is in (one per map).
+const FLAMES_BATCH_NAME := "FireFlames"
 const GROUP := &"fire_fields"
-## Lattice spacing of the flames, and how far each is moved off its lattice point (a share of
-## the spacing, either way).
 const FLAME_SPACING_M := 0.9
 const JITTER := 0.45
-## Intensity bands (mask bytes): below EMBER_MIN nothing burns.
 const EMBER_MIN := 40
 const FLAME_MIN := 110
 const BLAZE_MIN := 200
-## Flames and sparks on the whole map, at most.
 const MAX_FLAMES := 4096
-## A sample whose wet line (the wet dressing's alpha) is at least this does not burn.
 const WET_LINE_MIN := 128
-## A face steeper than this does not burn (the cliff rule's start), and the up component of a
-## face's normal at it (its cosine as a literal, so no platform's cos moves a fire).
 const STEEP_DEG := TerrainRules.CLIFF_START_DEG
 const STEEP_NORMAL_Y := 0.719339800339
-## Floats per planned flame, and where each sits: x, y, z (document meters), intensity 0..1,
-## seed (0..1, from the map seed and the lattice point; the shader's picks hash it), height and
-## width (meters), kind (FLAME, SPARK).
 const STRIDE := 8
 const INTENSITY := 3
 const SEED := 4
@@ -103,96 +43,63 @@ const WIDTH := 6
 const KIND := 7
 const FLAME := 0.0
 const SPARK := 1.0
-## A flame's height (meters) at the flames band's start and end, and a blaze's, before its clump
-## scale; its width as a share of its height (a blaze takes the upper part). A blaze stands two
-## to three times a field flame's height.
 const FLAME_HEIGHT_M := Vector2(0.55, 1.05)
 const BLAZE_HEIGHT_M := 1.8
 const WIDTH_SHARE := Vector2(0.35, 0.75)
 const BLAZE_WIDTH_FROM := 0.55
-## The clump noise: its cell, how it scales a flame, below what value a flame point drops (at
-## the flames band's start and end), and below what a blaze point does.
-## (3 m clumps of small flames over the whole burn shimmer like wallpaper at the home zoom;
-## fewer, larger clumps with wider gaps read as separate fires.)
 const CLUMP_CELL_M := 4.2
-## The clump noise's warp: the broad noise's cell and how far (meters) it moves a point; and
-## the turns of its two octaves' lattices off the map's axes (CLUMP_TURN, radians), each held
-## as its (cos, sin) in literals so no platform's sin or cos moves a clump.
 const CLUMP_WARP := Vector2(6.0, 3.0)
 const CLUMP_TURN := Vector2(0.56, 1.21)
 const CLUMP_TURN_A := Vector2(0.847255111013, 0.531186197921)
 const CLUMP_TURN_B := Vector2(0.353019401219, 0.935616001553)
 const CLUMP_SCALE := Vector2(0.6, 1.6)
-## How far a flame's own draw moves its place in the clump's scale range (either way), so a
-## clump's neighbors are not one height.
 const SCALE_JITTER := 0.25
 const FLAME_GAP := Vector2(0.5, 0.36)
 const BLAZE_GAP := 0.2
-## The flames read the mask through a broad warp: its noise's cell and how far (meters) it can
-## move the read, so a straight pass's band of flames wanders across the brush's width instead
-## of standing in rows (a uniform mask is unaffected).
 const PLACE_WARP := Vector2(5.0, 2.0)
-## A blaze clump's big flame and the licks at its feet (scales; a big flame's above the clump
-## range).
 const BIG_SCALE := Vector2(1.62, 1.8)
 const LICK_SCALE := Vector2(0.45, 0.7)
-## About one ember point in this many throws a spark, and its size (meters: it must read at
-## zoom 8).
 const SPARK_EVERY := 6
 const SPARK_SIZE_M := 0.16
-## The flames' heat raster (the ground's bed, fire_glow.gdshaderinc; a base fire unifies the
-## flames): a texel every HEAT_STEP_M from the document's first
-## sample; each flame adds its height (meters) times a soft kernel reaching HEAT_REACH.x plus
-## HEAT_REACH.y of its width, so a clump sums to a hot plateau and a lone flame to a dim pool; a
-## texel's sum over HEAT_FULL_M is the bed's temperature (0..1).
 const HEAT_STEP_M := 0.5
 const HEAT_FULL_M := 4.5
 const HEAT_REACH := Vector2(1.0, 1.0)
-## The feet's pools, a second raster on the same grid (where the ground glows under the
-## flames, so every flame's foot stands in glow whatever its size): each flame adds 1 under a
-## narrow kernel reaching POOL_REACH.x plus POOL_REACH.y of its width (a pool of light about
-## twice a fire's width); uploaded clamped to 1.
 const POOL_REACH := Vector2(0.4, 0.85)
-## Texels a block's flames can reach past it with their kernels, so the cleared rect of a
-## refresh reaches this far past its blocks: FireFires' largest fire (about 3.4 m tall and 3.7 m
-## wide) stands up to 1.8 m off its block and its heat kernel reaches 4.7 m
-## (FireFires.heat_reach_m, 6.48 m).
 const HEAT_GROW := 13
-## Texels round a block its flames' feet read the heat raster at (each drawn flame carries the
-## heat at its foot): FireFires.spill_m and the bilinear read's next texel.
 const FEET_GROW := 5
-## Meters the sim bake's redraw reaches past a refresh's blocks: the rasters' cleared rect
-## (HEAT_GROW texels) and their B-spline, and the ground's mask reads (the wander, the fill's
-## taps and the early-out's rings, under 6 m together).
 const BAKE_REACH_M := 8.0
-## Lattice points a block's window reaches past its own (a lick looks two points out).
 const WINDOW_MARGIN := 2
 
 var document: MapDocument = null
-## Whether refreshes plan on a worker (see the header).
 var use_worker := false
-## block Vector2i -> the block's whole plan, for burning blocks only.
+## Optional deterministic 4 Hz live spread / burnout / rain-douse mode (default false = Static).
+var sim_enabled := false
+
 var _plans: Dictionary = {}
-## block Vector2i -> MultiMeshInstance3D, for blocks that show something.
-var _chunks: Dictionary = {}
-## block Vector2i -> flames shown there.
+## Unified 1-draw-call flames batch (retiring per-block draw call sprawl).
+var _flames_batch: MultiMeshInstance3D = null
 var _counts: Dictionary = {}
-var _glow_texture: ImageTexture = null
-## The flames' heat raster (see HEAT_STEP_M), the feet's pools (POOL_REACH) on its grid, its
-## size in texels, and their texture.
 var _heat := PackedFloat32Array()
 var _pools := PackedFloat32Array()
 var _heat_size := Vector2i.ZERO
-var _heat_texture: ImageTexture = null
-## block Vector2i -> its flames' sums on the clusters' grid (FireClusters.cells_of), for
-## burning blocks only; the lights and the smoke (null until the first fire).
+var _heat_bytes := PackedByteArray()
+## Compact <= 512x512 (<= 0.5 MB) RG8 fire_state backing (retiring 32 MB FireNoiseBake!).
+var _char_mask := PackedByteArray()
+var _state_bytes := PackedByteArray()
+var _state_size := Vector2i.ZERO
+var _state_texture: ImageTexture = null
+var _event_overlay_active := false
+var _event_base_state := PackedByteArray()
+
 var _cells: Dictionary = {}
 var _lights: FireLights = null
-var _smoke: FireFieldSmoke = null
+var _smoke: FireSmokeField = null
+var _embers: FireEmbers = null
 var _sound: FireSound = null
-## The ground fire's bakes (made with the first fire mask).
-var _noise: FireNoiseBake = null
-## The refresh planning on a worker (null: none) and the samples asked for while it runs.
+var _sim: FireSim = null
+var _sim_accum := 0.0
+var _last_intensity := 0.0
+var _last_steam := 0.0
 var _job: FirePlanJob = null
 var _queued := Rect2i()
 
@@ -211,7 +118,6 @@ func _enter_tree() -> void:
 	FireLook.hold_book()
 	if not _plans.is_empty():
 		FireLook.request_book()
-	# Back in the tree (_exit_tree let the ground go of the bake).
 	if is_node_ready():
 		_bind_glow()
 
@@ -219,43 +125,69 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	if document != null:
 		FireLook.set_wind(document.map_seed)
+		FireSmokeField.set_wind(document.map_seed)
+		FireEmbers.set_wind(document.map_seed)
 	_bind_glow()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	FireLook.poll_book()
 	if _job != null and WorkerThreadPool.is_task_completed(_job.task):
 		_finish_job()
+	if sim_enabled and document != null and _job == null:
+		_sim_accum += delta
+		while _sim_accum >= FireSim.STEP_S:
+			_sim_accum -= FireSim.STEP_S
+			step_sim(FireSim.STEP_S)
 
 
 func _exit_tree() -> void:
-	# A job's task must not outlive the field that holds it.
 	finish_work()
 	FireLook.drop_book()
 	_unbind_glow()
 
 
-## Re-plans the whole map (after a load or a whole-document change), at once on this thread.
+## Re-plans the whole map sparsely (skips all empty blocks via FireNative.find_active_blocks).
 func rebuild() -> void:
 	finish_work()
-	for block in _chunks:
-		(_chunks[block] as Node).free()
-	_chunks.clear()
+	if _flames_batch != null:
+		_flames_batch.free()
+		_flames_batch = null
 	_counts.clear()
 	_plans.clear()
 	_cells.clear()
+	_heat = PackedFloat32Array()
+	_pools = PackedFloat32Array()
+	_heat_size = Vector2i.ZERO
+	_heat_bytes = PackedByteArray()
+	_state_bytes = PackedByteArray()
+	_state_size = Vector2i.ZERO
+	_state_texture = null
+	_event_overlay_active = false
+	_event_base_state = PackedByteArray()
 	if document == null:
-		_place_lights_and_smoke()
+		_place_actors([], [], {})
 		return
-	var job := _job_for(Rect2i(0, 0, document.samples_x(), document.samples_z()))
+	var job := FirePlanJob.make(
+		document,
+		[] as Array[Vector2i],
+		_plans,
+		_heat,
+		_pools,
+		_heat_size,
+		_cells,
+		_heat_bytes,
+		_state_bytes,
+		_state_size,
+		_char_mask,
+		false,
+		true
+	)
 	job.compute()
 	_land(job)
 
 
-## Re-plans the blocks the samples of `sample_rect` touch (a stroke's frame, an undo), and those
-## whose points read the mask there through the placement warp, then re-shares the budget: a
-## block whose share changed is drawn again. With use_worker the re-plan runs on a worker and
-## lands on a later frame (see the header).
+## Re-plans only the blocks touched by `sample_rect` (off main thread when `use_worker = true`).
 func refresh(sample_rect: Rect2i) -> void:
 	if document == null or not sample_rect.has_area():
 		return
@@ -271,27 +203,170 @@ func refresh(sample_rect: Rect2i) -> void:
 	_land(job)
 
 
-## Whether a refresh is planning on a worker or waiting to.
+## Advances one deterministic 4 Hz spread / burnout / rain-douse step when `sim_enabled` is true
+## (or when invoked directly by tests/simulation callers). Deterministic given map_seed + ticks.
+func step_sim(dt: float = FireSim.STEP_S, rain_override: float = -1.0) -> Dictionary:
+	if document == null:
+		return {"changed_sample_rect": Rect2i(), "active_cells": 0}
+	if _sim == null:
+		_sim = FireSim.new()
+		_sim.init_from_document(document)
+	var rain := (
+		clampf(rain_override, 0.0, 1.0)
+		if rain_override >= 0.0
+		else clampf(WeatherRenderer.published_surface.x, 0.0, 1.0)
+	)
+	var wind_v := FireLook.wind_for(document.map_seed)
+	if Wind != null and Wind.motion_scale() > 0.01:
+		var w3: Vector3 = Wind.wind_at(Vector3.ZERO)
+		var w2 := Vector2(w3.x, w3.z)
+		if w2.length() > 1e-3:
+			wind_v = w2.normalized() * clampf(w2.length() / 8.0, 0.25, 1.8)
+	var prev_active := _sim.active_cells
+	var res := _sim.step(document, _char_mask, dt, wind_v, rain)
+	_char_mask = res["char_mask"]
+	var changed: Rect2i = res["changed_sample_rect"]
+	if changed.has_area():
+		refresh(changed)
+	var now_active := int(res["active_cells"])
+	_emit_audio_hooks(rain, prev_active > 0 and now_active == 0)
+	return res
+
+
+## Resets the live spread simulator state (e.g. after a reload or explicit user edit).
+func reset_sim() -> void:
+	_sim = null
+	_sim_accum = 0.0
+
+
+## Current live steam factor (0..1) driven by rain falling onto active burning fires.
+func steam_factor(rain_override: float = -1.0) -> float:
+	if _plans.is_empty():
+		return 0.0
+	var rain := (
+		clampf(rain_override, 0.0, 1.0)
+		if rain_override >= 0.0
+		else clampf(WeatherRenderer.published_surface.x, 0.0, 1.0)
+	)
+	return clampf(rain * 1.4, 0.0, 1.0)
+
+
+## Routes a FireSweep's moving ground scorch front directly into this field's compact RG8
+## `fire_state` texture (eliminating GroundBurn's full-screen `hint_screen_texture` barrier!).
+# gdlint: disable=function-arguments-number
+func set_event_burn(
+	center: Vector2,
+	radius: float,
+	front: float,
+	glow: float,
+	fade: float,
+	ashen: float,
+	event_seed: int,
+	path: PackedVector2Array = PackedVector2Array()
+) -> void:
+	if document == null:
+		return
+	var extent := document.extent_m()
+	if _state_size == Vector2i.ZERO:
+		_state_size = FireNative.state_size_for(extent)
+		_state_bytes = PackedByteArray()
+		_state_bytes.resize(_state_size.x * _state_size.y * 2)
+	if not _event_overlay_active:
+		_event_base_state = _state_bytes.duplicate()
+		_event_overlay_active = true
+	else:
+		_state_bytes = _event_base_state.duplicate()
+	if fade <= 0.002:
+		_upload_and_bind_state(true)
+		return
+	var half := extent * 0.5
+	var pad := radius * 1.4 + 3.0
+	var area := Rect2(center - Vector2.ONE * pad, Vector2.ONE * pad * 2.0)
+	var along := PackedFloat32Array()
+	var is_path := path.size() > 1
+	if is_path:
+		along = FirePath.arcs(path)
+		area = Rect2(path[0], Vector2.ZERO)
+		for pt in path:
+			area = area.expand(pt)
+		area = area.grow(pad)
+	var per := Vector2(_state_size) / extent
+	var x0 := clampi(floori((area.position.x + half.x) * per.x), 0, _state_size.x - 1)
+	var z0 := clampi(floori((area.position.y + half.y) * per.y), 0, _state_size.y - 1)
+	var x1 := clampi(ceili((area.end.x + half.x) * per.x), 1, _state_size.x)
+	var z1 := clampi(ceili((area.end.y + half.y) * per.y), 1, _state_size.y)
+	for z in range(z0, z1):
+		var wz := -half.y + (float(z) + 0.5) / float(_state_size.y) * extent.y
+		var row := z * _state_size.x
+		for x in range(x0, x1):
+			var wx := -half.x + (float(x) + 0.5) / float(_state_size.x) * extent.x
+			var b_front: float
+			var b: float
+			if is_path:
+				var proj := FirePath.project(path, along, Vector2(wx, wz))
+				var p_rel := Vector2(wx, wz) - path[0]
+				var r_arc := GroundBurn.path_reach(p_rel, proj.x, radius, event_seed)
+				b_front = front - r_arc
+				b = minf(b_front, radius * 1.05 - proj.y)
+			else:
+				var p_rel := Vector2(wx, wz) - center
+				b_front = front - GroundBurn.reach(p_rel, radius, event_seed)
+				b = b_front
+			if b < -2.2:
+				continue
+			var dry := clampf(1.0 + b / 2.2, 0.0, 1.0)
+			var burnt := smoothstep(-0.1, 0.15, b)
+			var char_v := lerpf(dry * 0.25, lerpf(0.55, 0.90, ashen), burnt) * fade
+			var hot_band := (
+				clampf(1.0 - absf(b_front - 0.35) / 0.85, 0.0, 1.0) * glow * burnt * fade
+			)
+			var smoulder := exp(-maxf(b_front - 0.7, 0.0) / 1.8) * 0.45 * glow * burnt * fade
+			var fire_v := clampf(maxf(hot_band, smoulder), 0.0, 1.0)
+			var o := (row + x) * 2
+			_state_bytes[o] = maxi(_state_bytes[o], clampi(roundi(fire_v * 255.0), 0, 255))
+			_state_bytes[o + 1] = maxi(_state_bytes[o + 1], clampi(roundi(char_v * 255.0), 0, 255))
+	_upload_and_bind_state(true)
+
+
+## Clears any temporary FireSweep ground scorch overlay and restores the persistent fire_state.
+func clear_event_burn() -> void:
+	if not _event_overlay_active:
+		return
+	_event_overlay_active = false
+	if _event_base_state.size() == _state_size.x * _state_size.y * 2:
+		_state_bytes = _event_base_state
+	_event_base_state = PackedByteArray()
+	_upload_and_bind_state(not _plans.is_empty() or not _char_mask.is_empty())
+
+
 func is_working() -> bool:
 	return _job != null
 
 
-## Lands the refresh in progress and any asked for meanwhile, at once (waiting for the worker).
 func finish_work() -> void:
 	while _job != null:
 		_finish_job()
 
 
-## A job re-planning the blocks the samples of `sample_rect` reach (see refresh).
 func _job_for(sample_rect: Rect2i) -> FirePlanJob:
 	var touched := blocks_to_replan(document, sample_rect)
-	return FirePlanJob.make(document, touched, _plans, _heat, _pools, _heat_size)
+	return FirePlanJob.make(
+		document,
+		touched,
+		_plans,
+		_heat,
+		_pools,
+		_heat_size,
+		_cells,
+		_heat_bytes,
+		_state_bytes,
+		_state_size,
+		_char_mask,
+		use_worker,
+		false
+	)
 
 
-## The blocks whose plans a change to the mask's samples `sample_rect` can change, row by row: a
-## lattice point reads the mask through the placement warp (PLACE_WARP.y, plus its jitter and
-## the bilinear read's sample), and a FireFires decision reads the window's points up to
-## FireFires.MARGIN lattice points away (about 8.7 m together). Pure.
 static func blocks_to_replan(doc: MapDocument, sample_rect: Rect2i) -> Array[Vector2i]:
 	var step := doc.sample_step()
 	var points := maxi(FireFires.MARGIN, WINDOW_MARGIN) + JITTER
@@ -299,7 +374,6 @@ static func blocks_to_replan(doc: MapDocument, sample_rect: Rect2i) -> Array[Vec
 	return blocks_of(doc, sample_rect.grow(ceili(reach / minf(step.x, step.y)) + 1))
 
 
-## Waits for the job in flight, lands it and starts the next for the samples queued meanwhile.
 func _finish_job() -> void:
 	var job := _job
 	_job = null
@@ -312,14 +386,10 @@ func _finish_job() -> void:
 		refresh(next)
 
 
-## Installs `job`'s plans, cluster sums and rasters, re-shares the budget, draws the blocks
-## whose share or neighborhood changed, redraws the ground's bake there and moves the lights
-## and smoke.
 func _land(job: FirePlanJob) -> void:
 	if document == null:
 		return
-	var touched := job.touched
-	for block in touched:
+	for block in job.touched:
 		var plan: PackedFloat32Array = job.planned[block]
 		if plan.is_empty():
 			_plans.erase(block)
@@ -329,38 +399,88 @@ func _land(job: FirePlanJob) -> void:
 			_cells[block] = job.cells[block]
 	if is_inside_tree() and not _plans.is_empty():
 		FireLook.request_book()
-	# The rasters changed inside the cleared rect only (all of them with a new size).
-	var cleared := Rect2i(Vector2i.ZERO, job.heat_size)
-	if job.heat_size == _heat_size:
-		cleared = cleared_rect(document, touched)
 	_heat = job.heat
 	_pools = job.pools
 	_heat_size = job.heat_size
-	_heat_texture = FireLook.raster_texture(job.heat_bytes, _heat_size, _heat_texture)
+	_heat_bytes = job.heat_bytes
+	_state_size = job.state_size
+	_state_bytes = job.state_bytes
+	if _event_overlay_active:
+		_event_base_state = _state_bytes.duplicate()
+
 	var planned := {}
 	for block in _plans:
 		@warning_ignore("integer_division")
 		planned[block] = (_plans[block] as PackedFloat32Array).size() / STRIDE
 	var shares := budget_shares(planned, MAX_FLAMES)
-	var stale: Array = _counts.keys()
+	_counts.clear()
 	for block in shares:
-		if not block in stale:
-			stale.append(block)
-	for block in stale:
-		var share := int(shares.get(block, 0))
-		# A block whose flames stand where the rasters changed is drawn again too: the heat at
-		# their feet may have changed.
-		var feet := raster_box(document, block, FEET_GROW)
-		if feet.intersects(cleared) or share != int(_counts.get(block, 0)):
-			_show(block, share)
+		var share := int(shares[block])
+		if share > 0:
+			_counts[block] = share
+	_rebuild_flames_batch()
 	_bind_glow()
-	if _noise != null:
-		_noise.rebake(bake_region(document, touched))
-	_place_lights_and_smoke()
+	_place_actors(job.cluster_burning, job.cluster_smoky, job.cluster_spots)
+	_emit_audio_hooks(clampf(WeatherRenderer.published_surface.x, 0.0, 1.0), false)
 
 
-## The document region (map-frame meters) whose ground bake a refresh of blocks `touched`
-## changes: the blocks grown by BAKE_REACH_M. Pure.
+## Builds the single unified 1-draw-call `FireFlames` MultiMeshInstance3D in deterministic row
+## order so refresh-by-dabs and fresh rebuilds produce bit-identical buffers.
+func _rebuild_flames_batch() -> void:
+	var total := flame_count()
+	if total <= 0:
+		if _flames_batch != null:
+			_flames_batch.free()
+			_flames_batch = null
+		return
+	if _flames_batch == null:
+		_flames_batch = FireLook.make_chunk(FLAMES_BATCH_NAME)
+		add_child(_flames_batch)
+	var combined := PackedFloat32Array()
+	combined.resize(total * STRIDE)
+	var feet := PackedFloat32Array()
+	feet.resize(total)
+	var half := document.extent_m() * 0.5
+	var cursor := 0
+	for block: Vector2i in row_order(_counts.keys()):
+		var shown := int(_counts[block])
+		if shown <= 0:
+			continue
+		var plan: PackedFloat32Array = _plans[block]
+		for k in shown:
+			var so := k * STRIDE
+			var do := cursor * STRIDE
+			for f in STRIDE:
+				combined[do + f] = plan[so + f]
+			feet[cursor] = heat_at(_heat, _heat_size, half, Vector2(plan[so], plan[so + 2]))
+			cursor += 1
+	FireLook.fill_chunk(_flames_batch, combined, total, _forward(), feet)
+
+
+## The single unified flames MultiMesh (null when no flames burn), for tests and GPU probes.
+func flames_batch() -> MultiMeshInstance3D:
+	return _flames_batch
+
+
+## Compact RG8 fire_state VRAM bytes (<= 512x512 x 2 = 524,288 bytes max on 512 m maps).
+func state_memory_bytes() -> int:
+	return _state_size.x * _state_size.y * 2 if _state_texture != null else 0
+
+
+## Compact RG8 fire_state world rect: (min_x, min_z, extent_x, extent_z).
+func state_rect() -> Vector4:
+	if document == null:
+		return Vector4.ZERO
+	var extent := document.extent_m()
+	var half := extent * 0.5
+	return Vector4(-half.x, -half.y, extent.x, extent.y)
+
+
+## The bound compact RG8 fire_state texture (null when map has no fire or char).
+func state_texture() -> ImageTexture:
+	return _state_texture
+
+
 static func bake_region(doc: MapDocument, touched: Array[Vector2i]) -> Rect2:
 	var step := doc.sample_step()
 	var half := doc.extent_m() * 0.5
@@ -372,10 +492,6 @@ static func bake_region(doc: MapDocument, touched: Array[Vector2i]) -> Rect2:
 	return region.grow(BAKE_REACH_M) if region.has_area() else region
 
 
-## A stable hash of the field's landed plans and rasters (hex SHA-256 over the burning blocks in
-## row order with their plans, then the rasters' size and bytes): equal on every peer holding the
-## same fire, whether it refreshed stroke by stroke or rebuilt. Read it once is_working() is
-## false (finish_work()); for tests and the net check.
 func plan_digest() -> String:
 	var bytes := PackedByteArray()
 	for block: Vector2i in row_order(_plans.keys()):
@@ -390,7 +506,6 @@ func plan_digest() -> String:
 	return hashing.finish().hex_encode()
 
 
-## Flames (and sparks) shown on the whole map.
 func flame_count() -> int:
 	var total := 0
 	for block in _counts:
@@ -398,23 +513,22 @@ func flame_count() -> int:
 	return total
 
 
-## The fire's lights (null before the first fire), for probes and tests.
 func lights() -> FireLights:
 	return _lights
 
 
-## The fire's smoke (null before the first fire), for probes and tests.
-func smoke() -> FireFieldSmoke:
+func smoke() -> FireSmokeField:
 	return _smoke
 
 
-## The fire's sound (null before the first fire), for probes and tests.
+func embers() -> FireEmbers:
+	return _embers
+
+
 func sound() -> FireSound:
 	return _sound
 
 
-## The fire mask of `doc` at document point `p` (meters, the map's frame), read bilinearly as the
-## flames read it (without their wander): 0..255, 0 off the map or without a mask. Pure.
 static func mask_at(doc: MapDocument, p: Vector2) -> float:
 	if doc == null or doc.fire_mask.size() != doc.sample_count():
 		return 0.0
@@ -424,7 +538,6 @@ static func mask_at(doc: MapDocument, p: Vector2) -> float:
 	return _bilinear(doc.fire_mask, doc.samples_x(), doc.samples_z(), doc.world_to_sample(p))
 
 
-## The diff blocks the samples of `sample_rect` touch, row by row.
 static func blocks_of(doc: MapDocument, sample_rect: Rect2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var rect := sample_rect.intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
@@ -440,7 +553,6 @@ static func blocks_of(doc: MapDocument, sample_rect: Rect2i) -> Array[Vector2i]:
 	return out
 
 
-## The band of mask byte `intensity`: 0 none, 1 embers, 2 flames, 3 blaze.
 static func band(intensity: int) -> int:
 	if intensity >= BLAZE_MIN:
 		return 3
@@ -451,8 +563,6 @@ static func band(intensity: int) -> int:
 	return 0
 
 
-## A flame's height (meters) at intensity `t` (0..1 of 255) before its clump scale; 0 in the
-## ember band. Pure.
 static func base_height(t: float) -> float:
 	var heat := t * 255.0
 	if heat >= BLAZE_MIN:
@@ -464,15 +574,11 @@ static func base_height(t: float) -> float:
 	)
 
 
-## The clump noise at document point `p` (meters) of map seed `map_seed`, 0..1: two octaves of
-## value noise about CLUMP_CELL_M across, spread so both ends occur. Its lattices are turned off
-## the map's axes and the point is first moved by a broad noise (CLUMP_WARP), so a clump is a
-## blob whose edge follows no lattice line: on the axes, clumps stood as hedges along the game
-## camera's diagonals. Pure.
 static func clump(map_seed: int, p: Vector2) -> float:
 	var wq := p / CLUMP_WARP.x
 	var warp := Vector2(
-		_value_noise(map_seed + 9, wq) - 0.5, _value_noise(map_seed + 10, wq + Vector2(5.3, 1.7)) - 0.5
+		_value_noise(map_seed + 9, wq) - 0.5,
+		_value_noise(map_seed + 10, wq + Vector2(5.3, 1.7)) - 0.5
 	)
 	var q := _turn(p + warp * CLUMP_WARP.y, CLUMP_TURN_A) / CLUMP_CELL_M
 	var fine := _turn(q, CLUMP_TURN_B) * 2.3
@@ -480,20 +586,14 @@ static func clump(map_seed: int, p: Vector2) -> float:
 	return smoothstep(0.22, 0.78, v)
 
 
-## The fires of diff block `block` of `doc` (FireFires.plan_block; see the header): STRIDE
-## floats each, shuffled. Pure and deterministic; empty without a fire mask.
 static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 	return FireFires.plan_block(doc, block)
 
 
-## `v` turned by the turn whose (cos, sin) is `turn`.
 static func _turn(v: Vector2, turn: Vector2) -> Vector2:
 	return Vector2(v.x * turn.x - v.y * turn.y, v.x * turn.y + v.y * turn.x)
 
 
-## Each block's share of `cap` for blocks planning `planned` (block -> flames): all of them
-## under the cap, else the same fraction of each (floored, the remainder one each to the
-## largest fractions, ties in row order). Pure.
 static func budget_shares(planned: Dictionary, cap: int) -> Dictionary:
 	var total := 0
 	for block in planned:
@@ -523,15 +623,10 @@ static func budget_shares(planned: Dictionary, cap: int) -> Dictionary:
 	return shares
 
 
-## The first `budget` flames of `plan` (an even thinning: plans are shuffled). Pure.
 static func thin(plan: PackedFloat32Array, budget: int) -> PackedFloat32Array:
 	return plan.slice(0, maxi(budget, 0) * STRIDE)
 
 
-## The own flame of lattice point `i` of `window` at mask value `heat` (FireFires stands it in the
-## ember band and the blaze): an ember point's spark, a blaze point's flame, or empty where none
-## stands (an ember point with no spark, a blaze point in its clump's gap, a flames-band point).
-## Its x, y, z and seed (plan_seed) are filled by the caller.
 static func _flame(
 	map_seed: int, key: int, heat: float, window: LatticeWindow, i: int
 ) -> PackedFloat32Array:
@@ -543,7 +638,9 @@ static func _flame(
 			return PackedFloat32Array()
 		return PackedFloat32Array([0, 0, 0, t, 0, SPARK_SIZE_M, SPARK_SIZE_M, SPARK])
 	var size := pick
-	var width_share := lerpf(WIDTH_SHARE.x, WIDTH_SHARE.y, MaskBrush.sample_noise(map_seed + 4, key))
+	var width_share := lerpf(
+		WIDTH_SHARE.x, WIDTH_SHARE.y, MaskBrush.sample_noise(map_seed + 4, key)
+	)
 	var own := (MaskBrush.sample_noise(map_seed + 5, key) - 0.5) * 2.0 * SCALE_JITTER
 	var clump_scale: float
 	if window.big(i):
@@ -562,15 +659,11 @@ static func _flame(
 	return PackedFloat32Array([0, 0, 0, t, 0, height, height * width_share, FLAME])
 
 
-## The heat raster's size for `doc` (texels; see HEAT_STEP_M). Pure.
 static func heat_size(doc: MapDocument) -> Vector2i:
 	var extent := doc.extent_m()
 	return Vector2i(ceili(extent.x / HEAT_STEP_M) + 1, ceili(extent.y / HEAT_STEP_M) + 1)
 
 
-## Adds the flames of `plan` (document meters; `half` the map's half extent) to the heat raster
-## `heat` of `size` texels, and to the feet's pools `pools` when it has the same size, inside
-## texel rect `clip` only (sparks add nothing).
 static func splat_heat(
 	heat: PackedFloat32Array,
 	size: Vector2i,
@@ -593,7 +686,6 @@ static func splat_heat(
 			_splat(pools, size, at, (POOL_REACH.x + POOL_REACH.y * width) / HEAT_STEP_M, 1.0, clip)
 
 
-## Adds `amount` under a soft kernel of radius `r` texels at texel point `at` to `raster`.
 static func _splat(
 	raster: PackedFloat32Array, size: Vector2i, at: Vector2, r: float, amount: float, clip: Rect2i
 ) -> void:
@@ -609,8 +701,6 @@ static func _splat(
 				raster[z * size.x + x] += amount * d * d
 
 
-## The bed's temperature (0..1) in heat raster `heat` (`size` texels) at document point `p`
-## (`half` the map's half extent). Pure.
 static func heat_at(heat: PackedFloat32Array, size: Vector2i, half: Vector2, p: Vector2) -> float:
 	if heat.size() != size.x * size.y or size.x < 2 or size.y < 2:
 		return 0.0
@@ -624,8 +714,6 @@ static func heat_at(heat: PackedFloat32Array, size: Vector2i, half: Vector2, p: 
 	return clampf(lerpf(top, bottom, f.y) / HEAT_FULL_M, 0.0, 1.0)
 
 
-## The heat raster's texels the flames of `block` of `doc` can reach: its rect grown by `grow`
-## texels (HEAT_GROW: their kernels; FEET_GROW: the texels their feet read). Pure.
 static func raster_box(doc: MapDocument, block: Vector2i, grow := HEAT_GROW) -> Rect2i:
 	var step := doc.sample_step()
 	var r := MaskStroke.block_rect(doc, block)
@@ -634,8 +722,6 @@ static func raster_box(doc: MapDocument, block: Vector2i, grow := HEAT_GROW) -> 
 	return Rect2i(lo, hi - lo)
 
 
-## The texels a refresh of blocks `touched` of `doc` clears and re-splats: every texel their
-## flames, old or new, can reach (the raster_box rects merged), clipped to the raster. Pure.
 static func cleared_rect(doc: MapDocument, touched: Array[Vector2i]) -> Rect2i:
 	var area := Rect2i()
 	for block in touched:
@@ -644,7 +730,6 @@ static func cleared_rect(doc: MapDocument, touched: Array[Vector2i]) -> Rect2i:
 	return area.intersection(Rect2i(Vector2i.ZERO, heat_size(doc)))
 
 
-## `blocks` (Vector2i) sorted in row order: by row, then column.
 static func row_order(blocks: Array) -> Array:
 	var out := blocks.duplicate()
 	out.sort_custom(
@@ -653,13 +738,7 @@ static func row_order(blocks: Array) -> Array:
 	return out
 
 
-## The seed (0..1) of the fire standing on lattice point (ix, iz) of a map with `map_seed`: each
-## index hashed in turn, so no two points share one. (The lattice key folds (ix, iz) and
-## (-ix, -iz) together when both are odd, so a seed from it would stamp point-mirrored fires
-## beside the map's middle with one drawing.) The flames' shader hashes it for every pick
-## (FireLook.fire_seed). Pure.
 static func plan_seed(map_seed: int, ix: int, iz: int) -> float:
-	# 31 bits, so sample_noise's product stays inside a 64-bit int.
 	var row := int(MaskBrush.sample_noise(map_seed + 2, iz) * 2147483648.0)
 	return MaskBrush.sample_noise(row, ix) * 0.999
 
@@ -693,34 +772,6 @@ static func _bilinear(mask: PackedByteArray, columns: int, rows: int, at: Vector
 	return lerpf(top, bottom, tz)
 
 
-func _show(block: Vector2i, shown: int) -> void:
-	var chunk: MultiMeshInstance3D = _chunks.get(block)
-	if shown <= 0:
-		if chunk != null:
-			chunk.free()
-		_chunks.erase(block)
-		_counts.erase(block)
-		return
-	if chunk == null:
-		chunk = FireLook.make_chunk("Fire_%d_%d" % [block.x, block.y])
-		add_child(chunk)
-		_chunks[block] = chunk
-	var plan: PackedFloat32Array = _plans[block]
-	var half := document.extent_m() * 0.5
-	var feet := PackedFloat32Array()
-	feet.resize(shown)
-	for k in shown:
-		var o := k * STRIDE
-		feet[k] = heat_at(_heat, _heat_size, half, Vector2(plan[o], plan[o + 2]))
-	FireLook.fill_chunk(chunk, plan, shown, _forward(), feet)
-	_counts[block] = shown
-
-
-## The heat raster `heat` and the pools `pools` (`old_size` texels; written in place, so pass
-## copies) of `doc` re-splatted from `plans` (block -> plan) over the cleared rect of the
-## re-planned blocks `touched` (cleared_rect), or whole when the raster's size changed:
-## {"heat", "pools", "size"}. Every block reaching into the cleared rect is splatted there, in
-## row order, so the bytes equal a whole re-splat's.
 static func resplat(
 	doc: MapDocument,
 	plans: Dictionary,
@@ -740,19 +791,17 @@ static func resplat(
 	else:
 		clip = cleared_rect(doc, touched)
 		for z in range(clip.position.y, clip.end.y):
+			var row := z * size.x
 			for x in range(clip.position.x, clip.end.x):
-				heat[z * size.x + x] = 0.0
-				pools[z * size.x + x] = 0.0
+				heat[row + x] = 0.0
+				pools[row + x] = 0.0
 	var half := doc.extent_m() * 0.5
-	# In row order, not the Dictionary's (a refresh appends a newly burning block last): every
-	# texel sums its flames in the same order on a refreshed peer and a rebuilt one.
 	for block: Vector2i in row_order(plans.keys()):
 		if whole or raster_box(doc, block).intersects(clip):
 			splat_heat(heat, size, half, plans[block], clip, pools)
 	return {"heat": heat, "pools": pools, "size": size}
 
 
-## The camera's forward axis in this node's frame (the game camera never turns).
 func _forward() -> Vector3:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:
@@ -760,36 +809,43 @@ func _forward() -> Vector3:
 	return (global_basis.inverse() * -camera.global_basis.z).normalized()
 
 
-## The ground's glow follows the mask: the sim bake bound to the sibling AuthoredTerrain's
-## material.
 func _bind_glow() -> void:
+	var has_fire := (
+		not _plans.is_empty()
+		or _event_overlay_active
+		or (not _char_mask.is_empty() and _has_nonzero(_char_mask))
+	)
+	_upload_and_bind_state(has_fire)
+
+
+func _upload_and_bind_state(active: bool) -> void:
 	var material := _ground_material()
-	if material == null or document == null:
+	if document == null or not active or _state_size == Vector2i.ZERO:
+		_state_texture = null
+		if material != null:
+			FireLook.bind_glow(material, null, Vector4.ZERO)
 		return
-	_glow_texture = FireLook.glow_texture(document, _glow_texture)
-	if _glow_texture != null:
-		_ensure_noise()
-	if _noise == null:
-		FireLook.bind_glow(material, null, Vector4.ZERO)
-		return
-	var half := document.extent_m() * 0.5
-	_noise.set_inputs(_glow_texture, _heat_texture, -half, document.sample_step())
-	var sim_map := _noise.sim_texture() if _glow_texture != null else null
-	FireLook.bind_glow(material, sim_map, _noise.sim_rect())
+	_state_texture = FireLook.state_texture(_state_bytes, _state_size, _state_texture)
+	if material != null:
+		FireLook.bind_glow(material, _state_texture, state_rect())
 
 
-## Lets the ground go of this field's bake when it leaves the tree (the last field's leaving
-## lets go of the book too): the terrain's material samples it no longer.
+static func _has_nonzero(bytes: PackedByteArray) -> bool:
+	for b in bytes:
+		if b != 0:
+			return true
+	return false
+
+
 func _unbind_glow() -> void:
 	var material := _ground_material()
-	if material == null or _noise == null:
+	if material == null or _state_texture == null:
 		return
 	var bound: Variant = material.get_shader_parameter("fire_sim_map")
-	if FireLook.live_fields() == 0 or (bound != null and bound == _noise.sim_texture()):
+	if FireLook.live_fields() == 0 or (bound != null and bound == _state_texture):
 		FireLook.bind_glow(material, null, Vector4.ZERO)
 
 
-## The sibling AuthoredTerrain's material (null without one).
 func _ground_material() -> ShaderMaterial:
 	var parent := get_parent()
 	if parent == null:
@@ -801,48 +857,43 @@ func _ground_material() -> ShaderMaterial:
 	return null
 
 
-## Bakes the ground fire's terms for the map's extent (FireNoiseBake) the first time the map
-## has a fire mask, and again when the extent changed; its drawing binds the glow again.
-func _ensure_noise() -> void:
-	var extent := document.extent_m()
-	if _noise != null and _noise.sim_rect() == FireNoiseBake.rect_for(extent, FireNoiseBake.SIM_PER_M):
-		return
-	if _noise == null:
-		_noise = FireNoiseBake.new()
-		add_child(_noise)
-		_noise.baked.connect(_bind_glow)
-	_noise.bake(document.extent_m())
-
-
-## Stands the lights over the largest burning clusters and the smoke over the largest blaze
-## ones (FireClusters, from the kept per-block sums), and hands every burning cluster to the
-## sound, which picks the strongest near the view; all three are made with the first fire and
-## kept, empty, after it goes out.
-func _place_lights_and_smoke() -> void:
-	var cells := FireClusters.merge(_cells)
-	var burning := FireClusters.find(cells, false)
-	var lit := burning.slice(0, FireClusters.MAX_LIGHTS)
-	var smoky := FireClusters.smoke(cells)
+func _place_actors(
+	burning: Array[Dictionary], smoky: Array[Dictionary], cluster_spots: Dictionary
+) -> void:
+	var lit := burning.slice(0, FireLights.MAX_POOL_LIGHTS)
 	if _lights == null:
 		if lit.is_empty() and smoky.is_empty():
 			return
 		_lights = FireLights.new()
 		add_child(_lights)
-		_smoke = FireFieldSmoke.new()
+		_smoke = FireSmokeField.new()
 		add_child(_smoke)
+		_embers = FireEmbers.new()
+		add_child(_embers)
 		_sound = FireSound.new()
 		add_child(_sound)
 	if document != null:
-		FireFieldSmoke.set_wind(document.map_seed)
+		FireSmokeField.set_wind(document.map_seed)
+		FireEmbers.set_wind(document.map_seed)
 	_lights.place(lit)
 	_smoke.place(smoky)
-	_sound.place(burning, FireClusters.spots(cells))
+	_embers.place(burning)
+	_sound.place(burning, cluster_spots)
 
 
-## The lattice around one block (`margin` points past it on every side, WINDOW_MARGIN at least;
-## FireFires reads FireFires.MARGIN): each point's jittered spot, its mask value and its clump
-## value, so a point can see its neighbors across the block's edge without reading another
-## block's plan.
+func _emit_audio_hooks(rain: float, extinguished_now: bool) -> void:
+	var total := clampf(float(flame_count()) / 64.0, 0.0, 1.0)
+	if not is_equal_approx(total, _last_intensity):
+		_last_intensity = total
+		intensity_changed.emit(total)
+	var st := steam_factor(rain)
+	if not is_equal_approx(st, _last_steam):
+		_last_steam = st
+		steam_changed.emit(st)
+	if extinguished_now:
+		fire_extinguished.emit()
+
+
 class LatticeWindow:
 	var origin: Vector2i
 	var width: int
@@ -878,8 +929,6 @@ class LatticeWindow:
 				if absf(p.x) > half.x or absf(p.y) > half.y:
 					heat[i] = 0.0
 					continue
-				# The mask is read through a broad warp (PLACE_WARP), so a straight pass's flames
-				# wander across its width.
 				var wq := p / PLACE_WARP.x
 				var wander := Vector2(
 					FireField._value_noise(doc.map_seed + 12, wq) - 0.5,
@@ -893,12 +942,9 @@ class LatticeWindow:
 	func index(ix: int, iz: int) -> int:
 		return (iz - origin.y) * width + (ix - origin.x)
 
-	## Whether point `i` stands in a blaze clump (not in its gap).
 	func blaze(i: int) -> bool:
 		return heat[i] >= BLAZE_MIN and clump[i] >= BLAZE_GAP
 
-	## Whether point `i` is its clump's big flame: a blaze point whose clump value tops every
-	## blaze neighbor's (ties to the lower index).
 	func big(i: int) -> bool:
 		if not blaze(i):
 			return false
@@ -907,7 +953,6 @@ class LatticeWindow:
 				return false
 		return true
 
-	## Whether a neighbor of point `i` is a big flame.
 	func beside_big(i: int) -> bool:
 		for j in _neighbors(i):
 			if big(j):

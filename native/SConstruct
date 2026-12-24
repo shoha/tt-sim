@@ -22,10 +22,10 @@ env["build_profile"] = File("build_profile.json").abspath
 Export("env")
 env = SConscript("godot-cpp/SConstruct", {"api_version": "4.7"})
 
-env.Append(CPPPATH=["src/", "thirdparty/"])
+env.Append(CPPPATH=["src/", "core/", "thirdparty/"])
 # src/kinds/ holds one file per terrain kind (terra_kinds.h): each registers itself at load, so a
 # new kind is a new file here and no table edit.
-sources = Glob("src/*.cpp") + Glob("src/kinds/*.cpp")
+sources = Glob("src/*.cpp") + Glob("src/kinds/*.cpp") + ["core/fire_core.cpp"]
 
 NAME = "libttscatter"
 if env["platform"] == "macos":
