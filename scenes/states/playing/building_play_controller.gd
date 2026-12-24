@@ -645,6 +645,7 @@ func _build_hud_pill() -> void:
 
 	floor_pill = PanelContainer.new()
 	floor_pill.name = "FloorSwitcherPill"
+	floor_pill.theme = ThemeColors.glass_theme()
 	floor_pill.theme_type_variation = &"PlayCard"
 	floor_pill.visible = false
 	floor_pill.add_to_group(InputHints.FLOORS)

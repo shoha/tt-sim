@@ -38,6 +38,7 @@ const STOPS_PLAY_SCENES := [
 ## ghost is one icon and GameMap's perf overlay layer only stacks MapOverlayUtils panels. The
 ## camera compass draws itself, reading the glass roles through the glass theme it wears.
 const IN_PLAY_SCRIPTS := {
+	"res://scenes/states/playing/building_play_controller.gd": "ThemeColors.glass_theme()",
 	"res://scenes/states/playing/camera_compass.gd": "ThemeColors.glass_theme()",
 	"res://scenes/states/playing/drag_place_controller.gd": "",
 	"res://scenes/states/playing/game_map.gd": "",
