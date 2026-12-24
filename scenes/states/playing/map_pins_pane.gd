@@ -316,3 +316,66 @@ func _on_save_edit_pressed() -> void:
 	if save_edit_button != null:
 		save_edit_button.visible = false
 	pin_updated.emit(updated)
+
+
+## Connects this pane's user actions to the active MapPinsController returned by `ctrl_getter`.
+func bind_controller(ctrl_getter: Callable) -> void:
+	drop_mode_toggled.connect(
+		func(on: bool) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.set_placing_mode(on)
+	)
+	draft_changed.connect(
+		func(title: String, body: String, category: String, number: int, gm_only: bool) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.set_draft(title, body, category, number, gm_only)
+	)
+	pin_updated.connect(
+		func(pin_data: Dictionary) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.upsert_pin(pin_data, true)
+	)
+	pin_focus_requested.connect(
+		func(pin_id: String) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.select_pin(pin_id)
+				for p in ctrl.get_visible_pins():
+					if String(p.get("id", "")) == pin_id:
+						ctrl.pin_focus_requested.emit(p["position"] as Vector3)
+						break
+	)
+	pin_delete_requested.connect(
+		func(pin_id: String) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.remove_pin(pin_id, true)
+	)
+	show_pins_toggled.connect(
+		func(shown: bool) -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.set_pins_visible(shown)
+	)
+	clear_all_requested.connect(
+		func() -> void:
+			var ctrl := ctrl_getter.call() as MapPinsController
+			if ctrl != null:
+				ctrl.clear_pins(true)
+	)
+
+
+## Syncs this pane directly from a MapPinsController instance.
+func sync_from_controller(ctrl: MapPinsController) -> void:
+	if ctrl == null:
+		return
+	sync_state(
+		ctrl.get_visible_pins(),
+		ctrl.is_placing(),
+		ctrl.are_pins_visible(),
+		not ctrl.is_player_perspective(),
+		ctrl.get_draft()
+	)

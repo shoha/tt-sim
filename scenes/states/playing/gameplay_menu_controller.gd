@@ -364,74 +364,15 @@ func _on_pins_pressed() -> void:
 	if _pins_pane == null:
 		_pins_pane = MapPinsPane.new()
 		hud.pins_body.add_child(_pins_pane)
-		_connect_pins_pane(_pins_pane)
+		_pins_pane.bind_controller(_game_map_pins_controller)
 	_sync_pins_pane()
 	card.visible = not card.visible
 	_sync_picked()
 
 
-func _connect_pins_pane(pane: MapPinsPane) -> void:
-	pane.drop_mode_toggled.connect(
-		func(on: bool) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.set_placing_mode(on)
-	)
-	pane.draft_changed.connect(
-		func(title: String, body: String, category: String, number: int, gm_only: bool) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.set_draft(title, body, category, number, gm_only)
-	)
-	pane.pin_updated.connect(
-		func(pin_data: Dictionary) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.upsert_pin(pin_data, true)
-	)
-	pane.pin_focus_requested.connect(
-		func(pin_id: String) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.select_pin(pin_id)
-				for p in ctrl.get_visible_pins():
-					if String(p.get("id", "")) == pin_id:
-						ctrl.pin_focus_requested.emit(p["position"] as Vector3)
-						break
-	)
-	pane.pin_delete_requested.connect(
-		func(pin_id: String) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.remove_pin(pin_id, true)
-	)
-	pane.show_pins_toggled.connect(
-		func(shown: bool) -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.set_pins_visible(shown)
-	)
-	pane.clear_all_requested.connect(
-		func() -> void:
-			var ctrl := _game_map_pins_controller()
-			if ctrl != null:
-				ctrl.clear_pins(true)
-	)
-
-
 func _sync_pins_pane(_arg: Variant = null) -> void:
-	if _pins_pane == null:
-		return
-	var ctrl := _game_map_pins_controller()
-	if ctrl == null:
-		return
-	_pins_pane.sync_state(
-		ctrl.get_visible_pins(),
-		ctrl.is_placing(),
-		ctrl.are_pins_visible(),
-		not ctrl.is_player_perspective(),
-		ctrl.get_draft()
-	)
+	if _pins_pane != null:
+		_pins_pane.sync_from_controller(_game_map_pins_controller())
 
 
 func _on_pin_edit_requested(pin: Dictionary) -> void:
