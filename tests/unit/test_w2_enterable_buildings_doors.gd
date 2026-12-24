@@ -966,6 +966,23 @@ func test_drag_remote_token_cutaway_scaled_world_top_fast_preview_and_ridge_boun
 	assert_same(emgr.view_of(bid), bv_before, "end_preview() restores transform without rebuild")
 	assert_almost_eq(bv_before.position.x, 0.0, 0.01, "end_preview() restored original position")
 
+	# Rejected off-map drag after preview_building() snaps mesh back to original transform.
+	assert_true(editor.buildings.preview_building(bid, Vector2(5.0, -3.0), 0.7))
+	assert_almost_eq(bv_before.position.x, 5.0, 0.01, "preview shifted mesh before off-map drop")
+	assert_false(
+		editor.buildings.move_building(bid, Vector3(999.0, 0.0, 0.0)),
+		"off-map move_building() rejected"
+	)
+	assert_almost_eq(
+		bv_before.position.x, 0.0, 0.01, "rejected off-map drag snapped X back to origin"
+	)
+	assert_almost_eq(
+		bv_before.position.z, 0.0, 0.01, "rejected off-map drag snapped Z back to origin"
+	)
+	assert_almost_eq(
+		bv_before.rotation.y, 0.0, 0.01, "rejected off-map drag snapped yaw back to original"
+	)
+
 	# 4. BuildingPlanIO rejects excessive ridge_y / roof rise bounds.
 	var bad_ridge := BuildingCatalog.serialize_plan(TavernFixture.build())
 	(bad_ridge["roof"] as Dictionary)["ridge_y"] = 5000.0
@@ -977,4 +994,89 @@ func test_drag_remote_token_cutaway_scaled_world_top_fast_preview_and_ridge_boun
 	assert_true(
 		BuildingCatalog.deserialize_plan(bad_rise) is String,
 		"ridge_y - base_y > MAX_ROOF_RISE_M rejected"
+	)
+
+
+func test_fow_explored_preserved_across_toggle_and_full_sync() -> void:
+	# 1. Zero-building map: GM disable/re-enable AND client FULL sync preserve explored fog.
+	var hero := _make_token("Scout", "rw2_h0", Vector3(-12.0, 0.0, -12.0), true)
+	hero.set_vision_radius(3.0)
+	var host_vc0 := VisibilityController.new()
+	add_child_autofree(host_vc0)
+	host_vc0.setup(null)
+	host_vc0.on_map_loaded(LevelData.new(), null, null)
+	host_vc0.set_enabled(true, false)
+	var brushed := Vector2(10.0, 10.0)
+	host_vc0.set_brush_radius(3.0)
+	assert_true(host_vc0.apply_brush_at(Vector3(10.0, 0.0, 10.0), true, false))
+	assert_true(host_vc0.fow.is_explored_2d(0, brushed), "0-building spot brushed explored")
+
+	host_vc0.set_enabled(false, false)
+	host_vc0.set_enabled(true, false)
+	assert_true(
+		host_vc0.fow.is_explored_2d(0, brushed),
+		"0-building map preserves explored fog across set_enabled(false -> true)"
+	)
+
+	var client_vc0 := VisibilityController.new()
+	add_child_autofree(client_vc0)
+	client_vc0.setup(null)
+	client_vc0.on_map_loaded(LevelData.new(), null, null)
+	var full0 := host_vc0.encode_sync_full()
+	assert_true(client_vc0.apply_sync_bytes(full0), "0-building client applies FULL sync")
+	assert_true(
+		client_vc0.fow.is_explored_2d(0, brushed),
+		"0-building client preserves FULL-synced explored fog after set_enabled(true)"
+	)
+
+	# 2. Multi-building (2-building) map: GM disable/re-enable AND client FULL sync preserve
+	#    explored fog on both Floor 0 and Floor 1!
+	var map2 := Node3D.new()
+	add_child_autofree(map2)
+	var doc2 := MapDocument.create_flat(Vector2i(32, 32), "grass", "v", 13)
+	doc2.buildings.append(
+		BuildingCatalog.record(1, BuildingCatalog.BLUEPRINT_TAVERN, Vector2(-10.0, 0.0), 0.0, 0.0)
+	)
+	doc2.buildings.append(
+		BuildingCatalog.record(
+			2, BuildingCatalog.BLUEPRINT_WATCHTOWER, Vector2(12.0, 0.0), 0.0, 0.0
+		)
+	)
+	map2.add_child(BuildingManager.create(doc2))
+
+	var host_vc2 := VisibilityController.new()
+	add_child_autofree(host_vc2)
+	host_vc2.setup(null)
+	host_vc2.on_map_loaded(LevelData.new(), map2, doc2)
+	host_vc2.set_enabled(true, false)
+	assert_eq(host_vc2.fow.floor_count, 2, "2-building map configures 2-floor FowField")
+	var spot_f0 := Vector2(12.0, 0.0)
+	var spot_f1 := Vector2(-10.0, 3.0)
+	assert_true(host_vc2.fow.paint_explored_circle(0, spot_f0, 2.5, true))
+	assert_true(host_vc2.fow.paint_explored_circle(1, spot_f1, 2.5, true))
+
+	host_vc2.set_enabled(false, false)
+	host_vc2.set_enabled(true, false)
+	assert_true(
+		host_vc2.fow.is_explored_2d(0, spot_f0),
+		"2-building map preserves Floor 0 explored fog across set_enabled(false -> true)"
+	)
+	assert_true(
+		host_vc2.fow.is_explored_2d(1, spot_f1),
+		"2-building map preserves Floor 1 explored fog across set_enabled(false -> true)"
+	)
+
+	var client_vc2 := VisibilityController.new()
+	add_child_autofree(client_vc2)
+	client_vc2.setup(null)
+	client_vc2.on_map_loaded(LevelData.new(), map2, doc2)
+	var full2 := host_vc2.encode_sync_full()
+	assert_true(client_vc2.apply_sync_bytes(full2), "2-building client applies FULL sync")
+	assert_true(
+		client_vc2.fow.is_explored_2d(0, spot_f0),
+		"2-building client preserves FULL-synced Floor 0 explored fog"
+	)
+	assert_true(
+		client_vc2.fow.is_explored_2d(1, spot_f1),
+		"2-building client preserves FULL-synced Floor 1 explored fog"
 	)

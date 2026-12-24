@@ -167,6 +167,9 @@ func move_building(building_id: int, new_center_world: Vector3) -> bool:
 	)
 	if check is String:
 		last_problem = String(check)
+		var mgr := BuildingManager.of_map(e.map_root)
+		if mgr != null:
+			mgr.restore_transform(building_id, before_list[idx])
 		apply_list(BuildingCatalog.list_json(before_list))
 		return _refuse(REFUSED_INVALID)
 	_commit_list("Move " + String(updated["name"]), list, before_list)

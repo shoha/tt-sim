@@ -1042,7 +1042,14 @@ func _configure_fow_field() -> void:
 			max_floors = maxi(max_floors, bv.plan.floor_count())
 	fow = _own_fow
 	if fow != null:
-		fow.setup_dynamic(_map_bounds, max_floors, FowField.DEFAULT_RESOLUTION)
+		var same_field := (
+			fow.bounds.is_equal_approx(_map_bounds)
+			and fow.floor_count == max_floors
+			and fow.resolution == FowField.DEFAULT_RESOLUTION
+			and not fow.get_explored_bitset(0).is_empty()
+		)
+		if not same_field:
+			fow.setup_dynamic(_map_bounds, max_floors, FowField.DEFAULT_RESOLUTION)
 
 
 func _compute_map_bounds() -> Rect2:

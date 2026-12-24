@@ -71,6 +71,7 @@ func sync(doc: MapDocument) -> void:
 		var sig := _record_signature(rec)
 		var existing: BuildingView = _views.get(bid)
 		if existing != null and is_instance_valid(existing) and _signatures.get(bid) == sig:
+			restore_transform(bid, rec)
 			_apply_record_door_states(existing, rec)
 			continue
 		if existing != null and is_instance_valid(existing):
