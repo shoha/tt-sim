@@ -192,7 +192,12 @@ static func compute_from_plans(plans: Dictionary, per_block_cells: Dictionary = 
 			"burning": typed_burning,
 			"spots": native_res.get("spots", {}),
 		}
-	var cells := merge(per_block_cells)
+	var cells_map := per_block_cells
+	if cells_map.is_empty():
+		cells_map = {}
+		for block in plans:
+			cells_map[block] = cells_of(plans[block] as PackedFloat32Array)
+	var cells := merge(cells_map)
 	return {
 		"burning": find(cells, false),
 		"spots": spots(cells),

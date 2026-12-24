@@ -1,6 +1,8 @@
 #include "fire_native.h"
 
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 #include <godot_cpp/core/class_db.hpp>
@@ -60,6 +62,23 @@ PackedStringArray TTFireNative::capabilities() const {
 	return caps;
 }
 
+namespace {
+
+constexpr int64_t MAX_I32 = static_cast<int64_t>(std::numeric_limits<int32_t>::max());
+
+inline bool valid_grid_len(int64_t w, int64_t h, int64_t len, int64_t elem_mult = 1) {
+	if (w <= 0 || h <= 0 || w > MAX_I32 || h > MAX_I32 || elem_mult <= 0 || len <= 0) {
+		return false;
+	}
+	if (len % elem_mult != 0) {
+		return false;
+	}
+	int64_t cells = len / elem_mult;
+	return cells % w == 0 && cells / w == h;
+}
+
+} // namespace
+
 bool TTFireNative::block_has_fire(
 		const PackedByteArray &fire_mask,
 		int64_t samples_x,
@@ -69,8 +88,11 @@ bool TTFireNative::block_has_fire(
 		int64_t block_size,
 		int64_t pad_samples,
 		int64_t ember_min) const {
-	if (samples_x <= 0 || samples_z <= 0 ||
-			fire_mask.size() != samples_x * samples_z || ember_min < 0 || ember_min > 255) {
+	if (!valid_grid_len(samples_x, samples_z, fire_mask.size()) ||
+			bx < 0 || bz < 0 || bx > MAX_I32 || bz > MAX_I32 ||
+			block_size <= 0 || block_size > MAX_I32 ||
+			pad_samples < 0 || pad_samples > MAX_I32 ||
+			ember_min < 0 || ember_min > 255) {
 		return false;
 	}
 	return ttfire::block_has_fire(
@@ -93,8 +115,10 @@ PackedInt32Array TTFireNative::find_active_blocks(
 		int64_t pad_samples,
 		int64_t ember_min) const {
 	PackedInt32Array out;
-	if (samples_x <= 0 || samples_z <= 0 ||
-			fire_mask.size() != samples_x * samples_z || ember_min < 0 || ember_min > 255) {
+	if (!valid_grid_len(samples_x, samples_z, fire_mask.size()) ||
+			block_size <= 0 || block_size > MAX_I32 ||
+			pad_samples < 0 || pad_samples > MAX_I32 ||
+			ember_min < 0 || ember_min > 255) {
 		return out;
 	}
 	std::vector<ttfire::BlockCoord> blocks;
@@ -131,11 +155,17 @@ PackedFloat32Array TTFireNative::plan_block(
 		int64_t bx,
 		int64_t bz) const {
 	PackedFloat32Array out;
-	if (samples_x < 2 || samples_z < 2) {
+	if (samples_x < 2 || samples_z < 2 || bx < 0 || bz < 0 || bx > MAX_I32 || bz > MAX_I32) {
 		return out;
 	}
-	int64_t count = samples_x * samples_z;
-	if (fire_mask.size() != count || heights.size() != count) {
+	if (!valid_grid_len(samples_x, samples_z, fire_mask.size()) ||
+			!valid_grid_len(samples_x, samples_z, heights.size())) {
+		return out;
+	}
+	if (!std::isfinite(extent_m.x) || !std::isfinite(extent_m.y) ||
+			!std::isfinite(step_m.x) || !std::isfinite(step_m.y) ||
+			extent_m.x <= 1e-6f || extent_m.y <= 1e-6f ||
+			step_m.x <= 1e-6f || step_m.y <= 1e-6f) {
 		return out;
 	}
 	ttfire::DocView doc;
@@ -150,7 +180,7 @@ PackedFloat32Array TTFireNative::plan_block(
 	doc.fire_mask_len = static_cast<size_t>(fire_mask.size());
 	doc.heights = heights.ptr();
 	doc.heights_len = static_cast<size_t>(heights.size());
-	if (water_dressing.size() == count * 4) {
+	if (valid_grid_len(samples_x, samples_z, water_dressing.size(), 4)) {
 		doc.water_dressing = water_dressing.ptr();
 		doc.water_dressing_len = static_cast<size_t>(water_dressing.size());
 	}
@@ -172,17 +202,18 @@ Dictionary TTFireNative::splat_heat_batch(
 		const PackedFloat32Array &flames,
 		const Rect2i &clip) const {
 	Dictionary out;
-	int64_t n = static_cast<int64_t>(grid_size.x) * static_cast<int64_t>(grid_size.y);
-	if (grid_size.x <= 0 || grid_size.y <= 0 || heat_in.size() != n) {
+	if (!valid_grid_len(grid_size.x, grid_size.y, heat_in.size()) ||
+			!std::isfinite(half_m.x) || !std::isfinite(half_m.y)) {
 		out["heat"] = heat_in;
 		out["pools"] = pools_in;
 		return out;
 	}
+	int64_t n = heat_in.size();
 	PackedFloat32Array heat = heat_in.duplicate();
 	PackedFloat32Array pools = pools_in.size() == n ? pools_in.duplicate() : PackedFloat32Array();
 	ttfire::RectI c = { clip.position.x, clip.position.y, clip.size.x, clip.size.y };
-	int32_t count = static_cast<int32_t>(flames.size() / ttfire::STRIDE);
-	if (count > 0) {
+	int64_t count64 = flames.size() / ttfire::STRIDE;
+	if (count64 > 0 && count64 <= MAX_I32) {
 		ttfire::splat_heat(
 				heat.ptrw(),
 				pools.size() == n ? pools.ptrw() : nullptr,
@@ -191,7 +222,7 @@ Dictionary TTFireNative::splat_heat_batch(
 				static_cast<double>(half_m.x),
 				static_cast<double>(half_m.y),
 				flames.ptr(),
-				count,
+				static_cast<int32_t>(count64),
 				c);
 	}
 	out["heat"] = heat;
@@ -206,11 +237,12 @@ PackedByteArray TTFireNative::pack_heat_bytes_rect(
 		const Rect2i &dirty,
 		double heat_full_m,
 		const PackedByteArray &prev_bytes) const {
-	int64_t n = static_cast<int64_t>(grid_size.x) * static_cast<int64_t>(grid_size.y);
 	PackedByteArray out;
-	if (grid_size.x <= 0 || grid_size.y <= 0 || heat.size() != n) {
+	if (!valid_grid_len(grid_size.x, grid_size.y, heat.size()) ||
+			!std::isfinite(heat_full_m) || heat_full_m <= 1e-9) {
 		return out;
 	}
+	int64_t n = heat.size();
 	if (prev_bytes.size() == n * 2) {
 		out = prev_bytes.duplicate();
 	} else {
@@ -242,7 +274,11 @@ PackedByteArray TTFireNative::pack_fire_state_rect(
 		double heat_full_m,
 		const PackedByteArray &prev_bytes) const {
 	PackedByteArray out;
-	if (state_size.x <= 0 || state_size.y <= 0) {
+	if (state_size.x <= 0 || state_size.y <= 0 ||
+			state_size.x > ttfire::MAX_STATE_TEXELS * 4 ||
+			state_size.y > ttfire::MAX_STATE_TEXELS * 4 ||
+			!std::isfinite(extent_m.x) || !std::isfinite(extent_m.y) ||
+			extent_m.x <= 1e-6f || extent_m.y <= 1e-6f) {
 		return out;
 	}
 	int64_t state_n = static_cast<int64_t>(state_size.x) * static_cast<int64_t>(state_size.y);
@@ -252,16 +288,18 @@ PackedByteArray TTFireNative::pack_fire_state_rect(
 		out.resize(state_n * 2);
 		std::memset(out.ptrw(), 0, static_cast<size_t>(state_n * 2));
 	}
-	int64_t mask_n = static_cast<int64_t>(mask_size.x) * static_cast<int64_t>(mask_size.y);
-	int64_t heat_n = static_cast<int64_t>(heat_size.x) * static_cast<int64_t>(heat_size.y);
+	bool has_mask = valid_grid_len(mask_size.x, mask_size.y, fire_mask.size());
+	bool has_char = valid_grid_len(mask_size.x, mask_size.y, char_mask.size());
+	bool has_heat = valid_grid_len(heat_size.x, heat_size.y, heat.size());
+	bool has_pools = valid_grid_len(heat_size.x, heat_size.y, pools.size());
 	ttfire::RectI d = { dirty.position.x, dirty.position.y, dirty.size.x, dirty.size.y };
 	ttfire::pack_fire_state_rect(
-			fire_mask.size() == mask_n && mask_n > 0 ? fire_mask.ptr() : nullptr,
-			char_mask.size() == mask_n && mask_n > 0 ? char_mask.ptr() : nullptr,
+			has_mask ? fire_mask.ptr() : nullptr,
+			has_char ? char_mask.ptr() : nullptr,
 			mask_size.x,
 			mask_size.y,
-			heat.size() == heat_n && heat_n > 0 ? heat.ptr() : nullptr,
-			pools.size() == heat_n && heat_n > 0 ? pools.ptr() : nullptr,
+			has_heat ? heat.ptr() : nullptr,
+			has_pools ? pools.ptr() : nullptr,
 			heat_size.x,
 			heat_size.y,
 			state_size.x,
@@ -279,9 +317,9 @@ Dictionary TTFireNative::compute_clusters(const PackedFloat32Array &flames, doub
 	Array burning;
 	Dictionary spots;
 	ttfire::ClusterResult res;
-	int32_t count = static_cast<int32_t>(flames.size() / ttfire::STRIDE);
-	if (count > 0 && cell_m > 1e-6) {
-		ttfire::compute_clusters(flames.ptr(), count, cell_m, res);
+	int64_t count64 = flames.size() / ttfire::STRIDE;
+	if (count64 > 0 && count64 <= MAX_I32 && std::isfinite(cell_m) && cell_m > 1e-6) {
+		ttfire::compute_clusters(flames.ptr(), static_cast<int32_t>(count64), cell_m, res);
 	}
 	for (const ttfire::ClusterRecord &r : res.burning) {
 		Dictionary d;
@@ -321,9 +359,11 @@ Dictionary TTFireNative::step_spread(
 		const Vector2 &wind,
 		double rain_intensity) const {
 	Dictionary out;
-	int64_t n = static_cast<int64_t>(grid_size.x) * static_cast<int64_t>(grid_size.y);
-	if (grid_size.x <= 0 || grid_size.y <= 0 ||
-			fire_in.size() != n || char_in.size() != n || fuel_in.size() != n) {
+	if (!valid_grid_len(grid_size.x, grid_size.y, fire_in.size()) ||
+			!valid_grid_len(grid_size.x, grid_size.y, char_in.size()) ||
+			!valid_grid_len(grid_size.x, grid_size.y, fuel_in.size()) ||
+			!std::isfinite(dt) || !std::isfinite(wind.x) || !std::isfinite(wind.y) ||
+			!std::isfinite(rain_intensity)) {
 		out["fire"] = fire_in;
 		out["char_progress"] = char_in;
 		out["fuel"] = fuel_in;
@@ -331,6 +371,7 @@ Dictionary TTFireNative::step_spread(
 		out["active_cells"] = 0;
 		return out;
 	}
+	int64_t n = fire_in.size();
 	PackedByteArray fire = fire_in.duplicate();
 	PackedByteArray ch = char_in.duplicate();
 	PackedByteArray fuel = fuel_in.duplicate();

@@ -84,6 +84,7 @@ var _started: Array[bool] = []
 var _base_db := 0.0
 ## The view the players were last picked for: the camera's place, axis, size and perspective focus.
 var _view_eye := Vector3.INF
+var _view_focus := Vector3.INF
 var _view_size := 0.0
 var _view_persp := false
 
@@ -110,7 +111,7 @@ func place(found: Array[Dictionary], spots: Dictionary = {}) -> void:
 		heard["spots"] = spots.get(cluster["cell"], PackedVector3Array([cluster["at"]]))
 		_clusters.append(heard)
 	_repick(_view())
-	set_process(not _players.is_empty())
+	set_process(not _players.is_empty() or not _clusters.is_empty())
 
 
 ## Moves every player's gain `delta` seconds toward its target, moves a faded-out player to its
@@ -293,9 +294,10 @@ func _view() -> Array:
 	return [eye, axis, size, true, camera.fov, ray_dist]
 
 
-## Whether `view` moved or zoomed by REPICK_SHARE of its height since the last pick.
+## Whether `view` moved, rotated (in perspective) or zoomed by REPICK_SHARE of its height
+## since the last pick.
 func _view_moved(view: Array) -> bool:
-	if view.is_empty() or _players.is_empty():
+	if view.is_empty() or (_players.is_empty() and _clusters.is_empty()):
 		return false
 	var is_persp: bool = view.size() > 3 and bool(view[3])
 	if is_persp != _view_persp:
@@ -305,7 +307,13 @@ func _view_moved(view: Array) -> bool:
 		return size != _view_size
 	var eye: Vector3 = view[0]
 	var step := REPICK_SHARE * size
-	return eye.distance_to(_view_eye) > step or absf(size - _view_size) > step
+	if eye.distance_to(_view_eye) > step or absf(size - _view_size) > step:
+		return true
+	if is_persp:
+		var focus := eye + (view[1] as Vector3) * float(view[5])
+		if focus.distance_to(_view_focus) > step:
+			return true
+	return false
 
 
 ## Picks the players' clusters for `view` (_view) and points each slot at its own: a slot keeps
@@ -316,6 +324,7 @@ func _repick(view: Array) -> void:
 	var size: float = INF if view.is_empty() else view[2]
 	var is_persp: bool = view.size() > 3 and bool(view[3])
 	_view_eye = eye
+	_view_focus = eye + axis * float(view[5]) if is_persp else eye
 	_view_size = size
 	_view_persp = is_persp
 	var picked: Array[Dictionary]

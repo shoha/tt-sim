@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -270,6 +271,23 @@ void test_deterministic_spread_burnout_and_rain_douse() {
 		}
 	}
 	CHECK(rain_burning == 0, "heavy rain douses active fire");
+
+	// Blackened char (210) on an unlit cell next to a burning neighbor must NEVER regress to 64.
+	std::vector<uint8_t> fb(9, 0);
+	std::vector<uint8_t> cb(9, 0);
+	std::vector<uint8_t> fuel_b(9, 200);
+	std::vector<uint8_t> wet_b(9, 0);
+	std::vector<uint8_t> scratch_b;
+	fb[4] = 220;   // burning center
+	cb[5] = 210;   // already blackened neighbor
+	ttfire::SpreadParams pb;
+	pb.width = 3;
+	pb.height = 3;
+	pb.map_seed = 42;
+	pb.tick_index = 0;
+	pb.dt = 0.25f;
+	ttfire::step_spread(pb, fb.data(), cb.data(), fuel_b.data(), wet_b.data(), scratch_b);
+	CHECK(cb[5] >= 210, "blackened char never regresses when heated by neighbor");
 }
 
 void test_edge_cases() {
@@ -277,12 +295,68 @@ void test_edge_cases() {
 	ttfire::find_active_blocks(nullptr, 0, 0, { 0, 0, 10, 10 }, 40, 5, 40, active);
 	CHECK(active.empty(), "null mask handled safely");
 
-	ttfire::DocView empty_doc;
+	// Negative blocks, INT32_MAX overflow rects, negative pad_samples, NaN/Inf floats under UBSan.
+	std::vector<uint8_t> tiny_mask(16, 200);
+	std::vector<float> tiny_h(16, 0.0f);
+	constexpr int32_t IMAX = std::numeric_limits<int32_t>::max();
+	CHECK(!ttfire::block_has_fire(tiny_mask.data(), 4, 4, -1, 0, 40, 5, 40), "negative bx rejected");
+	CHECK(!ttfire::block_has_fire(tiny_mask.data(), 4, 4, 0, -5, 40, 5, 40), "negative bz rejected");
+	CHECK(!ttfire::block_has_fire(tiny_mask.data(), 4, 4, IMAX, IMAX, 40, IMAX, 40), "INT32_MAX bx/bz safe");
+	CHECK(ttfire::block_has_fire(tiny_mask.data(), 4, 4, 0, 0, 40, -10, 40), "negative pad clamped to 0");
+
+	ttfire::find_active_blocks(tiny_mask.data(), 4, 4, { IMAX - 2, IMAX - 2, 100, 100 }, 40, IMAX, 40, active);
+	CHECK(active.empty(), "overflow sample_rect handled safely");
+	ttfire::find_active_blocks(tiny_mask.data(), 4, 4, { -10, -10, 20, 20 }, 40, -5, 40, active);
+	CHECK(active.size() == 1, "negative-origin rect with negative pad handled safely");
+
+	ttfire::DocView hostile_doc;
+	hostile_doc.samples_x = 4;
+	hostile_doc.samples_z = 4;
+	hostile_doc.fire_mask = tiny_mask.data();
+	hostile_doc.fire_mask_len = tiny_mask.size();
+	hostile_doc.heights = tiny_h.data();
+	hostile_doc.heights_len = tiny_h.size();
+	hostile_doc.extent_x = 1.0;
+	hostile_doc.extent_z = 1.0;
+	hostile_doc.step_x = 0.25;
+	hostile_doc.step_z = 0.25;
 	std::vector<float> plan;
-	ttfire::plan_block(empty_doc, 0, 0, plan);
-	CHECK(plan.empty(), "empty DocView handled safely");
+	ttfire::plan_block(hostile_doc, -1, 0, plan);
+	CHECK(plan.empty(), "negative block rejected in plan_block");
+	ttfire::plan_block(hostile_doc, IMAX, 0, plan);
+	CHECK(plan.empty(), "INT32_MAX block rejected in plan_block");
+	hostile_doc.step_x = std::numeric_limits<double>::quiet_NaN();
+	ttfire::plan_block(hostile_doc, 0, 0, plan);
+	CHECK(plan.empty(), "NaN step_x rejected in plan_block");
+	hostile_doc.step_x = 0.25;
+	hostile_doc.extent_x = std::numeric_limits<double>::infinity();
+	ttfire::plan_block(hostile_doc, 0, 0, plan);
+	CHECK(plan.empty(), "Inf extent_x rejected in plan_block");
+
+	// Hostile NaN/Inf/1e20f flames in splat_heat, pack_heat_bytes_rect, pack_fire_state_rect, compute_clusters.
+	const float qnan = std::numeric_limits<float>::quiet_NaN();
+	const float pinf = std::numeric_limits<float>::infinity();
+	std::vector<float> hostile_flames = {
+		qnan, 0.0f, 0.0f, 1.0f, 0.5f, 2.0f, 1.0f, ttfire::KIND_FLAME,
+		1e20f, 0.0f, -1e20f, 1.0f, 0.5f, 2.0f, 1e20f, ttfire::KIND_FLAME,
+		0.0f, 0.0f, 0.0f, 1.0f, 0.5f, pinf, -5.0f, ttfire::KIND_FLAME,
+	};
+	std::vector<float> heat(16, qnan);
+	std::vector<float> pools(16, 1e20f);
+	heat[0] = 1e20f;
+	pools[1] = -pinf;
+	ttfire::splat_heat(heat.data(), pools.data(), 4, 4, 2.0, 2.0, hostile_flames.data(), 3, { 0, 0, IMAX, IMAX });
+	std::vector<uint8_t> rg8(32, 0);
+	ttfire::pack_heat_bytes_rect(heat.data(), pools.data(), 4, 4, { 0, 0, IMAX, IMAX }, ttfire::HEAT_FULL_M, rg8.data());
+	CHECK(rg8[0] == 255, "huge positive heat clamps safely to 255");
+	CHECK(rg8[2] == 0, "NaN heat safely maps to 0");
+	ttfire::pack_fire_state_rect(
+			tiny_mask.data(), nullptr, 4, 4, heat.data(), pools.data(), 4, 4, 4, 4, 4.0, 4.0,
+			{ 0, 0, IMAX, IMAX }, ttfire::HEAT_FULL_M, rg8.data());
 
 	ttfire::ClusterResult cres;
+	ttfire::compute_clusters(hostile_flames.data(), 3, 3.5, cres);
+	CHECK(cres.burning.empty(), "hostile NaN/Inf/1e20f flames skipped safely in compute_clusters");
 	ttfire::compute_clusters(nullptr, 0, 3.5, cres);
 	CHECK(cres.burning.empty() && cres.spots.empty(), "null flames handled safely");
 

@@ -88,7 +88,7 @@ var _char_mask := PackedByteArray()
 var _state_bytes := PackedByteArray()
 var _state_size := Vector2i.ZERO
 var _state_texture: ImageTexture = null
-var _event_overlay_active := false
+var _event_overlays: Dictionary = {}
 var _event_base_state := PackedByteArray()
 
 var _cells: Dictionary = {}
@@ -160,11 +160,14 @@ func rebuild() -> void:
 	_pools = PackedFloat32Array()
 	_heat_size = Vector2i.ZERO
 	_heat_bytes = PackedByteArray()
+	_char_mask = PackedByteArray()
 	_state_bytes = PackedByteArray()
 	_state_size = Vector2i.ZERO
 	_state_texture = null
-	_event_overlay_active = false
+	_event_overlays.clear()
 	_event_base_state = PackedByteArray()
+	_sim = null
+	_sim_accum = 0.0
 	if document == null:
 		_place_actors([], [], {})
 		return
@@ -253,6 +256,7 @@ func steam_factor(rain_override: float = -1.0) -> float:
 
 ## Routes a FireSweep's moving ground scorch front directly into this field's compact RG8
 ## `fire_state` texture (eliminating GroundBurn's full-screen `hint_screen_texture` barrier!).
+## Keyed by `event_id` so concurrent FireSweep events composite cleanly without wiping each other.
 # gdlint: disable=function-arguments-number
 func set_event_burn(
 	center: Vector2,
@@ -262,7 +266,8 @@ func set_event_burn(
 	fade: float,
 	ashen: float,
 	event_seed: int,
-	path: PackedVector2Array = PackedVector2Array()
+	path: PackedVector2Array = PackedVector2Array(),
+	event_id: int = 0
 ) -> void:
 	if document == null:
 		return
@@ -271,68 +276,103 @@ func set_event_burn(
 		_state_size = FireNative.state_size_for(extent)
 		_state_bytes = PackedByteArray()
 		_state_bytes.resize(_state_size.x * _state_size.y * 2)
-	if not _event_overlay_active:
+	if _event_overlays.is_empty():
 		_event_base_state = _state_bytes.duplicate()
-		_event_overlay_active = true
-	else:
-		_state_bytes = _event_base_state.duplicate()
-	if fade <= 0.002:
-		_upload_and_bind_state(true)
+	_event_overlays[event_id] = {
+		"center": center,
+		"radius": radius,
+		"front": front,
+		"glow": glow,
+		"fade": fade,
+		"ashen": ashen,
+		"event_seed": event_seed,
+		"path": path,
+	}
+	_recomposite_event_overlays()
+
+
+func _recomposite_event_overlays() -> void:
+	if document == null or _state_size == Vector2i.ZERO:
 		return
+	var expected := _state_size.x * _state_size.y * 2
+	if _event_base_state.size() == expected:
+		_state_bytes = _event_base_state.duplicate()
+	else:
+		_state_bytes = PackedByteArray()
+		_state_bytes.resize(expected)
+	var extent := document.extent_m()
 	var half := extent * 0.5
-	var pad := radius * 1.4 + 3.0
-	var area := Rect2(center - Vector2.ONE * pad, Vector2.ONE * pad * 2.0)
-	var along := PackedFloat32Array()
-	var is_path := path.size() > 1
-	if is_path:
-		along = FirePath.arcs(path)
-		area = Rect2(path[0], Vector2.ZERO)
-		for pt in path:
-			area = area.expand(pt)
-		area = area.grow(pad)
 	var per := Vector2(_state_size) / extent
-	var x0 := clampi(floori((area.position.x + half.x) * per.x), 0, _state_size.x - 1)
-	var z0 := clampi(floori((area.position.y + half.y) * per.y), 0, _state_size.y - 1)
-	var x1 := clampi(ceili((area.end.x + half.x) * per.x), 1, _state_size.x)
-	var z1 := clampi(ceili((area.end.y + half.y) * per.y), 1, _state_size.y)
-	for z in range(z0, z1):
-		var wz := -half.y + (float(z) + 0.5) / float(_state_size.y) * extent.y
-		var row := z * _state_size.x
-		for x in range(x0, x1):
-			var wx := -half.x + (float(x) + 0.5) / float(_state_size.x) * extent.x
-			var b_front: float
-			var b: float
-			if is_path:
-				var proj := FirePath.project(path, along, Vector2(wx, wz))
-				var p_rel := Vector2(wx, wz) - path[0]
-				var r_arc := GroundBurn.path_reach(p_rel, proj.x, radius, event_seed)
-				b_front = front - r_arc
-				b = minf(b_front, radius * 1.05 - proj.y)
-			else:
-				var p_rel := Vector2(wx, wz) - center
-				b_front = front - GroundBurn.reach(p_rel, radius, event_seed)
-				b = b_front
-			if b < -2.2:
-				continue
-			var dry := clampf(1.0 + b / 2.2, 0.0, 1.0)
-			var burnt := smoothstep(-0.1, 0.15, b)
-			var char_v := lerpf(dry * 0.25, lerpf(0.55, 0.90, ashen), burnt) * fade
-			var hot_band := (
-				clampf(1.0 - absf(b_front - 0.35) / 0.85, 0.0, 1.0) * glow * burnt * fade
-			)
-			var smoulder := exp(-maxf(b_front - 0.7, 0.0) / 1.8) * 0.45 * glow * burnt * fade
-			var fire_v := clampf(maxf(hot_band, smoulder), 0.0, 1.0)
-			var o := (row + x) * 2
-			_state_bytes[o] = maxi(_state_bytes[o], clampi(roundi(fire_v * 255.0), 0, 255))
-			_state_bytes[o + 1] = maxi(_state_bytes[o + 1], clampi(roundi(char_v * 255.0), 0, 255))
+	for ev_id in _event_overlays:
+		var ov: Dictionary = _event_overlays[ev_id]
+		var fade := float(ov["fade"])
+		if fade <= 0.002:
+			continue
+		var center: Vector2 = ov["center"]
+		var radius := float(ov["radius"])
+		var front := float(ov["front"])
+		var glow := float(ov["glow"])
+		var ashen := float(ov["ashen"])
+		var event_seed := int(ov["event_seed"])
+		var path: PackedVector2Array = ov["path"]
+		var pad := radius * 1.4 + 3.0
+		var area := Rect2(center - Vector2.ONE * pad, Vector2.ONE * pad * 2.0)
+		var along := PackedFloat32Array()
+		var is_path := path.size() > 1
+		if is_path:
+			along = FirePath.arcs(path)
+			area = Rect2(path[0], Vector2.ZERO)
+			for pt in path:
+				area = area.expand(pt)
+			area = area.grow(pad)
+		var x0 := clampi(floori((area.position.x + half.x) * per.x), 0, _state_size.x - 1)
+		var z0 := clampi(floori((area.position.y + half.y) * per.y), 0, _state_size.y - 1)
+		var x1 := clampi(ceili((area.end.x + half.x) * per.x), 1, _state_size.x)
+		var z1 := clampi(ceili((area.end.y + half.y) * per.y), 1, _state_size.y)
+		for z in range(z0, z1):
+			var wz := -half.y + (float(z) + 0.5) / float(_state_size.y) * extent.y
+			var row := z * _state_size.x
+			for x in range(x0, x1):
+				var wx := -half.x + (float(x) + 0.5) / float(_state_size.x) * extent.x
+				var b_front: float
+				var b: float
+				if is_path:
+					var proj := FirePath.project(path, along, Vector2(wx, wz))
+					var p_rel := Vector2(wx, wz) - path[0]
+					var r_arc := GroundBurn.path_reach(p_rel, proj.x, radius, event_seed)
+					b_front = front - r_arc
+					b = minf(b_front, radius * 1.05 - proj.y)
+				else:
+					var p_rel := Vector2(wx, wz) - center
+					b_front = front - GroundBurn.reach(p_rel, radius, event_seed)
+					b = b_front
+				if b < -2.2:
+					continue
+				var dry := clampf(1.0 + b / 2.2, 0.0, 1.0)
+				var burnt := smoothstep(-0.1, 0.15, b)
+				var char_v := lerpf(dry * 0.25, lerpf(0.55, 0.90, ashen), burnt) * fade
+				var hot_band := (
+					clampf(1.0 - absf(b_front - 0.35) / 0.85, 0.0, 1.0) * glow * burnt * fade
+				)
+				var smoulder := exp(-maxf(b_front - 0.7, 0.0) / 1.8) * 0.45 * glow * burnt * fade
+				var fire_v := clampf(maxf(hot_band, smoulder), 0.0, 1.0)
+				var o := (row + x) * 2
+				_state_bytes[o] = maxi(_state_bytes[o], clampi(roundi(fire_v * 255.0), 0, 255))
+				_state_bytes[o + 1] = maxi(
+					_state_bytes[o + 1], clampi(roundi(char_v * 255.0), 0, 255)
+				)
 	_upload_and_bind_state(true)
 
 
-## Clears any temporary FireSweep ground scorch overlay and restores the persistent fire_state.
-func clear_event_burn() -> void:
-	if not _event_overlay_active:
+## Clears `event_id`'s temporary FireSweep ground scorch overlay; recomposites remaining active
+## overlays or restores persistent fire_state once no overlays remain.
+func clear_event_burn(event_id: int = 0) -> void:
+	if not _event_overlays.has(event_id):
 		return
-	_event_overlay_active = false
+	_event_overlays.erase(event_id)
+	if not _event_overlays.is_empty():
+		_recomposite_event_overlays()
+		return
 	if _event_base_state.size() == _state_size.x * _state_size.y * 2:
 		_state_bytes = _event_base_state
 	_event_base_state = PackedByteArray()
@@ -350,6 +390,7 @@ func finish_work() -> void:
 
 func _job_for(sample_rect: Rect2i) -> FirePlanJob:
 	var touched := blocks_to_replan(document, sample_rect)
+	var base_state := _event_base_state if not _event_overlays.is_empty() else _state_bytes
 	return FirePlanJob.make(
 		document,
 		touched,
@@ -359,7 +400,7 @@ func _job_for(sample_rect: Rect2i) -> FirePlanJob:
 		_heat_size,
 		_cells,
 		_heat_bytes,
-		_state_bytes,
+		base_state,
 		_state_size,
 		_char_mask,
 		use_worker,
@@ -405,8 +446,9 @@ func _land(job: FirePlanJob) -> void:
 	_heat_bytes = job.heat_bytes
 	_state_size = job.state_size
 	_state_bytes = job.state_bytes
-	if _event_overlay_active:
+	if not _event_overlays.is_empty():
 		_event_base_state = _state_bytes.duplicate()
+		_recomposite_event_overlays()
 
 	var planned := {}
 	for block in _plans:
@@ -812,7 +854,7 @@ func _forward() -> Vector3:
 func _bind_glow() -> void:
 	var has_fire := (
 		not _plans.is_empty()
-		or _event_overlay_active
+		or not _event_overlays.is_empty()
 		or (not _char_mask.is_empty() and _has_nonzero(_char_mask))
 	)
 	_upload_and_bind_state(has_fire)

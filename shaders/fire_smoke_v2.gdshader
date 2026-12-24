@@ -145,8 +145,13 @@ void fragment() {
 		discard;
 	}
 
-	// Analytic hemisphere billow normal for crisp gouache top/underside lighting.
-	vec2 nxy = clamp(q * 1.25, vec2(-0.92), vec2(0.92));
+	// Analytic hemisphere billow normal rotated back into view XY by the vertex spin angle
+	// (0 new varyings!) so sunlit upper crowns and orange fire-lit undersides always stay upright.
+	float spin = (seed - 0.5) * 2.4 + age * (seed > 0.5 ? 0.55 : -0.55);
+	float cs = cos(spin);
+	float sn = sin(spin);
+	vec2 nxy_local = clamp(q * 1.25, vec2(-0.92), vec2(0.92));
+	vec2 nxy = vec2(nxy_local.x * cs - nxy_local.y * sn, nxy_local.x * sn + nxy_local.y * cs);
 	float nz = sqrt(max(0.04, 1.0 - dot(nxy, nxy)));
 	vec3 view_n = normalize(vec3(nxy, nz));
 	vec3 world_n = normalize(mat3(INV_VIEW_MATRIX) * view_n);

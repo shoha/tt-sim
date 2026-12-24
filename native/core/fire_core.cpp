@@ -357,9 +357,13 @@ double clump_at(int64_t map_seed, double px_d, double pz_d) {
 }
 
 int32_t block_pad_samples(double step_x, double step_z) {
+	if (!std::isfinite(step_x) || !std::isfinite(step_z)) {
+		return 0;
+	}
 	double min_step = std::max(std::min(step_x, step_z), 1e-4);
 	double reach_m = PLACE_WARP_AMP + (static_cast<double>(WINDOW_MARGIN) + 1.0 + JITTER) * FLAME_SPACING_M;
-	return static_cast<int32_t>(std::ceil(reach_m / min_step)) + 2;
+	double padded = std::ceil(reach_m / min_step) + 2.0;
+	return static_cast<int32_t>(clamp_d(padded, 0.0, 1000000.0));
 }
 
 bool block_has_fire(
@@ -371,20 +375,25 @@ bool block_has_fire(
 		int32_t block_size,
 		int32_t pad_samples,
 		uint8_t ember_min) {
-	if (fire_mask == nullptr || samples_x <= 0 || samples_z <= 0 || block_size <= 0) {
+	if (fire_mask == nullptr || samples_x <= 0 || samples_z <= 0 || block_size <= 0 ||
+			bx < 0 || bz < 0) {
 		return false;
 	}
-	int32_t rx0 = bx * block_size;
-	int32_t rz0 = bz * block_size;
-	if (rx0 >= samples_x || rz0 >= samples_z) {
+	int64_t pad = std::max<int64_t>(static_cast<int64_t>(pad_samples), 0);
+	int64_t sx64 = static_cast<int64_t>(samples_x);
+	int64_t sz64 = static_cast<int64_t>(samples_z);
+	int64_t bs64 = static_cast<int64_t>(block_size);
+	int64_t rx0 = static_cast<int64_t>(bx) * bs64;
+	int64_t rz0 = static_cast<int64_t>(bz) * bs64;
+	if (rx0 >= sx64 || rz0 >= sz64) {
 		return false;
 	}
-	int32_t rx1 = std::min(rx0 + block_size, samples_x);
-	int32_t rz1 = std::min(rz0 + block_size, samples_z);
-	int32_t x0 = std::max(rx0 - pad_samples, 0);
-	int32_t z0 = std::max(rz0 - pad_samples, 0);
-	int32_t x1 = std::min(rx1 + pad_samples, samples_x);
-	int32_t z1 = std::min(rz1 + pad_samples, samples_z);
+	int64_t rx1 = std::min(rx0 + bs64, sx64);
+	int64_t rz1 = std::min(rz0 + bs64, sz64);
+	int32_t x0 = static_cast<int32_t>(std::max<int64_t>(rx0 - pad, 0));
+	int32_t z0 = static_cast<int32_t>(std::max<int64_t>(rz0 - pad, 0));
+	int32_t x1 = static_cast<int32_t>(std::min(rx1 + pad, sx64));
+	int32_t z1 = static_cast<int32_t>(std::min(rz1 + pad, sz64));
 	for (int32_t z = z0; z < z1; ++z) {
 		const uint8_t *row = fire_mask + static_cast<size_t>(z) * static_cast<size_t>(samples_x);
 		if (row_has_fire(row, x0, x1, ember_min)) {
@@ -404,28 +413,33 @@ void find_active_blocks(
 		uint8_t ember_min,
 		std::vector<BlockCoord> &out_blocks) {
 	out_blocks.clear();
-	if (fire_mask == nullptr || samples_x <= 0 || samples_z <= 0 || block_size <= 0) {
+	if (fire_mask == nullptr || samples_x <= 0 || samples_z <= 0 || block_size <= 0 ||
+			!sample_rect.has_area()) {
 		return;
 	}
-	int32_t ix0 = std::max(sample_rect.x, 0);
-	int32_t iz0 = std::max(sample_rect.y, 0);
-	int32_t ix1 = std::min(sample_rect.end_x(), samples_x);
-	int32_t iz1 = std::min(sample_rect.end_y(), samples_z);
+	int64_t pad = std::max<int64_t>(static_cast<int64_t>(pad_samples), 0);
+	int64_t sx64 = static_cast<int64_t>(samples_x);
+	int64_t sz64 = static_cast<int64_t>(samples_z);
+	int64_t bs64 = static_cast<int64_t>(block_size);
+	int64_t ix0 = std::max<int64_t>(static_cast<int64_t>(sample_rect.x), 0);
+	int64_t iz0 = std::max<int64_t>(static_cast<int64_t>(sample_rect.y), 0);
+	int64_t ix1 = std::min(sample_rect.end_x64(), sx64);
+	int64_t iz1 = std::min(sample_rect.end_y64(), sz64);
 	if (ix1 <= ix0 || iz1 <= iz0) {
 		return;
 	}
-	int32_t b_cols = (samples_x + block_size - 1) / block_size;
-	int32_t b_rows = (samples_z + block_size - 1) / block_size;
-	int32_t bx0 = ix0 / block_size;
-	int32_t bz0 = iz0 / block_size;
-	int32_t bx1 = (ix1 - 1) / block_size;
-	int32_t bz1 = (iz1 - 1) / block_size;
+	int32_t b_cols = static_cast<int32_t>((sx64 + bs64 - 1) / bs64);
+	int32_t b_rows = static_cast<int32_t>((sz64 + bs64 - 1) / bs64);
+	int32_t bx0 = static_cast<int32_t>(ix0 / bs64);
+	int32_t bz0 = static_cast<int32_t>(iz0 / bs64);
+	int32_t bx1 = static_cast<int32_t>((ix1 - 1) / bs64);
+	int32_t bz1 = static_cast<int32_t>((iz1 - 1) / bs64);
 
 	// Mark raw blocks that contain at least one burning sample in ONE single fast linear sweep.
-	int32_t scan_x0 = std::max(bx0 * block_size - pad_samples, 0);
-	int32_t scan_z0 = std::max(bz0 * block_size - pad_samples, 0);
-	int32_t scan_x1 = std::min((bx1 + 1) * block_size + pad_samples, samples_x);
-	int32_t scan_z1 = std::min((bz1 + 1) * block_size + pad_samples, samples_z);
+	int32_t scan_x0 = static_cast<int32_t>(std::max<int64_t>(static_cast<int64_t>(bx0) * bs64 - pad, 0));
+	int32_t scan_z0 = static_cast<int32_t>(std::max<int64_t>(static_cast<int64_t>(bz0) * bs64 - pad, 0));
+	int32_t scan_x1 = static_cast<int32_t>(std::min(static_cast<int64_t>(bx1 + 1) * bs64 + pad, sx64));
+	int32_t scan_z1 = static_cast<int32_t>(std::min(static_cast<int64_t>(bz1 + 1) * bs64 + pad, sz64));
 
 	std::vector<uint8_t> raw_hot(static_cast<size_t>(b_cols) * static_cast<size_t>(b_rows), 0);
 	bool any_hot = false;
@@ -458,13 +472,14 @@ void find_active_blocks(
 	}
 
 	// Dilate hot blocks by pad_blocks so any block whose padded window touches a hot sample is included.
-	int32_t pad_blocks = (pad_samples + block_size - 1) / block_size;
+	int64_t pad_blocks = (pad + bs64 - 1) / bs64;
+	int32_t pad_clamped = static_cast<int32_t>(std::min<int64_t>(pad, std::max(sx64, sz64)));
 	for (int32_t bz = bz0; bz <= bz1; ++bz) {
-		int32_t hz0 = std::max(bz - pad_blocks, 0);
-		int32_t hz1 = std::min(bz + pad_blocks, b_rows - 1);
+		int32_t hz0 = static_cast<int32_t>(std::max<int64_t>(static_cast<int64_t>(bz) - pad_blocks, 0));
+		int32_t hz1 = static_cast<int32_t>(std::min<int64_t>(static_cast<int64_t>(bz) + pad_blocks, b_rows - 1));
 		for (int32_t bx = bx0; bx <= bx1; ++bx) {
-			int32_t hx0 = std::max(bx - pad_blocks, 0);
-			int32_t hx1 = std::min(bx + pad_blocks, b_cols - 1);
+			int32_t hx0 = static_cast<int32_t>(std::max<int64_t>(static_cast<int64_t>(bx) - pad_blocks, 0));
+			int32_t hx1 = static_cast<int32_t>(std::min<int64_t>(static_cast<int64_t>(bx) + pad_blocks, b_cols - 1));
 			bool near_hot = false;
 			for (int32_t hz = hz0; hz <= hz1 && !near_hot; ++hz) {
 				for (int32_t hx = hx0; hx <= hx1; ++hx) {
@@ -474,7 +489,7 @@ void find_active_blocks(
 					}
 				}
 			}
-			if (near_hot && block_has_fire(fire_mask, samples_x, samples_z, bx, bz, block_size, pad_samples, ember_min)) {
+			if (near_hot && block_has_fire(fire_mask, samples_x, samples_z, bx, bz, block_size, pad_clamped, ember_min)) {
 				out_blocks.push_back({ bx, bz });
 			}
 		}
@@ -483,20 +498,25 @@ void find_active_blocks(
 
 void plan_block(const DocView &doc, int32_t bx, int32_t bz, std::vector<float> &out_plan) {
 	out_plan.clear();
-	if (doc.samples_x < 2 || doc.samples_z < 2 || doc.fire_mask == nullptr || doc.heights == nullptr) {
+	if (bx < 0 || bz < 0 || doc.samples_x < 2 || doc.samples_z < 2 ||
+			doc.fire_mask == nullptr || doc.heights == nullptr ||
+			!std::isfinite(doc.step_x) || !std::isfinite(doc.step_z) ||
+			!std::isfinite(doc.extent_x) || !std::isfinite(doc.extent_z) ||
+			doc.step_x <= 1e-6 || doc.step_z <= 1e-6 ||
+			doc.extent_x <= 1e-6 || doc.extent_z <= 1e-6) {
 		return;
 	}
 	size_t sample_count = static_cast<size_t>(doc.samples_x) * static_cast<size_t>(doc.samples_z);
 	if (doc.fire_mask_len != sample_count || doc.heights_len != sample_count) {
 		return;
 	}
-	int32_t rx0 = bx * BLOCK_SAMPLES;
-	int32_t rz0 = bz * BLOCK_SAMPLES;
-	if (rx0 < 0 || rz0 < 0 || rx0 >= doc.samples_x || rz0 >= doc.samples_z) {
+	int64_t rx0 = static_cast<int64_t>(bx) * static_cast<int64_t>(BLOCK_SAMPLES);
+	int64_t rz0 = static_cast<int64_t>(bz) * static_cast<int64_t>(BLOCK_SAMPLES);
+	if (rx0 >= static_cast<int64_t>(doc.samples_x) || rz0 >= static_cast<int64_t>(doc.samples_z)) {
 		return;
 	}
-	int32_t rx1 = std::min(rx0 + BLOCK_SAMPLES, doc.samples_x);
-	int32_t rz1 = std::min(rz0 + BLOCK_SAMPLES, doc.samples_z);
+	int64_t rx1 = std::min<int64_t>(rx0 + BLOCK_SAMPLES, doc.samples_x);
+	int64_t rz1 = std::min<int64_t>(rz0 + BLOCK_SAMPLES, doc.samples_z);
 	if (rx1 <= rx0 || rz1 <= rz0) {
 		return;
 	}
@@ -522,6 +542,10 @@ void plan_block(const DocView &doc, int32_t bx, int32_t bz, std::vector<float> &
 	double low_z = -half_z + static_cast<double>(rz0) * doc.step_z;
 	double high_x = -half_x + static_cast<double>(rx1) * doc.step_x;
 	double high_z = -half_z + static_cast<double>(rz1) * doc.step_z;
+	if (!std::isfinite(low_x) || !std::isfinite(low_z) || !std::isfinite(high_x) || !std::isfinite(high_z) ||
+			std::abs(low_x) > 1e8 || std::abs(low_z) > 1e8 || std::abs(high_x) > 1e8 || std::abs(high_z) > 1e8) {
+		return;
+	}
 
 	int32_t first_x = static_cast<int32_t>(std::ceil(low_x / FLAME_SPACING_M));
 	int32_t first_z = static_cast<int32_t>(std::ceil(low_z / FLAME_SPACING_M));
@@ -880,13 +904,21 @@ static void splat_kernel(
 		double r,
 		double amount,
 		const RectI &clip) {
-	int32_t x0 = std::max(static_cast<int32_t>(std::ceil(at_x - r)), clip.x);
-	int32_t x1 = std::min(static_cast<int32_t>(std::floor(at_x + r)), clip.end_x() - 1);
-	int32_t z0 = std::max(static_cast<int32_t>(std::ceil(at_z - r)), clip.y);
-	int32_t z1 = std::min(static_cast<int32_t>(std::floor(at_z + r)), clip.end_y() - 1);
-	if (x1 < x0 || z1 < z0) {
+	if (!std::isfinite(at_x) || !std::isfinite(at_z) || !std::isfinite(r) || r <= 1e-6 ||
+			!std::isfinite(amount) || !clip.has_area()) {
 		return;
 	}
+	double lo_x = std::max(std::ceil(at_x - r), static_cast<double>(clip.x));
+	double hi_x = std::min(std::floor(at_x + r), static_cast<double>(clip.end_x64() - 1));
+	double lo_z = std::max(std::ceil(at_z - r), static_cast<double>(clip.y));
+	double hi_z = std::min(std::floor(at_z + r), static_cast<double>(clip.end_y64() - 1));
+	if (hi_x < lo_x || hi_z < lo_z) {
+		return;
+	}
+	int32_t x0 = static_cast<int32_t>(lo_x);
+	int32_t x1 = static_cast<int32_t>(hi_x);
+	int32_t z0 = static_cast<int32_t>(lo_z);
+	int32_t z1 = static_cast<int32_t>(hi_z);
 	double inv = 1.0 / (r * r);
 	for (int32_t z = z0; z <= z1; ++z) {
 		double dz = static_cast<double>(z) - at_z;
@@ -912,25 +944,34 @@ void splat_heat(
 		const float *plan,
 		int32_t flame_count,
 		const RectI &clip) {
-	if (heat == nullptr || plan == nullptr || flame_count <= 0 || grid_w <= 0 || grid_h <= 0) {
+	if (heat == nullptr || plan == nullptr || flame_count <= 0 || grid_w <= 0 || grid_h <= 0 ||
+			!clip.has_area() || !std::isfinite(half_x) || !std::isfinite(half_z)) {
 		return;
 	}
-	RectI c;
-	c.x = clamp_i(clip.x, 0, grid_w);
-	c.y = clamp_i(clip.y, 0, grid_h);
-	c.w = clamp_i(clip.end_x(), 0, grid_w) - c.x;
-	c.h = clamp_i(clip.end_y(), 0, grid_h) - c.y;
-	if (!c.has_area()) {
+	int64_t cx0 = std::max<int64_t>(static_cast<int64_t>(clip.x), 0);
+	int64_t cy0 = std::max<int64_t>(static_cast<int64_t>(clip.y), 0);
+	int64_t cx1 = std::min<int64_t>(clip.end_x64(), static_cast<int64_t>(grid_w));
+	int64_t cy1 = std::min<int64_t>(clip.end_y64(), static_cast<int64_t>(grid_h));
+	if (cx1 <= cx0 || cy1 <= cy0) {
 		return;
 	}
+	RectI c = {
+		static_cast<int32_t>(cx0),
+		static_cast<int32_t>(cy0),
+		static_cast<int32_t>(cx1 - cx0),
+		static_cast<int32_t>(cy1 - cy0)
+	};
 	for (int32_t k = 0; k < flame_count; ++k) {
 		const float *f = plan + static_cast<size_t>(k) * STRIDE;
 		if (f[7] == KIND_SPARK) {
 			continue;
 		}
+		if (!std::isfinite(f[0]) || !std::isfinite(f[2]) || !std::isfinite(f[5]) || !std::isfinite(f[6])) {
+			continue;
+		}
 		double at_x = (static_cast<double>(f[0]) + half_x) / HEAT_STEP_M;
 		double at_z = (static_cast<double>(f[2]) + half_z) / HEAT_STEP_M;
-		double width = static_cast<double>(f[6]);
+		double width = std::max(static_cast<double>(f[6]), 0.0);
 		double rh = (HEAT_REACH_BASE + HEAT_REACH_WIDTH * width) / HEAT_STEP_M;
 		splat_kernel(heat, grid_w, at_x, at_z, rh, static_cast<double>(f[5]), c);
 		if (pools != nullptr) {
@@ -948,26 +989,31 @@ void pack_heat_bytes_rect(
 		const RectI &dirty,
 		double heat_full_m,
 		uint8_t *out_rg8) {
-	if (heat == nullptr || out_rg8 == nullptr || grid_w <= 0 || grid_h <= 0 || heat_full_m <= 1e-9) {
+	if (heat == nullptr || out_rg8 == nullptr || grid_w <= 0 || grid_h <= 0 ||
+			!dirty.has_area() || !std::isfinite(heat_full_m) || heat_full_m <= 1e-9) {
 		return;
 	}
-	int32_t x0 = clamp_i(dirty.x, 0, grid_w);
-	int32_t z0 = clamp_i(dirty.y, 0, grid_h);
-	int32_t x1 = clamp_i(dirty.end_x(), 0, grid_w);
-	int32_t z1 = clamp_i(dirty.end_y(), 0, grid_h);
-	if (x1 <= x0 || z1 <= z0) {
+	int64_t x0_64 = std::max<int64_t>(static_cast<int64_t>(dirty.x), 0);
+	int64_t z0_64 = std::max<int64_t>(static_cast<int64_t>(dirty.y), 0);
+	int64_t x1_64 = std::min<int64_t>(dirty.end_x64(), static_cast<int64_t>(grid_w));
+	int64_t z1_64 = std::min<int64_t>(dirty.end_y64(), static_cast<int64_t>(grid_h));
+	if (x1_64 <= x0_64 || z1_64 <= z0_64) {
 		return;
 	}
+	int32_t x0 = static_cast<int32_t>(x0_64);
+	int32_t z0 = static_cast<int32_t>(z0_64);
+	int32_t x1 = static_cast<int32_t>(x1_64);
+	int32_t z1 = static_cast<int32_t>(z1_64);
 	double scale = 255.0 / heat_full_m;
 	for (int32_t z = z0; z < z1; ++z) {
 		size_t row = static_cast<size_t>(z) * static_cast<size_t>(grid_w);
 		for (int32_t x = x0; x < x1; ++x) {
 			size_t idx = row + static_cast<size_t>(x);
-			int32_t r = static_cast<int32_t>(std::lround(static_cast<double>(heat[idx]) * scale));
-			out_rg8[idx * 2] = clamp_u8_int(r);
+			double hv = std::isfinite(heat[idx]) ? clamp_d(static_cast<double>(heat[idx]) * scale, 0.0, 255.0) : 0.0;
+			out_rg8[idx * 2] = clamp_u8_int(static_cast<int32_t>(std::lround(hv)));
 			if (pools != nullptr) {
-				int32_t g = static_cast<int32_t>(std::lround(static_cast<double>(pools[idx]) * 255.0));
-				out_rg8[idx * 2 + 1] = clamp_u8_int(g);
+				double pv = std::isfinite(pools[idx]) ? clamp_d(static_cast<double>(pools[idx]) * 255.0, 0.0, 255.0) : 0.0;
+				out_rg8[idx * 2 + 1] = clamp_u8_int(static_cast<int32_t>(std::lround(pv)));
 			} else {
 				out_rg8[idx * 2 + 1] = 0;
 			}
@@ -1008,19 +1054,25 @@ void pack_fire_state_rect(
 		const RectI &dirty,
 		double heat_full_m,
 		uint8_t *out_rg8) {
-	if (out_rg8 == nullptr || state_w <= 0 || state_h <= 0 || extent_x <= 1e-6 || extent_z <= 1e-6) {
+	if (out_rg8 == nullptr || state_w <= 0 || state_h <= 0 || !dirty.has_area() ||
+			!std::isfinite(extent_x) || !std::isfinite(extent_z) ||
+			extent_x <= 1e-6 || extent_z <= 1e-6) {
 		return;
 	}
-	int32_t x0 = clamp_i(dirty.x, 0, state_w);
-	int32_t z0 = clamp_i(dirty.y, 0, state_h);
-	int32_t x1 = clamp_i(dirty.end_x(), 0, state_w);
-	int32_t z1 = clamp_i(dirty.end_y(), 0, state_h);
-	if (x1 <= x0 || z1 <= z0) {
+	int64_t x0_64 = std::max<int64_t>(static_cast<int64_t>(dirty.x), 0);
+	int64_t z0_64 = std::max<int64_t>(static_cast<int64_t>(dirty.y), 0);
+	int64_t x1_64 = std::min<int64_t>(dirty.end_x64(), static_cast<int64_t>(state_w));
+	int64_t z1_64 = std::min<int64_t>(dirty.end_y64(), static_cast<int64_t>(state_h));
+	if (x1_64 <= x0_64 || z1_64 <= z0_64) {
 		return;
 	}
+	int32_t x0 = static_cast<int32_t>(x0_64);
+	int32_t z0 = static_cast<int32_t>(z0_64);
+	int32_t x1 = static_cast<int32_t>(x1_64);
+	int32_t z1 = static_cast<int32_t>(z1_64);
 	double inv_sw = 1.0 / static_cast<double>(state_w);
 	double inv_sh = 1.0 / static_cast<double>(state_h);
-	double inv_full = heat_full_m > 1e-9 ? (1.0 / heat_full_m) : 0.0;
+	double inv_full = (std::isfinite(heat_full_m) && heat_full_m > 1e-9) ? (1.0 / heat_full_m) : 0.0;
 	double step_m_x = mask_w > 1 ? extent_x / static_cast<double>(mask_w - 1) : 1.0;
 	double step_m_z = mask_h > 1 ? extent_z / static_cast<double>(mask_h - 1) : 1.0;
 	double ring_sx = 1.6 / std::max(step_m_x, 0.05);
@@ -1105,7 +1157,7 @@ void compute_clusters(
 		ClusterResult &out_result) {
 	out_result.burning.clear();
 	out_result.spots.clear();
-	if (flames == nullptr || flame_count <= 0 || cell_m <= 1e-6) {
+	if (flames == nullptr || flame_count <= 0 || !std::isfinite(cell_m) || cell_m <= 1e-6) {
 		return;
 	}
 
@@ -1124,13 +1176,23 @@ void compute_clusters(
 		if (fl[7] != KIND_FLAME) {
 			continue;
 		}
+		if (!std::isfinite(fl[0]) || !std::isfinite(fl[1]) || !std::isfinite(fl[2]) ||
+				!std::isfinite(fl[3]) || !std::isfinite(fl[5])) {
+			continue;
+		}
 		double x = static_cast<double>(fl[0]);
 		double y = static_cast<double>(fl[1]);
 		double z = static_cast<double>(fl[2]);
 		double intensity = static_cast<double>(fl[3]);
 		double height = static_cast<double>(fl[5]);
-		int32_t cx = static_cast<int32_t>(std::floor(x / cell_m));
-		int32_t cz = static_cast<int32_t>(std::floor(z / cell_m));
+		double gx = x / cell_m;
+		double gz = z / cell_m;
+		if (!std::isfinite(gx) || !std::isfinite(gz) ||
+				std::abs(gx) > 1e8 || std::abs(gz) > 1e8) {
+			continue;
+		}
+		int32_t cx = static_cast<int32_t>(std::floor(gx));
+		int32_t cz = static_cast<int32_t>(std::floor(gz));
 		int64_t pk = cell_pack(cx, cz);
 		CellSums &s = cells[pk];
 		s.cx = cx;
@@ -1443,8 +1505,9 @@ SpreadResult step_spread(
 					heat_in += strength * INV_D[k] * bias;
 				}
 				if (heat_in > 0.25f) {
-					// Pre-dry ahead of approaching fire front.
-					new_char = std::min(64, std::max(new_char, static_cast<int32_t>(std::lround(heat_in * 24.0f))));
+					// Pre-dry ahead of approaching fire front without regressing already-charred cells.
+					int32_t dry_target = std::min(64, static_cast<int32_t>(std::lround(heat_in * 24.0f)));
+					new_char = std::max(new_char, dry_target);
 					float prob = clamp_f(heat_in * 0.22f * rain_spread_mul * (static_cast<float>(old_fuel) / 255.0f) * (dt / 0.25f), 0.0f, 0.95f);
 					int64_t tick_seed = static_cast<int64_t>(
 							static_cast<uint64_t>(params.map_seed) ^

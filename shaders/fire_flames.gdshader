@@ -216,8 +216,12 @@ void vertex() {
 		}
 		if (is_companion) {
 			mirrored = !mirrored;
-			// Smoothly cross-fade companion plane out from 30 m -> 45 m LOD.
-			clock = 1.0 - smoothstep(30.0, LOD_SINGLE_DIST_M, cam_dist);
+			// Smoothly cross-fade companion plane: by camera distance in Perspective (30 -> 45 m)
+			// and by orthographic view height in Orthographic (10 -> 16 m, since OrbitView keeps
+			// Camera3D >= 52 m away).
+			clock = is_persp
+				? (1.0 - smoothstep(30.0, LOD_SINGLE_DIST_M, cam_dist))
+				: (1.0 - smoothstep(10.0, 16.0, ortho_h));
 			// Angled companion layer gives 3D volume around the flame core in EyeView/Orbit.
 			float comp_sign = (fire_pick(fire, PICK_PARTING) > 0.5) ? 1.0 : -1.0;
 			z_shift = -0.14 * w * comp_sign * (local.x - 0.5) - 0.05 * w;

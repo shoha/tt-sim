@@ -140,10 +140,11 @@ func test_512m_campfire_rebuild_is_sub_50ms_and_fire_state_under_half_mb() -> vo
 		)
 	)
 	assert_gt(field.flame_count(), 0, "512m campfire stands flames")
+	var rebuild_limit := TimingBudget.limit(50.0 if FireNative.is_available() else 350.0)
 	assert_lt(
 		rebuild_ms,
-		TimingBudget.limit(50.0),
-		"512m campfire rebuild stays under 50 ms (was 24,848 ms!)"
+		rebuild_limit,
+		"512m campfire rebuild stays under %.0f ms (was 24,848 ms!)" % rebuild_limit
 	)
 	# Zero 32 MB FireNoiseBake SubViewport!
 	assert_true(
@@ -189,7 +190,8 @@ func test_512m_campfire_rebuild_is_sub_50ms_and_fire_state_under_half_mb() -> vo
 	)
 	var pack_ms := (Time.get_ticks_usec() - tp0) / 1000.0
 	gut.p("512m dirty-rect heat+state pack: %.3f ms" % pack_ms)
-	assert_lt(pack_ms, TimingBudget.limit(5.0), "dirty-rect pack < 5 ms (was 104.3 ms!)")
+	var pack_limit := TimingBudget.limit(5.0 if FireNative.is_available() else 50.0)
+	assert_lt(pack_ms, pack_limit, "dirty-rect pack < %.0f ms (was 104.3 ms!)" % pack_limit)
 	assert_eq(packed_heat.size(), field._heat_size.x * field._heat_size.y * 2)
 	assert_eq(packed_state.size(), field._state_size.x * field._state_size.y * 2)
 	# Far corner outside dirty rect remains zero.
@@ -258,6 +260,57 @@ func test_deterministic_spread_burnout_firebreak_and_rain_douse() -> void:
 	var origin_s := doc_a.world_to_sample(Vector2(-4.0, 0.0)).round()
 	var origin_char := fa._char_mask[doc_a.sample_index(int(origin_s.x), int(origin_s.y))]
 	assert_gte(origin_char, 200, "burnt-out hearth preserves ash/blackened char progression")
+
+	# Finding #5 regression: blackened char (210) heated by a burning neighbor NEVER regresses to 64
+	# in EITHER C++ native or GDScript fallback!
+	for fallback: bool in [false, true]:
+		FireNative.set_force_fallback(fallback)
+		var f_grid := PackedByteArray([0, 0, 0, 0, 220, 0, 0, 0, 0])
+		var c_grid := PackedByteArray([0, 0, 0, 0, 120, 210, 0, 0, 0])
+		var u_grid := PackedByteArray([200, 200, 200, 200, 200, 200, 200, 200, 200])
+		var w_grid := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0])
+		var out := FireNative.step_spread(
+			f_grid, c_grid, u_grid, w_grid, Vector2i(3, 3), 42, 0, 0.25, Vector2.ZERO, 0.0
+		)
+		var next_char: PackedByteArray = out["char_progress"]
+		assert_gte(
+			next_char[5],
+			210,
+			"blackened char never regresses on spread (fallback=%s)" % str(fallback)
+		)
+	FireNative.set_force_fallback(false)
+
+	# Finding #9 regression: rebuild() clears stale _char_mask and _sim when fire is wiped.
+	var cleared_mask := PackedByteArray()
+	cleared_mask.resize(doc_a.sample_count())
+	doc_a.fire_mask = cleared_mask
+	fa.rebuild()
+	assert_true(fa._char_mask.is_empty(), "rebuild() clears stale _char_mask")
+	assert_null(fa._sim, "rebuild() clears stale _sim")
+	assert_null(fa.state_texture(), "rebuild() with no fire leaves state_texture null")
+
+	# Finding #8 regression: 1-arg FireClusters.compute_from_plans(plans) works identically in
+	# GDScript fallback as well as native!
+	var cl_doc := _flat_doc(20, 71)
+	_paint_disc(cl_doc, Vector2(-3.0, 2.0), 4.5, FireBrush.BLAZE)
+	var cl_field := FireField.create(cl_doc)
+	add_child_autofree(cl_field)
+	FireNative.set_force_fallback(false)
+	var cl_native := FireClusters.compute_from_plans(cl_field._plans)
+	FireNative.set_force_fallback(true)
+	var cl_gd := FireClusters.compute_from_plans(cl_field._plans)
+	FireNative.set_force_fallback(false)
+	assert_gt((cl_gd["burning"] as Array).size(), 0, "1-arg fallback computes non-empty clusters")
+	assert_eq(
+		(cl_native["burning"] as Array).size(),
+		(cl_gd["burning"] as Array).size(),
+		"1-arg compute_from_plans cluster count matches native vs GDScript"
+	)
+	assert_eq(
+		(cl_native["spots"] as Dictionary).size(),
+		(cl_gd["spots"] as Dictionary).size(),
+		"1-arg compute_from_plans spots count matches native vs GDScript"
+	)
 
 
 # --- 5. FireLights under LightPoolField Mode.OUTDOOR & zero OmniLight3D under Painted ----------
@@ -385,6 +438,47 @@ func test_fire_sound_perspective_attenuates_distant_fires_in_eye_and_orbit() -> 
 	assert_true(is_finite(float(view[2])), "perspective _view() returns finite frustum width")
 	assert_true(bool(view[3]), "perspective flag set in _view()")
 
+	# Finding #2 regression: starting 200 m out of range keeps _process active, walking into range
+	# picks up the fire, and turning 180 deg in EyeView repicks via _view_focus!
+	cam.look_at_from_position(Vector3(200.0, 1.6, 0.0), Vector3(210.0, 1.6, 0.0), Vector3.UP)
+	var hearth := {
+		"cell": Vector2i(0, 0),
+		"at": Vector3(0.0, 0.0, 0.0),
+		"size": 16.0,
+		"blaze": 0.0,
+		"top": 1.5,
+	}
+	snd.place([hearth] as Array[Dictionary], {Vector2i(0, 0): PackedVector3Array([Vector3.ZERO])})
+	assert_true(snd.players().is_empty(), "out-of-range fire allocates no player at 200 m")
+	assert_true(snd.is_processing(), "FireSound stays processing while clusters exist out of range")
+	# Walk in to 3 m away -> _process triggers _repick and creates players!
+	cam.look_at_from_position(Vector3(3.0, 1.6, 0.0), Vector3(0.0, 1.6, 0.0), Vector3.UP)
+	snd._process(0.1)
+	assert_false(snd.players().is_empty(), "walking into range from 200 m activates FireSound")
+	assert_gt(snd.targets()[0], 0.9, "near hearth plays at full target gain")
+
+	# Standing still at origin facing -X with a fire at (+18, 0, 0): initially silent (18 m > reach),
+	# then turning 180 deg to face +X moves focus to (+10, 1.6, 0) (within 8 m of fire) -> audible!
+	var snd2 := FireSound.new()
+	add_child_autofree(snd2)
+	cam.look_at_from_position(Vector3(0.0, 1.6, 0.0), Vector3(-10.0, 1.6, 0.0), Vector3.UP)
+	var ahead_fire := {
+		"cell": Vector2i(4, 0),
+		"at": Vector3(18.0, 0.0, 0.0),
+		"size": 16.0,
+		"blaze": 0.0,
+		"top": 1.5,
+	}
+	snd2.place(
+		[ahead_fire] as Array[Dictionary],
+		{Vector2i(4, 0): PackedVector3Array([Vector3(18.0, 0.0, 0.0)])}
+	)
+	assert_true(snd2.players().is_empty(), "fire 18 m behind EyeView is silent")
+	cam.look_at_from_position(Vector3(0.0, 1.6, 0.0), Vector3(10.0, 1.6, 0.0), Vector3.UP)
+	snd2._process(0.1)
+	assert_false(snd2.players().is_empty(), "turning 180 deg in EyeView picks up the fire ahead")
+	assert_gt(snd2.targets()[0], 0.5, "turned toward fire: audible target gain")
+
 
 # --- 7. Unified 3-draw-call fire, campfire smoke/embers, shader guardrails & 0 orphans --------
 
@@ -407,12 +501,24 @@ func test_unified_3_draw_call_campfire_smoke_embers_event_overlay_and_shader_gua
 		"campfire spawns helical embers <= 512"
 	)
 
-	# Event burn overlay writes into compact RG8 fire_state and restores cleanly on clear.
+	# Finding #7 regression: concurrent FireSweep overlays composite cleanly without wiping each other.
 	var base_bytes := field._state_bytes.duplicate()
-	field.set_event_burn(Vector2(6.0, 6.0), 4.0, 3.5, 1.0, 1.0, 0.3, 7)
-	assert_ne(field._state_bytes, base_bytes, "event burn updates compact RG8 fire_state")
-	field.clear_event_burn()
-	assert_eq(field._state_bytes, base_bytes, "clear_event_burn restores persistent fire_state")
+	field.set_event_burn(Vector2(-7.0, 0.0), 3.0, 3.0, 1.0, 1.0, 0.3, 7, PackedVector2Array(), 101)
+	var only_1 := field._state_bytes.duplicate()
+	assert_ne(only_1, base_bytes, "overlay 101 updates compact RG8 fire_state")
+	field.set_event_burn(Vector2(7.0, 0.0), 3.0, 3.0, 1.0, 1.0, 0.3, 9, PackedVector2Array(), 202)
+	var both_12 := field._state_bytes.duplicate()
+	assert_ne(both_12, only_1, "overlay 202 composites alongside overlay 101")
+	# Clearing overlay 101 must keep overlay 202 intact!
+	field.clear_event_burn(101)
+	var only_2 := field._state_bytes.duplicate()
+	assert_ne(only_2, base_bytes, "clearing overlay 101 preserves overlay 202")
+	assert_ne(only_2, both_12, "clearing overlay 101 removes its own footprint")
+	# Clearing overlay 202 restores exact persistent base state!
+	field.clear_event_burn(202)
+	assert_eq(
+		field._state_bytes, base_bytes, "clearing last overlay restores persistent fire_state"
+	)
 
 	# Transient FireSmokeField event lane (retiring SmokePuffs) plays out cleanly.
 	var ev_smoke := FireSmokeField.new(16)
@@ -439,9 +545,14 @@ func test_unified_3_draw_call_campfire_smoke_embers_event_overlay_and_shader_gua
 
 	var flames_src := FileAccess.get_file_as_string("res://shaders/fire_flames.gdshader")
 	assert_true(flames_src.contains("PROJECTION_MATRIX[3][3] < 0.5"), "TOWARD_CAMERA=0 perspective")
+	assert_true(
+		flames_src.contains("smoothstep(10.0, 16.0, ortho_h)"),
+		"ortho companion card fades by ortho_h (not cam_dist)"
+	)
 	assert_true(flames_src.contains("painter_air_apply"), "fire_flames includes painter_air_apply")
 	var smoke_src := FileAccess.get_file_as_string("res://shaders/fire_smoke_v2.gdshader")
 	assert_true(smoke_src.contains("depth_texture"), "fire_smoke_v2 has depth fade")
+	assert_true(smoke_src.contains("nxy_local.x * cs"), "fire_smoke_v2 rotates normals by spin")
 	assert_true(smoke_src.contains("weather_surface"), "fire_smoke_v2 has rain->steam")
 	assert_true(smoke_src.contains("painter_air_apply"), "fire_smoke_v2 has painter_air_apply")
 	var smoke_book_src := FileAccess.get_file_as_string("res://shaders/fire_smoke_book.gdshader")

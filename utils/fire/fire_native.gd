@@ -663,7 +663,7 @@ static func _step_spread_gd(
 					)
 					heat_in += (float(nf) / 255.0) * inv_d[k] * bias
 				if heat_in > 0.25:
-					new_char = mini(64, maxi(new_char, roundi(heat_in * 24.0)))
+					new_char = maxi(new_char, mini(64, roundi(heat_in * 24.0)))
 					var prob := clampf(
 						(
 							heat_in

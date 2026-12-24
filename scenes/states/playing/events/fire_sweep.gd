@@ -420,7 +420,8 @@ func step(elapsed: float, delta: float) -> void:
 			GroundBurn.char_at(elapsed, end),
 			GroundBurn.ashen_at(elapsed, duration),
 			_event_seed,
-			_path
+			_path,
+			get_instance_id()
 		)
 	if elapsed >= end and not _gone:
 		_gone = true
@@ -455,14 +456,14 @@ func is_removed() -> bool:
 ## their nodes are gone), then the trees (ForestFall.release).
 func release() -> void:
 	if is_instance_valid(_fire_field):
-		_fire_field.clear_event_burn()
+		_fire_field.clear_event_burn(get_instance_id())
 	_structures.release()
 	super()
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_fire_field):
-		_fire_field.clear_event_burn()
+		_fire_field.clear_event_burn(get_instance_id())
 	_structures.release()
 	super()
 

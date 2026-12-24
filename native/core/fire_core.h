@@ -92,6 +92,12 @@ struct RectI {
 	bool has_area() const {
 		return w > 0 && h > 0;
 	}
+	int64_t end_x64() const {
+		return static_cast<int64_t>(x) + static_cast<int64_t>(w);
+	}
+	int64_t end_y64() const {
+		return static_cast<int64_t>(y) + static_cast<int64_t>(h);
+	}
 	int32_t end_x() const {
 		return x + w;
 	}
