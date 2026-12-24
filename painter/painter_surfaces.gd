@@ -109,6 +109,7 @@ var _buildings: PainterBuildings = null
 var _occlusion: PainterOcclusion = null
 ## The painted water, made on the first paint().
 var _water: PainterWater = null
+var _storm_darkness: float = 0.0
 ## The GLB map's host, made on the first paint().
 var _glb: PainterGlbMap = null
 ## The ground materials the GLB host made for a map.glb's own terrain meshes (toned with the rest).
@@ -209,6 +210,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	if _water == null:
 		_water = PainterWater.new()
 	_water.paint(_map, applied)
+	_water.set_storm_darkness(_storm_darkness)
 	_connect_water_field()
 	# Propagate wet-bank bindings after buildings, village props, and water field are active.
 	_bind_wet()
@@ -659,6 +661,18 @@ func buildings() -> PainterBuildings:
 ## The painted water, null before the first paint().
 func water() -> PainterWater:
 	return _water
+
+
+## Syncs weather-driven storm darkness (SK1) onto Painted water reflections.
+func set_weather(weather: Dictionary) -> void:
+	_storm_darkness = float(PainterScene.weather_cloud_params(0.0, weather)["cloud_storm_darkness"])
+	if _water != null:
+		_water.set_storm_darkness(_storm_darkness)
+
+
+## The meadow grass marks host (PainterGrassMarks).
+func grass_marks() -> PainterGrassMarks:
+	return _marks
 
 
 ## The GLB map's host, null before the first paint(). Read by tests.

@@ -75,6 +75,8 @@ const SHADE_SHARE := 0.55
 const FALL_UNIFORMS: Array[StringName] = [&"p_foam", &"p_sky"]
 ## The uniform both shaders read the one water clock from.
 const CLOCK_UNIFORM := &"p_clock"
+## SK1 storm optical-depth darkness uniform synced from PainterScene weather.
+const STORM_DARK_UNIFORM := &"p_storm_dark"
 ## Speed-scaled animation clock uniform (integrated by _tick() using wave_speed / WAVE_SPEED_DEFAULT
 ## so dragging WaterPane's Speed slider never jumps animation phase or scrubs backwards).
 const WAVE_CLOCK_UNIFORM := &"p_wave_clock"
@@ -86,6 +88,8 @@ const ROOM_SRC_UNIFORMS: Array[StringName] = [&"room_src", &"room_src_col"]
 
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
+## Current SK1 storm optical-depth darkness (0 clear, up to 0.85 heavy rain/snow).
+var storm_darkness: float = 0.0
 
 ## The ONE raw water clock (seconds, advanced by the engine's scaled frame time, so
 ## Engine.time_scale 0 freezes it as it freezes TIME): arrival and fall mist read p_clock, and
@@ -165,7 +169,15 @@ func release() -> void:
 		_clear_tones(_fall)
 	_water = null
 	_fall = null
+	storm_darkness = 0.0
 	applied = {}
+
+
+## Syncs SK1 storm optical-depth darkness onto Layer 0 water and all elevated water/waterfall nodes
+## so stormy skies naturally darken water reflections and soften sun glints.
+func set_storm_darkness(darkness: float) -> void:
+	storm_darkness = clampf(darkness, 0.0, 1.0)
+	_apply_storm_darkness()
 
 
 ## Whether anything is painted.
@@ -356,6 +368,7 @@ func _clear_tones(material: ShaderMaterial) -> void:
 	material.remove_meta(META)
 	material.set_shader_parameter(&"p_face_geo", null)
 	material.set_shader_parameter(WAVE_CLOCK_UNIFORM, null)
+	material.set_shader_parameter(STORM_DARK_UNIFORM, null)
 	for uniform in tone_uniforms():
 		material.set_shader_parameter(uniform, null)
 
@@ -367,6 +380,7 @@ func _retone(sheet: Dictionary) -> void:
 		_water.set_shader_parameter(uniform, values[uniform])
 		if uniform in FALL_UNIFORMS:
 			_fall.set_shader_parameter(uniform, values[uniform])
+	_apply_storm_darkness()
 	_apply_elevated_tones()
 
 
@@ -438,12 +452,27 @@ func _apply_elevated_tones() -> void:
 			layer.apply_tones(_last_tones)
 			if layer.material != null:
 				layer.material.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
+				layer.material.set_shader_parameter(STORM_DARK_UNIFORM, storm_darkness)
 	for wf in _elevated_waterfalls:
 		if is_instance_valid(wf):
 			wf.apply_tones(_last_tones)
 			for mat: ShaderMaterial in [wf.curtain_material, wf.plunge_material]:
 				if mat != null:
 					mat.set_shader_parameter(WAVE_SPEED_UNIFORM, WAVE_SPEED_DEFAULT)
+					mat.set_shader_parameter(STORM_DARK_UNIFORM, storm_darkness)
+
+
+func _apply_storm_darkness() -> void:
+	if _water != null:
+		_water.set_shader_parameter(STORM_DARK_UNIFORM, storm_darkness)
+	for layer in _elevated_layers:
+		if is_instance_valid(layer) and layer.material != null:
+			layer.material.set_shader_parameter(STORM_DARK_UNIFORM, storm_darkness)
+	for wf in _elevated_waterfalls:
+		if is_instance_valid(wf):
+			for mat: ShaderMaterial in [wf.curtain_material, wf.plunge_material]:
+				if mat != null:
+					mat.set_shader_parameter(STORM_DARK_UNIFORM, storm_darkness)
 
 
 func _sync_elevated_clock() -> void:

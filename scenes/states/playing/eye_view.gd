@@ -176,7 +176,10 @@ func deactivate() -> void:
 		_saved_holder, _saved_pivot, turned
 	)
 	game_map.eye_view_antialiasing = false
-	if is_instance_valid(game_map.world_viewport):
+	if (
+		is_instance_valid(game_map.world_viewport)
+		and (controller == null or not controller.is_perspective_orbit())
+	):
 		if game_map.world_viewport.has_meta(&"eye_air_reach"):
 			game_map.world_viewport.remove_meta(&"eye_air_reach")
 		if game_map.world_viewport.has_meta(&"eye_air_offset"):

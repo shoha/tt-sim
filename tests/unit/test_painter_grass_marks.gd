@@ -161,7 +161,7 @@ func test_painting_draws_the_grass_as_marks_and_release_puts_the_same_cards_back
 	for mesh in drawn:
 		assert_ne(mesh, card, "a cell draws the mark")
 		assert_eq(mesh.get_surface_count(), 1, "the strokes alone at pitch 0")
-		assert_eq(_mark_material(mesh).shader.resource_path, PainterGrassMarks.SHADER)
+		assert_eq(_mark_material(mesh).shader.resource_path, PainterGrassMarks.SHADER_NO_STENCIL)
 		assert_true(_mark_material(mesh).has_meta(PainterSurfaces.META), "a painted material")
 		assert_eq(
 			mesh.custom_aabb,
@@ -237,7 +237,9 @@ func test_the_sheets_pitch_puts_the_cards_beside_the_mark_and_release_clears_it(
 
 	var stand_in := card.surface_get_material(0) as ShaderMaterial
 	for mesh in _drawn(scatter):
-		assert_eq(mesh.get_surface_count(), card.get_surface_count() + 1, "the cards and the strokes")
+		assert_eq(
+			mesh.get_surface_count(), card.get_surface_count() + 1, "the cards and the strokes"
+		)
 		assert_eq(mesh.surface_get_material(0), stand_in, "the cards keep their stand-in")
 		assert_eq(float(_mark_material(mesh).get_shader_parameter(&"mark_pitch")), 40.0)
 	assert_eq(float(stand_in.get_shader_parameter(&"mark_pitch")), 40.0, "the cards fade below it")

@@ -12,6 +12,14 @@ const EMISSION_MARGIN := 1.25  # 25% beyond visible area to prevent pop-in at ed
 ## Half-width of the weather box around the eye (meters): the eye view's stand-in for the
 ## visible area.
 const EYE_HALF_EXTENT := 20.0
+## Upper cap on tabletop emission half-extent (meters) so wide 200 m+ zooms on 512 m maps keep
+## rain/snow dense around the camera pivot and keep the collision heightfield bounded.
+const MAX_HALF_EXTENT := 45.0
+const RAIN_EMIT_HEIGHT := 10.0
+const SNOW_EMIT_HEIGHT := 8.0
+const WIND_EMIT_HEIGHT := 2.0
+const COLLISION_HEIGHT_MIN := 20.0
+const COLLISION_HEIGHT_MAX := 80.0
 const RAIN_VELOCITY_MIN := 12.0
 const RAIN_VELOCITY_MAX := 16.0
 const WIND_ALPHA := 0.4  # wind streak color alpha in a lull; brightens with gustiness
@@ -56,6 +64,7 @@ var _collision_due_frame := -1
 # References
 var _camera: Camera3D = null
 var _environment_manager: LevelEnvironmentManager = null
+var _ground_height_fn: Callable = Callable()
 
 # Tweens for smooth transitions (keyed by emitter name)
 var _emitter_tweens: Dictionary = {}
@@ -70,6 +79,12 @@ func setup(camera: Camera3D, environment_manager: LevelEnvironmentManager) -> vo
 	_environment_manager = environment_manager
 	_create_emitters()
 	_refresh_process_state()
+
+
+## Optional callback `func(xz: Vector2) -> float` returning the live ground elevation at the
+## camera pivot so emitters stay above sculpted hills and cliffs.
+func set_ground_height_fn(fn: Callable) -> void:
+	_ground_height_fn = fn
 
 
 func _process(delta: float) -> void:
@@ -364,10 +379,12 @@ func _update_emitter_positions() -> void:
 	var at_eye := CameraRig.is_street_perspective(_camera)
 	if at_eye:
 		center = _camera.global_position
-	_view_center = center
-	var rain_pos := Vector3(center.x, center.y + 10.0, center.z)
-	var snow_pos := Vector3(center.x, center.y + 8.0, center.z)
-	var wind_pos := Vector3(center.x, center.y + 2.0, center.z)
+	var ground_y := _sample_ground_y(Vector2(center.x, center.z))
+	var base_y := emitter_base_y(at_eye, center.y, ground_y)
+	_view_center = Vector3(center.x, base_y, center.z)
+	var rain_pos := Vector3(center.x, base_y + RAIN_EMIT_HEIGHT, center.z)
+	var snow_pos := Vector3(center.x, base_y + SNOW_EMIT_HEIGHT, center.z)
+	var wind_pos := Vector3(center.x, base_y + WIND_EMIT_HEIGHT, center.z)
 
 	if _rain_emitter:
 		_rain_emitter.global_position = rain_pos
@@ -390,21 +407,38 @@ func _update_emitter_positions() -> void:
 
 	if _rain_collision:
 		var collision_extent := half_extent * 2.0
-		_rain_collision.size = Vector3(collision_extent, 20, collision_extent)
+		var col_height := clampf(
+			(rain_pos.y - minf(base_y, 0.0)) * 2.0 + 4.0, COLLISION_HEIGHT_MIN, COLLISION_HEIGHT_MAX
+		)
+		_rain_collision.global_position = Vector3(center.x, base_y, center.z)
+		_rain_collision.size = Vector3(collision_extent, col_height, collision_extent)
 
 
-## The half-width of the box the weather falls in, in meters. Orthographic: the visible area of
-## a camera of `ortho_size` over a `viewport_px` window, plus EMISSION_MARGIN. At the eye
-## (`perspective`): EYE_HALF_EXTENT around the eye, whatever the stale orthographic size says.
+func _sample_ground_y(at_xz: Vector2) -> float:
+	if _ground_height_fn.is_valid():
+		return float(_ground_height_fn.call(at_xz))
+	return 0.0
+
+
+## Base ground elevation (world Y) that rain, snow, and wind emitters anchor above, keeping
+## emitters above sculpted hills (> 10 m) in tabletop views and above eye height at street level.
+## Pure.
+static func emitter_base_y(_at_eye: bool, center_y: float, ground_y: float) -> float:
+	return maxf(center_y, ground_y)
+
+
+## The half-width of the box the weather falls in, in meters. Orthographic/tabletop: the visible
+## area of a camera of `ortho_size` over a `viewport_px` window, plus EMISSION_MARGIN, clamped to
+## MAX_HALF_EXTENT so wide 200 m+ zooms stay dense. At the eye (`perspective`): EYE_HALF_EXTENT.
 static func emission_half_extent(
 	perspective: bool, ortho_size: float, viewport_px: Vector2i
 ) -> float:
 	if perspective:
 		return EYE_HALF_EXTENT
-	var aspect := float(viewport_px.x) / float(viewport_px.y)
+	var aspect := float(viewport_px.x) / maxf(float(viewport_px.y), 1.0)
 	var half_h := ortho_size * 0.5
 	var half_w := half_h * aspect
-	return maxf(half_w, half_h) * EMISSION_MARGIN
+	return minf(maxf(half_w, half_h) * EMISSION_MARGIN, MAX_HALF_EXTENT)
 
 
 ## Grow (never shrink) an emitter's local-space visibility_aabb so its horizontal

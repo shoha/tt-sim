@@ -102,9 +102,29 @@ vec3 pair_to_rgb(vec3 lab) {
 	);
 }
 
+// Applies perspective radial aerial recession in OKLab (shared by opaque perspective PainterAir
+// and perspective-only distant water recession).
+vec3 pair_apply_persp_haze(vec3 o, vec3 to_px, float view_dist, float lum_v, float t) {
+	float air_w = t * mix(0.35, 1.0, max(painter_air_dark.w, painter_air_air.w));
+	float sun_align = max(dot(to_px, painter_air_sun.xyz) / max(view_dist, 1e-4), 0.0);
+	float s2 = sun_align * sun_align;
+	float scatter = (s2 * s2) * painter_air_haze.w * painter_air_sun.w;
+	vec3 tgt = mix(
+		mix(painter_air_haze.xyz, painter_air_dark.xyz, 0.35),
+		vec3(min(max(painter_air_haze.x, painter_air_air.x) + 0.06, 0.96), mix(painter_air_haze.yz, painter_air_air.yz, 0.55)),
+		min(scatter * 0.85, 1.0)
+	);
+	float dark_boost = 1.0 - smoothstep(0.0, painter_air_band.z * 1.4, lum_v);
+	o.yz *= (1.0 - min(air_w * 0.42, 0.55));
+	float lift_k = min(air_w * (0.28 + 0.24 * dark_boost + 0.16 * scatter), 0.72);
+	o.x = mix(o.x, max(o.x * 0.75 + tgt.x * 0.25, tgt.x), lift_k * 0.78);
+	o.yz = mix(o.yz, tgt.yz, lift_k);
+	return o;
+}
+
 // Applies PainterAir inline when enabled (`painter_air_look.w > 0.5`) for both orthographic table
-// cameras (`proj[3][3] > 0.5`) and perspective EyeView cameras (`proj[3][3] < 0.5`). Works in both
-// light() and fragment() with zero extra varyings.
+// cameras (`proj[3][3] > 0.5`) and perspective EyeView / PerspectiveOrbitView cameras
+// (`proj[3][3] < 0.5`). Works in both light() and fragment() with zero extra varyings.
 vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 	if (painter_air_look.w <= 0.5) {
 		return rgb;
@@ -158,20 +178,7 @@ vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 			o.yz = mix(o.yz, painter_air_air.yz, kv * 0.75);
 		}
 		if (t > 1e-4) {
-			float air_w = t * mix(0.35, 1.0, max(painter_air_dark.w, painter_air_air.w));
-			float sun_align = max(dot(to_px, painter_air_sun.xyz) / max(view_dist, 1e-4), 0.0);
-			float s2 = sun_align * sun_align;
-			float scatter = (s2 * s2) * painter_air_haze.w * painter_air_sun.w;
-			vec3 tgt = mix(
-				mix(painter_air_haze.xyz, painter_air_dark.xyz, 0.35),
-				vec3(min(max(painter_air_haze.x, painter_air_air.x) + 0.06, 0.96), mix(painter_air_haze.yz, painter_air_air.yz, 0.55)),
-				min(scatter * 0.85, 1.0)
-			);
-			float dark_boost = 1.0 - smoothstep(0.0, painter_air_band.z * 1.4, lum_v);
-			o.yz *= (1.0 - min(air_w * 0.42, 0.55));
-			float lift_k = min(air_w * (0.28 + 0.24 * dark_boost + 0.16 * scatter), 0.72);
-			o.x = mix(o.x, max(o.x * 0.75 + tgt.x * 0.25, tgt.x), lift_k * 0.78);
-			o.yz = mix(o.yz, tgt.yz, lift_k);
+			o = pair_apply_persp_haze(o, to_px, view_dist, lum_v, t);
 		}
 	} else {
 		int look = int(painter_air_look.x + 0.5);
@@ -211,6 +218,31 @@ vec3 painter_air_apply(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
 		o.x = mix(o.x, painter_air_haze.x, mid_k);
 		o.yz = mix(o.yz, painter_air_haze.yz, mid_k);
 	}
+	return max(pair_to_rgb(o), vec3(0.0));
+}
+
+// Perspective-only radial aerial recession for distant water surfaces (EyeView &
+// PerspectiveOrbitView). Orthographic views (`proj[3][3] >= 0.5`) return `rgb` untouched and
+// valley air (`k`) is skipped so water never over-glazes in ortho or foreground while distant
+// basins recede cleanly into horizon haze.
+vec3 painter_air_apply_perspective(vec3 rgb, vec3 world_pos, mat4 inv_view, mat4 proj) {
+	if (painter_air_look.w <= 0.5 || proj[3][3] >= 0.5) {
+		return rgb;
+	}
+	vec3 to_px = world_pos - inv_view[3].xyz;
+	float view_dist = length(to_px);
+	float t = 0.0;
+	if (painter_air_band.y > painter_air_band.x + 0.01) {
+		t = clamp(
+			(view_dist - painter_air_band.x) / (painter_air_band.y - painter_air_band.x), 0.0, 1.0
+		);
+		t = t * t * (3.0 - 2.0 * t);
+	}
+	if (t <= 1e-4) {
+		return rgb;
+	}
+	float lum_v = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+	vec3 o = pair_apply_persp_haze(pair_to_lab(rgb), to_px, view_dist, lum_v, t);
 	return max(pair_to_rgb(o), vec3(0.0));
 }
 
