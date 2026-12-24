@@ -13,6 +13,14 @@ extends GutTest
 const PLAY_SCENE := preload("res://scenes/states/playing/gameplay_menu.tscn")
 const SETTLE_S := 3.0
 
+var _saved_connection_state: NetworkManager.ConnectionState = NetworkManager.ConnectionState.OFFLINE
+var _saved_role: NetworkManager.PlayerRole = NetworkManager.PlayerRole.PLAYER
+
+
+func before_each() -> void:
+	_saved_connection_state = NetworkManager._connection_state
+	_saved_role = NetworkManager.get_local_role()
+
 
 func _make_board_token(
 	token_name: String,
@@ -44,8 +52,8 @@ func _make_vc() -> VisibilityController:
 
 
 func after_each() -> void:
-	NetworkManager._connection_state = NetworkManager.ConnectionState.OFFLINE
-	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+	NetworkManager._connection_state = _saved_connection_state
+	NetworkManager.set_player_role(_saved_role)
 	GameState.clear_all_tokens()
 
 
