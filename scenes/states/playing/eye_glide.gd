@@ -70,13 +70,17 @@ func fraction() -> float:
 ## Start a glide on `camera`. `home_basis` and `pivot` are the orbit camera's basis and the ground
 ## point under its screen center, `eye_basis` and `eye_position` the eye's pose, `view_height` the
 ## orthographic view height (meters) the home picture frames, `lens` the eye's field of view.
+## `duration_s` (> 0) overrides the default EyeGlideRig.SECONDS (clamped to [0.15, 5.0]).
 ## The glide's first frame (the home picture going in, the eye going out) is written at once.
-func begin(camera: Camera3D, sky: EyeSky, entering: bool, anchors: Dictionary) -> void:
+func begin(
+	camera: Camera3D, sky: EyeSky, entering: bool, anchors: Dictionary, duration_s: float = -1.0
+) -> void:
 	end()
 	_camera = camera
 	_sky = sky
 	_entering = entering
 	_elapsed = 0.0
+	_seconds = clampf(duration_s, 0.15, 5.0) if duration_s > 0.0 else EyeGlideRig.SECONDS
 	_home_basis = anchors["home_basis"]
 	_pivot = anchors["pivot"]
 	_eye_basis = anchors["eye_basis"]

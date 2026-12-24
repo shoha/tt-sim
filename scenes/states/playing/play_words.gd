@@ -24,6 +24,8 @@ const WORDS := {
 	&"fow_tip": "Dynamic Fog of War, token vision, and GM reveal/hide brush",
 	&"pins": "Pins",
 	&"pins_tip": "Map annotations and numbered room, trap, clue & secret pins (N)",
+	&"director": "Scenes",
+	&"director_tip": "Director's Cut camera bookmarks, Eye-View reveals & scene beats",
 	&"settings": "Settings",
 	&"events": "Events",
 	&"events_tip": "Fire and collapse on the table",

@@ -56,7 +56,8 @@
 		"res://tests/unit/test_visual_broadcast_throttle.gd",
 		"res://tests/unit/test_g1_play_visibility_fow_los.gd",
 		"res://tests/unit/test_g2_vtt_hud_initiative_dice_status.gd",
-		"res://tests/unit/test_g3_pings_pins_aoe_templates.gd"
+		"res://tests/unit/test_g3_pings_pins_aoe_templates.gd",
+		"res://tests/unit/test_w1_directors_cut_beats.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

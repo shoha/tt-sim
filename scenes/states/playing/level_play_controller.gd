@@ -224,6 +224,9 @@ func _on_level_loader_level_loaded(level_data: LevelData) -> void:
 		var pins := _game_map.map_pins_controller
 		if pins != null:
 			pins.on_map_loaded(level_data)
+		var director := _game_map.director_controller
+		if director != null:
+			director.on_map_loaded(level_data)
 		var pings := _game_map.ping_controller
 		if pings != null and vc != null and vc.fow != null:
 			pings.set_map_bounds(vc.fow.bounds)
@@ -247,6 +250,9 @@ func _on_level_loader_level_cleared() -> void:
 		var pins := _game_map.map_pins_controller
 		if pins != null:
 			pins.on_map_clearing()
+		var director := _game_map.director_controller
+		if director != null:
+			director.on_map_clearing()
 		var pings := _game_map.ping_controller
 		if pings != null:
 			pings.on_map_clearing()
@@ -585,6 +591,8 @@ func duplicate_token(token: BoardToken) -> BoardToken:
 func save_level() -> String:
 	if _game_map != null and _game_map.map_pins_controller != null and active_level_data != null:
 		_game_map.map_pins_controller.sync_to_level_data(active_level_data)
+	if _game_map != null and _game_map.director_controller != null and active_level_data != null:
+		_game_map.director_controller.sync_to_level_data(active_level_data)
 	var path: String = _save_level_impl.call()
 	if not path.is_empty() and active_level_data != null:
 		_saved_tokens = TokenSaveState.of_placements(active_level_data.token_placements)

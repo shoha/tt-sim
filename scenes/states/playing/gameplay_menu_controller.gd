@@ -53,6 +53,8 @@ var _vtt_hud: VttHudController = null
 var _map_pins_controller: MapPinsController = null
 ## Built lazily on first click of the Pins pebble.
 var _pins_pane: MapPinsPane = null
+## Built lazily on first click of the Scenes (Director's Cut) pebble.
+var _director_pane: DirectorPane = null
 ## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
 var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
@@ -138,6 +140,7 @@ func _build_hud() -> void:
 	hud.cutaway_pressed.connect(_on_cutaway_pressed)
 	hud.fow_pressed.connect(_on_fow_pressed)
 	hud.pins_pressed.connect(_on_pins_pressed)
+	hud.director_pressed.connect(_on_director_pressed)
 	hud.settings_pressed.connect(UIManager.open_settings)
 	hud.leave_pressed.connect(EventBus.pause_requested.emit)
 	room_drawer.save_requested.connect(_save_level)
@@ -216,6 +219,8 @@ func _close_other_cards(keep: StringName) -> void:
 		hud.dice_card.visible = false
 	if keep != &"pins":
 		hud.pins_card.visible = false
+	if keep != &"director":
+		hud.director_card.visible = false
 	if keep != &"room" and room_drawer.is_open:
 		room_drawer.close()
 	_sync_picked()
@@ -389,6 +394,19 @@ func _game_map_pins_controller() -> MapPinsController:
 	return game_map.map_pins_controller if game_map else null
 
 
+func _on_director_pressed() -> void:
+	var card := hud.director_card
+	if not card.visible:
+		_close_other_cards(&"director")
+	if _director_pane == null:
+		_director_pane = DirectorPane.new()
+		hud.director_body.add_child(_director_pane)
+	var gm := _level_play_controller.get_game_map() if _level_play_controller else null
+	_director_pane.bind_controller(gm.director_controller if gm != null else null)
+	card.visible = not card.visible
+	_sync_picked()
+
+
 func _connect_fow_pane(pane: FowPane) -> void:
 	pane.fow_enabled_toggled.connect(
 		func(on: bool) -> void:
@@ -504,6 +522,7 @@ func _sync_picked(_arg: Variant = null) -> void:
 	hud.set_picked(hud.dice_pebble, hud.dice_card.visible)
 	var pins := _game_map_pins_controller()
 	hud.set_picked(hud.pins_pebble, hud.pins_card.visible or (pins != null and pins.is_placing()))
+	hud.set_picked(hud.director_pebble, hud.director_card.visible)
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
 	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
@@ -586,6 +605,9 @@ func _update_hud() -> void:
 				pins.pin_edit_requested.connect(_on_pin_edit_requested)
 	_sync_fow_pane()
 	_sync_pins_pane()
+	if _director_pane != null:
+		var gm := _level_play_controller.get_game_map() if _level_play_controller else null
+		_director_pane.bind_controller(gm.director_controller if gm != null else null)
 	_sync_picked()
 
 
@@ -850,6 +872,7 @@ func _on_level_cleared() -> void:
 		hud.dice_card.visible = false
 		hud.initiative_bar.visible = false
 		hud.pins_card.visible = false
+		hud.director_card.visible = false
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)

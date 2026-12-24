@@ -461,6 +461,34 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	hud.pins_card.visible = true
 	await _audit("pins card", hud)
 	hud.pins_card.visible = false
+	if hud.director_body.get_child_count() == 0:
+		var dir_pane := DirectorPane.new()
+		hud.director_body.add_child(dir_pane)
+		var dir_ctrl := DirectorController.new()
+		hud.add_child(dir_ctrl)
+		(
+			dir_ctrl
+			. bookmarks
+			. add_bookmark(
+				{
+					"label": "Cliff Boss",
+					"mode": CameraBookmarks.MODE_EYE,
+					"target": Vector3(2.0, 0.0, 3.0),
+					"eye_pos": Vector3(2.0, 1.6, 3.0),
+					"yaw": 90.0,
+					"pitch": 4.0,
+				}
+			)
+		)
+		dir_pane.bind_controller(dir_ctrl)
+		hud.director_card.visible = true
+		await _audit("director card", hud)
+		hud.director_card.visible = false
+		dir_ctrl.queue_free()
+	else:
+		hud.director_card.visible = true
+		await _audit("director card", hud)
+		hud.director_card.visible = false
 	var measure_card := MeasureHudCard.new()
 	hud.add_child(measure_card)
 	measure_card.visible = true

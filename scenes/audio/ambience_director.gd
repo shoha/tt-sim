@@ -120,6 +120,9 @@ var _hooked_trees: Dictionary = {}
 var _tree_signal_connected: bool = false
 var _owns_music: bool = false
 var _active_music_mood: StringName = &""
+## Optional explicit music mood override from Director's Cut Scene Beats (`&""` = auto from map,
+## `&"none"` = silence, or `&"day"`/`&"dusk"`/`&"night"`/`&"storm"`).
+var _music_mood_override: StringName = &""
 
 
 func _init() -> void:
@@ -345,11 +348,12 @@ func clear() -> void:
 	_last_mix.clear()
 	_step_accum_m = 0.0
 	_step_has_prev = false
-	if _owns_music:
-		_owns_music = false
-		_active_music_mood = &""
-		if AudioManager != null:
-			AudioManager.stop_music(AudioManager.MUSIC_STOP_FADE_S)
+	var was_owned := _owns_music
+	_owns_music = false
+	_active_music_mood = &""
+	_music_mood_override = &""
+	if AudioManager != null and was_owned:
+		AudioManager.stop_music(AudioManager.MUSIC_STOP_FADE_S)
 	_game_map = null
 	_environment = null
 	_map_root = null
@@ -471,6 +475,17 @@ func current_music_mood() -> StringName:
 	return _active_music_mood
 
 
+## Locks ambient music to an explicit mood override (`&""` returns to automatic map-driven mood,
+## `&"none"` silences music, or `&"day"`/`&"dusk"`/`&"night"`/`&"storm"`). Used by Scene Beats.
+func set_music_mood_override(mood: StringName) -> void:
+	_music_mood_override = mood
+	_refresh_targets()
+
+
+func get_music_mood_override() -> StringName:
+	return _music_mood_override
+
+
 # ============================================================================
 # Internals: Targets, Beds, Spatial Water Pool, Thunder, Token Hooks
 # ============================================================================
@@ -566,6 +581,10 @@ func _refresh_targets(view: Dictionary = {}) -> void:
 		_bed_targets[bed_id] = float(beds.get(bed_id, 0.0))
 	if drive_music and AudioManager != null:
 		var wanted_mood: StringName = _last_mix["music_mood"]
+		if _music_mood_override == &"none":
+			wanted_mood = &""
+		elif _music_mood_override != &"":
+			wanted_mood = _music_mood_override
 		if wanted_mood != _active_music_mood:
 			_active_music_mood = wanted_mood
 			if wanted_mood == &"":

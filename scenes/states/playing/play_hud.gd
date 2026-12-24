@@ -29,6 +29,7 @@ signal los_pressed
 signal cutaway_pressed
 signal fow_pressed
 signal pins_pressed
+signal director_pressed
 signal settings_pressed
 signal events_pressed
 signal leave_pressed
@@ -50,6 +51,8 @@ const FOW_W := 340.0
 const DICE_W := 360.0
 ## The Map Pins card's width (fits strictly <= 480.0 px drawer-width cap with DrawerMarginRoomy).
 const PINS_W := 340.0
+## The Director's Cut card's width (fits strictly <= 480 px cap with DrawerMarginRoomy).
+const DIRECTOR_W := 360.0
 
 var plates: PlayPlates
 var name_pebble: Pebble
@@ -62,6 +65,7 @@ var los_pebble: Pebble
 var cutaway_pebble: Pebble
 var fow_pebble: Pebble
 var pins_pebble: Pebble
+var director_pebble: Pebble
 var settings_pebble: Pebble
 var events_pebble: Pebble
 var leave_pebble: Pebble
@@ -84,6 +88,10 @@ var initiative_bar: VttInitiativeBar
 var pins_card: PanelContainer
 ## The Pins card's padded body, where the gameplay menu puts MapPinsPane.
 var pins_body: MarginContainer
+## Director's Cut Camera Bookmarks & Scene Beats card rising from the Scenes pebble.
+var director_card: PanelContainer
+## The Director card's padded body, where the gameplay menu puts DirectorPane.
+var director_body: MarginContainer
 ## The keyboard-focused section's word, a chip under its pebble and outside the row's layout, so
 ## Tab never moves the row (a focused pebble that widened would shift the row 80 px).
 var focus_word: PanelContainer
@@ -148,6 +156,11 @@ func _init() -> void:
 	pins_pebble = _pebble("PinsPebble", PlayWords.say(&"pins"), "map-pin", pins_pressed)
 	pins_pebble.hint = PlayWords.say(&"pins_tip")
 	_actions.add_child(pins_pebble)
+	director_pebble = _pebble(
+		"DirectorPebble", PlayWords.say(&"director"), "section-film", director_pressed
+	)
+	director_pebble.hint = PlayWords.say(&"director_tip")
+	_actions.add_child(director_pebble)
 	settings_pebble = _action("SettingsPebble", &"settings", "settings", settings_pressed)
 	events_pebble = _action("EventsPebble", &"events", "flame", events_pressed)
 	events_pebble.hint = PlayWords.say(&"events_tip")
@@ -202,10 +215,21 @@ func _init() -> void:
 	pins_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pins_body.theme_type_variation = &"DrawerMarginRoomy"
 	pins_card.add_child(pins_body)
-	# The hint bar rests above the bottom row and Leave, steps out under the Events/Fog/Dice/Pins
-	# cards, and keeps sideways clear of the plates column where it reaches down (InputHints).
+	director_card = PanelContainer.new()
+	director_card.name = "DirectorCard"
+	director_card.theme_type_variation = &"PlayCard"
+	director_card.custom_minimum_size = Vector2(DIRECTOR_W, 0)
+	director_card.visible = false
+	add_child(director_card)
+	director_body = MarginContainer.new()
+	director_body.name = "DirectorBody"
+	director_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	director_body.theme_type_variation = &"DrawerMarginRoomy"
+	director_card.add_child(director_body)
+	# The hint bar rests above the bottom row and Leave, steps out under the Events/Fog/Dice/Pins/
+	# Director cards, and keeps sideways clear of the plates column where it reaches down.
 	for floor_control: Control in [
-		_actions, leave_pebble, events_card, fow_card, dice_card, pins_card
+		_actions, leave_pebble, events_card, fow_card, dice_card, pins_card, director_card
 	]:
 		floor_control.add_to_group(InputHints.FLOORS)
 	plates.add_to_group(InputHints.OBSTACLES)
@@ -219,6 +243,8 @@ func _init() -> void:
 	initiative_bar.visibility_changed.connect(_layout)
 	pins_card.minimum_size_changed.connect(_layout)
 	pins_card.visibility_changed.connect(_layout)
+	director_card.minimum_size_changed.connect(_layout)
+	director_card.visibility_changed.connect(_layout)
 	resized.connect(_layout)
 	_actions.resized.connect(_layout)
 	time_pebble.resized.connect(_layout)
@@ -482,6 +508,15 @@ func _layout() -> void:
 		var center := _actions.position.x + pins_pebble.position.x + pins_pebble.size.x * 0.5
 		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
 		pins_card.position = Vector2(x, _actions.position.y - GAP - card.y)
+	if director_card.visible:
+		var card := director_card.get_combined_minimum_size()
+		card.y = minf(card.y, canvas.y - EDGE * 2.0 - row.y - GAP)
+		director_card.size = card
+		var center := (
+			_actions.position.x + director_pebble.position.x + director_pebble.size.x * 0.5
+		)
+		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
+		director_card.position = Vector2(x, _actions.position.y - GAP - card.y)
 	var top := EDGE + Pebble.HEIGHT + GAP
 	if initiative_bar.visible:
 		var bar_sz := initiative_bar.get_combined_minimum_size()

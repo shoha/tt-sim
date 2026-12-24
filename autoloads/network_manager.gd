@@ -756,6 +756,7 @@ func broadcast_level_data(level_dict: Dictionary) -> void:
 static func with_map_hashes(level_dict: Dictionary) -> Dictionary:
 	var payload := level_dict.duplicate(true)
 	LevelData.strip_gm_only_pins_from_dict(payload)
+	LevelData.strip_gm_only_director_data_from_dict(payload)
 	var hashes := MapFileHash.hashes_for_level_dict(payload)
 	if hashes.is_empty():
 		payload.erase(MapFileHash.HASHES_KEY)
