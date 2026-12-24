@@ -21,6 +21,11 @@ const SHADING_TTSIM_PAINTED := "ttsim_painted"
 @export var equipped_garments: Dictionary = {}
 @export var garment_tints: Dictionary = {}
 @export var garment_material_tints: Dictionary = {}
+@export var equipped_props: Dictionary = {}
+@export var prop_material_tints: Dictionary = {}
+@export var face_mark: String = ""
+@export var face_mark_color: Color = Color(0.659, 0.267, 0.220, 1.0)
+@export var sliders: Dictionary = {}
 
 
 func set_morph(morph_id: String, weight: float) -> void:
@@ -113,7 +118,30 @@ func to_dict() -> Dictionary:
 
 	var normalized_shading := normalize_shading_mode(shading_mode)
 
-	return {
+	var sorted_props: Dictionary = {}
+	var prop_slot_keys: Array = equipped_props.keys()
+	prop_slot_keys.sort()
+	for ps in prop_slot_keys:
+		var pid := str(equipped_props[ps])
+		if not pid.is_empty():
+			sorted_props[str(ps)] = pid
+
+	var sorted_prop_tints: Dictionary = {}
+	var pt_keys: Array = prop_material_tints.keys()
+	pt_keys.sort()
+	for pid in pt_keys:
+		if not (prop_material_tints[pid] is Dictionary):
+			continue
+		var raw_pm: Dictionary = prop_material_tints[pid]
+		var mnames: Array = raw_pm.keys()
+		mnames.sort()
+		var sub: Dictionary = {}
+		for mname in mnames:
+			sub[str(mname)] = _color_to_array(_parse_color(raw_pm[mname], Color.WHITE))
+		if not sub.is_empty():
+			sorted_prop_tints[str(pid)] = sub
+
+	var out := {
 		"schema_version": SCHEMA_VERSION,
 		"preset_name": preset_name,
 		"skin_color": _color_to_array(skin_color),
@@ -125,6 +153,16 @@ func to_dict() -> Dictionary:
 		"garment_tints": sorted_tints,
 		"garment_material_tints": sorted_mat_tints,
 	}
+	if not sorted_props.is_empty():
+		out["equipped_props"] = sorted_props
+	if not sorted_prop_tints.is_empty():
+		out["prop_material_tints"] = sorted_prop_tints
+	if not face_mark.is_empty():
+		out["face_mark"] = face_mark
+		out["face_mark_color"] = _color_to_array(face_mark_color)
+	if not sliders.is_empty():
+		out["sliders"] = sliders.duplicate(true)
+	return out
 
 
 func to_json(indent: String = "\t") -> String:
@@ -196,6 +234,39 @@ static func from_dict(data: Dictionary) -> CharacterRecipe:
 				sub_map[str(mname)] = _parse_color(sub_v[mname], Color.WHITE)
 			if not sub_map.is_empty():
 				recipe.garment_material_tints[str(gid)] = sub_map
+
+	var raw_props: Variant = data.get("equipped_props", {})
+	if raw_props is Dictionary:
+		var pkeys: Array = (raw_props as Dictionary).keys()
+		pkeys.sort()
+		for k in pkeys:
+			var pid := str(raw_props[k])
+			if not pid.is_empty():
+				recipe.equipped_props[str(k)] = pid
+
+	var raw_prop_tints: Variant = data.get("prop_material_tints", {})
+	if raw_prop_tints is Dictionary:
+		var pids: Array = (raw_prop_tints as Dictionary).keys()
+		pids.sort()
+		for pid in pids:
+			var sub_v: Variant = raw_prop_tints[pid]
+			if not (sub_v is Dictionary):
+				continue
+			var sub_map: Dictionary = {}
+			var mnames: Array = (sub_v as Dictionary).keys()
+			mnames.sort()
+			for mname in mnames:
+				sub_map[str(mname)] = _parse_color(sub_v[mname], Color.WHITE)
+			if not sub_map.is_empty():
+				recipe.prop_material_tints[str(pid)] = sub_map
+
+	recipe.face_mark = str(data.get("face_mark", ""))
+	recipe.face_mark_color = _parse_color(
+		data.get("face_mark_color", null), Color(0.659, 0.267, 0.220, 1.0)
+	)
+	var raw_sliders: Variant = data.get("sliders", {})
+	if raw_sliders is Dictionary:
+		recipe.sliders = (raw_sliders as Dictionary).duplicate(true)
 
 	return recipe
 

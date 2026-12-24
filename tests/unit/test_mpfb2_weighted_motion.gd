@@ -1092,7 +1092,7 @@ static func _cache_lbs_meshes(
 					active_bs.append(bi)
 					active_w.append(w)
 			for vi in verts.size():
-				if filter_flow and (flow_filter < 0) == (uv2[vi].y > 0.001):
+				if filter_flow and (flow_filter < 0) == (absf(uv2[vi].y) > 0.001):
 					continue
 				var v := verts[vi]
 				for ai in active_bs.size():

@@ -1,0 +1,65 @@
+{
+  "id": "helm_horned_viking",
+  "display_name": "Horned Viking Helm",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "hide",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/helm_horned_viking/helm_horned_viking.glb",
+  "tint_materials": [
+    "VikingSteel",
+    "VikingTrim",
+    "VikingHorns"
+  ],
+  "material_types": {
+    "VikingSteel": "metal_steel",
+    "VikingTrim": "metal_gold",
+    "VikingHorns": "leather"
+  },
+  "material_roles": {
+    "VikingSteel": "metal",
+    "VikingTrim": "accent",
+    "VikingHorns": "wood"
+  },
+  "default_colors": {
+    "VikingSteel": [
+      0.52,
+      0.56,
+      0.62,
+      1.0
+    ],
+    "VikingTrim": [
+      0.85,
+      0.67,
+      0.28,
+      1.0
+    ],
+    "VikingHorns": [
+      0.84,
+      0.78,
+      0.64,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "viking",
+    "barbarian",
+    "armor",
+    "headgear"
+  ],
+  "visual_tris": 808,
+  "proxy_tris": 110
+}

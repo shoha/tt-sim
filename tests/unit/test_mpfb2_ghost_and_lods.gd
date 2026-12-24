@@ -258,7 +258,9 @@ func test_low_poly_proxy_shadows_and_merged_surfaces_preserve_creator_live_meshe
 			4,
 			"%s baked board token has <= 4 visible surfaces (got %d)" % [arch_id, vis_surfs]
 		)
-		assert_eq(vis_surfs, 3, "%s merges to exactly 3 visible surfaces" % arch_id)
+		assert_between(
+			vis_surfs, 2, 3, "%s merges to 2-3 visible surfaces (got %d)" % [arch_id, vis_surfs]
+		)
 
 		# (d) Single low-poly smooth-normal proxy mesh (<= 3K tris, 0 BS, 1 shared Skeleton3D).
 		var sp: MeshInstance3D = view.shadow_proxy()

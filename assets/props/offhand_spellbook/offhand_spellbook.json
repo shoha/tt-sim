@@ -1,0 +1,73 @@
+{
+  "id": "offhand_spellbook",
+  "display_name": "Arcane Grimoire",
+  "slot": "weapon_offhand",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    -0.014,
+    0.096,
+    -0.032
+  ],
+  "anchor_rot_deg": [
+    12.0,
+    38.0,
+    18.0
+  ],
+  "grip_style": "offhand_hold",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/offhand_spellbook/offhand_spellbook.glb",
+  "tint_materials": [
+    "BookCover",
+    "BookPages",
+    "BookClasps",
+    "BookRibbon"
+  ],
+  "material_types": {
+    "BookCover": "leather",
+    "BookPages": "cloth_linen",
+    "BookClasps": "metal_gold",
+    "BookRibbon": "cloth_linen"
+  },
+  "material_roles": {
+    "BookCover": "leather",
+    "BookClasps": "accent",
+    "BookRibbon": "primary"
+  },
+  "default_colors": {
+    "BookCover": [
+      0.42,
+      0.22,
+      0.14,
+      1.0
+    ],
+    "BookPages": [
+      0.93,
+      0.88,
+      0.75,
+      1.0
+    ],
+    "BookClasps": [
+      0.87,
+      0.7,
+      0.29,
+      1.0
+    ],
+    "BookRibbon": [
+      0.76,
+      0.22,
+      0.24,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "arcane",
+    "mage",
+    "scholar",
+    "offhand"
+  ],
+  "visual_tris": 484,
+  "proxy_tris": 0
+}

@@ -1,0 +1,65 @@
+{
+  "id": "wand_crystal",
+  "display_name": "Crystal Spellwand",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    -0.004,
+    0.084,
+    0.018
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    6.0,
+    -34.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
+  "tint_materials": [
+    "WandWood",
+    "WandTrim",
+    "WandCrystal"
+  ],
+  "material_types": {
+    "WandWood": "wood_grain",
+    "WandTrim": "metal_gold",
+    "WandCrystal": "visor_glass"
+  },
+  "material_roles": {
+    "WandWood": "wood",
+    "WandTrim": "accent",
+    "WandCrystal": "accent"
+  },
+  "default_colors": {
+    "WandWood": [
+      0.42,
+      0.25,
+      0.14,
+      1.0
+    ],
+    "WandTrim": [
+      0.87,
+      0.71,
+      0.3,
+      1.0
+    ],
+    "WandCrystal": [
+      0.4,
+      0.82,
+      0.98,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "arcane",
+    "mage",
+    "weapon",
+    "one_handed"
+  ],
+  "visual_tris": 376,
+  "proxy_tris": 0
+}

@@ -120,6 +120,8 @@ var posture_enabled: bool = true
 var hip_ratio: float = 1.0
 var current_clip_id: String = ""
 var is_dragging: bool = false
+var grip_right: bool = false
+var grip_left: bool = false
 
 ## Optional sibling ProportionPelvisGroundModifier providing saved foot orientations during IK.
 var ground_modifier: SkeletonModifier3D = null
@@ -163,6 +165,12 @@ var _upperarm_l_idx: int = -1
 var _upperarm_r_idx: int = -1
 var _foot_l_idx: int = -1
 var _foot_r_idx: int = -1
+var _hand_r_idx: int = -1
+var _hand_l_idx: int = -1
+var _fingers_r: Array[Array] = []  # [[b01, b02, b03], ...] for index/middle/ring/pinky
+var _fingers_l: Array[Array] = []
+var _thumb_r: Array[int] = []
+var _thumb_l: Array[int] = []
 
 
 func _init() -> void:
@@ -170,6 +178,13 @@ func _init() -> void:
 	_phase_seed = _rng.randf_range(0.0, TAU)
 	_breath_phase = _rng.randf()
 	_look_timer = _rng.randf_range(1.6, 3.8)
+
+
+## Enables additive finger-curl gripping when main-hand (`hand_r`) or held off-hand
+## (`hand_l`) rigid weapon/tool props are equipped.
+func set_grip_hands(right_held: bool, left_held: bool) -> void:
+	grip_right = right_held
+	grip_left = left_held
 
 
 ## Applies MotionProfile dictionary parameters.
@@ -238,6 +253,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	# 2. Upright heroic posture & relaxed natural arm-hang polish (deterministic in both
 	# live and thumbnail/Creator modes; fades to 0.0 on action, locomotion, and supine clips).
 	_apply_upright_posture(skel, dt)
+
+	# 2b. Additive weapon/off-hand finger-curl grip (active in live, Creator & thumbnail modes).
+	if grip_right and _hand_r_idx >= 0:
+		_apply_hand_grip(skel, _hand_r_idx, _fingers_r, _thumb_r, -1.0)
+	if grip_left and _hand_l_idx >= 0:
+		_apply_hand_grip(skel, _hand_l_idx, _fingers_l, _thumb_l, 1.0)
 
 	if not living_enabled or SUPPRESS_LIVING_CLIPS.has(current_clip_id):
 		last_breath_curve = 0.0
@@ -485,6 +506,39 @@ func _is_ik_active() -> bool:
 	return bool(ground_modifier.get("ik_planted_active"))
 
 
+func _apply_hand_grip(
+	skel: Skeleton3D, hand_idx: int, fingers: Array[Array], thumb: Array[int], thumb_sign: float
+) -> void:
+	var hand_basis := skel.get_bone_global_pose(hand_idx).basis
+	var curl_axis := hand_basis.x.normalized()
+	var opp_axis := hand_basis.y.normalized()
+	var q1 := Quaternion(curl_axis, deg_to_rad(50.0))
+	var q2 := Quaternion(curl_axis, deg_to_rad(58.0))
+	var q3 := Quaternion(curl_axis, deg_to_rad(32.0))
+	for chain in fingers:
+		var b1 := int(chain[0])
+		var b2 := int(chain[1])
+		var b3 := int(chain[2])
+		if b1 >= 0:
+			_apply_skel_rot(skel, b1, q1)
+		if b2 >= 0:
+			_apply_skel_rot(skel, b2, q2)
+		if b3 >= 0:
+			_apply_skel_rot(skel, b3, q3)
+	if thumb.size() >= 2:
+		if thumb[0] >= 0:
+			_apply_skel_rot(
+				skel,
+				thumb[0],
+				(
+					Quaternion(opp_axis, deg_to_rad(28.0 * thumb_sign))
+					* Quaternion(curl_axis, deg_to_rad(18.0))
+				)
+			)
+		if thumb[1] >= 0:
+			_apply_skel_rot(skel, thumb[1], Quaternion(opp_axis, deg_to_rad(24.0 * thumb_sign)))
+
+
 func _cache_bones(skel: Skeleton3D) -> void:
 	_pelvis_idx = skel.find_bone("pelvis")
 	_pelvis_parent_idx = skel.get_bone_parent(_pelvis_idx) if _pelvis_idx >= 0 else -1
@@ -499,6 +553,33 @@ func _cache_bones(skel: Skeleton3D) -> void:
 	_upperarm_r_idx = skel.find_bone("upperarm_r")
 	_foot_l_idx = skel.find_bone("foot_l")
 	_foot_r_idx = skel.find_bone("foot_r")
+	_hand_r_idx = skel.find_bone("hand_r")
+	_hand_l_idx = skel.find_bone("hand_l")
+	_fingers_r.clear()
+	_fingers_l.clear()
+	for fname in ["index", "middle", "ring", "pinky"]:
+		(
+			_fingers_r
+			. append(
+				[
+					skel.find_bone("%s_01_r" % fname),
+					skel.find_bone("%s_02_r" % fname),
+					skel.find_bone("%s_03_r" % fname),
+				]
+			)
+		)
+		(
+			_fingers_l
+			. append(
+				[
+					skel.find_bone("%s_01_l" % fname),
+					skel.find_bone("%s_02_l" % fname),
+					skel.find_bone("%s_03_l" % fname),
+				]
+			)
+		)
+	_thumb_r = [skel.find_bone("thumb_01_r"), skel.find_bone("thumb_02_r")]
+	_thumb_l = [skel.find_bone("thumb_01_l"), skel.find_bone("thumb_02_l")]
 	_bones_cached = true
 
 

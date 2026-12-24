@@ -1,19 +1,20 @@
 class_name CharacterCreatorRecipe
 extends RefCounted
 
-## Pure tabletop miniature recipe, simplified macro-slider mapper, and archetype
-## catalog for MPFB2 characters (format 2, engine "mpfb2").
+## Pure tabletop miniature recipe, simplified macro-slider mapper, and catalog facade
+## for MPFB2 characters (format 2, engine "mpfb2").
 ##
 ## Coexists beside AvatarRecipe (format 1) inside TokenPlacement, TokenState,
-## AvatarLibrary, and BoardToken.avatar_recipe. Zero runtime references to
-## CharacterAssembler or addons/character_creator/ so it remains pure data/math
-## and can be loaded lazily by path without growing the startup script graph.
+## AvatarLibrary, and BoardToken.avatar_recipe. Archetype definitions and catalog
+## tables live in utils/mpfb2/{character_archetypes,character_catalog_data}.gd and
+## rigid prop metadata is scanned dynamically from assets/props/*/*.json via PropCatalog.
 
 const FORMAT := 2
 const ENGINE := "mpfb2"
 const DEFAULT_ARCHETYPE := "paladin"
 const DEFAULT_STANCE := "battlewait01"
 const DEFAULT_BASE_STYLE := "none"
+const PROP_CATALOG_PATH := "res://addons/character_creator/prop_catalog.gd"
 
 ## Sculpted miniature round plinth dimensions (meters). Wide enough to keep all stances'
 ## boots solidly inside the beveled rim on both the creator turntable and tabletop board.
@@ -111,501 +112,18 @@ const SLIDER_DEFS: Array[Dictionary] = [
 	},
 ]
 
-## Six tabletop miniature archetype templates.
-const ARCHETYPE_DEFS: Array[Dictionary] = [
-	{
-		"id": "paladin",
-		"label": "Paladin",
-		"description": "Heroic armored champion with royal circlet, plate cuirass, and cloak.",
-		"sliders":
-		{
-			"build": 0.15,
-			"stature": 0.10,
-			"power": 0.80,
-			"frame": 0.45,
-			"lineage": 0.0,
-			"age": 0.10,
-			"demeanor": -0.15,
-		},
-		"garments":
-		{
-			"hair": "hair_short_crop",
-			"head": "circlet_royal",
-			"torso": "tunic_basic",
-			"legs": "trousers_basic",
-			"armor": "cuirass_plate",
-			"shoulders": "pauldrons_heroic",
-			"outer": "cloak_traveler",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#e0ae88",
-			"eyes": "#2d7be0",
-			"hair": "#5c3b22",
-			"primary": "#3864b4",
-			"secondary": "#435d8f",
-			"accent": "#e8c04e",
-			"metal": "#98a8bc",
-			"leather": "#6e462a",
-		},
-		"stance": "pose_heroic",
-		"base_style": "none",
-	},
-	{
-		"id": "archmage",
-		"label": "Elven Archmage",
-		"description": "Slender arcane scholar with elven features, wizard hat, and flowing robe.",
-		"sliders":
-		{
-			"build": -0.45,
-			"stature": 0.40,
-			"power": 0.10,
-			"frame": -0.35,
-			"lineage": -0.95,
-			"age": 0.20,
-			"demeanor": 0.15,
-		},
-		"garments":
-		{
-			"hair": "hair_long_flowing",
-			"head": "hat_wizard",
-			"torso": "robe_archmage",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#ecc5a8",
-			"eyes": "#8b4ee8",
-			"hair": "#ddd6c8",
-			"primary": "#5b3f8c",
-			"secondary": "#8c4a8a",
-			"accent": "#e8bc4a",
-			"metal": "#e2b84a",
-			"leather": "#543d5e",
-		},
-		"stance": "cast_spell",
-		"base_style": "none",
-	},
-	{
-		"id": "stout_dwarf",
-		"label": "Stout Dwarf",
-		"description": "Broad-shouldered dwarven vanguard with full beard and forged armor.",
-		"sliders":
-		{
-			"build": 0.50,
-			"stature": -0.50,
-			"power": 0.75,
-			"frame": 0.70,
-			"lineage": 0.90,
-			"age": 0.35,
-			"demeanor": -0.45,
-		},
-		"garments":
-		{
-			"facial_hair": "beard_full",
-			"torso": "tunic_basic",
-			"legs": "trousers_basic",
-			"armor": "cuirass_plate",
-			"shoulders": "pauldrons_heroic",
-			"hands": "bracers_armored",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#d8a07c",
-			"eyes": "#c97e28",
-			"hair": "#a84820",
-			"primary": "#9c4338",
-			"secondary": "#5c4d42",
-			"accent": "#d99d44",
-			"metal": "#7c777c",
-			"leather": "#643e28",
-		},
-		"stance": "battlewait01",
-		"base_style": "none",
-	},
-	{
-		"id": "tavern_bard",
-		"label": "Tavern Bard",
-		"description":
-		"Warm, charismatic minstrel in crimson tunic, pleated skirt, and flowing auburn hair.",
-		"sliders":
-		{
-			"build": -0.15,
-			"stature": 0.05,
-			"power": 0.25,
-			"frame": -0.25,
-			"lineage": -0.15,
-			"age": -0.25,
-			"demeanor": 0.75,
-		},
-		"garments":
-		{
-			"hair": "hair_long_flowing",
-			"torso": "tunic_basic",
-			"legs": "dress_pleated",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#e2b18d",
-			"eyes": "#3fa856",
-			"hair": "#a44a22",
-			"primary": "#b8444a",
-			"secondary": "#3e7852",
-			"accent": "#ecc24e",
-			"metal": "#d8aa4c",
-			"leather": "#744428",
-		},
-		"stance": "pose_relaxed",
-		"base_style": "none",
-	},
-	{
-		"id": "woodland_ranger",
-		"label": "Woodland Ranger",
-		"description": "Nimble frontier tracker in pine cloak, armored bracers, and boots.",
-		"sliders":
-		{
-			"build": -0.25,
-			"stature": 0.15,
-			"power": 0.50,
-			"frame": -0.10,
-			"lineage": -0.55,
-			"age": 0.0,
-			"demeanor": -0.10,
-		},
-		"garments":
-		{
-			"hair": "hair_ponytail",
-			"torso": "tunic_basic",
-			"legs": "trousers_basic",
-			"outer": "cloak_traveler",
-			"hands": "bracers_armored",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#d49f79",
-			"eyes": "#459e4f",
-			"hair": "#4f321e",
-			"primary": "#47784c",
-			"secondary": "#566844",
-			"accent": "#d6a44c",
-			"metal": "#828a80",
-			"leather": "#684428",
-		},
-		"stance": "battlewait01",
-		"base_style": "none",
-	},
-	{
-		"id": "scifi_scout",
-		"label": "Sci-Fi Scout",
-		"description": "Sleek recon operative in tactical trench coat, visor, and bracers.",
-		"sliders":
-		{
-			"build": -0.25,
-			"stature": 0.10,
-			"power": 0.45,
-			"frame": 0.0,
-			"lineage": 0.0,
-			"age": -0.15,
-			"demeanor": -0.20,
-		},
-		"garments":
-		{
-			"hair": "hair_short_crop",
-			"accessory": "visor_scifi",
-			"torso": "tunic_basic",
-			"legs": "trousers_basic",
-			"outer": "coat_tactical",
-			"hands": "bracers_armored",
-			"feet": "boots_leather",
-		},
-		"colors":
-		{
-			"skin": "#cc9a76",
-			"eyes": "#38cde6",
-			"hair": "#353d4f",
-			"primary": "#3c4b66",
-			"secondary": "#4c5870",
-			"accent": "#40d0f0",
-			"metal": "#6e7c94",
-			"leather": "#464d60",
-		},
-		"stance": "idle",
-		"base_style": "none",
-	},
-]
+## Public facade constants delegated from split data modules (zero caller rewrites).
+const ARCHETYPE_DEFS: Array[Dictionary] = CharacterArchetypes.ARCHETYPE_DEFS
+const WARDROBE_SLOTS: Array[Dictionary] = CharacterCatalogData.WARDROBE_SLOTS
+const PROP_SLOTS: Array[Dictionary] = CharacterCatalogData.PROP_SLOTS
+const FACE_MARK_DEFS: Array[Dictionary] = CharacterCatalogData.FACE_MARK_DEFS
+const STANCE_DEFS: Array[Dictionary] = CharacterCatalogData.STANCE_DEFS
+const BASE_STYLE_DEFS: Array[Dictionary] = CharacterCatalogData.BASE_STYLE_DEFS
+const COLOR_SLOTS: Array[Dictionary] = CharacterCatalogData.COLOR_SLOTS
+const MATERIAL_COLOR_ROLES: Dictionary = CharacterCatalogData.MATERIAL_COLOR_ROLES
+const GARMENT_MATERIALS: Dictionary = CharacterCatalogData.GARMENT_MATERIALS
 
-## Grouped wardrobe slots covering all 17 synced garments for the creator UI.
-const WARDROBE_SLOTS: Array[Dictionary] = [
-	{
-		"id": "hair",
-		"label": "Hair",
-		"optional": true,
-		"items":
-		[
-			{"id": "hair_short_crop", "label": "Short Crop"},
-			{"id": "hair_long_flowing", "label": "Long Flowing"},
-			{"id": "hair_ponytail", "label": "High Ponytail"},
-		],
-	},
-	{
-		"id": "facial_hair",
-		"label": "Facial Hair",
-		"optional": true,
-		"items":
-		[
-			{"id": "beard_full", "label": "Full Beard"},
-		],
-	},
-	{
-		"id": "head",
-		"label": "Headgear",
-		"optional": true,
-		"items":
-		[
-			{"id": "hat_wizard", "label": "Wizard Hat"},
-			{"id": "circlet_royal", "label": "Royal Circlet"},
-		],
-	},
-	{
-		"id": "accessory",
-		"label": "Accessory",
-		"optional": true,
-		"items":
-		[
-			{"id": "visor_scifi", "label": "Sci-Fi Visor"},
-		],
-	},
-	{
-		"id": "torso",
-		"label": "Outfit",
-		"optional": true,
-		"items":
-		[
-			{"id": "tunic_basic", "label": "Tunic"},
-			{"id": "robe_archmage", "label": "Archmage Robe"},
-		],
-	},
-	{
-		"id": "legs",
-		"label": "Bottoms",
-		"optional": true,
-		"items":
-		[
-			{"id": "trousers_basic", "label": "Trousers"},
-			{"id": "dress_pleated", "label": "Pleated Skirt"},
-		],
-	},
-	{
-		"id": "armor",
-		"label": "Armor",
-		"optional": true,
-		"items":
-		[
-			{"id": "cuirass_plate", "label": "Plate Cuirass"},
-		],
-	},
-	{
-		"id": "shoulders",
-		"label": "Shoulders",
-		"optional": true,
-		"items":
-		[
-			{"id": "pauldrons_heroic", "label": "Heroic Pauldrons"},
-		],
-	},
-	{
-		"id": "hands",
-		"label": "Wrists",
-		"optional": true,
-		"items":
-		[
-			{"id": "bracers_armored", "label": "Armored Bracers"},
-		],
-	},
-	{
-		"id": "outer",
-		"label": "Cloak & Coat",
-		"optional": true,
-		"items":
-		[
-			{"id": "cloak_traveler", "label": "Traveler Cloak"},
-			{"id": "coat_tactical", "label": "Tactical Coat"},
-		],
-	},
-	{
-		"id": "feet",
-		"label": "Footwear",
-		"optional": true,
-		"items":
-		[
-			{"id": "boots_leather", "label": "Leather Boots"},
-		],
-	},
-]
-
-## Tabletop stances & idle animations exposed in the creator UI.
-const STANCE_DEFS: Array[Dictionary] = [
-	{"id": "battlewait01", "label": "Tabletop Ready", "is_pose": false},
-	{"id": "idle", "label": "Idle", "is_pose": false},
-	{"id": "idle_proud", "label": "Heroic Idle", "is_pose": false},
-	{"id": "combat_idle", "label": "Combat Ready", "is_pose": false},
-	{"id": "pose_heroic", "label": "Heroic Stance", "is_pose": true},
-	{"id": "pose_relaxed", "label": "Relaxed", "is_pose": true},
-	{"id": "cast_spell", "label": "Cast Spell", "is_pose": false},
-	{"id": "wave", "label": "Wave", "is_pose": false},
-	{"id": "victory", "label": "Victory", "is_pose": false},
-]
-
-## Sculpted miniature round base plinth options (1.02 m bottom dia x 0.060 m tall).
-const BASE_STYLE_DEFS: Array[Dictionary] = [
-	{
-		"id": "none",
-		"label": "None",
-		"color": "#000000",
-		"rim_color": "#000000",
-		"metallic": 0.0,
-		"roughness": 1.0,
-	},
-	{
-		"id": "stone",
-		"label": "Slate Stone",
-		"color": "#585a60",
-		"rim_color": "#3d3f46",
-		"metallic": 0.05,
-		"roughness": 0.86,
-	},
-	{
-		"id": "wood",
-		"label": "Warm Walnut",
-		"color": "#5e3e28",
-		"rim_color": "#3e2718",
-		"metallic": 0.0,
-		"roughness": 0.72,
-	},
-	{
-		"id": "brass",
-		"label": "Burnished Brass",
-		"color": "#9b7a3c",
-		"rim_color": "#6b5124",
-		"metallic": 0.78,
-		"roughness": 0.34,
-	},
-]
-
-## Curated warm sunlit storybook gouache color slots & swatches for the creator UI.
-const COLOR_SLOTS: Array[Dictionary] = [
-	{
-		"id": "skin",
-		"label": "Skin",
-		"default": "#e0ae88",
-		"swatches": ["#ecc5a8", "#e2b18d", "#e0ae88", "#d49f79", "#b37856", "#7c4f36", "#a8ba9e"],
-	},
-	{
-		"id": "eyes",
-		"label": "Eyes",
-		"default": "#2d7be0",
-		"swatches": ["#2d7be0", "#3fa856", "#c97e28", "#8b4ee8", "#6b472e", "#38cde6", "#cc4c44"],
-	},
-	{
-		"id": "hair",
-		"label": "Hair & Brows",
-		"default": "#5c3b22",
-		"swatches": ["#353d4f", "#5c3b22", "#87502a", "#a84820", "#d6a852", "#ddd6c8", "#6b488a"],
-	},
-	{
-		"id": "primary",
-		"label": "Primary Outfit",
-		"default": "#3864b4",
-		"swatches": ["#3864b4", "#9c4338", "#47784c", "#5b3f8c", "#b8444a", "#6e6254", "#3c4b66"],
-	},
-	{
-		"id": "secondary",
-		"label": "Cloak & Trousers",
-		"default": "#435d8f",
-		"swatches": ["#435d8f", "#3e7852", "#6b5442", "#824262", "#8c4a8a", "#5c4d42", "#4c5870"],
-	},
-	{
-		"id": "accent",
-		"label": "Trim & Accent",
-		"default": "#e8c04e",
-		"swatches": ["#e8c04e", "#d99d44", "#d95b54", "#40d0f0", "#ded8c8", "#64c47d", "#c278e0"],
-	},
-	{
-		"id": "metal",
-		"label": "Armor Metal",
-		"default": "#98a8bc",
-		"swatches": ["#98a8bc", "#7c777c", "#e2b84a", "#6e7c94", "#ba7e52", "#828a80", "#bcc7d6"],
-	},
-	{
-		"id": "leather",
-		"label": "Leather & Boots",
-		"default": "#6e462a",
-		"swatches": ["#6e462a", "#855232", "#4e392a", "#543d5e", "#464d60", "#916b48", "#a16c40"],
-	},
-]
-
-## Semantic material-name -> color-slot map covering all 17 garments.
-const MATERIAL_COLOR_ROLES: Dictionary = {
-	"HairShortCrop": "hair",
-	"HairLongFlowing": "hair",
-	"HairPonytail": "hair",
-	"BeardHair": "hair",
-	"TunicCloth": "primary",
-	"RobeFabric": "primary",
-	"DressFabric": "primary",
-	"CoatShell": "primary",
-	"WizardHatFelt": "primary",
-	"TrousersCloth": "secondary",
-	"CloakFabric": "secondary",
-	"RobeSash": "secondary",
-	"HairTie": "secondary",
-	"TunicTrim": "accent",
-	"TunicBuckle": "accent",
-	"RobeTrim": "accent",
-	"WizardHatBand": "accent",
-	"CloakClasp": "accent",
-	"CoatTrim": "accent",
-	"CuirassTrim": "accent",
-	"PauldronTrim": "accent",
-	"BracerTrim": "accent",
-	"BootsBuckle": "accent",
-	"CircletGold": "accent",
-	"CircletGem": "accent",
-	"VisorLens": "accent",
-	"CuirassSteel": "metal",
-	"PauldronArmor": "metal",
-	"BracerPlate": "metal",
-	"VisorFrame": "metal",
-	"BootsLeather": "leather",
-	"TrousersBelt": "leather",
-	"DressBelt": "leather",
-	"CuirassStraps": "leather",
-}
-
-## Maps garment_id -> material names belonging to that garment for semantic tint expansion.
-const GARMENT_MATERIALS: Dictionary = {
-	"beard_full": ["BeardHair"],
-	"boots_leather": ["BootsLeather", "BootsBuckle"],
-	"bracers_armored": ["BracerPlate", "BracerTrim"],
-	"circlet_royal": ["CircletGold", "CircletGem"],
-	"cloak_traveler": ["CloakFabric", "CloakClasp"],
-	"coat_tactical": ["CoatShell", "CoatTrim"],
-	"cuirass_plate": ["CuirassSteel", "CuirassTrim", "CuirassStraps"],
-	"dress_pleated": ["DressFabric", "DressBelt"],
-	"hair_long_flowing": ["HairLongFlowing"],
-	"hair_ponytail": ["HairPonytail", "HairTie"],
-	"hair_short_crop": ["HairShortCrop"],
-	"hat_wizard": ["WizardHatFelt", "WizardHatBand"],
-	"pauldrons_heroic": ["PauldronArmor", "PauldronTrim"],
-	"robe_archmage": ["RobeFabric", "RobeTrim", "RobeSash"],
-	"trousers_basic": ["TrousersCloth", "TrousersBelt"],
-	"tunic_basic": ["TunicCloth", "TunicTrim", "TunicBuckle"],
-	"visor_scifi": ["VisorFrame", "VisorLens"],
-}
+static var _prop_catalog_cache: RefCounted = null
 
 
 ## True when `data` is an MPFB2 character creator recipe Dictionary.
@@ -621,7 +139,7 @@ static func default_recipe() -> Dictionary:
 	return from_archetype(DEFAULT_ARCHETYPE)
 
 
-## Builds a normalized MPFB2 recipe from one of the 6 archetype templates.
+## Builds a normalized MPFB2 recipe from one of the archetype templates.
 ## Falls back to DEFAULT_ARCHETYPE when `archetype_id` is unknown.
 static func from_archetype(archetype_id: String) -> Dictionary:
 	var arch := archetype_def(archetype_id)
@@ -634,8 +152,11 @@ static func from_archetype(archetype_id: String) -> Dictionary:
 			"archetype": String(arch.get("id", DEFAULT_ARCHETYPE)),
 			"sliders": (arch.get("sliders", {}) as Dictionary).duplicate(true),
 			"garments": (arch.get("garments", {}) as Dictionary).duplicate(true),
+			"props": (arch.get("props", {}) as Dictionary).duplicate(true),
+			"face_mark": String(arch.get("face_mark", "")),
 			"colors": (arch.get("colors", {}) as Dictionary).duplicate(true),
 			"garment_material_tints": {},
+			"prop_material_tints": {},
 			"stance": String(arch.get("stance", DEFAULT_STANCE)),
 			"base_style": String(arch.get("base_style", DEFAULT_BASE_STYLE)),
 		}
@@ -658,7 +179,7 @@ static func slider_def(slider_id: String) -> Dictionary:
 	return {}
 
 
-## Returns a copy of the base style definition for `base_style_id`, or stone if unknown.
+## Returns a copy of the base style definition for `base_style_id`, or default if unknown.
 static func base_style_def(base_style_id: String) -> Dictionary:
 	for entry in BASE_STYLE_DEFS:
 		if String(entry.get("id", "")) == base_style_id:
@@ -690,9 +211,113 @@ static func is_pose_stance(stance_id: String) -> bool:
 	return false
 
 
+## Returns the 1-based shader atlas index (`face_state.w`) for `face_mark_id`, or `0` if none.
+static func face_mark_index(face_mark_id: String) -> int:
+	var fid := face_mark_id.strip_edges()
+	if fid.is_empty():
+		return 0
+	for entry in FACE_MARK_DEFS:
+		if String(entry.get("id", "")) == fid:
+			return int(entry.get("index", 0))
+	return 0
+
+
+## True when `prop_id` is two-handed (declared in its manifest or fallback table).
+static func is_two_handed_prop(prop_id: String, prop_catalog: RefCounted = null) -> bool:
+	var pid := prop_id.strip_edges()
+	if pid.is_empty():
+		return false
+	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	if cat != null and bool(cat.call("has_prop", pid)):
+		var manifest: Dictionary = cat.call("get_prop", pid)
+		return bool(manifest.get("two_handed", false))
+	return CharacterCatalogData.TWO_HANDED_PROP_IDS.has(pid)
+
+
+## Resolves active headgear `hair_mode` (`"keep"`, `"tuck"`, or `"hide"`) for `recipe`.
+static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = null) -> String:
+	var head_ids: PackedStringArray = []
+	var props: Variant = recipe.get("props", {})
+	if props is Dictionary:
+		for slot_k in ["head", "head_feature"]:
+			var pid := String((props as Dictionary).get(slot_k, "")).strip_edges()
+			if not pid.is_empty():
+				head_ids.append(pid)
+	var garments: Variant = recipe.get("garments", {})
+	if garments is Dictionary:
+		var gid := String((garments as Dictionary).get("head", "")).strip_edges()
+		if not gid.is_empty():
+			head_ids.append(gid)
+
+	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	var mode := "keep"
+	for hid in head_ids:
+		var item_mode := ""
+		if cat != null and bool(cat.call("has_prop", hid)):
+			var manifest: Dictionary = cat.call("get_prop", hid)
+			item_mode = String(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
+		elif CharacterCatalogData.HEADGEAR_HAIR_MODES.has(hid):
+			item_mode = String(CharacterCatalogData.HEADGEAR_HAIR_MODES[hid])
+		if item_mode == "hide":
+			return "hide"
+		if item_mode == "tuck":
+			mode = "tuck"
+	return mode
+
+
+## True when equipped headgear requires hiding `hair_id` (`"hide"`, or `"tuck"` on tall crowns).
+static func should_hide_hair(
+	recipe: Dictionary, hair_id: String = "", prop_catalog: RefCounted = null
+) -> bool:
+	var hid := hair_id.strip_edges()
+	if hid.is_empty():
+		var garments: Variant = recipe.get("garments", {})
+		if garments is Dictionary:
+			hid = String((garments as Dictionary).get("hair", "")).strip_edges()
+	if hid.is_empty():
+		return false
+	var mode := resolve_hair_mode(recipe, prop_catalog)
+	if mode == "hide":
+		return true
+	if mode == "tuck":
+		return CharacterCatalogData.TALL_CROWN_HAIR_IDS.has(hid)
+	return false
+
+
+## Returns merged prop slot definitions populated dynamically from `PropCatalog` (`assets/props/`).
+static func prop_slots_with_items(prop_catalog: RefCounted = null) -> Array[Dictionary]:
+	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	var out: Array[Dictionary] = []
+	for slot_def in PROP_SLOTS:
+		var entry := slot_def.duplicate(true)
+		var sid := String(entry["id"])
+		var items: Array[Dictionary] = []
+		if cat != null:
+			var props_for_slot: Array = cat.call("get_props_for_slot", sid)
+			for p_v in props_for_slot:
+				var pm := p_v as Dictionary
+				(
+					items
+					. append(
+						{
+							"id": String(pm.get("id", "")),
+							"label": String(pm.get("display_name", pm.get("id", ""))),
+							"two_handed": bool(pm.get("two_handed", false)),
+							"hair_mode": String(pm.get("hair_mode", "keep")),
+							"aesthetic_tags": (pm.get("aesthetic_tags", []) as Array).duplicate(),
+						}
+					)
+				)
+		entry["items"] = items
+		out.append(entry)
+	return out
+
+
 ## Normalizes `recipe` to the canonical format-2 / engine-"mpfb2" JSON shape.
-## Strips any unauthorized morph override fields and clamps all 7 macro sliders.
-static func normalized(recipe: Dictionary) -> Dictionary:
+## Preserves 100% backward compatibility for pre-Wave-10 recipes lacking `props`/`face_mark`/`wood`,
+## strips unauthorized morph override fields, clamps all 7 sliders, and clears `weapon_offhand`
+## whenever a two-handed `weapon_main` prop is equipped.
+static func normalized(recipe: Dictionary, prop_catalog: RefCounted = null) -> Dictionary:
 	var archetype := String(recipe.get("archetype", DEFAULT_ARCHETYPE)).strip_edges()
 	if archetype_def(archetype).is_empty():
 		archetype = DEFAULT_ARCHETYPE
@@ -705,16 +330,21 @@ static func normalized(recipe: Dictionary) -> Dictionary:
 		var sid := String(def.id)
 		sliders[sid] = _clamp_slider(raw_sliders.get(sid, def.default), def)
 
-	var garments: Dictionary = {}
-	var raw_garments: Variant = recipe.get("garments", {})
-	if raw_garments is Dictionary:
-		var slot_keys: Array = (raw_garments as Dictionary).keys()
-		slot_keys.sort()
-		for slot_v in slot_keys:
-			var slot := String(slot_v).strip_edges()
-			var gid := String((raw_garments as Dictionary)[slot_v]).strip_edges()
-			if not slot.is_empty() and not gid.is_empty():
-				garments[slot] = gid
+	var garments := _normalize_slot_map(recipe.get("garments", {}), PackedStringArray())
+	var props := _normalize_slot_map(
+		recipe.get("props", {}), CharacterCatalogData.VALID_PROP_SLOT_IDS
+	)
+	var main_weapon := String(props.get("weapon_main", ""))
+	if not main_weapon.is_empty() and is_two_handed_prop(main_weapon, prop_catalog):
+		props.erase("weapon_offhand")
+	if props.has("head"):
+		garments.erase("head")
+	if props.has("face_accessory"):
+		garments.erase("accessory")
+
+	var face_mark := String(recipe.get("face_mark", "")).strip_edges()
+	if face_mark_index(face_mark) <= 0:
+		face_mark = ""
 
 	var raw_colors: Dictionary = (
 		recipe.get("colors", {}) as Dictionary if recipe.get("colors") is Dictionary else {}
@@ -725,26 +355,8 @@ static func normalized(recipe: Dictionary) -> Dictionary:
 		var fallback := Color.html(String(cdef.default))
 		colors[cid] = color_to_hex(parse_color(raw_colors.get(cid, null), fallback))
 
-	var mat_tints: Dictionary = {}
-	var raw_mat_tints: Variant = recipe.get("garment_material_tints", {})
-	if raw_mat_tints is Dictionary:
-		var gids: Array = (raw_mat_tints as Dictionary).keys()
-		gids.sort()
-		for gid_v in gids:
-			var sub_v: Variant = (raw_mat_tints as Dictionary)[gid_v]
-			if not sub_v is Dictionary:
-				continue
-			var sub_out: Dictionary = {}
-			var mnames: Array = (sub_v as Dictionary).keys()
-			mnames.sort()
-			for mname_v in mnames:
-				var mname := String(mname_v).strip_edges()
-				if mname.is_empty():
-					continue
-				var c := parse_color((sub_v as Dictionary)[mname_v], Color.WHITE)
-				sub_out[mname] = color_to_hex(c)
-			if not sub_out.is_empty():
-				mat_tints[String(gid_v)] = sub_out
+	var mat_tints := _normalize_material_tints(recipe.get("garment_material_tints", {}))
+	var prop_tints := _normalize_material_tints(recipe.get("prop_material_tints", {}))
 
 	var stance := String(recipe.get("stance", DEFAULT_STANCE)).strip_edges()
 	if not is_valid_stance(stance):
@@ -765,8 +377,11 @@ static func normalized(recipe: Dictionary) -> Dictionary:
 		"archetype": archetype,
 		"sliders": sliders,
 		"garments": garments,
+		"props": props,
+		"face_mark": face_mark,
 		"colors": colors,
 		"garment_material_tints": mat_tints,
+		"prop_material_tints": prop_tints,
 		"stance": stance,
 		"base_style": base_style,
 	}
@@ -788,7 +403,6 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 	var stout_t := maxf(lineage, 0.0)
 	var elf_t := maxf(-lineage, 0.0)
 
-	# 1. Build (-1 Slender <-> +1 Heavy)
 	var build := float(s["build"])
 	if build < 0.0:
 		_add_morph(morphs, "weight_thin", absf(build) * 0.85)
@@ -796,30 +410,21 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "weight_heavy", build * 0.75)
 		_add_morph(morphs, "waist_wide", build * 0.35)
 
-	# 2. Stature (-1 Short <-> +1 Tall)
-	# De-stack height_short against style_stout_dwarf so stout + short never double-compresses legs.
 	var stature := float(s["stature"])
 	if stature < 0.0:
-		var short_scale := 1.0 - 0.55 * stout_t
-		_add_morph(morphs, "height_short", absf(stature) * 0.80 * short_scale)
+		_add_morph(morphs, "height_short", absf(stature) * 0.80 * (1.0 - 0.55 * stout_t))
 	elif stature > 0.0:
 		_add_morph(morphs, "height_tall", stature * 0.65)
 		_add_morph(morphs, "legs_long", stature * 0.25)
 
-	# 3. Power (0 Lithe <-> +1 Heroic)
-	# Attenuate shoulder, heroic, and extremity stacking under stout lineage because
-	# style_stout_dwarf already sculpts broad shoulders, barrel chest, and chunky hands/boots.
 	var power := float(s["power"])
 	var shoulder_scale := 1.0 - 0.55 * stout_t
-	var heroic_scale := 1.0 - 0.45 * stout_t
-	var extremity_scale := 1.0 - 0.85 * stout_t
 	if power > 0.0:
 		_add_morph(morphs, "muscle", power * 0.80)
 		_add_morph(morphs, "shoulders_wide", power * 0.38 * shoulder_scale)
-		_add_morph(morphs, "style_heroic", power * 0.45 * heroic_scale)
-		_add_morph(morphs, "hands_feet_large", power * 0.14 * extremity_scale)
+		_add_morph(morphs, "style_heroic", power * 0.45 * (1.0 - 0.45 * stout_t))
+		_add_morph(morphs, "hands_feet_large", power * 0.14 * (1.0 - 0.85 * stout_t))
 
-	# 4. Frame (-1 Feminine <-> +1 Masculine)
 	var frame := float(s["frame"])
 	if frame < 0.0:
 		var f := absf(frame)
@@ -832,7 +437,6 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "jaw_stylized", frame * 0.30)
 		_add_morph(morphs, "brow_heavy", frame * 0.25)
 
-	# 5. Lineage (-1 Elven <-> 0 Human <-> +1 Stout)
 	if elf_t > 0.0:
 		_add_morph(morphs, "ears_pointed_elf", elf_t * 0.95)
 		_add_morph(morphs, "cheekbones_high", elf_t * 0.65)
@@ -847,7 +451,6 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "brow_heavy", stout_t * 0.55)
 		_add_morph(morphs, "chin_prominent", stout_t * 0.35)
 
-	# 6. Age (-1 Youthful <-> +1 Seasoned)
 	var age := float(s["age"])
 	if age < 0.0:
 		var young := absf(age)
@@ -857,7 +460,6 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "age_older", age * 0.80)
 		_add_morph(morphs, "face_gaunt", age * 0.25)
 
-	# 7. Demeanor (-1 Fierce <-> +1 Warm)
 	var demeanor := float(s["demeanor"])
 	if demeanor < 0.0:
 		var fierce := absf(demeanor)
@@ -867,14 +469,10 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 		_add_morph(morphs, "expr_smile", demeanor * 0.65)
 		_add_morph(morphs, "brow_arched", demeanor * 0.30)
 
-	# Clamp every computed morph weight into [0.0, 1.0].
 	for mid in morphs.keys():
 		morphs[mid] = clampf(float(morphs[mid]), 0.0, 1.0)
-
-	# ALWAYS enforce locked miniature defaults last — strictly immutable.
 	for locked_id in LOCKED_MINI_DEFAULTS.keys():
 		morphs[String(locked_id)] = float(LOCKED_MINI_DEFAULTS[locked_id])
-
 	return morphs
 
 
@@ -929,10 +527,43 @@ static func resolve_garment_material_tints(recipe: Dictionary) -> Dictionary:
 		if overrides.has(gid) and overrides[gid] is Dictionary:
 			var ov: Dictionary = overrides[gid]
 			for mat_name_v in ov.keys():
-				var mname := String(mat_name_v)
-				sub[mname] = parse_color(ov[mat_name_v], Color.WHITE)
+				sub[String(mat_name_v)] = parse_color(ov[mat_name_v], Color.WHITE)
 		if not sub.is_empty():
 			out[gid] = sub
+	return out
+
+
+## Expands semantic colors + manifest `material_roles` + explicit `prop_material_tints`
+## into {prop_id -> {material_name -> Color}} for Mpfb2PropAttacher.
+static func resolve_prop_material_tints(
+	recipe: Dictionary, prop_catalog: RefCounted = null
+) -> Dictionary:
+	var norm := normalized(recipe, prop_catalog)
+	var palette := resolve_colors(norm)
+	var props: Dictionary = norm.props
+	var overrides: Dictionary = norm.prop_material_tints
+	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	var out: Dictionary = {}
+
+	for slot in props.keys():
+		var pid := String(props[slot])
+		var manifest: Dictionary = (
+			cat.call("get_prop", pid) if (cat != null and bool(cat.call("has_prop", pid))) else {}
+		)
+		var mats: Array = manifest.get("tint_materials", [])
+		var manifest_roles: Dictionary = manifest.get("material_roles", {})
+		var sub: Dictionary = {}
+		for mat_name_v in mats:
+			var mat_name := String(mat_name_v)
+			var role := String(manifest_roles.get(mat_name, MATERIAL_COLOR_ROLES.get(mat_name, "")))
+			if not role.is_empty() and palette.has(role):
+				sub[mat_name] = palette[role] as Color
+		if overrides.has(pid) and overrides[pid] is Dictionary:
+			var ov: Dictionary = overrides[pid]
+			for mat_name_v in ov.keys():
+				sub[String(mat_name_v)] = parse_color(ov[mat_name_v], Color.WHITE)
+		if not sub.is_empty():
+			out[pid] = sub
 	return out
 
 
@@ -961,6 +592,63 @@ static func parse_color(value: Variant, fallback: Color) -> Color:
 ## Formats a Color as a lowercase #rrggbb hex string.
 static func color_to_hex(color: Color) -> String:
 	return "#" + color.to_html(false).to_lower()
+
+
+static func _get_prop_catalog() -> RefCounted:
+	if _prop_catalog_cache != null:
+		return _prop_catalog_cache
+	if not ResourceLoader.exists(PROP_CATALOG_PATH):
+		return null
+	var script: Variant = load(PROP_CATALOG_PATH)
+	if script == null:
+		return null
+	var inst: Variant = script.new()
+	if inst is RefCounted:
+		(inst as RefCounted).call("load_catalog")
+		_prop_catalog_cache = inst as RefCounted
+	return _prop_catalog_cache
+
+
+static func _normalize_slot_map(raw: Variant, allowed_slots: PackedStringArray) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw is Dictionary):
+		return out
+	var d := raw as Dictionary
+	var slot_keys: Array = d.keys()
+	slot_keys.sort()
+	for slot_v in slot_keys:
+		var slot := String(slot_v).strip_edges()
+		var item_id := String(d[slot_v]).strip_edges()
+		if slot.is_empty() or item_id.is_empty():
+			continue
+		if not allowed_slots.is_empty() and not allowed_slots.has(slot):
+			continue
+		out[slot] = item_id
+	return out
+
+
+static func _normalize_material_tints(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw is Dictionary):
+		return out
+	var d := raw as Dictionary
+	var ids: Array = d.keys()
+	ids.sort()
+	for id_v in ids:
+		var sub_v: Variant = d[id_v]
+		if not (sub_v is Dictionary):
+			continue
+		var sub_out: Dictionary = {}
+		var mnames: Array = (sub_v as Dictionary).keys()
+		mnames.sort()
+		for mname_v in mnames:
+			var mname := String(mname_v).strip_edges()
+			if mname.is_empty():
+				continue
+			sub_out[mname] = color_to_hex(parse_color((sub_v as Dictionary)[mname_v], Color.WHITE))
+		if not sub_out.is_empty():
+			out[String(id_v)] = sub_out
+	return out
 
 
 static func _clamp_slider(value: Variant, def: Dictionary) -> float:

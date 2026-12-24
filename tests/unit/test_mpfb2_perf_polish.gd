@@ -517,6 +517,14 @@ func test_sparse_lru_saturation_causes_zero_vertex_corruption_across_12_recipes(
 			if h_mesh != null
 			else PackedVector3Array()
 		)
+		var norm_rec := CharacterCreatorRecipe.normalized(recipes[i])
+		var dense_prop_items := Mpfb2PropAttacher.build_baked_prop_items(
+			asm.skeleton,
+			norm_rec["props"] as Dictionary,
+			CharacterCreatorRecipe.resolve_prop_material_tints(norm_rec),
+			norm_rec["sliders"] as Dictionary,
+			norm_rec["garments"] as Dictionary
+		)
 		(
 			snapshots
 			. append(
@@ -530,6 +538,7 @@ func test_sparse_lru_saturation_causes_zero_vertex_corruption_across_12_recipes(
 					"resolved_morphs": asm._baked_resolved_morphs.duplicate(true),
 					"tuck_weights": asm._baked_tuck_weights.duplicate(true),
 					"garment_specs": asm._baked_garment_specs.duplicate(true),
+					"prop_items": dense_prop_items,
 					"bone_map": Mpfb2MeshOptimizer.skeleton_bone_map(asm.skeleton),
 				}
 			)
@@ -606,7 +615,7 @@ func test_sparse_lru_saturation_causes_zero_vertex_corruption_across_12_recipes(
 				)
 			)
 		var dense_merged := Mpfb2MeshOptimizer.merge_baked_garments(
-			dense_items, snap["bone_map"] as Dictionary
+			dense_items, snap["bone_map"] as Dictionary, snap["prop_items"] as Array[Dictionary]
 		)
 		var ref_g := dense_merged.get("garments_mesh") as ArrayMesh
 		if ref_g != null:
@@ -649,6 +658,7 @@ func test_clamped_silhouette_proxy_preserves_robe_tris_and_has_zero_duplicate_su
 	# Equip 4 silhouette garments so alphabetical slot order (head, outer, shoulders, torso)
 	# clamps robe_archmage's target_tris (440 -> 368).
 	var rec4 := CharacterCreatorRecipe.from_archetype("archmage")
+	rec4["props"] = {}
 	rec4["garments"]["head"] = "hat_wizard"
 	rec4["garments"]["outer"] = "cloak_traveler"
 	rec4["garments"]["shoulders"] = "pauldrons_heroic"

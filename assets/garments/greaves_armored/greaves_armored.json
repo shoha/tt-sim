@@ -1,0 +1,99 @@
+{
+  "id": "greaves_armored",
+  "display_name": "Armored Greaves",
+  "slot": "legs",
+  "layer": 1,
+  "mask_mode": "conservative",
+  "fit_mode": "fitted",
+  "bind_target": "BaseBody",
+  "glb_path": "res://assets/garments/greaves_armored/greaves_armored.glb",
+  "mask_path": "res://assets/garments/greaves_armored/greaves_armored_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "GreavesCloth",
+    "GreavesSteel",
+    "GreavesTrim"
+  ],
+  "default_colors": {
+    "GreavesCloth": [
+      0.0516,
+      0.0657,
+      0.1056,
+      1.0
+    ],
+    "GreavesSteel": [
+      0.2373,
+      0.2793,
+      0.3494,
+      1.0
+    ],
+    "GreavesTrim": [
+      0.6814,
+      0.4009,
+      0.0516,
+      1.0
+    ]
+  },
+  "material_types": {
+    "GreavesCloth": "cloth_linen",
+    "GreavesSteel": "metal_steel",
+    "GreavesTrim": "metal_gold"
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "knight",
+    "armor"
+  ]
+}

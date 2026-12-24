@@ -1,0 +1,75 @@
+{
+  "id": "mace_flanged",
+  "display_name": "Flanged Cleric Mace",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.03,
+    0.092,
+    0.022
+  ],
+  "anchor_rot_deg": [
+    12.0,
+    16.0,
+    -34.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/mace_flanged/mace_flanged.glb",
+  "tint_materials": [
+    "MaceHead",
+    "MaceTrim",
+    "MaceHaft",
+    "MaceGrip"
+  ],
+  "material_types": {
+    "MaceHead": "metal_steel",
+    "MaceTrim": "metal_gold",
+    "MaceHaft": "wood_grain",
+    "MaceGrip": "leather"
+  },
+  "material_roles": {
+    "MaceHead": "metal",
+    "MaceTrim": "accent",
+    "MaceHaft": "wood",
+    "MaceGrip": "leather"
+  },
+  "default_colors": {
+    "MaceHead": [
+      0.64,
+      0.68,
+      0.75,
+      1.0
+    ],
+    "MaceTrim": [
+      0.87,
+      0.7,
+      0.28,
+      1.0
+    ],
+    "MaceHaft": [
+      0.45,
+      0.28,
+      0.16,
+      1.0
+    ],
+    "MaceGrip": [
+      0.35,
+      0.21,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "cleric",
+    "melee",
+    "weapon",
+    "one_handed"
+  ],
+  "visual_tris": 464,
+  "proxy_tris": 92
+}

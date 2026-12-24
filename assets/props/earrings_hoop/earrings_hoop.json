@@ -1,0 +1,56 @@
+{
+  "id": "earrings_hoop",
+  "display_name": "Gold Hoop Earrings",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/earrings_hoop/earrings_hoop.glb",
+  "tint_materials": [
+    "EarringGold",
+    "EarringGem"
+  ],
+  "material_types": {
+    "EarringGold": "metal_gold",
+    "EarringGem": "visor_glass"
+  },
+  "material_roles": {
+    "EarringGold": "accent",
+    "EarringGem": "primary"
+  },
+  "default_colors": {
+    "EarringGold": [
+      0.9,
+      0.72,
+      0.26,
+      1.0
+    ],
+    "EarringGem": [
+      0.82,
+      0.24,
+      0.34,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "pirate",
+    "bard",
+    "noble",
+    "face_accessory"
+  ],
+  "visual_tris": 456,
+  "proxy_tris": 0
+}

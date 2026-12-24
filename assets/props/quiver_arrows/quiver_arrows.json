@@ -1,0 +1,73 @@
+{
+  "id": "quiver_arrows",
+  "display_name": "Arrow Quiver",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.115,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/quiver_arrows/quiver_arrows.glb",
+  "tint_materials": [
+    "QuiverLeather",
+    "QuiverTrim",
+    "QuiverWood",
+    "QuiverFletching"
+  ],
+  "material_types": {
+    "QuiverLeather": "leather",
+    "QuiverTrim": "metal_gold",
+    "QuiverWood": "wood_grain",
+    "QuiverFletching": "cloth_linen"
+  },
+  "material_roles": {
+    "QuiverLeather": "leather",
+    "QuiverTrim": "metal",
+    "QuiverWood": "wood",
+    "QuiverFletching": "accent"
+  },
+  "default_colors": {
+    "QuiverLeather": [
+      0.44,
+      0.26,
+      0.15,
+      1.0
+    ],
+    "QuiverTrim": [
+      0.84,
+      0.66,
+      0.26,
+      1.0
+    ],
+    "QuiverWood": [
+      0.56,
+      0.38,
+      0.2,
+      1.0
+    ],
+    "QuiverFletching": [
+      0.88,
+      0.84,
+      0.72,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "ranger",
+    "archer",
+    "back_item"
+  ],
+  "visual_tris": 378,
+  "proxy_tris": 92
+}

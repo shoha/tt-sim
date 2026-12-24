@@ -1,0 +1,65 @@
+{
+  "id": "shield_buckler",
+  "display_name": "Forged Iron Buckler",
+  "slot": "weapon_offhand",
+  "attach_bone": "lowerarm_l",
+  "anchor_offset": [
+    -0.072,
+    0.162,
+    0.008
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "forearm_shield",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/shield_buckler/shield_buckler.glb",
+  "tint_materials": [
+    "BucklerPlate",
+    "BucklerBoss",
+    "BucklerStraps"
+  ],
+  "material_types": {
+    "BucklerPlate": "metal_steel",
+    "BucklerBoss": "metal_gold",
+    "BucklerStraps": "leather"
+  },
+  "material_roles": {
+    "BucklerPlate": "metal",
+    "BucklerBoss": "accent",
+    "BucklerStraps": "leather"
+  },
+  "default_colors": {
+    "BucklerPlate": [
+      0.6,
+      0.65,
+      0.73,
+      1.0
+    ],
+    "BucklerBoss": [
+      0.86,
+      0.69,
+      0.28,
+      1.0
+    ],
+    "BucklerStraps": [
+      0.35,
+      0.21,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "duelist",
+    "shield",
+    "offhand"
+  ],
+  "visual_tris": 456,
+  "proxy_tris": 0
+}

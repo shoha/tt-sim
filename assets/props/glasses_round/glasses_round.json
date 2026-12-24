@@ -1,0 +1,56 @@
+{
+  "id": "glasses_round",
+  "display_name": "Round Spectacles",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/glasses_round/glasses_round.glb",
+  "tint_materials": [
+    "GlassesFrame",
+    "GlassesLens"
+  ],
+  "material_types": {
+    "GlassesFrame": "metal_gold",
+    "GlassesLens": "visor_glass"
+  },
+  "material_roles": {
+    "GlassesFrame": "metal",
+    "GlassesLens": "accent"
+  },
+  "default_colors": {
+    "GlassesFrame": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "GlassesLens": [
+      0.72,
+      0.88,
+      0.96,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "scholar",
+    "alchemist",
+    "steampunk",
+    "face_accessory"
+  ],
+  "visual_tris": 546,
+  "proxy_tris": 0
+}

@@ -11,12 +11,13 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
-// Per-instance body & 2D face tint/expression state (slots 5..8 -> 9/16 total).
+// Per-instance body & 2D face tint/expression/mark state (slots 5..9 -> 10/16 total).
 instance uniform vec4 skin_color : source_color = vec4(0.88, 0.68, 0.53, 1.0);
 instance uniform vec4 face_eye_color : source_color = vec4(0.18, 0.48, 0.88, 1.0);
 instance uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.0);
-// Packed 2D face state: xy = atlas tile (col, row), z = arcane eye glow [0..1.5], w = reserved.
+// Packed 2D face state: xy = atlas tile (col, row), z = arcane eye glow [0..1.5], w = face mark index (0=none, 1..8).
 instance uniform vec4 face_state = vec4(0.0, 0.0, 0.0, 0.0);
+instance uniform vec4 face_mark_color : source_color = vec4(0.66, 0.27, 0.22, 1.0);
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_texture = false;
@@ -28,6 +29,9 @@ uniform sampler2D face_atlas_tex : source_color, hint_default_transparent, filte
 uniform sampler2D face_atlas_mask : hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform bool face_atlas_enabled = false;
 uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
+uniform sampler2D face_marks_tex : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform bool face_marks_enabled = false;
+uniform vec2 face_marks_grid = vec2(4.0, 2.0);
 uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
 
 group_uniforms skin_detail;
@@ -145,8 +149,20 @@ void fragment() {
 	if (in_face_uv2) {
 		vec2 face_atlas_tile = face_state.xy;
 		float face_arcane_glow = face_state.z;
-		// Pad inside tile cell to prevent any mipmap bleed from neighboring expression tiles.
+		// Pad inside tile cell to prevent any mipmap bleed from neighboring tiles.
 		vec2 cell_uv = clamp(UV2, vec2(0.015), vec2(0.985));
+
+		// Composite optional UV2 face detail mark (scars, freckles, blush, warpaint, bandage)
+		// BEFORE face_atlas_2d and BEFORE ttsim_gouache_ramp() so marks sit naturally under
+		// eyes/brows and inherit live Season/Mood shadows, PainterAir, and hidden_fade.
+		if (face_marks_enabled && face_state.w > 0.5) {
+			int mark_idx = clamp(int(round(face_state.w)) - 1, 0, 7);
+			vec2 mark_tile = vec2(float(mark_idx % 4), float(mark_idx / 4));
+			vec2 mark_uv = (mark_tile + cell_uv) / max(face_marks_grid, vec2(1.0));
+			vec4 mark_px = texture(face_marks_tex, mark_uv, face_mip_bias);
+			albedo = mix(albedo, mark_px.rgb * face_mark_color.rgb, mark_px.a);
+		}
+
 		vec2 atlas_uv = (face_atlas_tile + cell_uv) / max(face_atlas_grid, vec2(1.0));
 		vec4 face_px = texture(face_atlas_tex, atlas_uv, face_mip_bias);
 		vec3 mask_px = texture(face_atlas_mask, atlas_uv, face_mip_bias).rgb;

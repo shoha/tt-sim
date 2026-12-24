@@ -20,6 +20,12 @@ const EXPECTED_ARCHETYPES: Array[String] = [
 	"tavern_bard",
 	"woodland_ranger",
 	"scifi_scout",
+	"shadow_rogue",
+	"battle_cleric",
+	"wild_barbarian",
+	"town_villager",
+	"wandering_monk",
+	"arcane_alchemist",
 ]
 const EXPECTED_SLIDERS: Array[String] = [
 	"build",
@@ -119,7 +125,7 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	var arch_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		arch_ids.append(String(def.id))
-	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 6 tabletop archetypes defined")
+	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 12 tabletop archetypes defined")
 
 	var base_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.BASE_STYLE_DEFS:
@@ -237,11 +243,14 @@ func test_locked_defaults_cannot_be_altered_by_tampered_json() -> void:
 	_assert_locked_defaults(CharacterCreatorRecipe.resolve_morphs(norm), "normalized_tampered")
 
 
-func test_all_six_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
+func test_all_twelve_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
 	var manifest_ids := _manifest_morph_ids()
 	var catalog := GarmentCatalog.new()
 	catalog.load_catalog()
-	assert_gt(catalog.count(), 10, "garment catalog loaded")
+	assert_eq(catalog.count(), 47, "all 47 skinned garments loaded")
+	var prop_catalog := PropCatalog.new()
+	prop_catalog.load_catalog()
+	assert_eq(prop_catalog.count(), 42, "all 42 rigid props loaded")
 
 	for arch_id in EXPECTED_ARCHETYPES:
 		var recipe := CharacterCreatorRecipe.from_archetype(arch_id)
@@ -263,6 +272,22 @@ func test_all_six_archetypes_resolve_cleanly_against_manifest_and_catalog() -> v
 			assert_true(
 				catalog.has_garment(gid),
 				"%s: garment '%s' (%s) exists in catalog" % [arch_id, gid, slot]
+			)
+
+		var props: Dictionary = recipe.props
+		for pslot in props.keys():
+			var pid := String(props[pslot])
+			assert_true(
+				prop_catalog.has_prop(pid),
+				"%s: prop '%s' (%s) exists in PropCatalog" % [arch_id, pid, pslot]
+			)
+
+		var fmark := String(recipe.get("face_mark", ""))
+		if not fmark.is_empty():
+			assert_gt(
+				CharacterCreatorRecipe.face_mark_index(fmark),
+				0,
+				"%s: face_mark '%s' is valid" % [arch_id, fmark]
 			)
 
 		# JSON round-trip preserves exact normalized shape through AvatarRecipe.normalized.

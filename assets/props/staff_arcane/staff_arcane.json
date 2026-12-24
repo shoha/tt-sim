@@ -1,0 +1,74 @@
+{
+  "id": "staff_arcane",
+  "display_name": "Arcane Crystal Staff",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.016,
+    0.092,
+    0.03
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    12.0,
+    -56.0
+  ],
+  "grip_style": "staff_polearm",
+  "two_handed": true,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/staff_arcane/staff_arcane.glb",
+  "tint_materials": [
+    "StaffWood",
+    "StaffCrown",
+    "StaffCrystal",
+    "StaffGrip"
+  ],
+  "material_types": {
+    "StaffWood": "wood_grain",
+    "StaffCrown": "metal_gold",
+    "StaffCrystal": "visor_glass",
+    "StaffGrip": "leather"
+  },
+  "material_roles": {
+    "StaffWood": "wood",
+    "StaffCrown": "accent",
+    "StaffCrystal": "accent",
+    "StaffGrip": "leather"
+  },
+  "default_colors": {
+    "StaffWood": [
+      0.44,
+      0.28,
+      0.15,
+      1.0
+    ],
+    "StaffCrown": [
+      0.87,
+      0.7,
+      0.29,
+      1.0
+    ],
+    "StaffCrystal": [
+      0.36,
+      0.8,
+      0.96,
+      1.0
+    ],
+    "StaffGrip": [
+      0.34,
+      0.2,
+      0.12,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "arcane",
+    "mage",
+    "weapon",
+    "two_handed"
+  ],
+  "visual_tris": 460,
+  "proxy_tris": 76
+}

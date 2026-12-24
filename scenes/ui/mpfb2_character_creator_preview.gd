@@ -17,6 +17,7 @@ const FULL_PITCH_DEG := 11.0
 const PORTRAIT_PITCH_DEG := 2.0
 const FULL_YAW_START_RAD := 0.34
 const PORTRAIT_FACING_RAD := 0.16
+const REAR_FACING_RAD := PI - 0.42
 const TURN_RAD_PER_S := 0.22
 const RESUME_DELAY_S := 2.5
 const DRAG_RAD_PER_PX := 0.011
@@ -40,6 +41,7 @@ var recipe: Dictionary = {}
 var view: Node3D = null
 var current_mood: StringName = &"summer"
 var portrait_mode := false
+var rear_view := false
 var turning := true
 var applies := 0
 
@@ -63,6 +65,7 @@ var _blend := 0.0
 var _dragging := false
 var _resume_at_s := 0.0
 var _portrait_settled := false
+var _rear_settled := false
 
 
 func _ready() -> void:
@@ -181,10 +184,28 @@ func set_mood(mood_id: StringName) -> void:
 
 ## Eases the camera smoothly between Full-Body (`false`) and Portrait (`true`).
 func set_portrait(on: bool) -> void:
+	if on:
+		rear_view = false
+		_rear_settled = false
+	elif rear_view:
+		rear_view = false
+		_rear_settled = false
 	if portrait_mode == on:
 		return
 	portrait_mode = on
 	_portrait_settled = false
+	_resume_at_s = 0.0
+
+
+## Eases the turntable smoothly to a rear-3/4 view to inspect backpacks, quivers, and wings.
+func set_rear_view(on: bool) -> void:
+	if on:
+		portrait_mode = false
+		_portrait_settled = false
+	if rear_view == on and not on:
+		return
+	rear_view = on
+	_rear_settled = false
 	_resume_at_s = 0.0
 
 
@@ -196,6 +217,8 @@ func snap_camera(yaw_rad: float = NAN) -> void:
 			_pivot.rotation.y = yaw_rad
 		elif portrait_mode:
 			_pivot.rotation.y = PORTRAIT_FACING_RAD
+		elif rear_view:
+			_pivot.rotation.y = REAR_FACING_RAD
 	_place_camera()
 
 
@@ -219,7 +242,15 @@ func camera_pose_at(t: float) -> Dictionary:
 	var full_focus := Vector3(0.0, (top + bottom) * 0.5 + 0.02, 0.0)
 
 	var garments: Dictionary = recipe.get("garments", {})
-	var has_tall_hat := String(garments.get("head", "")) == "hat_wizard"
+	var props: Dictionary = recipe.get("props", {})
+	var head_g := String(garments.get("head", ""))
+	var head_p := String(props.get("head", ""))
+	var head_f := String(props.get("head_feature", ""))
+	var has_tall_hat := (
+		head_g == "hat_wizard"
+		or head_p in ["hat_wide_brim", "hat_tricorn", "helm_horned_viking"]
+		or not head_f.is_empty()
+	)
 	var portrait_span := PORTRAIT_HALF_SPAN_M + (PORTRAIT_HAT_EXTRA_SPAN_M if has_tall_hat else 0.0)
 	var head_y := _live_head_y()
 	var focus_y := head_y + HEAD_CENTER_OFFSET_M + (HEAD_HAT_OFFSET_M if has_tall_hat else 0.0)
@@ -443,6 +474,12 @@ func _process(delta: float) -> void:
 				_pivot.rotation.y = lerp_angle(_pivot.rotation.y, PORTRAIT_FACING_RAD, step)
 				if absf(angle_difference(_pivot.rotation.y, PORTRAIT_FACING_RAD)) < 0.01:
 					_portrait_settled = true
+		elif rear_view:
+			if not _rear_settled:
+				var step := 1.0 - exp(-delta * EASE_RATE)
+				_pivot.rotation.y = lerp_angle(_pivot.rotation.y, REAR_FACING_RAD, step)
+				if absf(angle_difference(_pivot.rotation.y, REAR_FACING_RAD)) < 0.01:
+					_rear_settled = true
 		elif turning:
 			_pivot.rotation.y += TURN_RAD_PER_S * delta
 	_place_camera()
@@ -453,6 +490,7 @@ func _gui_input(event: InputEvent) -> void:
 		_dragging = event.pressed
 		if event.pressed:
 			_portrait_settled = true
+			_rear_settled = true
 		else:
 			_resume_at_s = RESUME_DELAY_S
 		accept_event()

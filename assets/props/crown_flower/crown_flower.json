@@ -1,0 +1,65 @@
+{
+  "id": "crown_flower",
+  "display_name": "Flower Crown",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/crown_flower/crown_flower.glb",
+  "tint_materials": [
+    "CrownVines",
+    "CrownLeaves",
+    "CrownBlooms"
+  ],
+  "material_types": {
+    "CrownVines": "wood_grain",
+    "CrownLeaves": "cloth_linen",
+    "CrownBlooms": "cloth_velvet"
+  },
+  "material_roles": {
+    "CrownVines": "wood",
+    "CrownLeaves": "secondary",
+    "CrownBlooms": "accent"
+  },
+  "default_colors": {
+    "CrownVines": [
+      0.42,
+      0.28,
+      0.16,
+      1.0
+    ],
+    "CrownLeaves": [
+      0.28,
+      0.56,
+      0.3,
+      1.0
+    ],
+    "CrownBlooms": [
+      0.94,
+      0.72,
+      0.34,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "druid",
+    "fey",
+    "cozy",
+    "headgear"
+  ],
+  "visual_tris": 776,
+  "proxy_tris": 0
+}

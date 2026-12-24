@@ -1,0 +1,55 @@
+{
+  "id": "mask_bandit_domino",
+  "display_name": "Bandit Domino Mask",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/mask_bandit_domino/mask_bandit_domino.glb",
+  "tint_materials": [
+    "MaskFabric",
+    "MaskTrim"
+  ],
+  "material_types": {
+    "MaskFabric": "cloth_velvet",
+    "MaskTrim": "leather"
+  },
+  "material_roles": {
+    "MaskFabric": "primary",
+    "MaskTrim": "accent"
+  },
+  "default_colors": {
+    "MaskFabric": [
+      0.18,
+      0.18,
+      0.22,
+      1.0
+    ],
+    "MaskTrim": [
+      0.68,
+      0.5,
+      0.24,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "rogue",
+    "bandit",
+    "face_accessory"
+  ],
+  "visual_tris": 624,
+  "proxy_tris": 0
+}

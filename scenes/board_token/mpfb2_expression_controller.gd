@@ -55,10 +55,12 @@ var living_enabled := true
 var demeanor := 0.0
 var current_tile := TILE_IDLE
 var current_arcane_glow := 0.0
+var face_mark_index := 0
 var step_count := 0
 
 var _mesh: MeshInstance3D = null
 var _material: ShaderMaterial = null
+var _face_mark_explicit := false
 var _rng := RandomNumberGenerator.new()
 var _last_clip_id := "idle"
 var _last_clip_norm_t := 0.0
@@ -79,6 +81,7 @@ var _override_glow := 0.0
 
 var _pushed_tile := Vector2(-1.0, -1.0)
 var _pushed_glow := -1.0
+var _pushed_mark := -1.0
 
 
 func _init() -> void:
@@ -87,11 +90,24 @@ func _init() -> void:
 
 
 ## Binds the BaseBody `MeshInstance3D` receiving the packed `face_state` instance uniform
-## (`xy = face_atlas_tile`, `z = face_arcane_glow`) so tokens share one immutable body material.
+## (`xy = face_atlas_tile`, `z = face_arcane_glow`, `w = face_mark_index`) so tokens share
+## one immutable body material.
 func bind_mesh(mesh: MeshInstance3D) -> void:
 	_mesh = mesh
 	_pushed_tile = Vector2(-1.0, -1.0)
 	_pushed_glow = -1.0
+	_pushed_mark = -1.0
+	_push_uniforms(true)
+
+
+## Sets the active UV2 face mark index (`0` = none, `1..8` = face_marks_atlas.png tile)
+## preserved in `face_state.w` across all live expression updates.
+func set_face_mark_index(idx: int) -> void:
+	_face_mark_explicit = true
+	var clamped := clampi(idx, 0, 8)
+	if face_mark_index == clamped and absf(_pushed_mark - float(clamped)) <= 0.001:
+		return
+	face_mark_index = clamped
 	_push_uniforms(true)
 
 
@@ -364,16 +380,23 @@ func _evaluate(clip_id: String, clip_norm_t: float) -> void:
 
 
 func _push_uniforms(force: bool) -> void:
+	var mark_w := float(face_mark_index)
+	if not _face_mark_explicit and _mesh != null and is_instance_valid(_mesh):
+		var prev: Variant = _mesh.get_instance_shader_parameter(&"face_state")
+		if prev is Vector4:
+			mark_w = (prev as Vector4).w
 	var tile_changed := force or not current_tile.is_equal_approx(_pushed_tile)
 	var glow_changed := force or absf(current_arcane_glow - _pushed_glow) > 0.001
-	if not tile_changed and not glow_changed:
+	var mark_changed := force or absf(mark_w - _pushed_mark) > 0.001
+	if not tile_changed and not glow_changed and not mark_changed:
 		return
 	if _mesh != null and is_instance_valid(_mesh):
 		_mesh.set_instance_shader_parameter(
-			&"face_state", Vector4(current_tile.x, current_tile.y, current_arcane_glow, 0.0)
+			&"face_state", Vector4(current_tile.x, current_tile.y, current_arcane_glow, mark_w)
 		)
 		_pushed_tile = current_tile
 		_pushed_glow = current_arcane_glow
+		_pushed_mark = mark_w
 		return
 	if _material == null or not is_instance_valid(_material):
 		return

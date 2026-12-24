@@ -1,12 +1,13 @@
 extends AnimatedCanvasLayerPanel
 
-## Paper-themed MPFB2 Character Creator modal.
+## Paper-themed 7-tab MPFB2 Character Creator modal.
 ##
 ## Exposes ONLY the 7 concise macro body-type sliders from CharacterCreatorRecipe.SLIDER_DEFS,
-## preserves the locked invisible miniature defaults under the hood, previews the live
-## Mpfb2TokenView on a warm painted diorama turntable with Summer / Dusk / Tavern Board Mood
-## lighting, and plugs lazily by path into AvatarRoster, in-game AvatarTab, and right-click
-## Edit avatar without growing test_boot_graph.gd past its startup limit.
+## preserves the locked invisible miniature defaults under the hood, builds its 7 tabs lazily
+## via PaneStack.add_pane_builder(), previews the live Mpfb2TokenView on a warm painted diorama
+## turntable with Summer / Dusk / Tavern Board Mood lighting + rear-3/4 back-pack orbit, and
+## plugs lazily by path into AvatarRoster, in-game AvatarTab, and right-click Edit avatar
+## without growing test_boot_graph.gd past its startup limit.
 
 signal create_confirmed(recipe: Dictionary, token_name: String)
 signal edit_confirmed(
@@ -22,6 +23,7 @@ signal library_saved(entry: Dictionary)
 const SCENE_PATH := "res://scenes/ui/mpfb2_character_creator.tscn"
 const PREVIEW_PATH := "res://scenes/ui/mpfb2_character_creator_preview.gd"
 const PANES_PATH := "res://scenes/ui/mpfb2_character_creator_panes.gd"
+const GEAR_PANES_PATH := "res://scenes/ui/mpfb2_character_creator_gear_panes.gd"
 const MOODS_PATH := "res://utils/mpfb2_preview_moods.gd"
 const ASSET_CACHE_PATH := "res://addons/character_creator/mpfb2_asset_cache.gd"
 const LIBRARY_META := &"avatar_library_id"
@@ -31,17 +33,26 @@ const APPLY_LABEL := "Apply changes"
 const SAVE_LABEL := "Save character"
 const DEFAULT_NAME := "Hero"
 
-## Five calm tabs matching the creator's IconRail + PaneStack.
+## Seven unique-icon tabs matching the creator's vertical IconRail + lazy PaneStack.
 const TABS := [
 	[&"archetypes", "sparkles", "Archetypes"],
-	[&"body", "adjustments", "Body Type"],
-	[&"wardrobe", "shirt", "Wardrobe"],
+	[&"body", "adjustments", "Body"],
+	[&"hair_face", "mood-smile", "Hair & Face"],
+	[&"wardrobe", "shirt", "Clothing"],
+	[&"gear", "sword", "Gear"],
 	[&"colors", "palette", "Colors"],
-	[&"stance", "walk", "Stance & Base"],
+	[&"stance", "walk", "Stance"],
 ]
+
+## Skinned headgear IDs (routed to garments.head; all other headgear IDs route to props.head).
+const SKINNED_HEADGEAR_IDS: PackedStringArray = ["hat_wizard", "circlet_royal", "hood_ranger"]
+## Skinned face-accessory garment IDs (routed to garments.accessory; others to props).
+const SKINNED_FACE_ACCESSORY_IDS: PackedStringArray = ["visor_scifi"]
 
 ## Wardrobe slots that gently ease the stage camera to a face/head Portrait view.
 const PORTRAIT_WARDROBE_SLOTS := ["hair", "facial_hair", "head", "accessory"]
+## Prop slots that gently ease the stage camera to Portrait view.
+const PORTRAIT_PROP_SLOTS := ["head", "head_feature", "face_accessory"]
 ## Body sliders that gently ease the stage camera to Portrait vs Full-Body.
 const PORTRAIT_SLIDERS := ["demeanor"]
 
@@ -80,8 +91,17 @@ var camera_pills: SegmentPills
 var mood_pills: SegmentPills
 
 var archetype_buttons: Dictionary = {}
+var archetype_genre_pills: SegmentPills
 var slider_rows: Dictionary = {}
 var wardrobe_rows: Dictionary = {}
+var prop_rows: Dictionary = {}
+var headgear_tiles: TileRow
+var face_accessory_tiles: TileRow
+var face_mark_tiles: TileRow
+var clothing_filter_pills: SegmentPills
+var gear_filter_pills: SegmentPills
+var offhand_badge: Label
+var offhand_item_ids: Array = []
 var color_swatch_rows: Dictionary = {}
 var color_pickers: Dictionary = {}
 var stance_tiles: TileRow
@@ -98,6 +118,8 @@ var _closing := false
 var _counted_open := false
 var _save_choice: AvatarSaveChoice = null
 var _moods: Variant = null
+var _panes_mod: Variant = null
+var _gear_panes_mod: Variant = null
 
 @onready var panel: PanelContainer = %PanelContainer
 @onready var content: VBoxContainer = %Content
@@ -224,13 +246,14 @@ func flush_pending_sliders() -> void:
 # --- Public editor actions ---------------------------------------------------------------------
 
 
-## Switches the active right-hand tab (&"archetypes", &"body", &"wardrobe", &"colors", &"stance").
+## Switches the active right-hand tab (&"archetypes", &"body", &"hair_face", &"wardrobe",
+## &"gear", &"colors", &"stance").
 func select_tab(tab_id: StringName) -> void:
 	if rail != null and rail.has_item(tab_id):
 		rail.select(tab_id)
 
 
-## Applies one of the 6 tabletop archetype templates.
+## Applies one of the 12 tabletop archetype templates.
 func pick_archetype(archetype_id: String) -> void:
 	var next := CharacterCreatorRecipe.from_archetype(archetype_id)
 	if not _name_edited:
@@ -266,17 +289,96 @@ func reset_body() -> void:
 func pick_garment(slot_id: String, garment_id: String) -> void:
 	var next := recipe.duplicate(true)
 	var garments: Dictionary = (next.get("garments", {}) as Dictionary).duplicate(true)
+	var props: Dictionary = (next.get("props", {}) as Dictionary).duplicate(true)
 	if garment_id.is_empty():
 		garments.erase(slot_id)
 	else:
 		garments[slot_id] = garment_id
+	if slot_id == "head":
+		props.erase("head")
+	elif slot_id == "accessory" and not garment_id.is_empty():
+		props.erase("face_accessory")
 	next["garments"] = garments
+	next["props"] = props
 	_apply(next)
 	set_portrait(PORTRAIT_WARDROBE_SLOTS.has(slot_id))
 
 
+## Equips rigid 1-bone `prop_id` in prop `slot_id` (empty clears).
+## Back items smoothly orbit the stage turntable to a rear-3/4 preview.
+func pick_prop(slot_id: String, prop_id: String) -> void:
+	var next := recipe.duplicate(true)
+	var props: Dictionary = (next.get("props", {}) as Dictionary).duplicate(true)
+	var garments: Dictionary = (next.get("garments", {}) as Dictionary).duplicate(true)
+	if prop_id.is_empty():
+		props.erase(slot_id)
+	else:
+		props[slot_id] = prop_id
+	if slot_id == "head":
+		garments.erase("head")
+	elif slot_id == "face_accessory" and not prop_id.is_empty():
+		garments.erase("accessory")
+	next["props"] = props
+	next["garments"] = garments
+	_apply(next)
+	if slot_id == "back_item":
+		set_rear_view(not prop_id.is_empty())
+	elif PORTRAIT_PROP_SLOTS.has(slot_id):
+		set_portrait(true)
+	else:
+		set_portrait(false)
+
+
+## Unified headgear picker routing skinned headgear to `garments.head` and rigid props to
+## `props.head` (mutually exclusive so characters never wear two hats at once).
+func pick_headgear(item_id: String) -> void:
+	if item_id.is_empty():
+		var next := recipe.duplicate(true)
+		var garments: Dictionary = (next.get("garments", {}) as Dictionary).duplicate(true)
+		var props: Dictionary = (next.get("props", {}) as Dictionary).duplicate(true)
+		garments.erase("head")
+		props.erase("head")
+		next["garments"] = garments
+		next["props"] = props
+		_apply(next)
+		set_portrait(true)
+		return
+	if SKINNED_HEADGEAR_IDS.has(item_id):
+		pick_garment("head", item_id)
+	else:
+		pick_prop("head", item_id)
+
+
+## Unified face-accessory picker routing `visor_scifi` to `garments.accessory` and rigid face
+## props to `props.face_accessory`.
+func pick_face_accessory(item_id: String) -> void:
+	if item_id.is_empty():
+		var next := recipe.duplicate(true)
+		var garments: Dictionary = (next.get("garments", {}) as Dictionary).duplicate(true)
+		var props: Dictionary = (next.get("props", {}) as Dictionary).duplicate(true)
+		garments.erase("accessory")
+		props.erase("face_accessory")
+		next["garments"] = garments
+		next["props"] = props
+		_apply(next)
+		set_portrait(true)
+		return
+	if SKINNED_FACE_ACCESSORY_IDS.has(item_id):
+		pick_garment("accessory", item_id)
+	else:
+		pick_prop("face_accessory", item_id)
+
+
+## Selects or clears the zero-geometry UV2 face mark (`scar_eye`, `freckles`, etc.).
+func pick_face_mark(mark_id: String) -> void:
+	var next := recipe.duplicate(true)
+	next["face_mark"] = mark_id
+	_apply(next)
+	set_portrait(true)
+
+
 ## Updates a semantic color slot (`skin`, `eyes`, `hair`, `primary`, `secondary`, `accent`,
-## `metal`, `leather`) with a hex string.
+## `metal`, `leather`, `wood`, `face_mark`) with a hex string.
 func pick_color(color_slot: String, hex_color: String) -> void:
 	var next := recipe.duplicate(true)
 	var colors: Dictionary = (next.get("colors", {}) as Dictionary).duplicate(true)
@@ -315,6 +417,14 @@ func set_portrait(on: bool) -> void:
 		preview.set_portrait(on)
 	if camera_pills != null:
 		camera_pills.select(&"portrait" if on else &"full")
+
+
+## Smoothly orbits the stage preview to a rear-3/4 angle to inspect Back & Packs gear.
+func set_rear_view(on: bool) -> void:
+	if preview != null:
+		preview.set_rear_view(on)
+	if camera_pills != null:
+		camera_pills.select(&"full")
 
 
 ## Rolls a harmonious random tabletop miniature while keeping locked defaults immutable.
@@ -395,8 +505,6 @@ func _build_header(editing: bool) -> void:
 	header.setup("Edit character" if editing else "Character creator", "", true)
 	header.close_requested.connect(cancel)
 
-	# Embed the character Name input directly inside MenuHeader's top row before the Close X
-	# so the modal stays airy and fits 1280x720 with generous turntable & pane room.
 	var row := header.title_label.get_parent() as HBoxContainer
 	row.theme_type_variation = &"BoxContainerSnug"
 	var name_label := Label.new()
@@ -509,33 +617,90 @@ func _build_tabs() -> void:
 	for entry in TABS:
 		rail.add_item(entry[0] as StringName, String(entry[1]), String(entry[2]))
 
-	var panes_mod: Variant = load(PANES_PATH)
-	var arch_built: Dictionary = panes_mod.build_archetypes_pane(pick_archetype, surprise)
-	archetype_buttons = arch_built.buttons
-	surprise_button = arch_built.surprise_button
-	stack.add_pane(&"archetypes", arch_built.pane as Control)
-
-	var body_built: Dictionary = panes_mod.build_body_pane(set_slider, reset_body)
-	slider_rows = body_built.rows
-	reset_body_button = body_built.reset_button
-	stack.add_pane(&"body", body_built.pane as Control)
-
-	var ward_built: Dictionary = panes_mod.build_wardrobe_pane(pick_garment)
-	wardrobe_rows = ward_built.rows
-	stack.add_pane(&"wardrobe", ward_built.pane as Control)
-
-	var colors_built: Dictionary = panes_mod.build_colors_pane(pick_color)
-	color_swatch_rows = colors_built.swatch_rows
-	color_pickers = colors_built.pickers
-	stack.add_pane(&"colors", colors_built.pane as Control)
-
-	var stance_built: Dictionary = panes_mod.build_stance_pane(pick_stance, pick_base_style)
-	stance_tiles = stance_built.stance_tiles
-	base_tiles = stance_built.base_tiles
-	stack.add_pane(&"stance", stance_built.pane as Control)
+	stack.add_pane_builder(&"archetypes", _build_archetypes_tab)
+	stack.add_pane_builder(&"body", _build_body_tab)
+	stack.add_pane_builder(&"hair_face", _build_hair_face_tab)
+	stack.add_pane_builder(&"wardrobe", _build_wardrobe_tab)
+	stack.add_pane_builder(&"gear", _build_gear_tab)
+	stack.add_pane_builder(&"colors", _build_colors_tab)
+	stack.add_pane_builder(&"stance", _build_stance_tab)
+	stack.pane_built.connect(func(_id: StringName, _pane: Control) -> void: _sync_controls())
 
 	rail.selection_changed.connect(_on_rail_selected)
 	rail.select(&"archetypes")
+
+
+func _panes() -> Variant:
+	if _panes_mod == null:
+		_panes_mod = load(PANES_PATH)
+	return _panes_mod
+
+
+func _gear_panes() -> Variant:
+	if _gear_panes_mod == null:
+		_gear_panes_mod = load(GEAR_PANES_PATH)
+	return _gear_panes_mod
+
+
+func _build_archetypes_tab() -> Control:
+	var built: Dictionary = _panes().build_archetypes_pane(pick_archetype, surprise)
+	archetype_buttons = built.buttons
+	surprise_button = built.surprise_button
+	archetype_genre_pills = built.genre_pills
+	return built.pane as Control
+
+
+func _build_body_tab() -> Control:
+	var built: Dictionary = _panes().build_body_pane(set_slider, reset_body)
+	slider_rows = built.rows
+	reset_body_button = built.reset_button
+	return built.pane as Control
+
+
+func _build_hair_face_tab() -> Control:
+	var built: Dictionary = _gear_panes().build_hair_face_pane(
+		pick_garment, pick_prop, pick_face_accessory, pick_face_mark
+	)
+	for sid in (built.garment_rows as Dictionary).keys():
+		wardrobe_rows[sid] = built.garment_rows[sid]
+	for sid in (built.prop_rows as Dictionary).keys():
+		prop_rows[sid] = built.prop_rows[sid]
+	face_accessory_tiles = built.face_accessory_tiles
+	face_mark_tiles = built.face_mark_tiles
+	return built.pane as Control
+
+
+func _build_wardrobe_tab() -> Control:
+	var built: Dictionary = _gear_panes().build_clothing_pane(pick_garment, pick_headgear)
+	clothing_filter_pills = built.filter_pills
+	for sid in (built.rows as Dictionary).keys():
+		wardrobe_rows[sid] = built.rows[sid]
+	headgear_tiles = built.headgear_tiles
+	return built.pane as Control
+
+
+func _build_gear_tab() -> Control:
+	var built: Dictionary = _gear_panes().build_gear_pane(pick_prop)
+	gear_filter_pills = built.filter_pills
+	for sid in (built.prop_rows as Dictionary).keys():
+		prop_rows[sid] = built.prop_rows[sid]
+	offhand_badge = built.offhand_badge
+	offhand_item_ids = built.offhand_item_ids
+	return built.pane as Control
+
+
+func _build_colors_tab() -> Control:
+	var built: Dictionary = _panes().build_colors_pane(pick_color)
+	color_swatch_rows = built.swatch_rows
+	color_pickers = built.pickers
+	return built.pane as Control
+
+
+func _build_stance_tab() -> Control:
+	var built: Dictionary = _panes().build_stance_pane(pick_stance, pick_base_style)
+	stance_tiles = built.stance_tiles
+	base_tiles = built.base_tiles
+	return built.pane as Control
 
 
 func _build_footer() -> void:
@@ -590,6 +755,33 @@ func _sync_controls() -> void:
 		var gid := String(garments.get(slot_id, ""))
 		(wardrobe_rows[slot_id] as TileRow).select(StringName(gid))
 
+	var props: Dictionary = recipe.get("props", {})
+	for slot_id in prop_rows.keys():
+		var pid := String(props.get(slot_id, ""))
+		(prop_rows[slot_id] as TileRow).select(StringName(pid))
+
+	if headgear_tiles != null:
+		var head_id := String(props.get("head", ""))
+		if head_id.is_empty():
+			head_id = String(garments.get("head", ""))
+		headgear_tiles.select(StringName(head_id))
+
+	if face_accessory_tiles != null:
+		var face_acc := String(props.get("face_accessory", ""))
+		if face_acc.is_empty():
+			face_acc = String(garments.get("accessory", ""))
+		face_accessory_tiles.select(StringName(face_acc))
+
+	if face_mark_tiles != null:
+		face_mark_tiles.select(StringName(String(recipe.get("face_mark", ""))))
+
+	if prop_rows.has("weapon_offhand") and _gear_panes_mod != null:
+		var main_w := String(props.get("weapon_main", ""))
+		var locked := not main_w.is_empty() and CharacterCreatorRecipe.is_two_handed_prop(main_w)
+		_gear_panes_mod.sync_offhand_lock(
+			prop_rows["weapon_offhand"] as TileRow, offhand_badge, offhand_item_ids, locked
+		)
+
 	var colors: Dictionary = recipe.get("colors", {})
 	for cid in color_swatch_rows.keys():
 		var hex := String(colors.get(cid, "#ffffff")).strip_edges().to_lower()
@@ -626,7 +818,9 @@ func _save_to_library(final_name: String, final_recipe: Dictionary) -> void:
 func _on_rail_selected(id: StringName) -> void:
 	if stack != null:
 		stack.show_pane(id)
-	if id in [&"archetypes", &"stance"]:
+	if id == &"hair_face":
+		set_portrait(true)
+	elif id in [&"archetypes", &"wardrobe", &"gear", &"stance"]:
 		set_portrait(false)
 
 

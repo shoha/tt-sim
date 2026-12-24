@@ -1,0 +1,56 @@
+{
+  "id": "monocle_brass",
+  "display_name": "Brass Monocle",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/monocle_brass/monocle_brass.glb",
+  "tint_materials": [
+    "MonocleBrass",
+    "MonocleLens"
+  ],
+  "material_types": {
+    "MonocleBrass": "metal_gold",
+    "MonocleLens": "visor_glass"
+  },
+  "material_roles": {
+    "MonocleBrass": "accent",
+    "MonocleLens": "secondary"
+  },
+  "default_colors": {
+    "MonocleBrass": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ],
+    "MonocleLens": [
+      0.74,
+      0.9,
+      0.98,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "noble",
+    "steampunk",
+    "scholar",
+    "face_accessory"
+  ],
+  "visual_tris": 404,
+  "proxy_tris": 0
+}
