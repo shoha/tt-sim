@@ -346,6 +346,8 @@ func _watch() -> void:
 		return
 	_watching = true
 	(Engine.get_main_loop() as SceneTree).process_frame.connect(_on_frame)
+	if not RenderingServer.frame_pre_draw.is_connected(_sync_stencil):
+		RenderingServer.frame_pre_draw.connect(_sync_stencil)
 
 
 func _unwatch() -> void:
@@ -355,14 +357,22 @@ func _unwatch() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree.process_frame.is_connected(_on_frame):
 		tree.process_frame.disconnect(_on_frame)
+	if RenderingServer.frame_pre_draw.is_connected(_sync_stencil):
+		RenderingServer.frame_pre_draw.disconnect(_sync_stencil)
+
+
+## Syncs the occlusion-gated stencil shader right before the frame draws (frame_pre_draw fires
+## after VisualEffectsController._process -> TokenGhost.apply_budget, avoiding 1-frame lag).
+func _sync_stencil() -> void:
+	var want_stencil := TokenGhost.has_active_ghosts()
+	if want_stencil != _stencil_active:
+		set_stencil_active(want_stencil)
 
 
 ## Syncs the occlusion-gated stencil shader toggle and copies the ground's token feet onto the
 ## marks when they change.
 func _on_frame() -> void:
-	var want_stencil := TokenGhost.has_active_ghosts()
-	if want_stencil != _stencil_active:
-		set_stencil_active(want_stencil)
+	_sync_stencil()
 	if _ground == null:
 		return
 	var n: Variant = _ground.get_shader_parameter(&"tok_n")

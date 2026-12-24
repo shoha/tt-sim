@@ -379,7 +379,7 @@ func _update_emitter_positions() -> void:
 	var at_eye := CameraRig.is_street_perspective(_camera)
 	if at_eye:
 		center = _camera.global_position
-	var ground_y := _sample_ground_y(Vector2(center.x, center.z))
+	var ground_y := _sample_ground_y(Vector2(center.x, center.z), center.y)
 	var base_y := emitter_base_y(at_eye, center.y, ground_y)
 	_view_center = Vector3(center.x, base_y, center.z)
 	var rain_pos := Vector3(center.x, base_y + RAIN_EMIT_HEIGHT, center.z)
@@ -414,17 +414,17 @@ func _update_emitter_positions() -> void:
 		_rain_collision.size = Vector3(collision_extent, col_height, collision_extent)
 
 
-func _sample_ground_y(at_xz: Vector2) -> float:
+func _sample_ground_y(at_xz: Vector2, fallback_y: float = 0.0) -> float:
 	if _ground_height_fn.is_valid():
 		return float(_ground_height_fn.call(at_xz))
-	return 0.0
+	return fallback_y
 
 
-## Base ground elevation (world Y) that rain, snow, and wind emitters anchor above, keeping
-## emitters above sculpted hills (> 10 m) in tabletop views and above eye height at street level.
-## Pure.
-static func emitter_base_y(_at_eye: bool, center_y: float, ground_y: float) -> float:
-	return maxf(center_y, ground_y)
+## Base ground elevation (world Y) that rain, snow, and wind emitters anchor above: keeps emitters
+## above sculpted hills and down into negative-Y valleys in tabletop views, and at or above eye
+## height at street level. Pure.
+static func emitter_base_y(at_eye: bool, center_y: float, ground_y: float) -> float:
+	return maxf(center_y, ground_y) if at_eye else ground_y
 
 
 ## The half-width of the box the weather falls in, in meters. Orthographic/tabletop: the visible

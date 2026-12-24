@@ -653,6 +653,7 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	editor.edited.connect(func() -> void: _bounds_stale = true)
 	editor.edited.connect(_refresh_tools)
 	editor.edited.connect(_refresh_layers_pane)
+	editor.edited.connect(_sync_cave_view_look)
 	if not editor.terra.landed.is_connected(_on_terra_landed):
 		editor.terra.landed.connect(_on_terra_landed)
 	if panel != null and panel.terra_layers_pane != null:
@@ -871,6 +872,7 @@ func _on_atmosphere_environment_changed(preset: String, overrides: Dictionary) -
 	level.environment_preset = preset
 	level.environment_overrides = overrides.duplicate()
 	_environment.apply_environment_settings(preset, overrides)
+	_sync_cave_view_look()
 	mark_edited()
 
 

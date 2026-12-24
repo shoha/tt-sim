@@ -275,6 +275,70 @@ func test_s6_cave_rock_includes_light_pool_and_cave_view_refreshes_on_live_look_
 	)
 
 
+func test_s6_authoring_first_cave_inherits_non_summer_mood_and_preset_changes() -> void:
+	# Verify AuthoringController wires editor.edited -> _sync_cave_view_look().
+	var ac_src := FileAccess.get_file_as_string(
+		"res://scenes/states/authoring/authoring_controller.gd"
+	)
+	assert_string_contains(
+		ac_src,
+		"editor.edited.connect(_sync_cave_view_look)",
+		"AuthoringController hooks editor.edited to sync newly created CaveView"
+	)
+
+	# Start on a cave-less map under an arctic (winter) preset with low 20 deg sun.
+	var doc := MapDocument.create_flat(Vector2i(64, 64), "grass", "p0a_first_cave", 11)
+	var map_root := Node3D.new()
+	map_root.name = "LevelMap"
+	_game_map.map_container.add_child(map_root)
+	var env_mgr := LevelEnvironmentManager.new()
+	var lvl := LevelData.new()
+	lvl.environment_preset = "arctic"
+	lvl.visual_settings.sun.elevation_degrees = 20.0
+	env_mgr.apply_level_environment(lvl, _game_map.world_viewport)
+
+	var ac := AuthoringController.new()
+	add_child_autofree(ac)
+	ac.level = lvl
+	ac.map_root = map_root
+	ac._environment = env_mgr
+
+	# Place the FIRST cave onto the cave-less map (CaveView.ensure_on initializes to summer/45).
+	doc.caves = [MapCaveIO.record(1, 1, Vector2.ZERO, 0.0, 4.6, 6.4, 0.0, 2.9, 4.3)]
+	var view := CaveView.ensure_on(map_root, doc)
+	assert_eq(view.mood, RenderStyle.SEASON_SUMMER, "fresh CaveView starts on default summer")
+
+	# AuthoringController's edited handler connects and immediately re-tones to winter / 20 deg.
+	ac._sync_cave_view_look()
+	assert_true(
+		env_mgr.painted_look_changed.is_connected(view._on_painted_look_changed),
+		"first cave subscribes to AuthoringController's LevelEnvironmentManager"
+	)
+	assert_eq(view.mood, "winter", "first cave inherits non-summer winter mood immediately")
+	assert_almost_eq(view.elevation, 20.0, 1e-4, "first cave inherits live 20 deg sun elevation")
+	var winter_lit: Vector3 = view.collar(1).material.get_shader_parameter(&"rock_lit")
+
+	# Calling connect_environment() again on the same env is an idempotent no-op.
+	view.collar(1).material.set_shader_parameter(&"rock_lit", Vector3(0.11, 0.22, 0.33))
+	view.connect_environment(env_mgr)
+	assert_eq(
+		view.collar(1).material.get_shader_parameter(&"rock_lit"),
+		Vector3(0.11, 0.22, 0.33),
+		"connect_environment() is idempotent when already connected to env"
+	)
+
+	# Changing atmosphere environment preset via _on_atmosphere_environment_changed updates CaveView.
+	ac._on_atmosphere_environment_changed("outdoor_sunset", {})
+	assert_eq(view.mood, "dusk", "preset change to outdoor_sunset updates CaveView to dusk")
+	var dusk_lit: Vector3 = view.collar(1).material.get_shader_parameter(&"rock_lit")
+	assert_ne(dusk_lit, winter_lit, "preset change re-tones cave collar uniforms")
+	assert_ne(
+		dusk_lit, Vector3(0.11, 0.22, 0.33), "preset change pushes fresh tones over old material"
+	)
+	env_mgr.clear()
+	map_root.free()
+
+
 # =============================================================================
 # 4. 512 m Safety Caps — PainterOcclusion MAX_SIDE & WeatherRenderer
 # =============================================================================
@@ -326,9 +390,22 @@ func test_weather_renderer_anchors_to_ground_elevation_and_clamps_wide_emission_
 	# Normal tabletop zoom stays unchanged.
 	var normal := WeatherRenderer.emission_half_extent(false, 20.0, Vector2i(1920, 1080))
 	assert_almost_eq(normal, 20.0 * 0.5 * (1920.0 / 1080.0) * WeatherRenderer.EMISSION_MARGIN, 1e-3)
-	# Pure elevation anchor keeps emitters above > 10 m hills.
+	# Pure elevation anchor keeps emitters above > 10 m hills and down into negative-Y valleys
+	# in tabletop views, while EyeView stays at or above camera height.
 	assert_almost_eq(WeatherRenderer.emitter_base_y(false, 0.0, 18.0), 18.0, 1e-4)
+	assert_almost_eq(
+		WeatherRenderer.emitter_base_y(false, 0.0, -10.0),
+		-10.0,
+		1e-4,
+		"tabletop view anchors emitters down into negative-Y valleys"
+	)
 	assert_almost_eq(WeatherRenderer.emitter_base_y(true, 19.6, 18.0), 19.6, 1e-4)
+	assert_almost_eq(
+		WeatherRenderer.emitter_base_y(true, 1.6, -10.0),
+		1.6,
+		1e-4,
+		"eye view keeps emitters at or above eye camera height"
+	)
 
 	# Live WeatherRenderer on a 22 m hill places rain, snow, wind & collision above the hill.
 	var holder := Node3D.new()
@@ -380,6 +457,33 @@ func test_weather_renderer_anchors_to_ground_elevation_and_clamps_wide_emission_
 		22.0,
 		1e-3,
 		"collision heightfield anchors vertically at hill elevation"
+	)
+
+	# Negative-Y valley (-10 m): tabletop emitters and collision follow the valley floor down.
+	weather.set_ground_height_fn(func(_xz: Vector2) -> float: return -10.0)
+	weather._update_emitter_positions()
+	assert_almost_eq(
+		weather._rain_emitter.global_position.y,
+		-10.0 + WeatherRenderer.RAIN_EMIT_HEIGHT,
+		1e-3,
+		"rain anchors 10 m above -10 m valley floor"
+	)
+	assert_almost_eq(
+		weather.rain_collision().global_position.y,
+		-10.0,
+		1e-3,
+		"collision heightfield anchors at -10 m valley floor"
+	)
+
+	# Without a ground height callback, emitter falls back to camera holder elevation.
+	holder.position = Vector3(12.0, 5.0, -8.0)
+	weather.set_ground_height_fn(Callable())
+	weather._update_emitter_positions()
+	assert_almost_eq(
+		weather._rain_emitter.global_position.y,
+		5.0 + WeatherRenderer.RAIN_EMIT_HEIGHT,
+		1e-3,
+		"invalid ground callback falls back to holder elevation"
 	)
 
 
@@ -440,19 +544,23 @@ func test_grass_mark_stencil_toggle_switches_on_token_ghost_activity() -> void:
 	var marks := surfaces.grass_marks()
 	assert_gt(marks.materials().size(), 0, "grass mark species created")
 
-	# 1. Zero active token ghosts -> stencil OFF (fast path).
+	# 1. Zero active token ghosts -> stencil OFF (fast path) and frame_pre_draw is connected.
+	assert_true(
+		RenderingServer.frame_pre_draw.is_connected(marks._sync_stencil),
+		"PainterGrassMarks connects stencil sync to RenderingServer.frame_pre_draw (0-frame lag)"
+	)
 	assert_false(TokenGhost.has_active_ghosts(), "empty board has 0 active ghosts")
 	assert_false(marks.is_stencil_active(), "grass stencil starts OFF with 0 active ghosts")
 	for mat: ShaderMaterial in marks.materials():
 		assert_eq(mat.shader.resource_path, PainterGrassMarks.SHADER_NO_STENCIL)
 	var saved_lit0: Variant = marks.materials()[0].get_shader_parameter(&"c_lit0")
 
-	# 2. Occluded/dressed token activates ghost -> grass switches to stencil ON instantaneously.
+	# 2. Occluded/dressed token activates ghost -> frame_pre_draw switches stencil ON same frame.
 	var token := _make_test_token(container)
 	TokenGhost.dress(token)
 	assert_true(TokenGhost.has_active_ghosts(), "dressed token activates TokenGhost")
-	marks._on_frame()
-	assert_true(marks.is_stencil_active(), "grass stencil toggles ON when a ghost is active")
+	marks._sync_stencil()
+	assert_true(marks.is_stencil_active(), "grass stencil toggles ON in frame_pre_draw")
 	for mat: ShaderMaterial in marks.materials():
 		assert_eq(mat.shader.resource_path, PainterGrassMarks.SHADER)
 	assert_eq(
@@ -474,7 +582,7 @@ func test_grass_mark_stencil_toggle_switches_on_token_ghost_activity() -> void:
 	token.is_highlighted = true
 	TokenGhost.dress(token)
 	assert_true(TokenGhost.has_active_ghosts(), "highlighted token activates ghost")
-	marks._on_frame()
+	marks._sync_stencil()
 	assert_true(marks.is_stencil_active(), "grass stencil toggles ON for highlighted token")
 
 	# 5. Disabling TokenGhost clears active ghosts -> grass stencil OFF.
@@ -484,3 +592,7 @@ func test_grass_mark_stencil_toggle_switches_on_token_ghost_activity() -> void:
 	assert_false(marks.is_stencil_active(), "grass stencil toggles OFF when TokenGhost disabled")
 
 	surfaces.release()
+	assert_false(
+		RenderingServer.frame_pre_draw.is_connected(marks._sync_stencil),
+		"release() cleanly disconnects RenderingServer.frame_pre_draw"
+	)

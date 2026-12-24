@@ -123,16 +123,19 @@ func apply_look(p_sheet: String, p_mood: String, p_elevation: float = 45.0) -> v
 
 ## Subscribes this CaveView to live `painted_look_changed` updates from `env` so Play and
 ## Authoring edits to Season, Mood, or Time-of-Day re-tone cave rock immediately, and applies
-## `env`'s current painted look right away. Safe to call repeatedly.
+## `env`'s current painted look right away. Idempotent when already connected to `env`.
 func connect_environment(env: LevelEnvironmentManager) -> void:
 	if env == null:
 		disconnect_environment()
 		return
-	if _environment != env:
-		disconnect_environment()
-		_environment = env
-	if not _environment.painted_look_changed.is_connected(_on_painted_look_changed):
-		_environment.painted_look_changed.connect(_on_painted_look_changed)
+	if (
+		_environment == env
+		and _environment.painted_look_changed.is_connected(_on_painted_look_changed)
+	):
+		return
+	disconnect_environment()
+	_environment = env
+	_environment.painted_look_changed.connect(_on_painted_look_changed)
 	var state := _environment.painted_state()
 	if not state.is_empty():
 		_on_painted_look_changed(state)
