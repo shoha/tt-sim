@@ -40,7 +40,9 @@ enum State {
 }
 
 const TITLE_SCREEN_SCENE := preload("res://scenes/states/title_screen/title_screen.tscn")
-const APP_MENU_SCENE := preload("res://scenes/ui/app_menu.tscn")
+## Loaded on first Level Editor request (_ensure_app_menu) so AppMenu and LevelEditor stay off
+## the start-up graph.
+const APP_MENU_SCENE_PATH := "res://scenes/ui/app_menu.tscn"
 ## The table's scenes and scripts, loaded when a table is first needed (on_demand.gd explains why).
 const GAME_MAP_SCENE_PATH := "res://scenes/states/playing/game_map.tscn"
 const LEVEL_PLAY_CONTROLLER_PATH := "res://scenes/states/playing/level_play_controller.gd"
@@ -99,10 +101,10 @@ func _ready() -> void:
 	# Check the saved renderer preference first -- it may relaunch the process
 	# entirely (see its own doc comment), so there is no reason to do any other
 	# startup work first.
-	SettingsMenu.apply_startup_rendering_method()
+	StartupSettings.apply_startup_rendering_method()
 
 	# Apply saved graphics settings (fullscreen, vsync) before any UI is shown
-	SettingsMenu.apply_startup_graphics_settings()
+	StartupSettings.apply_startup_graphics_settings()
 	BootTrace.mark("startup settings applied")
 
 	# The saved foliage library (a dev setting) before anything reads the palette, the graphics
@@ -112,11 +114,10 @@ func _ready() -> void:
 
 	# Setup core systems
 	_setup_level_play_controller()
-	_setup_app_menu()
 	_setup_download_notifications()
 	# Network signals (hosting, the room, disconnects and player events while in-game)
 	_setup_session_flow()
-	BootTrace.mark("root controllers and app menu built")
+	BootTrace.mark("root controllers built")
 
 	# Connect to level manager signals
 	LevelManager.level_loaded.connect(_on_level_loaded)
@@ -364,21 +365,27 @@ func _setup_session_flow() -> void:
 	)
 
 
-func _setup_app_menu() -> void:
-	_app_menu = APP_MENU_SCENE.instantiate()
-	add_child(_app_menu)
-
-	# Get the controller and set it up
-	var app_menu_controller = _app_menu.get_node("AppMenu")
-	if app_menu_controller:
-		app_menu_controller.play_level_requested.connect(_on_play_level_requested)
-		app_menu_controller.build_map_requested.connect(
-			func(level: LevelData) -> void: request_authoring(level, RETURN_TO_EDITOR)
-		)
+## Makes the AppMenu (and LevelEditor behind it) on first editor request so neither compiles at
+## start-up.
+func _ensure_app_menu() -> Variant:
+	if not is_instance_valid(_app_menu):
+		_app_menu = (load(APP_MENU_SCENE_PATH) as PackedScene).instantiate()
+		add_child(_app_menu)
+		var app_menu_controller: Variant = _app_menu.get_node_or_null("AppMenu")
+		if app_menu_controller:
+			# By name: AppMenuController loads on first editor request, off the start-up graph.
+			app_menu_controller.play_level_requested.connect(_on_play_level_requested)
+			app_menu_controller.build_map_requested.connect(
+				func(level: LevelData) -> void: request_authoring(level, RETURN_TO_EDITOR)
+			)
+			app_menu_controller.hide_editor_button()
+			if _level_play_controller != null:
+				app_menu_controller.setup(_level_play_controller)
+	return _app_menu.get_node_or_null("AppMenu") if is_instance_valid(_app_menu) else null
 
 
 func _on_open_editor_requested(level_path: String = "") -> void:
-	var app_ctrl = _app_menu.get_node_or_null("AppMenu") if _app_menu else null
+	var app_ctrl: Variant = _ensure_app_menu()
 	if app_ctrl:
 		app_ctrl.open_level_editor(level_path)
 
@@ -750,7 +757,7 @@ func _on_authoring_exit_requested(level: LevelData) -> void:
 	change_state(State.TITLE_SCREEN)
 	if return_to != RETURN_TO_EDITOR:
 		return
-	var app_ctrl = _app_menu.get_node_or_null("AppMenu") if _app_menu else null
+	var app_ctrl: Variant = _ensure_app_menu()
 	if app_ctrl:
 		app_ctrl.open_level_editor_with_level(level)
 

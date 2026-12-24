@@ -16,10 +16,10 @@ const KEYS: Array[String] = [
 	"grass_sway_amplitude",
 ]
 
-@export var tree_sway_speed: float = WindFoliage.PRESETS["tree"]["sway_speed"]
-@export var tree_sway_amplitude: float = WindFoliage.PRESETS["tree"]["sway_amplitude"]
-@export var grass_sway_speed: float = WindFoliage.PRESETS["grass"]["sway_speed"]
-@export var grass_sway_amplitude: float = WindFoliage.PRESETS["grass"]["sway_amplitude"]
+@export var tree_sway_speed: float = WindFoliagePresets.PRESETS["tree"]["sway_speed"]
+@export var tree_sway_amplitude: float = WindFoliagePresets.PRESETS["tree"]["sway_amplitude"]
+@export var grass_sway_speed: float = WindFoliagePresets.PRESETS["grass"]["sway_speed"]
+@export var grass_sway_amplitude: float = WindFoliagePresets.PRESETS["grass"]["sway_amplitude"]
 
 
 static func default() -> FoliageSettings:

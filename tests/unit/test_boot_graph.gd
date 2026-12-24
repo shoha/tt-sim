@@ -46,22 +46,50 @@ extends GutTest
 ##   instead would compile 459 more scripts.
 ## - SurfacePaint: the shape of a surface's stated paint, which SurfaceBake and PaletteSurfaces
 ##   check a surface.json and a palette with; it names nothing.
-## SettingsQualityBase (the Settings menu's Quality row, made by path when the menu opens) and
-## GameMapBase (the room drawer's face of the map, which asks whether a tool claims Tab) are two
-## more bases that name nothing; the graph is 360 scripts with them.
+## GameMapBase (the room drawer's face of the map, which asks whether a tool claims Tab) and
+## NetworkGameSyncBase (NetworkManager's start-up face of NetworkGameSync, loaded when
+## multiplayer starts) are abstract seam bases that name nothing outside the start-up graph.
+## StartupSettings, NewMapSpec and WindFoliagePresets hold pure start-up constants and helpers
+## so SettingsMenu, NewMap/landforms, AppMenu/LevelEditor and the scatter/water/structure
+## generation webs compile on demand rather than before the first frame.
 const LIMIT_SCRIPTS := 360
+## Headroom ceiling guarding the reclaimed start-up script graph against accidental re-coupling.
+const RECLAIMED_CEILING := 315
 ## The seam bases (docs/systems/lazy_loading.md): abstract scripts on the start-up graph that a
 ## lazily loaded class extends. Each may add only itself to the graph.
 const SEAM_BASES: Array[String] = [
 	"res://utils/terraform/terra_doc_base.gd",
-	"res://scenes/ui/settings_quality_base.gd",
 	"res://scenes/states/playing/game_map_base.gd",
+	"res://autoloads/network_game_sync_base.gd",
+]
+## Lazy-loaded subsystem roots that must stay outside the start-up script graph.
+const LAZY_SUBSYSTEM_ROOTS: Array[String] = [
+	"res://scenes/ui/settings_menu.gd",
+	"res://scenes/ui/settings_menu.tscn",
+	"res://scenes/ui/settings_quality_base.gd",
+	"res://utils/new_map.gd",
+	"res://utils/starting_landform.gd",
+	"res://autoloads/network_game_sync.gd",
+	"res://scenes/ui/app_menu.tscn",
+	"res://scenes/ui/app_menu_controller.gd",
+	"res://scenes/level_editor/level_editor.gd",
+	"res://utils/terrain/terrain_mesh_builder.gd",
+	"res://utils/water/water_flow_baker.gd",
+	"res://utils/water/water_mesh_builder.gd",
+	"res://utils/scatter/scatter_generator.gd",
+	"res://utils/authored_scatter.gd",
+	"res://utils/structure/structure_geometry.gd",
+	"res://utils/village/village_boundary.gd",
+	"res://utils/foliage/foliage_scatter_regen.gd",
+	"res://utils/scatter/scatter_glb_utils.gd",
 ]
 ## The play scripts that exist to hold the painted look, path -> why it may name it
 ## (test_the_model_and_play_code_name_no_painter_class).
 const LOOK_ENTRY_POINTS: Dictionary = {
-	"res://scenes/states/playing/level_environment_manager.gd": "makes the look by path and holds it",
-	"res://scenes/states/playing/painted_look_base.gd": "the look's face, which PaintedLook extends",
+	"res://scenes/states/playing/level_environment_manager.gd":
+	"makes the look by path and holds it",
+	"res://scenes/states/playing/painted_look_base.gd":
+	"the look's face, which PaintedLook extends",
 	"res://scenes/states/playing/painted_warmup_base.gd": "the warm-up's face",
 }
 
@@ -111,6 +139,27 @@ func test_seam_bases_add_only_themselves() -> void:
 		assert_eq(added, [], "%s adds only itself to the start-up graph" % base)
 	var doc: GDScript = load("res://utils/terraform/terra_doc.gd")
 	assert_eq(doc.get_base_script().resource_path, SEAM_BASES[0], "TerraDoc extends its base")
+	var game_sync: GDScript = load("res://autoloads/network_game_sync.gd")
+	assert_eq(
+		game_sync.get_base_script().resource_path, SEAM_BASES[2], "NetworkGameSync extends its base"
+	)
+
+
+## Lazy-loaded UI, networking, landform and map-generation subsystems stay off the start-up graph
+## with headroom below RECLAIMED_CEILING.
+func test_reclaimed_lazy_subsystems_stay_off_boot_graph() -> void:
+	var seen := _walk("")
+	var scripts := seen.keys().filter(func(p: String) -> bool: return p.ends_with(".gd")).size()
+	assert_lte(
+		scripts,
+		RECLAIMED_CEILING,
+		(
+			"start-up graph (%d) exceeded reclaimed headroom ceiling (%d)"
+			% [scripts, RECLAIMED_CEILING]
+		)
+	)
+	for path in LAZY_SUBSYSTEM_ROOTS:
+		assert_false(seen.has(path), "%s stays off the start-up graph" % path)
 
 
 ## LevelEnvironmentManager loads with every level, Classic ones included, and reaches the painted
@@ -150,9 +199,13 @@ func test_the_model_and_play_code_name_no_painter_class() -> void:
 			if dep.begins_with("res://painter/") and dep != "res://painter/render_style.gd":
 				named.append("%s -> %s" % [path, dep])
 	assert_gt(scripts.size(), 100, "the walk found the scripts")
-	assert_eq(named, [] as Array[String], "no model, authoring or play script names a painter class")
+	assert_eq(
+		named, [] as Array[String], "no model, authoring or play script names a painter class"
+	)
 	var bridge := _deps("res://utils/terraform/terra_bridge.gd")
-	assert_true(bridge.has("res://utils/terraform/terra_water_view.gd"), "the bridge names the seam")
+	assert_true(
+		bridge.has("res://utils/terraform/terra_water_view.gd"), "the bridge names the seam"
+	)
 	var trees: GDScript = load("res://painter/trees/painter_trees.gd")
 	assert_eq(trees.get_base_script(), PaintedTreesView, "the painted trees extend their seam")
 	var buildings: GDScript = load("res://painter/painter_buildings.gd")
@@ -282,6 +335,86 @@ func test_resume_goes_on_with_the_roots_left() -> void:
 ## Settlement.KIND_NAMES copies procgen's list so the resource does not name ProcgenSettlement.
 func test_settlement_kind_names_follow_procgen() -> void:
 	assert_eq(Settlement.KIND_NAMES, ProcgenSettlement.NAMES, "the copy follows procgen's kits")
+
+
+## Pure start-up specs stay in lockstep with the lazily loaded classes that mirror them.
+func test_extracted_boot_specs_match_lazy_owners() -> void:
+	var boundary_script: Variant = load("res://utils/village/village_boundary.gd")
+	assert_eq(Settlement.BOUNDARY_KINDS, boundary_script.KINDS, "boundary kinds match")
+	var scatter_plan: Variant = load("res://utils/scatter/scatter_plan.gd")
+	assert_eq(PaletteValidator.MASS_FIELDS, scatter_plan.MASS_FIELDS, "mass fields match")
+	assert_eq(PaletteValidator.MASS_ARRAYS, scatter_plan.MASS_ARRAYS, "mass arrays match")
+	var flow_baker: Variant = load("res://utils/water/water_flow_baker.gd")
+	assert_eq(MapWaterIO.FLOW_STAMP_LENGTH, flow_baker.STAMP_LENGTH, "flow stamp length matches")
+	var flow_bytes := PackedByteArray([128, 128, 128, 128, 128, 128, 128, 128])
+	var img_io := MapWaterIO.flow_to_image(flow_bytes, Vector2i(2, 2))
+	var img_baker: Image = flow_baker.to_image(flow_bytes, Vector2i(2, 2))
+	assert_eq(img_io.get_size(), img_baker.get_size(), "flow image size matches")
+	assert_eq(img_io.get_format(), img_baker.get_format(), "flow image format matches")
+	assert_eq(img_io.get_data(), img_baker.get_data(), "flow image data matches")
+	assert_eq(WindFoliagePresets.PRESETS, WindFoliage.PRESETS, "wind presets match")
+	var new_map: Variant = load("res://utils/new_map.gd")
+	assert_eq(NewMapSpec.SIZES_FT, new_map.SIZES_FT, "new map sizes match")
+	assert_eq(
+		NewMapSpec.edge_feather_m(Vector2(30.0, 20.0)),
+		new_map.edge_feather_m(Vector2(30.0, 20.0)),
+		"edge feather matches"
+	)
+	var sample_box := AABB(Vector3(-10.0, 0.0, -8.0), Vector3(20.0, 4.0, 16.0))
+	assert_eq(
+		NewMapSpec.dressing_cells(sample_box, 1.5),
+		new_map.dressing_cells(sample_box, 1.5),
+		"dressing cells match"
+	)
+	var decor_script: Variant = load("res://utils/structure/structure_decor.gd")
+	assert_eq(LibraryContracts.DECOR_MOUNT_KINDS, decor_script.MOUNT_KINDS, "decor mounts match")
+	var settings_script: Variant = load("res://scenes/ui/settings_menu.gd")
+	assert_eq(
+		StartupSettings.DEFAULT_SHADOW_QUALITY,
+		settings_script.DEFAULT_SHADOW_QUALITY,
+		"default shadow quality matches"
+	)
+	assert_eq(
+		StartupSettings.sanitize_rendering_method("gl_compatibility"),
+		settings_script.sanitize_rendering_method("gl_compatibility"),
+		"renderer sanitize matches"
+	)
+
+
+## Lazy-loaded doors instantiate cleanly on demand and keep their runtime contracts intact.
+func test_lazy_loaded_boot_doors_roundtrip() -> void:
+	# SettingsMenu opens on demand through UIManager.
+	var settings := UIManager.open_settings()
+	assert_not_null(settings, "UIManager.open_settings instantiates SettingsMenu")
+	assert_eq(settings.get_script().resource_path, "res://scenes/ui/settings_menu.gd")
+	if settings.has_method(&"_cleanup_overlay"):
+		settings.call(&"_cleanup_overlay")
+	settings.queue_free()
+	await wait_process_frames(2)
+
+	# NetworkManager.game_sync creates /root/NetworkManager/GameSync on first access.
+	var sync := NetworkManager.game_sync
+	assert_not_null(sync, "NetworkManager.game_sync instantiates on demand")
+	assert_true(sync is NetworkGameSyncBase, "game_sync extends its seam base")
+	assert_eq(str(sync.get_path()), "/root/NetworkManager/GameSync")
+
+	# AppMenu scene instantiates cleanly with its controller.
+	var app_menu := (load("res://scenes/ui/app_menu.tscn") as PackedScene).instantiate()
+	add_child_autofree(app_menu)
+	var app_ctrl := app_menu.get_node_or_null("AppMenu")
+	assert_not_null(app_ctrl, "AppMenu controller exists")
+	assert_true(app_ctrl.has_method(&"open_level_editor"))
+	assert_true(app_ctrl.has_method(&"hide_editor_button"))
+
+	# GraphicsWarmup.sample_sources resolves all five owners lazily.
+	var sources := GraphicsWarmup.sample_sources()
+	assert_eq(sources.size(), 5, "all five warm-up sample sources resolve")
+	for source in sources:
+		assert_true(source.is_valid(), "warm-up sample callable is valid")
+
+	# FoliageLibrary.regenerate_sync delegates cleanly to FoliageScatterRegen.
+	var empty_report := FoliageLibrary.regenerate_sync(MapDocument.new())
+	assert_false(bool(empty_report.get("regenerated", true)), "empty doc regenerates nothing")
 
 
 ## The scripts and resources reached from the autoloads and the main scene; the edges out of

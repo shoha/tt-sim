@@ -1224,3 +1224,8 @@ func _apply_density() -> void:
 func _size_node(node: Variant) -> void:
 	if is_instance_valid(node) and node.multimesh:
 		node.multimesh.visible_instance_count = load(DENSITY_CONTROLLER).visible_count(node)
+
+
+## Serialized mass-anchor entry for `rows` (keeps TableMover off ScatterMass at start-up).
+func mass_anchors_entry(rows: Dictionary) -> Dictionary:
+	return ScatterMass.anchors_entry(mass_anchors, rows)

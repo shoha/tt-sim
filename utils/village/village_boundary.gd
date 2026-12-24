@@ -27,7 +27,7 @@ extends RefCounted
 const WALL := "wall"
 const LOW_WALL := "low_wall"
 const HEDGE := "hedge"
-const KINDS: Array[String] = [WALL, LOW_WALL, HEDGE]
+const KINDS := Settlement.BOUNDARY_KINDS
 ## Per character: the kind its villages are bounded by and `skip`: none on one seed in `skip`
 ## (0: always). Not every village is walled (the suite's no-sameness rule). A kit not listed
 ## (harbor town; modern town, a town of curbs and front gardens) has no boundary.
@@ -196,13 +196,16 @@ static func runs_of(
 			run.append(ring[i])
 			continue
 		if run.size() >= 2 and _length(run) >= min_run:
-			out.append(
-				{
-					"points": run,
-					"closed": false,
-					"gate_start": flags[opened] == GATE,
-					"gate_end": flags[i] == GATE,
-				}
+			(
+				out
+				. append(
+					{
+						"points": run,
+						"closed": false,
+						"gate_start": flags[opened] == GATE,
+						"gate_end": flags[i] == GATE,
+					}
+				)
 			)
 		run = PackedVector2Array()
 	return out
@@ -364,16 +367,22 @@ static func hedge_of(planned: Dictionary, seed_value: int) -> Array[Dictionary]:
 		var points: PackedVector2Array = run["points"]
 		for k in range(0, points.size(), every):
 			var p := points[k]
-			var along := (points[mini(k + 1, points.size() - 1)] - points[maxi(k - 1, 0)]).normalized()
+			var along := (
+				(points[mini(k + 1, points.size() - 1)] - points[maxi(k - 1, 0)]).normalized()
+			)
 			var h := absi(hash([seed_value, roundi(p.x * 100.0), roundi(p.y * 100.0), "bounds"]))
 			var nudge := (float(h % 101) / 100.0 - 0.5) * 2.0 * HEDGE_NUDGE_M
-			out.append(
-				{
-					"asset": shrubs[(h >> 8) % shrubs.size()],
-					"at": p + Vector2(-along.y, along.x) * nudge,
-					"yaw": float((h >> 4) % 6283) / 1000.0,
-					"scale": lerpf(HEDGE_SCALE.x, HEDGE_SCALE.y, float((h >> 14) % 101) / 100.0),
-				}
+			(
+				out
+				. append(
+					{
+						"asset": shrubs[(h >> 8) % shrubs.size()],
+						"at": p + Vector2(-along.y, along.x) * nudge,
+						"yaw": float((h >> 4) % 6283) / 1000.0,
+						"scale":
+						lerpf(HEDGE_SCALE.x, HEDGE_SCALE.y, float((h >> 14) % 101) / 100.0),
+					}
+				)
 			)
 	return out
 
@@ -414,7 +423,9 @@ static func area_of(doc: MapDocument, before: Array[Settlement], after: Array[Se
 	for id: int in _merged_keys(old, now):
 		var was: Settlement = old.get(id)
 		var is_now: Settlement = now.get(id)
-		var bounded := (was != null and was.boundary != "") or (is_now != null and is_now.boundary != "")
+		var bounded := (
+			(was != null and was.boundary != "") or (is_now != null and is_now.boundary != "")
+		)
 		if not bounded or (was != null and was.same_as(is_now)):
 			continue
 		for held: Settlement in [was, is_now]:

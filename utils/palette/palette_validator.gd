@@ -10,6 +10,30 @@ extends PaletteSurfaces
 ## _validate_species is dropped silently, so each new compiled field is added together with
 ## the scatter code that reads it.
 
+## Grass-mass clump field whitelist and numeric ranges (ScatterPlan.MASS_FIELDS / MASS_ARRAYS
+## mirror these so palette validation does not pull ScatterPlan into the start-up graph).
+const MASS_FIELDS := {
+	"mass": [0.0, 1.0],
+	"stretch": [1.0, 1000.0],
+	"angle_deg": [-360.0, 360.0],
+	"angle_jitter_deg": [0.0, 180.0],
+	"edge_shrink": [0.0, 1.0],
+	"radius_jitter": [0.0, 0.9],
+	"core_scale": [1.0, 1000.0],
+	"core_height": [0.0001, 1000.0],
+	"core_height_m": [0.0, 1000.0],
+	"core_hold": [0.0, 0.95],
+	"follow": [0.0, 1.0],
+	"parent_group": [0.0, 1000000.0],
+	"parent_spacing_m": [0.0, 1000.0],
+	"bare": [0.0, 1000.0],
+	"shoulder_m": [0.0, 1000.0],
+	"zone_core": [0.0, 1.0],
+	"zone_share": [0.0, 1.0],
+	"zone_fill": [0.0, 1.0],
+}
+const MASS_ARRAYS := {"zone_keep": [0.0, 1.0], "zone_family": [0.0, 3.0]}
+
 
 ## Validates a parsed palette.json document. Pure: returns {"palette": Dictionary,
 ## "warnings": Array[String]} and never touches files, caches or the log.
@@ -108,26 +132,25 @@ static func _validate_biomes(
 			warnings.append("biome '%s' skipped: no usable species" % id)
 			continue
 		var biome := {
-					"id": id,
-					"biome": _text_or(entry.get("biome"), MAX_TEXT_LENGTH, ""),
-					"season": _text_or(entry.get("season"), MAX_TEXT_LENGTH, ""),
-					"seed": int(seed_value) if seed_value != null else 0,
-					"name": _text_or(entry.get("name"), MAX_TEXT_LENGTH, id),
-					"climate": _text_or(entry.get("climate"), MAX_TEXT_LENGTH, ""),
-					"thumbnail": _path_or(entry.get("thumbnail"), ""),
-					"ground_surface": ground,
-					"cliff_surface": _cliff_surface_of(entry, id, known, warnings),
-					"scree_surface": _scree_surface_of(entry, id, known, warnings),
-					"water_bed_surface":
-					_water_surface_of(entry, id, "water_bed_surface", 0, known, warnings),
-					"shore_surface":
-					_water_surface_of(entry, id, "shore_surface", 1, known, warnings),
-					"ground_accents": _ground_accents_of(entry, id, ground, known, warnings),
-					"path_surfaces": _path_surfaces_of(entry, id, known, warnings),
-					"ground_look":
-					GroundLook.validate(entry.get("ground_look"), id, ground, known, warnings),
-					"species": species_rules,
-				}
+			"id": id,
+			"biome": _text_or(entry.get("biome"), MAX_TEXT_LENGTH, ""),
+			"season": _text_or(entry.get("season"), MAX_TEXT_LENGTH, ""),
+			"seed": int(seed_value) if seed_value != null else 0,
+			"name": _text_or(entry.get("name"), MAX_TEXT_LENGTH, id),
+			"climate": _text_or(entry.get("climate"), MAX_TEXT_LENGTH, ""),
+			"thumbnail": _path_or(entry.get("thumbnail"), ""),
+			"ground_surface": ground,
+			"cliff_surface": _cliff_surface_of(entry, id, known, warnings),
+			"scree_surface": _scree_surface_of(entry, id, known, warnings),
+			"water_bed_surface":
+			_water_surface_of(entry, id, "water_bed_surface", 0, known, warnings),
+			"shore_surface": _water_surface_of(entry, id, "shore_surface", 1, known, warnings),
+			"ground_accents": _ground_accents_of(entry, id, ground, known, warnings),
+			"path_surfaces": _path_surfaces_of(entry, id, known, warnings),
+			"ground_look":
+			GroundLook.validate(entry.get("ground_look"), id, ground, known, warnings),
+			"species": species_rules,
+		}
 		# Tags (an enclosed indoor biome carries "enclosed") are kept only when the entry has
 		# some, so an untagged biome validates to the same dictionary as before the field.
 		var tags := _tags_of(entry.get("tags"))
@@ -408,19 +431,19 @@ static func _validate_clump(raw: Variant, label: String, warnings: Array[String]
 	var clump := {}
 	for field in ["parents_per_m2", "radius_m", "transition_m", "children_spacing_m"]:
 		clump[field] = _optional_number(raw, field, 0.0, 1000.0, 0.0, label, warnings)
-	# The grass-mass fields (ScatterPlan.MASS_FIELDS), read only with mass 1 and kept only when
+	# The grass-mass fields (MASS_FIELDS), read only with mass 1 and kept only when
 	# given, clamped; zone_keep and zone_family are four-element arrays.
 	if _optional_number(raw, "mass", 0.0, 1.0, 0.0, label, warnings) < 0.5:
 		return clump
-	for field: String in ScatterPlan.MASS_FIELDS:
-		var limits: Array = ScatterPlan.MASS_FIELDS[field]
+	for field: String in MASS_FIELDS:
+		var limits: Array = MASS_FIELDS[field]
 		var value: Variant = _optional_number(
 			raw, field, limits[0], limits[1], null, label, warnings
 		)
 		if value != null:
 			clump[field] = value
-	for field: String in ScatterPlan.MASS_ARRAYS:
-		var limits: Array = ScatterPlan.MASS_ARRAYS[field]
+	for field: String in MASS_ARRAYS:
+		var limits: Array = MASS_ARRAYS[field]
 		var items: Variant = raw.get(field)
 		if items == null:
 			continue

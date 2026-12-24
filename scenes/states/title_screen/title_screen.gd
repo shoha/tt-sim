@@ -67,7 +67,6 @@ signal edit_map_requested(level_info: Dictionary)
 ## Design a biome: Root opens the designer's picker (BiomeDesignerPicker).
 signal design_biome_requested
 
-const SettingsMenuScene := preload("res://scenes/ui/settings_menu.tscn")
 const ENTRANCE_STAGGER := Constants.ANIM_ENTRANCE_STAGGER
 const ENTRANCE_DURATION := Constants.ANIM_ENTRANCE
 ## The Level Editor's player-facing name, on the map panel's menu and in the pause menu.
@@ -559,8 +558,7 @@ func _on_libraries_pressed() -> void:
 
 
 func _on_settings_pressed() -> void:
-	var settings_menu := SettingsMenuScene.instantiate()
-	get_tree().root.add_child(settings_menu)
+	UIManager.open_settings()
 
 
 func _on_quit_pressed() -> void:

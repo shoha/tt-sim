@@ -63,12 +63,18 @@ const CONNECTION_TIMEOUT := 15.0
 ## disconnected". A well-behaved client leaves on its own as soon as the RPC arrives;
 ## the forced disconnect only matters for one that ignores it.
 const VERSION_REJECT_DISCONNECT_DELAY := 1.0
+## Loaded on first access or multiplayer start so NetworkGameSync and its live-edit/event codecs
+## stay off the start-up graph.
+const GAME_SYNC_PATH := "res://autoloads/network_game_sync.gd"
 
 ## Permission request/response sub-component
 var permissions: NetworkPermissions
 
-## Table-play sub-component: token, drag-lock and live visual RPCs
-var game_sync: NetworkGameSync
+## Table-play sub-component: token, drag-lock and live visual RPCs (created lazily on first use
+## or when multiplayer connects).
+var game_sync: NetworkGameSyncBase:
+	get:
+		return _ensure_game_sync()
 
 ## Session sub-component: the room, the shelf, the table pointer and late joiners' phase
 var session: SessionChannel
@@ -86,6 +92,8 @@ var connection_state: ConnectionState:
 var room_code: String:
 	get:
 		return _room_code
+
+var _game_sync: NetworkGameSyncBase = null
 
 ## Current connection state
 var _connection_state: ConnectionState = ConnectionState.OFFLINE
@@ -199,12 +207,7 @@ func _ready() -> void:
 	permissions.name = "Permissions"
 	add_child(permissions)
 
-	# Setup table-play sub-component
-	game_sync = NetworkGameSync.new()
-	game_sync.name = "GameSync"
-	add_child(game_sync)
-
-	# Setup session sub-component
+	# Setup session sub-component (GameSync is created lazily on first use or multiplayer start)
 	session = SessionChannel.new()
 	session.name = "Session"
 	add_child(session)
@@ -440,8 +443,19 @@ func disconnect_game() -> void:
 	_game_in_progress = false
 	_current_level_dict.clear()
 	_state_assembler = TokenStateWire.Assembler.new()
-	game_sync.reset()
+	if _game_sync != null:
+		_game_sync.reset()
 	_stop_connection_timeout()
+
+
+## Ensures the GameSync child exists at /root/NetworkManager/GameSync (its RPC path).
+func _ensure_game_sync() -> NetworkGameSyncBase:
+	if _game_sync == null:
+		var sync_script := load(GAME_SYNC_PATH) as GDScript
+		_game_sync = sync_script.new()
+		_game_sync.name = "GameSync"
+		add_child(_game_sync)
+	return _game_sync
 
 
 # =============================================================================
@@ -450,6 +464,7 @@ func disconnect_game() -> void:
 
 
 func _on_peer_connected(peer_id: int) -> void:
+	_ensure_game_sync()
 	if is_host():
 		# Send current player list to new peer
 		_rpc_sync_player_list.rpc_id(peer_id, _players)
@@ -497,6 +512,7 @@ func _announce_leaves() -> void:
 
 
 func _on_connected_to_server() -> void:
+	_ensure_game_sync()
 	_stop_connection_timeout()
 	_players[multiplayer.get_unique_id()] = _local_player_info.duplicate()
 	_set_connection_state(ConnectionState.JOINED)
@@ -806,6 +822,8 @@ func update_level_snapshot(patch: Callable) -> void:
 
 
 func _set_connection_state(new_state: ConnectionState) -> void:
+	if new_state != ConnectionState.OFFLINE:
+		_ensure_game_sync()
 	var old_state = _connection_state
 	_connection_state = new_state
 	connection_state_changed.emit(old_state, new_state)

@@ -36,6 +36,12 @@ const EXTENSIONS: Array[String] = [".json", ".glb", ".png", ".webp", ".jpg", ".t
 const RESERVED_LIBRARY_IDS: Array[String] = ["legacy", "draft", "dev"]
 ## The one library whose runtime ids carry no prefix, so every saved map keeps opening.
 const CORE_ID := "core"
+## Decor asset kinds and mount mapping (shared with StructureDecor so LibraryRegistry parses
+## decor catalog entries without compiling the structure geometry web at start-up).
+const DECOR_KIND_IVY := "ivy"
+const DECOR_KIND_PLANTER := "planter"
+const DECOR_MOUNT_KINDS := {"wall": DECOR_KIND_IVY, "sill": DECOR_KIND_PLANTER}
+const DECOR_ID_PREFIX := "decor:"
 
 ## role -> {kind (the palette rule kind), size_class (the default class)}. The roles replace
 ## the key lists of the scatter code (design doc 2.6.2); a library cannot add one.
@@ -487,3 +493,50 @@ static func export_json() -> String:
 		"wind_categories": WIND_CATEGORIES.duplicate(),
 	}
 	return JSON.stringify(data, "\t", true) + "\n"
+
+
+## The AssetStore id of a library's decor asset `local`.
+static func decor_id(library_id: String, local: String) -> String:
+	return "%s%s:%s" % [DECOR_ID_PREFIX, library_id, local]
+
+
+## The decor rows of a catalog ({id: entry}): {id (decor_id), library, local, kind, group,
+## size (Vector2 of placement.size_m), wind_category, file, node, sha256, bytes}, sorted by id.
+static func decor_rows_of(library_id: String, catalog: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for local: String in catalog:
+		var entry: Variant = catalog[local]
+		if not entry is Dictionary or scatters(entry):
+			continue
+		var placement: Variant = (entry as Dictionary).get("placement", {})
+		if not placement is Dictionary:
+			continue
+		var kind: String = DECOR_MOUNT_KINDS.get(
+			str((placement as Dictionary).get("mount", "")), ""
+		)
+		var size_m: Variant = (placement as Dictionary).get("size_m")
+		if kind == "" or not size_m is Array or (size_m as Array).size() != 2:
+			continue
+		var size := Vector2(float(size_m[0]), float(size_m[1]))
+		if size.x <= 0.0 or size.y <= 0.0:
+			continue
+		(
+			out
+			. append(
+				{
+					"id": decor_id(library_id, local),
+					"library": library_id,
+					"local": local,
+					"kind": kind,
+					"group": str((entry as Dictionary).get("group", "")),
+					"size": size,
+					"wind_category": str((entry as Dictionary).get("wind_category", "")),
+					"file": str((entry as Dictionary).get("file", "")),
+					"node": str((entry as Dictionary).get("node", "")),
+					"sha256": str((entry as Dictionary).get("sha256", "")),
+					"bytes": int((entry as Dictionary).get("bytes", 0)),
+				}
+			)
+		)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.id) < str(b.id))
+	return out

@@ -23,7 +23,8 @@ const ROOT_STATE_PAUSED := 4
 
 # Preload scene resources at script load time
 const CONFIRMATION_DIALOG_SCENE := preload("res://scenes/ui/confirmation_dialog.tscn")
-const SETTINGS_MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
+## Loaded on first open_settings() so SettingsMenu and its helpers stay off the start-up graph.
+const SETTINGS_MENU_SCENE_PATH := "res://scenes/ui/settings_menu.tscn"
 const TOAST_CONTAINER_SCENE := preload("res://scenes/ui/toast_container.tscn")
 const TRANSITION_OVERLAY_SCENE := preload("res://scenes/ui/transition_overlay.tscn")
 const INPUT_HINTS_SCENE := preload("res://scenes/ui/input_hints.tscn")
@@ -441,9 +442,9 @@ func apply_interface_size() -> void:
 # --- Settings Menu ---
 
 
-## Open the settings menu
+## Open the settings menu (SettingsMenu, loaded on demand).
 func open_settings() -> Node:
-	var settings = SETTINGS_MENU_SCENE.instantiate()
+	var settings := (load(SETTINGS_MENU_SCENE_PATH) as PackedScene).instantiate()
 	get_tree().root.add_child(settings)
 	return settings
 

@@ -1,5 +1,5 @@
 class_name NetworkGameSync
-extends Node
+extends NetworkGameSyncBase
 
 ## Table-play sub-component of NetworkManager: the RPCs that move tokens, hand out drag
 ## locks and carry live visual settings and live map edits once a level is loaded.
@@ -27,42 +27,7 @@ extends Node
 ## live at /root/NetworkManager/GameSync, the same path on every peer of one build (the
 ## version gate keeps builds from mixing).
 
-## Emitted on clients when a token's full state arrives (reliable channel)
-signal token_state_received(network_id: String, token_dict: Dictionary)
-## Emitted on clients when the host removed a token
-signal token_removed_received(network_id: String)
-## Emitted on clients for a batch of queued transforms: network_id -> {"position",
-## "rotation", "scale"}, each an [x, y, z] array
-signal transform_batch_received(batch: Dictionary)
-## Emitted on clients for a live visual-settings edit (environment_overrides decoded)
-signal visual_settings_received(settings: Dictionary)
-## Emitted on every peer when a drag lock is granted: on the host by grant_drag_lock(), on
-## clients by the host's broadcast (another peer is now dragging)
-signal drag_lock_granted(network_id: String, locker_peer_id: int)
-## Emitted on the denied client when its lock claim was rejected
-signal drag_lock_denied(network_id: String)
-## Emitted on every peer when a drag lock is released (the token is free again): on the
-## host by release_drag_lock(), on clients by the host's broadcast
-signal drag_lock_released(network_id: String)
-## Emitted on the host for a client's token transform (CONTROL not yet checked)
-signal client_token_transform_received(
-	sender_id: int, network_id: String, position: Vector3, rotation: Vector3, scale: Vector3
-)
-## Emitted on the host when a client claims a token's drag lock
-signal client_drag_lock_claimed(sender_id: int, network_id: String)
-## Emitted on the host when a client releases a token's drag lock
-signal client_drag_lock_released(sender_id: int, network_id: String)
-## Emitted on clients when a live map edit has arrived whole (not yet checked): the host's
-## table key, the op's index in that table's log, and its bytes
-signal live_edit_received(table_key: int, index: int, bytes: PackedByteArray)
-## Emitted on clients when the header of the host's live edit log arrives: its table key and
-## how many ops follow it
-signal live_edit_log_received(table_key: int, count: int)
-## Emitted on the host when a client asks for the table's live edit log (rate-limited)
-signal live_edit_log_requested(sender_id: int)
-## Emitted on clients when the host started a terrain event (TerrainEvent's wire bytes, not
-## yet decoded): its motion plays on every board, and the live edit it ends in follows as an op
-signal terrain_event_received(bytes: PackedByteArray)
+## Signals are declared on NetworkGameSyncBase so start-up code can connect through the seam base.
 
 ## Rate limiting for inbound client-sent token transform RPCs (mirrors
 ## NetworkStateSync.TRANSFORM_SEND_INTERVAL). Bounds how often a single token's
@@ -334,7 +299,6 @@ func request_live_edit_log() -> void:
 # =============================================================================
 # RPC METHODS
 # =============================================================================
-
 
 @rpc("authority", "unreliable")
 func _rpc_receive_transform_batch(bytes: PackedByteArray) -> void:

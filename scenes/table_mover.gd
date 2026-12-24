@@ -375,12 +375,15 @@ func ask_save(key: String) -> ConfirmationDialogUI:
 	var map_name := _shelf_name(key)
 	var reloads := _on_table(key) and bool(changes().terrain)
 	var dialog := (
-		UIManager.show_confirmation(
-			SAVE_TITLE.format({"map": map_name}),
-			save_message(reloads),
-			SAVE_TEXT,
-			"Cancel",
-			save_changes.bind(key),
+		(
+			UIManager
+			. show_confirmation(
+				SAVE_TITLE.format({"map": map_name}),
+				save_message(reloads),
+				SAVE_TEXT,
+				"Cancel",
+				save_changes.bind(key),
+			)
 		)
 		as ConfirmationDialogUI
 	)
@@ -395,14 +398,17 @@ func ask_discard(key: String) -> ConfirmationDialogUI:
 		return null
 	var map_name := _shelf_name(key)
 	var dialog := (
-		UIManager.show_confirmation(
-			DISCARD_TITLE.format({"map": map_name}),
-			DISCARD_MESSAGE,
-			DISCARD_TEXT,
-			"Cancel",
-			discard_changes.bind(key),
-			Callable(),
-			"Danger",
+		(
+			UIManager
+			. show_confirmation(
+				DISCARD_TITLE.format({"map": map_name}),
+				DISCARD_MESSAGE,
+				DISCARD_TEXT,
+				"Cancel",
+				discard_changes.bind(key),
+				Callable(),
+				"Danger",
+			)
 		)
 		as ConfirmationDialogUI
 	)
@@ -449,7 +455,9 @@ func save_kept(key: String) -> bool:
 	if entry.is_empty():
 		return false
 	var held := [LevelManager.current_level, LevelManager.current_level_path]
-	var level := LevelManager.load_level_folder(_shelf_folder(key), false) if can_save(key) else null
+	var level := (
+		LevelManager.load_level_folder(_shelf_folder(key), false) if can_save(key) else null
+	)
 	var why := _write_kept(level, entry) if level != null else WHY_MISSING
 	LevelManager.current_level = held[0]
 	LevelManager.current_level_path = held[1]
@@ -534,7 +542,8 @@ static func document_of(editor: RefCounted) -> MapDocument:
 	var doc: MapDocument = editor.document
 	if is_instance_valid(editor.scatter) and is_instance_valid(editor.props):
 		doc.scatter = editor.scatter.rows_by_asset()
-		doc.mass_anchors = ScatterMass.anchors_entry(editor.scatter.mass_anchors, doc.scatter)
+		# By method: editor.scatter is AuthoredScatter, off the start-up graph.
+		doc.mass_anchors = editor.scatter.mass_anchors_entry(doc.scatter)
 		doc.props = editor.props.rows_by_asset()
 	return doc
 

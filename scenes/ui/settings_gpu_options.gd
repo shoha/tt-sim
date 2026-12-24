@@ -43,14 +43,10 @@ const IDLE_THROTTLE_TOOLTIP := (
 )
 
 
-## Reads the saved GPU options from the settings file at startup (Root, before any map loads).
-## Legacy `graphics/look` and `graphics/look_v` keys are silently ignored.
+## Reads the saved GPU options from the settings file at startup (StartupSettings owns the
+## start-up path so SettingsMenu and its helpers stay off the boot graph).
 static func apply_startup(config: ConfigFile) -> void:
-	FoliageEdges.current = FoliageEdges.stored(config)
-	FoliageEdges.eye_smoothing = FoliageEdges.stored_eye_smoothing(config)
-	ShadowCascades.current = ShadowCascades.stored(config)
-	GroundClipmapSetting.current = GroundClipmapSetting.stored(config)
-	IdleThrottle.enabled = IdleThrottle.stored(config)
+	StartupSettings.apply_startup_gpu_options(config)
 
 
 ## Puts the saved choices on the options without applying them (Root applied them at startup).

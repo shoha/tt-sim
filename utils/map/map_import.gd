@@ -51,7 +51,7 @@ static func default_name(path: String) -> String:
 	var words := PackedStringArray()
 	for word in stem.replace("_", " ").replace("-", " ").split(" ", false):
 		words.append(word.left(1).to_upper() + word.substr(1))
-	return " ".join(words) if not words.is_empty() else NewMap.DEFAULT_NAME
+	return " ".join(words) if not words.is_empty() else NewMapSpec.DEFAULT_NAME
 
 
 ## Imports the map GLB at `path` as a new level called `level_name` (default_name() when

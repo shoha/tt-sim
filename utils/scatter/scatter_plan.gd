@@ -69,29 +69,10 @@ const CLUMP_SATURATION := 3.0
 ##   shoulder_m       > 0: a child stands back this far from where its ground thins.
 ##   zone_core, zone_share, zone_fill and the arrays zone_keep and zone_family: whole swathes
 ##                    dropped by the drawn zones (ScatterMass.zone_kept, zone_share_keep, filled).
-const MASS_FIELDS := {
-	"mass": [0.0, 1.0],
-	"stretch": [1.0, 1000.0],
-	"angle_deg": [-360.0, 360.0],
-	"angle_jitter_deg": [0.0, 180.0],
-	"edge_shrink": [0.0, 1.0],
-	"radius_jitter": [0.0, 0.9],
-	"core_scale": [1.0, 1000.0],
-	"core_height": [0.0001, 1000.0],
-	"core_height_m": [0.0, 1000.0],
-	"core_hold": [0.0, 0.95],
-	"follow": [0.0, 1.0],
-	"parent_group": [0.0, 1000000.0],
-	"parent_spacing_m": [0.0, 1000.0],
-	"bare": [0.0, 1000.0],
-	"shoulder_m": [0.0, 1000.0],
-	"zone_core": [0.0, 1.0],
-	"zone_share": [0.0, 1.0],
-	"zone_fill": [0.0, 1.0],
-}
+const MASS_FIELDS := PaletteValidator.MASS_FIELDS
 ## The four-element mass fields and their ranges: zone_keep (the share of parents kept in each
 ## zone) and zone_family (each zone's family; integers).
-const MASS_ARRAYS := {"zone_keep": [0.0, 1.0], "zone_family": [0.0, 3.0]}
+const MASS_ARRAYS := PaletteValidator.MASS_ARRAYS
 ## Spaced parents overlap more evenly than Poisson ones, so fewer points see no clump and
 ## the mean keep runs above the Poisson estimate by up to this share (additive_coverage).
 ## Measured with the calibration test: without it, dense ground cover delivered

@@ -179,7 +179,7 @@ class FeetField:
 		button.tooltip_text = tip
 		button.custom_minimum_size = NewMapCard.STEP_TARGET
 		button.pressed.connect(
-			func() -> void: value = maxf(value + sign_of * NewMap.FEET_PER_CELL, 0.0)
+			func() -> void: value = maxf(value + sign_of * NewMapSpec.FEET_PER_CELL, 0.0)
 		)
 		add_child(button)
 
@@ -346,7 +346,7 @@ func _build_advanced(row: HBoxContainer) -> void:
 	size_field.tiles.tile_min_size = SIZE_TILE
 	size_field.tiles.columns = 3
 	size_field.tiles.add_tile(SIZE_ANY, "Any size", "", ANY_TIP)
-	for feet in NewMap.SIZES_FT:
+	for feet in NewMapSpec.SIZES_FT:
 		size_field.tiles.add_tile(StringName("size_%d" % feet), "%d ft" % feet, "", "")
 	size_field.tiles.add_tile(SIZE_CUSTOM, "Custom", "", "Width × depth in feet")
 	size_field.tiles.select(SIZE_ANY)
@@ -616,18 +616,18 @@ static func core_notice_for_status(status: Dictionary) -> String:
 
 ## The refusal of one side `feet` long, named `what`, or "" when a map can have it. Pure.
 static func side_refusal(what: String, feet: int) -> String:
-	if NewMap.size_error(feet) == "":
+	if NewMapSpec.size_error(feet) == "":
 		return ""
-	if feet > NewMap.MAX_FT:
-		return TOO_BIG % [what, feet, NewMap.MAX_FT, NewMap.MAX_FT]
-	return TOO_SMALL % [what, feet, NewMap.MIN_FT]
+	if feet > NewMapSpec.MAX_FT:
+		return TOO_BIG % [what, feet, NewMapSpec.MAX_FT, NewMapSpec.MAX_FT]
+	return TOO_SMALL % [what, feet, NewMapSpec.MIN_FT]
 
 
 ## The spec Generate emits: {"size_ft", "seed"}, and "depth_ft" for a custom size. A pinned
-## seed is used; otherwise a fresh NewMap.random_seed(). Any size draws the size from the seed.
+## seed is used; otherwise a fresh NewMapSpec.random_seed(). Any size draws the size from the seed.
 func spec() -> Dictionary:
 	var pinned := parse_seed(seed_edit.text)
-	var seed_value := pinned if pinned >= 0 else NewMap.random_seed()
+	var seed_value := pinned if pinned >= 0 else NewMapSpec.random_seed()
 	var out := {"seed": seed_value}
 	var chosen := chosen_size()
 	if chosen == Vector2i.ZERO:
@@ -649,12 +649,12 @@ func generate() -> void:
 	generate_requested.emit(spec())
 
 
-## The size Any size gives seed `seed_value`: one of NewMap.SIZES_FT, the same for the same
+## The size Any size gives seed `seed_value`: one of NewMapSpec.SIZES_FT, the same for the same
 ## seed. Pure.
 static func draw_size(seed_value: int) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	return NewMap.SIZES_FT[rng.randi_range(0, NewMap.SIZES_FT.size() - 1)]
+	return NewMapSpec.SIZES_FT[rng.randi_range(0, NewMapSpec.SIZES_FT.size() - 1)]
 
 
 ## A typed seed: -1 for none (empty), -2 for one that is not a whole number in 31 bits. Pure.
@@ -669,11 +669,11 @@ static func parse_seed(text: String) -> int:
 
 
 ## The quiet warning under a size that a map can have: the slow line above WARN_ABOVE_FT, the
-## big line past NewMap.RECOMMENDED_MAX_FT, or "". Pure.
+## big line past NewMapSpec.RECOMMENDED_MAX_FT, or "". Pure.
 static func size_note(width_ft: int, depth_ft: int) -> String:
 	var side := maxi(width_ft, depth_ft)
-	if side > NewMap.RECOMMENDED_MAX_FT:
-		return BIG_LINE % NewMap.RECOMMENDED_MAX_FT
+	if side > NewMapSpec.RECOMMENDED_MAX_FT:
+		return BIG_LINE % NewMapSpec.RECOMMENDED_MAX_FT
 	if side > WARN_ABOVE_FT:
 		return SLOW_LINE % WARN_ABOVE_FT
 	return ""
