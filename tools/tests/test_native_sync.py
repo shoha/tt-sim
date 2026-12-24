@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
 import shlex
 import subprocess
 import sys
@@ -742,12 +743,21 @@ class TestGitHooksInstallAndExecution(unittest.TestCase):
             global_cfg = os.path.join(tmp, "gitconfig")
             global_hooks = os.path.join(tmp, "global_hooks")
             os.makedirs(global_hooks, exist_ok=True)
-            with open(global_cfg, "w", encoding="utf-8") as handle:
-                handle.write(f"[core]\n\thookspath = {global_hooks}\n")
+            global_hooks_posix = Path(global_hooks).as_posix()
+            with open(global_cfg, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(f"[core]\n\thookspath = {global_hooks_posix}\n")
 
             env = {"GIT_CONFIG_GLOBAL": global_cfg}
             with mock.patch.dict(os.environ, env):
                 _init_git_repo(repo, env=env)
+                read_global_hp = subprocess.run(
+                    ["git", "-C", repo, "config", "--global", "--get", "core.hookspath"],
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, **env},
+                )
+                self.assertEqual(read_global_hp.returncode, 0, read_global_hp.stderr)
+                self.assertEqual(read_global_hp.stdout.strip(), global_hooks_posix)
 
                 # Create an existing custom post-checkout hook.
                 local_hooks = os.path.join(repo, ".git", "hooks")
@@ -1006,6 +1016,295 @@ class TestGitHooksInstallAndExecution(unittest.TestCase):
                 args_logged = handle.read()
             self.assertIn("-C", args_logged)
             self.assertIn("target=template_debug", args_logged)
+
+
+LEGACY_WINDOWS_PRE_COMMIT_WRAPPER = (
+    "#!/bin/sh\n"
+    'PY=""\n'
+    "for candidate in python3 python py; do\n"
+    '    if "$candidate" --version >/dev/null 2>&1; then\n'
+    '        PY="$candidate"\n'
+    "        break\n"
+    "    fi\n"
+    "done\n"
+    'if [ -z "$PY" ]; then\n'
+    '    echo "Warning: no working Python interpreter found on PATH --'
+    ' skipping pre-commit hook (audio normalization)." >&2\n'
+    "    exit 0\n"
+    "fi\n"
+    '"$PY" "tools/hooks/pre-commit" "$@"\n'
+)
+
+
+def _setup_pre_commit_spy_repo(repo: str, env: dict[str, str]) -> str:
+    """Create a temp git repo with a spy tools/hooks/pre-commit that logs each run."""
+    _init_git_repo(repo, env=env)
+    hooks_src_dir = os.path.join(repo, "tools", "hooks")
+    os.makedirs(hooks_src_dir, exist_ok=True)
+    spy_path = os.path.join(hooks_src_dir, "pre-commit")
+    with open(spy_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(
+            "#!/usr/bin/env python3\n"
+            "with open('.hook_run.log', 'a', encoding='utf-8') as f:\n"
+            "    f.write('audio-hook\\n')\n"
+        )
+    os.chmod(spy_path, 0o755)
+    return os.path.join(repo, ".git", "hooks", "pre-commit")
+
+
+def _commit_and_read_hook_log(repo: str, filename: str, content: str, env: dict[str, str]) -> list[str]:
+    log_path = os.path.join(repo, ".hook_run.log")
+    if os.path.exists(log_path):
+        os.unlink(log_path)
+    full_env = {**os.environ, **env}
+    with open(os.path.join(repo, filename), "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(content)
+    subprocess.run(["git", "-C", repo, "add", filename], check=True, env=full_env)
+    proc = subprocess.run(
+        ["git", "-C", repo, "commit", "-qm", f"commit {filename}"],
+        capture_output=True,
+        text=True,
+        env=full_env,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(f"git commit failed: {proc.stderr or proc.stdout}")
+    if not os.path.isfile(log_path):
+        return []
+    with open(log_path, "r", encoding="utf-8") as handle:
+        return [line.strip() for line in handle.read().splitlines() if line.strip()]
+
+
+class TestPreCommitHookDeduplication(unittest.TestCase):
+    def test_upgrades_legacy_copied_python_script_and_corrupted_appended_copy(self) -> None:
+        real_pre_commit_path = os.path.join(HOOKS_DIR, "pre-commit")
+        with open(real_pre_commit_path, "r", encoding="utf-8") as handle:
+            real_python_hook = handle.read()
+
+        variants = (
+            ("unmarked_python_copy", real_python_hook),
+            (
+                "corrupted_python_copy_plus_marked_block",
+                real_python_hook.rstrip("\n")
+                + "\n\n"
+                + hooks_install.render_pre_commit_block("tools/hooks/pre-commit")
+                + "\n",
+            ),
+        )
+        for label, initial_content in variants:
+            with self.subTest(variant=label), tempfile.TemporaryDirectory() as tmp:
+                repo = os.path.join(tmp, "repo")
+                env = {"GIT_CONFIG_GLOBAL": os.devnull}
+                with mock.patch.dict(os.environ, env):
+                    dest = _setup_pre_commit_spy_repo(repo, env)
+                    with open(dest, "w", encoding="utf-8", newline="\n") as handle:
+                        handle.write(initial_content)
+                    os.chmod(dest, 0o755)
+
+                    self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                    self.assertEqual(hooks_install.main(["--check", "--quiet", "--repo-root", repo]), 0)
+
+                    with open(dest, "r", encoding="utf-8") as handle:
+                        installed_text = handle.read()
+                    self.assertTrue(installed_text.startswith("#!/bin/sh\n"))
+                    self.assertEqual(installed_text.count(hooks_install.PRE_COMMIT_START), 1)
+                    self.assertNotIn("get_staged_audio_files", installed_text)
+                    self.assertNotIn("normalize_audio.py", installed_text)
+
+                    # Idempotent on re-run.
+                    self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                    with open(dest, "r", encoding="utf-8") as handle:
+                        self.assertEqual(handle.read(), installed_text)
+
+                    # Real git commit runs the audio hook exactly once.
+                    entries = _commit_and_read_hook_log(repo, "file.txt", "hello\n", env)
+                    self.assertEqual(entries, ["audio-hook"])
+
+                    # Uninstall removes the generated-only pre-commit file cleanly.
+                    self.assertEqual(hooks_install.main(["--uninstall", "--quiet", "--repo-root", repo]), 0)
+                    self.assertFalse(os.path.exists(dest))
+
+    def test_self_heals_duplicated_windows_legacy_wrapper_and_marked_block(self) -> None:
+        marked_block = hooks_install.render_pre_commit_block("tools/hooks/pre-commit")
+        duplicated_lf = LEGACY_WINDOWS_PRE_COMMIT_WRAPPER.rstrip("\n") + "\n\n" + marked_block + "\n"
+        duplicated_crlf = duplicated_lf.replace("\n", "\r\n")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            env = {"GIT_CONFIG_GLOBAL": os.devnull}
+            with mock.patch.dict(os.environ, env):
+                dest = _setup_pre_commit_spy_repo(repo, env)
+                with open(dest, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(duplicated_lf)
+                os.chmod(dest, 0o755)
+
+                # Confirm the pre-fix duplicated file actually invokes the hook twice.
+                before_entries = _commit_and_read_hook_log(repo, "before.txt", "v1\n", env)
+                self.assertEqual(before_entries, ["audio-hook", "audio-hook"])
+
+                # Running install.py self-heals the duplicated file back to a single marked block.
+                self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                self.assertEqual(hooks_install.main(["--check", "--quiet", "--repo-root", repo]), 0)
+                with open(dest, "r", encoding="utf-8") as handle:
+                    healed = handle.read()
+                self.assertTrue(healed.startswith("#!/bin/sh\n"))
+                self.assertEqual(healed.count(hooks_install.PRE_COMMIT_START), 1)
+                self.assertNotIn("for candidate in python3 python py", healed)
+
+                # Real git commit now runs the hook exactly once.
+                after_entries = _commit_and_read_hook_log(repo, "after.txt", "v2\n", env)
+                self.assertEqual(after_entries, ["audio-hook"])
+
+                # Standalone legacy wrapper (not yet appended) and CRLF duplicated file heal to identical bytes.
+                for label, raw in (
+                    ("standalone_legacy_wrapper", LEGACY_WINDOWS_PRE_COMMIT_WRAPPER),
+                    ("duplicated_crlf", duplicated_crlf),
+                ):
+                    with self.subTest(variant=label):
+                        with open(dest, "wb") as handle:
+                            handle.write(raw.encode("utf-8"))
+                        os.chmod(dest, 0o755)
+                        self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                        with open(dest, "r", encoding="utf-8") as handle:
+                            self.assertEqual(handle.read(), healed)
+
+                # Uninstall removes the self-healed file cleanly.
+                self.assertEqual(hooks_install.main(["--uninstall", "--quiet", "--repo-root", repo]), 0)
+                self.assertFalse(os.path.exists(dest))
+
+    def test_deduplicates_legacy_invocations_while_preserving_custom_user_lines(self) -> None:
+        marked_block = hooks_install.render_pre_commit_block("tools/hooks/pre-commit")
+        cases = (
+            (
+                "single_line_rel_from_root",
+                "#!/bin/sh\n"
+                'echo "custom-before" >> .hook_run.log\n'
+                'python "tools/hooks/pre-commit" "$@"\n'
+                'echo "custom-after" >> .hook_run.log\n',
+            ),
+            (
+                "single_line_relative_from_hooks_dir",
+                "#!/bin/sh\n"
+                'echo "custom-before" >> .hook_run.log\n'
+                'python "../../tools/hooks/pre-commit" "$@"\n'
+                'echo "custom-after" >> .hook_run.log\n',
+            ),
+            (
+                "legacy_windows_wrapper_plus_marked_block_with_custom_lines",
+                "#!/bin/sh\n"
+                'echo "custom-before" >> .hook_run.log\n'
+                + LEGACY_WINDOWS_PRE_COMMIT_WRAPPER.split("\n", 1)[1]
+                + "\n"
+                + marked_block
+                + "\n\n"
+                + 'echo "custom-after" >> .hook_run.log\n',
+            ),
+            (
+                "if_guard_wrapper_with_custom_lines",
+                "#!/bin/sh\n"
+                'echo "custom-before" >> .hook_run.log\n'
+                'if [ -f "tools/hooks/pre-commit" ]; then\n'
+                '    python3 "tools/hooks/pre-commit" "$@"\n'
+                "fi\n"
+                'echo "custom-after" >> .hook_run.log\n',
+            ),
+        )
+
+        for label, initial in cases:
+            with self.subTest(variant=label), tempfile.TemporaryDirectory() as tmp:
+                repo = os.path.join(tmp, "repo")
+                env = {"GIT_CONFIG_GLOBAL": os.devnull}
+                with mock.patch.dict(os.environ, env):
+                    dest = _setup_pre_commit_spy_repo(repo, env)
+                    with open(dest, "w", encoding="utf-8", newline="\n") as handle:
+                        handle.write(initial)
+                    os.chmod(dest, 0o755)
+
+                    self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                    self.assertEqual(hooks_install.main(["--check", "--quiet", "--repo-root", repo]), 0)
+
+                    with open(dest, "r", encoding="utf-8") as handle:
+                        after_install = handle.read()
+                    self.assertIn('echo "custom-before" >> .hook_run.log', after_install)
+                    self.assertIn('echo "custom-after" >> .hook_run.log', after_install)
+                    self.assertEqual(after_install.count(hooks_install.PRE_COMMIT_START), 1)
+                    self.assertNotIn("for candidate in python3 python py", after_install)
+
+                    # Idempotent on second install.
+                    self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                    with open(dest, "r", encoding="utf-8") as handle:
+                        self.assertEqual(handle.read(), after_install)
+
+                    # Real git commit runs both custom lines and audio-hook exactly once.
+                    entries = _commit_and_read_hook_log(repo, "item.txt", "data\n", env)
+                    self.assertEqual(entries.count("custom-before"), 1, entries)
+                    self.assertEqual(entries.count("custom-after"), 1, entries)
+                    self.assertEqual(entries.count("audio-hook"), 1, entries)
+
+                    # Uninstall strips only the marked block and keeps both custom lines.
+                    self.assertEqual(hooks_install.main(["--uninstall", "--quiet", "--repo-root", repo]), 0)
+                    self.assertTrue(os.path.isfile(dest))
+                    with open(dest, "r", encoding="utf-8") as handle:
+                        restored = handle.read()
+                    self.assertIn('echo "custom-before" >> .hook_run.log', restored)
+                    self.assertIn('echo "custom-after" >> .hook_run.log', restored)
+                    self.assertNotIn(hooks_install.PRE_COMMIT_START, restored)
+
+        # Direct helper checks for additional legacy invocation forms & duplicate marked blocks.
+        extra_invocations = (
+            './tools/hooks/pre-commit "$@"',
+            'exec python3 "$(git rev-parse --show-toplevel)/tools/hooks/pre-commit" "$@"',
+            r'python "C:\dev\tt-sim\tools\hooks\pre-commit" "$@"',
+            'py -3 tools/hooks/pre-commit "$@" || exit 1',
+        )
+        for line in extra_invocations:
+            with self.subTest(invocation=line):
+                raw = f"#!/bin/sh\necho custom\n{line}\n"
+                cleaned = hooks_install.deduplicate_pre_commit(raw)
+                self.assertEqual(cleaned, "#!/bin/sh\necho custom\n")
+
+        dup_marked = f"#!/bin/sh\n\n{marked_block}\n\n{marked_block}\n"
+        self.assertIsNone(hooks_install.deduplicate_pre_commit(dup_marked))
+
+    def test_preserves_unrelated_custom_pre_commit_hook_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            env = {"GIT_CONFIG_GLOBAL": os.devnull}
+            with mock.patch.dict(os.environ, env):
+                dest = _setup_pre_commit_spy_repo(repo, env)
+                custom_body = (
+                    "#!/bin/sh\n"
+                    "# note: tools/hooks/pre-commit is managed by tt-sim\n"
+                    'echo "mentions tools/hooks/pre-commit" >> .hook_run.log\n'
+                    'echo "custom-only" >> .hook_run.log\n'
+                )
+                with open(dest, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(custom_body)
+                os.chmod(dest, 0o755)
+
+                self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                self.assertEqual(hooks_install.main(["--check", "--quiet", "--repo-root", repo]), 0)
+
+                with open(dest, "r", encoding="utf-8") as handle:
+                    installed_text = handle.read()
+                self.assertTrue(installed_text.startswith(custom_body))
+                self.assertEqual(installed_text.count(hooks_install.PRE_COMMIT_START), 1)
+
+                # Idempotent on second install.
+                self.assertEqual(hooks_install.main(["--quiet", "--repo-root", repo]), 0)
+                with open(dest, "r", encoding="utf-8") as handle:
+                    self.assertEqual(handle.read(), installed_text)
+
+                entries = _commit_and_read_hook_log(repo, "custom.txt", "ok\n", env)
+                self.assertEqual(
+                    entries,
+                    ["mentions tools/hooks/pre-commit", "custom-only", "audio-hook"],
+                )
+
+                # Uninstall restores the exact custom pre-commit hook byte-for-byte.
+                self.assertEqual(hooks_install.main(["--uninstall", "--quiet", "--repo-root", repo]), 0)
+                self.assertTrue(os.path.isfile(dest))
+                with open(dest, "r", encoding="utf-8") as handle:
+                    self.assertEqual(handle.read(), custom_body)
 
 
 if __name__ == "__main__":

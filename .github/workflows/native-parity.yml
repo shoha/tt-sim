@@ -45,6 +45,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Run native_sync and git hook unit tests
+        run: python -m unittest tools/tests/test_native_sync.py -v
+
       - name: Fetch procgen
         uses: ./.github/actions/procgen-submodule
         with:
@@ -114,6 +117,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Run native_sync and git hook unit tests
+        run: python3 -m unittest tools/tests/test_native_sync.py -v
 
       - name: Fetch procgen
         uses: ./.github/actions/procgen-submodule
