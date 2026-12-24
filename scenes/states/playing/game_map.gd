@@ -84,6 +84,8 @@ var vtt_hud: VttHudController = null
 var ping_controller: PingController = null
 ## 3D Floating Map Annotations & Numbered Room/Trap Pins controller (Play mode).
 var map_pins_controller: MapPinsController = null
+## Director's Cut Camera Bookmarks, Synced Eye-View Reveals & Scene Beats controller (Play mode).
+var director_controller: DirectorController = null
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -286,6 +288,17 @@ func _input(event: InputEvent) -> void:
 	# Observe press/motion for short-click Pings (Alt+Click / MMB) without interfering with
 	# Alt+Drag camera orbit or MMB camera pan; short releases fire right after orbit/pan clean up.
 	var over_gui := _is_mouse_over_gui()
+	if (
+		not authoring_mode
+		and director_controller != null
+		and director_controller.is_transitioning()
+	):
+		if director_controller.handle_interrupt_input(event, over_gui):
+			get_viewport().set_input_as_handled()
+			var win := get_window()
+			if win != null and win != get_viewport():
+				win.set_input_as_handled()
+			return
 	var ping_blocked := _is_ping_blocked()
 	if not authoring_mode and ping_controller != null:
 		if (
@@ -466,6 +479,9 @@ func _handle_play_hotkeys(event: InputEventKey) -> bool:
 		if event.keycode == KEY_0:
 			_debug_render_toggles.toggle_by_index(9)
 			return true
+	if not authoring_mode and director_controller != null:
+		if director_controller.try_handle_hotkey(event):
+			return true
 	return false
 
 
@@ -514,9 +530,13 @@ func _is_level_loading() -> bool:
 	return _level_play_controller != null and _level_play_controller.is_loading()
 
 
-## Check if a text input control currently has focus
+## Check if a text input control currently has focus (checking root Window before SubViewport).
 func _is_text_input_focused() -> bool:
-	var focused = get_viewport().gui_get_focus_owner()
+	var win := get_window()
+	var focused: Control = win.gui_get_focus_owner() if win != null else null
+	if focused == null:
+		var vp := get_viewport()
+		focused = vp.gui_get_focus_owner() if vp != null else null
 	return focused is LineEdit or focused is TextEdit
 
 
@@ -716,6 +736,11 @@ func _setup_tactical_tools() -> void:
 		map_pins_controller.set_visibility_controller(visibility_controller)
 		map_pins_controller.placing_toggled.connect(_on_map_pins_placing_toggled)
 		map_pins_controller.pin_focus_requested.connect(focus_camera_on)
+	if not director_controller:
+		director_controller = DirectorController.new()
+		director_controller.name = "DirectorController"
+		add_child(director_controller)
+		director_controller.setup(self)
 
 
 func _on_focus_beacon_received(world_pos: Vector3, _sender_name: String) -> void:
@@ -1172,6 +1197,8 @@ func notify_map_clearing() -> void:
 		ping_controller.on_map_clearing()
 	if map_pins_controller != null:
 		map_pins_controller.on_map_clearing()
+	if director_controller != null:
+		director_controller.on_map_clearing()
 	if _measure_tool != null:
 		_measure_tool.on_map_clearing()
 	AvatarShadeCache.clear()

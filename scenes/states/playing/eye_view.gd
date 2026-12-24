@@ -265,6 +265,64 @@ func frame_ground(at: Vector2, _zoom: float) -> void:
 	_place()
 
 
+## Place the eye immediately at `foot_xz`, `yaw_deg`, `pitch_deg`, and lens `lens_fov` with no
+## glide (Director's Cut instant jump or per-frame Eye-to-Eye pose interpolation).
+func set_pose_immediate(
+	foot_xz: Vector2, yaw_deg: float, pitch_deg: float, lens_fov: float = EyeRig.FOV_DEFAULT
+) -> void:
+	_glide = null
+	_foot = EyeRig.clamp_foot(foot_xz, _bounds)
+	_foot_y = _ground_y(_foot)
+	_lens_target = EyeRig.clamp_lens(lens_fov)
+	_lens = _lens_target
+	_apply_fov()
+	controller.set_yaw_now(yaw_deg)
+	controller.set_pitch_now(clampf(pitch_deg, EyeRig.PITCH_MIN, EyeRig.PITCH_MAX))
+	_place()
+
+
+## Start an EyeGlide dolly zoom from the tabletop pose captured at `activate()` down into a
+## specific dramatic street pose (`foot_xz`, `yaw_deg`, `pitch_deg`, `lens_fov`) over `duration_s`.
+## Preserves the tabletop start basis & pivot so the first glide frame matches the prior view.
+func begin_glide_to_pose(
+	foot_xz: Vector2,
+	yaw_deg: float,
+	pitch_deg: float,
+	lens_fov: float = EyeRig.FOV_DEFAULT,
+	duration_s: float = -1.0
+) -> void:
+	_home_after_glide = false
+	var start_home := _home_pose()
+	var start_pivot := _saved_pivot
+	set_pose_immediate(foot_xz, yaw_deg, pitch_deg, lens_fov)
+	var camera := game_map.camera_node
+	var canvas := WorldView.canvas_size(game_map.world_viewport)
+	var aspect := canvas.x / maxf(canvas.y, 1.0)
+	var eye_basis := (
+		game_map.cameraholder_node.global_basis
+		* CameraRig.camera_basis(CameraRig.screen_right(CameraRig.HOME_YAW), _pitch)
+	)
+	(
+		glide
+		. begin(
+			camera,
+			sky,
+			true,
+			{
+				"home_basis": start_home.basis.orthonormalized(),
+				"pivot": start_pivot,
+				"eye_basis": eye_basis.orthonormalized(),
+				"eye_position": eye_position(),
+				"view_height":
+				_saved_size if _saved_keep == Camera3D.KEEP_HEIGHT else _saved_size / aspect,
+				"lens": EyeRig.corrected_fov(_lens, aspect),
+			},
+			duration_s
+		)
+	)
+	_sync_painted_sky()
+
+
 ## Glide to stand 1.5 m short of `world_position` (a double-clicked token).
 func focus_on(world_position: Vector3) -> void:
 	var stop := EyeRig.stop_short(

@@ -147,6 +147,12 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 @export_group("Annotations")
 @export var map_pins: Array[Dictionary] = []
 
+## Director's Cut camera bookmarks & encounter scene beats (W1). Stored sparsely in level.json
+## when non-empty; stripped from network level_dict payloads so GM staging secrets never leak.
+@export_group("Director")
+@export var camera_bookmarks: Array[Dictionary] = []
+@export var scene_beats: Array[Dictionary] = []
+
 ## Content hash per map file (streaming variant id -> SHA-256 hex), filled only on a level
 ## the host broadcast (see MapFileHash). Never saved: not exported, and to_dict() writes it
 ## only when non-empty, which a level loaded from disk never is.
@@ -318,6 +324,14 @@ func duplicate_level() -> LevelData:
 		if pin is Dictionary:
 			new_level.map_pins.append(pin.duplicate(true))
 
+	for bm in camera_bookmarks:
+		if bm is Dictionary:
+			new_level.camera_bookmarks.append(bm.duplicate(true))
+
+	for beat in scene_beats:
+		if beat is Dictionary:
+			new_level.scene_beats.append(beat.duplicate(true))
+
 	return new_level
 
 
@@ -408,6 +422,10 @@ func to_dict() -> Dictionary:
 		data["spawn_point"] = SerializationUtils.vec3_to_dict(spawn_point)
 	if not map_pins.is_empty():
 		data["map_pins"] = sanitize_map_pins(map_pins)
+	if not camera_bookmarks.is_empty():
+		data["camera_bookmarks"] = sanitize_camera_bookmarks(camera_bookmarks)
+	if not scene_beats.is_empty():
+		data["scene_beats"] = sanitize_scene_beats(scene_beats)
 	return data
 
 
@@ -500,6 +518,8 @@ static func from_dict(data: Dictionary) -> LevelData:
 			level.token_placements.append(TokenPlacement.from_dict(placement_data))
 
 	level.map_pins = sanitize_map_pins(data.get("map_pins", []))
+	level.camera_bookmarks = sanitize_camera_bookmarks(data.get("camera_bookmarks", []))
+	level.scene_beats = sanitize_scene_beats(data.get("scene_beats", []))
 
 	return level
 
@@ -601,6 +621,251 @@ static func strip_gm_only_pins_from_dict(level_dict: Dictionary) -> void:
 		level_dict.erase("map_pins")
 	else:
 		level_dict["map_pins"] = public_pins
+
+
+## Sanitizes an untrusted array of Director's Cut camera bookmark dicts (pure primitive validation
+## so LevelData stays off extra start-up boot-graph scripts). Caps at 32 entries and 4096 m bounds.
+static func sanitize_camera_bookmarks(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		return out
+	const ALLOWED_MODES: PackedStringArray = ["ortho", "perspective", "eye"]
+	for entry in raw as Array:
+		if out.size() >= 32:
+			break
+		if not entry is Dictionary:
+			continue
+		var d := entry as Dictionary
+		var id_v: Variant = d.get("id", "")
+		if not id_v is String:
+			continue
+		var bid := (id_v as String).strip_edges().left(48)
+		if bid.is_empty():
+			continue
+		var mode_v: Variant = d.get("mode", "ortho")
+		var mode := (
+			(mode_v as String).strip_edges().to_lower()
+			if mode_v is String and ALLOWED_MODES.has((mode_v as String).strip_edges().to_lower())
+			else "ortho"
+		)
+		var target := _sanitize_bounded_vec3_dict(d.get("target", {"x": 0.0, "y": 0.0, "z": 0.0}))
+		if target.is_empty():
+			continue
+		var eye_pos := _sanitize_bounded_vec3_dict(d.get("eye_pos", target))
+		if eye_pos.is_empty():
+			continue
+		var label_v: Variant = d.get("label", "View")
+		var lbl := (label_v as String).strip_edges().left(64) if label_v is String else "View"
+		if lbl.is_empty():
+			lbl = "View"
+		var yaw := _finite_float(d.get("yaw", 45.0), 45.0)
+		var pitch_min := -35.0 if mode == "eye" else 21.6
+		var pitch_max := 60.0 if mode == "eye" else 90.0
+		var pitch := clampf(
+			_finite_float(d.get("pitch", 6.0 if mode == "eye" else 21.6), 21.6),
+			pitch_min,
+			pitch_max
+		)
+		(
+			out
+			. append(
+				{
+					"id": bid,
+					"label": lbl,
+					"mode": mode,
+					"target": target,
+					"eye_pos": eye_pos,
+					"yaw": fposmod(yaw, 360.0),
+					"pitch": pitch,
+					"ortho_size":
+					clampf(_finite_float(d.get("ortho_size", 14.0), 14.0), 1.0, 1024.0),
+					"distance": clampf(_finite_float(d.get("distance", 21.5), 21.5), 0.5, 4096.0),
+					"fov": clampf(_finite_float(d.get("fov", 60.0), 60.0), 40.0, 75.0),
+					"transition_sec":
+					clampf(_finite_float(d.get("transition_sec", 1.2), 1.2), 0.0, 5.0),
+				}
+			)
+		)
+	return out
+
+
+## Sanitizes an untrusted array of custom Scene Beat dicts (pure primitive validation; caps at 24).
+static func sanitize_scene_beats(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		return out
+	const ALLOWED_MUSIC: PackedStringArray = ["", "day", "dusk", "night", "storm", "none"]
+	const ALLOWED_SFX: PackedStringArray = ["", "sfx_thunder"]
+	for entry in raw as Array:
+		if out.size() >= 24:
+			break
+		if not entry is Dictionary:
+			continue
+		var d := entry as Dictionary
+		var id_v: Variant = d.get("id", "")
+		if not id_v is String:
+			continue
+		var bid := (id_v as String).strip_edges().left(48)
+		if bid.is_empty():
+			continue
+		var label_v: Variant = d.get("label", "Scene Beat")
+		var lbl := (label_v as String).strip_edges().left(64) if label_v is String else "Scene Beat"
+		if lbl.is_empty():
+			lbl = "Scene Beat"
+		var preset := EnvironmentPresets.sanitize_preset_name(str(d.get("mood_preset", "")))
+		var look_v: Variant = d.get("look", {})
+		var beat_look := RenderStyle.sanitize_look(look_v if look_v is Dictionary else {})
+		var sun_v: Variant = d.get("sun_state", {})
+		var sun_dict := _sanitize_sun_state_dict(sun_v)
+		var sky_v: Variant = d.get("sky_state", {})
+		var sky_dict := EnvironmentPresets.overrides_to_json(
+			EnvironmentPresets.overrides_from_json(sky_v if sky_v is Dictionary else {})
+		)
+		var weather_v: Variant = d.get("weather_state", {})
+		var weather_dict := _sanitize_weather_state_dict(weather_v)
+		var music_v: Variant = d.get("music_track", "")
+		var music_s := (music_v as String).strip_edges().to_lower() if music_v is String else ""
+		if not ALLOWED_MUSIC.has(music_s):
+			music_s = ""
+		var sfx_v: Variant = d.get("sfx_cue", "")
+		var sfx_s := (sfx_v as String).strip_edges().to_lower() if sfx_v is String else ""
+		if not ALLOWED_SFX.has(sfx_s):
+			sfx_s = ""
+		var bm_v: Variant = d.get("bookmark_id", "")
+		var bm_id := (bm_v as String).strip_edges().left(48) if bm_v is String else ""
+		var reveal_v: Variant = d.get("reveal_token_ids", [])
+		var reveals: Array[String] = []
+		if reveal_v is Array:
+			for item in reveal_v as Array:
+				if reveals.size() >= 64:
+					break
+				if item is String:
+					var tid := (item as String).strip_edges().left(128)
+					if not tid.is_empty() and not reveals.has(tid):
+						reveals.append(tid)
+		var show_cam_v: Variant = d.get("show_table_camera", true)
+		var show_cam := bool(show_cam_v) if show_cam_v is bool else true
+		(
+			out
+			. append(
+				{
+					"id": bid,
+					"label": lbl,
+					"mood_preset": preset,
+					"look": beat_look,
+					"sun_state": sun_dict,
+					"sky_state": sky_dict,
+					"weather_state": weather_dict,
+					"music_track": music_s,
+					"sfx_cue": sfx_s,
+					"bookmark_id": bm_id,
+					"reveal_token_ids": reveals,
+					"show_table_camera": show_cam,
+				}
+			)
+		)
+	return out
+
+
+## Strips GM-only Director's Cut bookmarks and scene beats (which contain ambush reveal_token_ids)
+## from a serialized level_dict before broadcasting it to Players.
+static func strip_gm_only_director_data_from_dict(level_dict: Dictionary) -> void:
+	level_dict.erase("camera_bookmarks")
+	level_dict.erase("scene_beats")
+
+
+static func _finite_float(raw: Variant, fallback: float) -> float:
+	if not (raw is float or raw is int):
+		return fallback
+	var f := float(raw)
+	return f if is_finite(f) else fallback
+
+
+static func _sanitize_sun_state_dict(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return SunSettings.default().to_dict()
+	var d := raw as Dictionary
+	var clean := {}
+	var mode_v: Variant = d.get("mode", "auto")
+	if mode_v is String and (mode_v as String) in ["auto", "on", "off"]:
+		clean["mode"] = mode_v as String
+	for key: String in [
+		"azimuth_degrees",
+		"elevation_degrees",
+		"energy",
+		"softness",
+		"shadow_darkness",
+		"time_of_day",
+	]:
+		var v: Variant = d.get(key, null)
+		if (v is float or v is int) and is_finite(float(v)):
+			clean[key] = float(v)
+	var sh_v: Variant = d.get("shadows_enabled", null)
+	if sh_v is bool:
+		clean["shadows_enabled"] = sh_v
+	var col_v: Variant = d.get("color", null)
+	if col_v is Color or (col_v is String and (col_v as String).begins_with("#")):
+		clean["color"] = col_v
+	var s := SunSettings.from_dict(clean)
+	s.azimuth_degrees = fposmod(s.azimuth_degrees, 360.0)
+	s.elevation_degrees = clampf(s.elevation_degrees, -90.0, 90.0)
+	s.energy = clampf(s.energy, 0.0, 8.0)
+	s.softness = clampf(s.softness, 0.0, 15.0)
+	s.shadow_darkness = clampf(s.shadow_darkness, 0.0, 1.0)
+	s.time_of_day = clampf(s.time_of_day, 0.0, 24.0)
+	return s.to_dict()
+
+
+static func _sanitize_weather_state_dict(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return WeatherSettings.default().to_dict()
+	var d := raw as Dictionary
+	var clean := {}
+	for key: String in WeatherSettings.KEYS:
+		var v: Variant = d.get(key, null)
+		if (v is float or v is int) and is_finite(float(v)):
+			clean[key] = float(v)
+	var w := WeatherSettings.from_dict(clean)
+	w.rain_intensity = clampf(w.rain_intensity, 0.0, 1.0)
+	w.snow_intensity = clampf(w.snow_intensity, 0.0, 1.0)
+	w.fog_intensity = clampf(w.fog_intensity, 0.0, 1.0)
+	w.wind_intensity = clampf(w.wind_intensity, 0.0, 1.0)
+	w.wind_seed = clampf(w.wind_seed, 0.0, 16777215.0)
+	if w.wind_direction_deg < 0.0:
+		w.wind_direction_deg = WeatherSettings.WIND_DIRECTION_AUTO
+	else:
+		w.wind_direction_deg = fposmod(w.wind_direction_deg, 360.0)
+	return w.to_dict()
+
+
+static func _sanitize_bounded_vec3_dict(raw: Variant) -> Dictionary:
+	var x := 0.0
+	var y := 0.0
+	var z := 0.0
+	if raw is Vector3:
+		var v := raw as Vector3
+		x = v.x
+		y = v.y
+		z = v.z
+	elif raw is Dictionary:
+		var d := raw as Dictionary
+		var xv: Variant = d.get("x", null)
+		var yv: Variant = d.get("y", null)
+		var zv: Variant = d.get("z", null)
+		if not (
+			(xv is float or xv is int) and (yv is float or yv is int) and (zv is float or zv is int)
+		):
+			return {}
+		x = float(xv)
+		y = float(yv)
+		z = float(zv)
+	else:
+		return {}
+	if not (is_finite(x) and is_finite(y) and is_finite(z)):
+		return {}
+	if absf(x) > 4096.0 or absf(y) > 4096.0 or absf(z) > 4096.0:
+		return {}
+	return {"x": x, "y": y, "z": z}
 
 
 ## The spawn point a level dictionary holds ({"x", "y", "z"}, each a finite number), or null
