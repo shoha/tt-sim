@@ -15,20 +15,28 @@ extends RefCounted
 
 const FLOWING_GARMENT_IDS: PackedStringArray = [
 	"cloak_traveler",
+	"cape_short_shoulder",
 	"robe_archmage",
 	"dress_pleated",
+	"kilt_highland",
 	"coat_tactical",
+	"coat_noble",
 ]
 ## Outer garments whose shape extends markedly outside BaseBody's watertight silhouette
 ## (fitted tunics, trousers, boots and inner armor are already covered cleanly by the
 ## watertight BaseBody proxy hull without wasting triangle budget or tearing sleeves).
 const PROXY_SILHOUETTE_GARMENTS: Dictionary = {
 	"cloak_traveler": 360,
+	"cape_short_shoulder": 260,
 	"robe_archmage": 440,
 	"dress_pleated": 360,
+	"kilt_highland": 240,
 	"coat_tactical": 400,
+	"coat_noble": 340,
 	"hat_wizard": 450,
+	"hood_ranger": 220,
 	"pauldrons_heroic": 210,
+	"mantle_fur_barbarian": 200,
 }
 const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950

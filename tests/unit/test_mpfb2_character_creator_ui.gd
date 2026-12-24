@@ -8,7 +8,7 @@ extends GutTest
 ##   while keeping LOCKED_MINI_DEFAULTS strictly immutable on the rig;
 ## - saves valid format-2 / engine-"mpfb2" recipes and preserves legacy format-1 AvatarBuilder
 ##   routing in AvatarRoster;
-## - fits 1280x720 and 1920x1080 cleanly with zero ShadowGutter violations across all 5 tabs.
+## - fits 1280x720 and 1920x1080 cleanly with zero ShadowGutter violations across all 7 tabs.
 
 const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
 const TEST_LIB_DIR := "user://_mpfb2_creator_ui_test_lib/"
@@ -107,12 +107,16 @@ func test_modes_show_exact_single_sunflower_cta_and_paper_theme() -> void:
 	assert_eq(preview_well.clip_children, CanvasItem.CLIP_CHILDREN_AND_DRAW)
 	var stack := new_creator.get("stack") as PaneStack
 	assert_true(stack.more_below_fade, "PaneStack shows painted scroll fade cue")
+	assert_eq(new_creator.TABS.size(), 7, "all 7 Wave 10 creator tabs registered")
+	assert_true(stack.is_built(&"archetypes"), "active Archetypes tab built on open")
+	assert_false(stack.is_built(&"gear"), "inactive Gear tab deferred via add_pane_builder")
 	var seen_icons := {}
 	for tab_spec in new_creator.TABS:
 		var icon_name := String(tab_spec[1])
 		assert_false(seen_icons.has(icon_name), "tab icon %s is unique" % icon_name)
+		assert_not_null(IconButton.load_icon(icon_name), "tab icon %s loads cleanly" % icon_name)
 		seen_icons[icon_name] = true
-	assert_false(seen_icons.has("chess"), "Stance tab does not reuse CTA chess icon")
+	assert_false(seen_icons.has("chess"), "no tab reuses CTA chess icon")
 	new_creator.cancel()
 
 	var lib_creator: Node = _creator_script.open_for_library(_scene)
@@ -130,6 +134,9 @@ func test_modes_show_exact_single_sunflower_cta_and_paper_theme() -> void:
 
 func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_controls() -> void:
 	var creator: Node = _creator_script.open_for_new(_scene)
+	# Visit all 7 lazy tabs so the entire creator tree is materialized before counting HSliders.
+	for tab_spec in creator.TABS:
+		creator.select_tab(tab_spec[0] as StringName)
 	creator.select_tab(&"body")
 
 	var rows: Dictionary = creator.get("slider_rows")
@@ -139,9 +146,9 @@ func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_cont
 		ids.append(String(key))
 	assert_eq(ids, EXPECTED_SLIDER_IDS, "slider ids match SLIDER_DEFS in order")
 
-	# Walk every HSlider & PropertyRow in the entire creator tree to verify no extra sliders exist.
+	# Walk every HSlider & PropertyRow in the entire 7-tab creator tree: strictly 7 HSliders!
 	var all_sliders := creator.find_children("*", "HSlider", true, false)
-	assert_eq(all_sliders.size(), 7, "entire creator contains only the 7 macro HSliders")
+	assert_eq(all_sliders.size(), 7, "entire 7-tab creator contains only the 7 macro HSliders")
 
 	for locked_id in CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.keys():
 		assert_false(rows.has(locked_id), "no slider for locked morph %s" % locked_id)
@@ -180,8 +187,19 @@ func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_cont
 func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	var creator: Node = _creator_script.open_for_new(_scene)
 	assert_eq(
-		(creator.get("archetype_buttons") as Dictionary).size(), 6, "all 6 archetype cards built"
+		(creator.get("archetype_buttons") as Dictionary).size(), 12, "all 12 archetype cards built"
 	)
+
+	# Genre filter SegmentPills filters the 12 archetype cards cleanly.
+	var genre_pills := creator.get("archetype_genre_pills") as SegmentPills
+	assert_not_null(genre_pills, "Archetypes tab exposes Genre SegmentPills")
+	genre_pills.segment(&"scifi").pressed.emit()
+	var visible_scifi := 0
+	for btn_v in (creator.get("archetype_buttons") as Dictionary).values():
+		if (btn_v as Control).visible:
+			visible_scifi += 1
+	assert_eq(visible_scifi, 1, "Sci-Fi filter shows Sci-Fi Scout")
+	genre_pills.segment(&"all").pressed.emit()
 
 	creator.pick_archetype("archmage")
 	assert_eq(String(creator.recipe.archetype), "archmage")
@@ -193,16 +211,63 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_almost_eq(creator.preview.view.assembler.position.y, 0.0, 0.0001)
 	_assert_locked_defaults(creator.recipe, "archmage archetype")
 
+	# Hair & Face tab auto-focuses Portrait, supports Hair, Horns, Face Accessories & Face Marks.
+	creator.select_tab(&"hair_face")
+	assert_true(creator.preview.portrait_mode, "Hair & Face tab auto-focuses Portrait")
 	creator.pick_garment("hair", "hair_ponytail")
 	assert_eq(String(creator.recipe.garments.hair), "hair_ponytail")
-	assert_true(creator.preview.portrait_mode, "picking Hair eases camera to Portrait")
+	creator.pick_prop("head_feature", "horns_tiefling_swept")
+	assert_eq(String(creator.recipe.props.head_feature), "horns_tiefling_swept")
+	creator.pick_face_accessory("glasses_round")
+	assert_eq(String(creator.recipe.props.face_accessory), "glasses_round")
+	creator.pick_face_mark("warpaint_arcane")
+	assert_eq(String(creator.recipe.face_mark), "warpaint_arcane")
 
-	creator.pick_garment("head", "")
-	assert_false((creator.recipe.garments as Dictionary).has("head"), "optional slot clears")
+	# Clothing tab supports unified Headgear (skinned vs rigid mutual exclusion) & sub-filters.
+	creator.select_tab(&"wardrobe")
+	assert_not_null(creator.get("clothing_filter_pills"), "Clothing tab has sub-filter pills")
+	creator.pick_headgear("helm_open_sallet")
+	assert_eq(String(creator.recipe.props.head), "helm_open_sallet")
+	assert_false(
+		(creator.recipe.garments as Dictionary).has("head"),
+		"picking rigid helm clears skinned garments.head"
+	)
+	creator.pick_headgear("")
+	assert_false((creator.recipe.props as Dictionary).has("head"), "optional headgear clears")
 
+	# Gear tab supports 2H off-hand lock/badge and rear-3/4 camera orbit on Back & Packs.
+	creator.select_tab(&"gear")
+	assert_not_null(creator.get("gear_filter_pills"), "Gear tab has sub-filter pills")
+	creator.pick_prop("weapon_main", "sword_greatsword")
+	assert_true(
+		(creator.get("offhand_badge") as Label).visible, "2H weapon shows Off-Hand disabled badge"
+	)
+	creator.pick_prop("weapon_main", "sword_longsword")
+	assert_false(
+		(creator.get("offhand_badge") as Label).visible, "1H weapon re-enables Off-Hand tiles"
+	)
+	creator.pick_prop("weapon_offhand", "shield_heater_knight")
+	assert_eq(String(creator.recipe.props.weapon_offhand), "shield_heater_knight")
+	creator.pick_prop("back_item", "wings_angelic")
+	assert_eq(String(creator.recipe.props.back_item), "wings_angelic")
+	assert_true(
+		bool(creator.preview.get("rear_view")),
+		"picking a Back & Packs item triggers rear-3/4 camera orbit"
+	)
+
+	# Colors tab exposes all 9 semantic color rows + Face Mark tint (10 total).
+	creator.select_tab(&"colors")
+	assert_eq(
+		(creator.get("color_swatch_rows") as Dictionary).size(),
+		10,
+		"all 9 semantic color rows + Face Mark tint built"
+	)
 	creator.pick_color("primary", "#9c4338")
 	assert_eq(String(creator.recipe.colors.primary), "#9c4338")
+	creator.pick_color("wood", "#9a6638")
+	assert_eq(String(creator.recipe.colors.wood), "#9a6638")
 
+	creator.select_tab(&"stance")
 	creator.pick_stance("victory")
 	assert_eq(String(creator.recipe.stance), "victory")
 	assert_false(creator.preview.portrait_mode, "picking Stance returns to Full Body")
@@ -337,10 +402,10 @@ func test_avatar_roster_dispatches_mpfb2_and_legacy_cards_cleanly() -> void:
 	roster.close()
 
 
-# --- 1280x720 & 1920x1080 fit + ShadowGutter audit across all 5 tabs --------------------------
+# --- 1280x720 & 1920x1080 fit + ShadowGutter audit across all 7 tabs --------------------------
 
 
-func test_all_five_tabs_fit_1280x720_and_1920x1080_with_zero_shadow_violations() -> void:
+func test_all_seven_tabs_fit_1280x720_and_1920x1080_with_zero_shadow_violations() -> void:
 	for canvas in [CANVAS_720, CANVAS_1080]:
 		var host := SubViewport.new()
 		host.size = Vector2i(canvas)

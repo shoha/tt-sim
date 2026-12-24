@@ -85,7 +85,7 @@ func _assert_no_ground_before_leak(history: AuthoringHistory, label: String) -> 
 
 
 func test_protocol_is_7_and_native_version_guards_stale_binaries() -> void:
-	assert_eq(VersionGate.PROTOCOL, 7, "VersionGate.PROTOCOL bumped to 7 for T2")
+	assert_gte(VersionGate.PROTOCOL, 7, "VersionGate.PROTOCOL at least 7 for T2")
 	assert_eq(TerraCore.NATIVE_VERSION, "terra 56 erode stamp")
 	assert_eq(TerraCore.ERODE, 23)
 	var stale := TerraCore.status_for_version("terra 55 ramp cliff")

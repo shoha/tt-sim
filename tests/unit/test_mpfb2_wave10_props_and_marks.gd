@@ -188,6 +188,7 @@ func test_prop_catalog_discovers_pilot_props_and_material_library_loads_8_layers
 func test_baked_board_token_props_merge_with_zero_extra_draw_calls_nodes_or_blendshapes() -> void:
 	for arch_id in ["paladin", "stout_dwarf", "archmage"]:
 		var base_rec := CharacterCreatorRecipe.from_archetype(arch_id)
+		base_rec["props"] = {}
 		var prop_rec := CharacterCreatorRecipe.from_archetype(arch_id)
 		prop_rec["props"] = PILOT_PROPS.duplicate()
 		prop_rec["face_mark"] = "scar_eye"
@@ -386,6 +387,7 @@ func test_weapon_grip_finger_curl_and_supine_down01_floor_clamp_on_props() -> vo
 	var armed := CharacterCreatorRecipe.from_archetype("stout_dwarf")
 	armed["props"] = PILOT_PROPS.duplicate()
 	var unarmed := CharacterCreatorRecipe.from_archetype("stout_dwarf")
+	unarmed["props"] = {}
 
 	var tok_unarmed := _spawn_token(unarmed, "UnarmedDwarf")
 	var tok_armed := _spawn_token(armed, "ArmedDwarf")
@@ -506,3 +508,201 @@ func test_sparse_board_pack_prop_entries_match_glb_fallback_parity() -> void:
 			(gp[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
 			"%s packed ProxyHull matches GLB" % pid
 		)
+
+
+# --- 7. Full Wave 10 Catalog (47 garments + 42 rigid props + 8 face marks + 12 archetypes) ---
+
+
+func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_cleanly() -> void:
+	assert_gte(VersionGate.PROTOCOL, 8, "VersionGate.PROTOCOL bumped to >= 8 for Wave 10 catalog")
+	assert_true(Mpfb2BoardPack.is_available(), "final mpfb2_board_pack is available")
+	var pack_abs := ProjectSettings.globalize_path(Mpfb2BoardPack.PACK_PATH)
+	var pack_mb := float(FileAccess.get_file_as_bytes(pack_abs).size()) / 1048576.0
+	gut.p("Final mpfb2_board_pack.mpfb2cache size = %.2f MB (budget <= 28.0 MB)" % pack_mb)
+	assert_lte(pack_mb, 28.0, "final board pack %.2f MB stays <= 28 MB budget" % pack_mb)
+
+	# Verify ALL 47 skinned garments are registered in WARDROBE_SLOTS, GARMENT_MATERIALS,
+	# MATERIAL_COLOR_ROLES, and mpfb2_board_pack.
+	var gcat := GarmentCatalog.new()
+	assert_eq(gcat.load_catalog(), 47, "GarmentCatalog discovers all 47 skinned garments")
+	var registered_garments := {}
+	for sdef in CharacterCreatorRecipe.WARDROBE_SLOTS:
+		for item_v in sdef.get("items", []):
+			registered_garments[String((item_v as Dictionary)["id"])] = String(sdef["id"])
+	assert_eq(registered_garments.size(), 47, "WARDROBE_SLOTS registers all 47 garments")
+
+	var sentinel_rec := CharacterCreatorRecipe.default_recipe()
+	sentinel_rec["colors"] = {
+		"skin": "#e0ae88",
+		"eyes": "#2d7be0",
+		"hair": "#112233",
+		"primary": "#223344",
+		"secondary": "#334455",
+		"accent": "#445566",
+		"metal": "#556677",
+		"leather": "#667788",
+		"wood": "#778899",
+		"face_mark": "#8899aa",
+	}
+
+	for g_v in gcat.get_all_garments():
+		var gm := g_v as Dictionary
+		var gid := String(gm["id"])
+		var gslot := String(gm["slot"])
+		var gpath := String(gm["glb_path"])
+		assert_true(registered_garments.has(gid), "%s registered in WARDROBE_SLOTS" % gid)
+		assert_true(
+			CharacterCreatorRecipe.GARMENT_MATERIALS.has(gid),
+			"%s registered in GARMENT_MATERIALS" % gid
+		)
+		assert_true(FileAccess.file_exists(gpath), "%s GLB exists on disk" % gid)
+		assert_true(Mpfb2BoardPack.has_entry(gpath), "%s packed in mpfb2_board_pack" % gid)
+		for mname_v in gm.get("tint_materials", []):
+			var mname := String(mname_v)
+			assert_true(
+				CharacterCreatorRecipe.MATERIAL_COLOR_ROLES.has(mname),
+				"garment %s material %s mapped in MATERIAL_COLOR_ROLES" % [gid, mname]
+			)
+		var test_r := sentinel_rec.duplicate(true)
+		test_r["garments"] = {gslot: gid}
+		var resolved := CharacterCreatorRecipe.resolve_garment_material_tints(test_r)
+		assert_true(resolved.has(gid), "garment %s resolves live semantic tints" % gid)
+		assert_eq(
+			(resolved[gid] as Dictionary).size(),
+			(gm.get("tint_materials", []) as Array).size(),
+			"garment %s tints every material" % gid
+		)
+
+	# Verify ALL 42 rigid props exist in PropCatalog, have valid GLB & board pack entry,
+	# and resolve semantic tints cleanly.
+	var pcat := PropCatalog.new()
+	assert_eq(pcat.load_catalog(), 42, "PropCatalog discovers all 42 rigid 1-bone props")
+	for p_v in pcat.get_all_props():
+		var pm := p_v as Dictionary
+		var pid := String(pm["id"])
+		var pslot := String(pm["slot"])
+		var ppath := String(pm["glb_path"])
+		assert_true(FileAccess.file_exists(ppath), "%s GLB exists on disk" % pid)
+		assert_true(Mpfb2BoardPack.has_entry(ppath), "%s packed in mpfb2_board_pack" % pid)
+		var test_r := sentinel_rec.duplicate(true)
+		test_r["props"] = {pslot: pid}
+		var resolved := CharacterCreatorRecipe.resolve_prop_material_tints(test_r, pcat)
+		assert_true(resolved.has(pid), "prop %s resolves live semantic tints" % pid)
+		assert_gt((resolved[pid] as Dictionary).size(), 0, "prop %s tints >= 1 material" % pid)
+
+	# Verify all 8 face marks map 1..8 cleanly.
+	assert_eq(CharacterCreatorRecipe.FACE_MARK_DEFS.size(), 8, "8 UV2 face marks defined")
+	for idx in 8:
+		var mdef := CharacterCreatorRecipe.FACE_MARK_DEFS[idx]
+		assert_eq(
+			CharacterCreatorRecipe.face_mark_index(String(mdef["id"])),
+			idx + 1,
+			"face mark %s maps to index %d" % [String(mdef["id"]), idx + 1]
+		)
+
+	# Verify all 12 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 12, "all 12 archetypes registered")
+	for adef in CharacterCreatorRecipe.ARCHETYPE_DEFS:
+		var aid := String(adef["id"])
+		var rec := CharacterCreatorRecipe.from_archetype(aid)
+		var tok := _spawn_token(rec, "Arch_%s" % aid)
+		var view := AvatarTokenFactory.mpfb2_view_of(tok)
+		var asm: CharacterAssembler = view.assembler
+		var vis := asm.get_all_character_meshes()
+		assert_between(vis.size(), 2, 3, "%s keeps 2-3 visible surfaces" % aid)
+		for mi in vis:
+			assert_eq(mi.get_blend_shape_count(), 0, "%s %s keeps 0 blendshapes" % [aid, mi.name])
+		var ba_count := 0
+		for ch in asm.skeleton.get_children():
+			if ch is BoneAttachment3D:
+				ba_count += 1
+		assert_eq(ba_count, 0, "%s spawns 0 BoneAttachment3D nodes on board" % aid)
+		tok.free()
+
+
+func test_sparse_lru_parity_across_all_six_new_wave10_archetypes() -> void:
+	Mpfb2AssetCache.clear_caches()
+	var new_archetypes: Array[String] = [
+		"shadow_rogue",
+		"battle_cleric",
+		"wild_barbarian",
+		"town_villager",
+		"wandering_monk",
+		"arcane_alchemist",
+	]
+	var base_path := CharacterAssembler.DEFAULT_BASE_BODY_PATH
+	var live_base_tpl := Mpfb2AssetCache.get_base_template(base_path, true)
+	var live_base_mesh := (live_base_tpl["meshes"][0] as Dictionary)["mesh"] as Mesh
+
+	for aid in new_archetypes:
+		var rec := CharacterCreatorRecipe.from_archetype(aid)
+		var tok := _spawn_token(rec, "Parity_%s" % aid)
+		var asm: CharacterAssembler = AvatarTokenFactory.mpfb2_view_of(tok).assembler
+		var morphs: Dictionary = asm._baked_resolved_morphs.duplicate(true)
+		var tucks: Dictionary = asm._baked_tuck_weights.duplicate(true)
+		var got_gv: PackedVector3Array = asm._merged_garments_mesh.mesh.surface_get_arrays(0)[
+			Mesh.ARRAY_VERTEX
+		]
+		var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(asm.skeleton)
+		var dense_props := Mpfb2PropAttacher.build_baked_prop_items(
+			asm.skeleton,
+			rec["props"] as Dictionary,
+			CharacterCreatorRecipe.resolve_prop_material_tints(rec),
+			rec["sliders"] as Dictionary,
+			rec["garments"] as Dictionary
+		)
+		var dense_items: Array[Dictionary] = []
+		for spec_v in asm._baked_garment_specs:
+			var spec := spec_v as Dictionary
+			var gp := String(spec["glb_path"])
+			var live_gtpl := Mpfb2AssetCache.get_garment_template(gp, true)
+			var tpl_entries: Array = live_gtpl["meshes"]
+			var baked_meshes: Array[Mesh] = []
+			for ei in tpl_entries.size():
+				var sm := (tpl_entries[ei] as Dictionary)["mesh"] as Mesh
+				baked_meshes.append(Mpfb2AssetCache.bake_mesh_ephemeral(sm, morphs, tucks))
+			(
+				dense_items
+				. append(
+					{
+						"id": spec["id"],
+						"slot": spec["slot"],
+						"glb_path": gp,
+						"manifest": spec["manifest"],
+						"baked_meshes": baked_meshes,
+						"tpl_entries": tpl_entries,
+						"mat_tints": spec["mat_tints"],
+						"garment_tint": spec["garment_tint"],
+					}
+				)
+			)
+		var dense_merged := Mpfb2MeshOptimizer.merge_baked_garments(
+			dense_items, bone_map, dense_props
+		)
+		var ref_gv: PackedVector3Array = (
+			(dense_merged["garments_mesh"] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		)
+		assert_eq(got_gv.size(), ref_gv.size(), "%s MergedGarments vert count parity" % aid)
+		var max_err := 0.0
+		for k in ref_gv.size():
+			max_err = maxf(max_err, got_gv[k].distance_to(ref_gv[k]))
+		assert_lt(max_err, 1.0e-4, "%s sparse pack parity < 1e-4 m (got %.7f)" % [aid, max_err])
+
+		# BaseBody parity too.
+		var dense_body := Mpfb2AssetCache.bake_mesh_ephemeral(live_base_mesh, morphs)
+		var combo := asm.mask_compositor.get_mask_combo_key()
+		if not combo.is_empty():
+			var plan := Mpfb2AssetCache.get_body_strip_plan(
+				base_path, live_base_mesh, combo, asm.mask_compositor.composite_image
+			)
+			if int(plan.get("stripped_tri_count", 0)) > 0:
+				dense_body = Mpfb2AssetCache._apply_strip_plan(dense_body, plan)
+		var got_bv: PackedVector3Array = asm.body_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var ref_bv: PackedVector3Array = dense_body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		assert_eq(got_bv.size(), ref_bv.size(), "%s BaseBody vert count parity" % aid)
+		var b_err := 0.0
+		for k in ref_bv.size():
+			b_err = maxf(b_err, got_bv[k].distance_to(ref_bv[k]))
+		assert_lt(b_err, 1.0e-4, "%s BaseBody parity < 1e-4 m (got %.7f)" % [aid, b_err])
+		tok.free()
+	Mpfb2AssetCache.release_live_creator_templates()

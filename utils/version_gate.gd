@@ -26,8 +26,9 @@ class_name VersionGate
 ## LiveEditCodec "terra" and "terra_check" ops; 5: TerraDerive TILE=128 changes per-tile
 ## checked_digests() output in LiveEditCodec; 6: TerraDerive kind 21 (Ramp) and kind 22 (Cliff)
 ## primitives and cave live edits; 7: TerraDerive kind 23 (Erode), brush falloff/noise stroke
-## encoding, and hill/ridge stamp profile flags.
-const PROTOCOL := 7
+## encoding, and hill/ridge stamp profile flags; 8: Wave 10 MPFB2 customization catalog (47
+## garments, 42 rigid 1-bone props, 8 UV2 face marks, and 12 archetypes).
+const PROTOCOL := 8
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

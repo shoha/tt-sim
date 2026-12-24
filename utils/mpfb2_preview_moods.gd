@@ -252,7 +252,8 @@ static func swatch_texture(hex_color: String) -> ImageTexture:
 
 
 ## Builds a harmonious random MPFB2 miniature recipe starting from a random archetype
-## with varied sliders, curated painterly colors, wardrobe tweaks, stance, and base.
+## with varied sliders, curated painterly colors, expanded Wave 10 wardrobe/props/face mark,
+## stance, and base, respecting two-handed weapon off-hand clearing and headgear hair_mode.
 ## Always returns CharacterCreatorRecipe.normalized() so locked defaults stay immutable.
 static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	var arch_idx := rng.randi_range(0, CharacterCreatorRecipe.ARCHETYPE_DEFS.size() - 1)
@@ -279,24 +280,98 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 			colors[cid] = String(swatches[rng.randi_range(0, swatches.size() - 1)])
 	out["colors"] = colors
 
-	# Vary hair & optional cloak/headgear subtly while keeping outfits cohesive.
 	var garments: Dictionary = (out.garments as Dictionary).duplicate(true)
-	var hair_choices := ["hair_short_crop", "hair_long_flowing", "hair_ponytail", ""]
-	var picked_hair: String = hair_choices[rng.randi_range(0, hair_choices.size() - 1)]
-	if picked_hair.is_empty():
-		garments.erase("hair")
+	var props: Dictionary = (out.props as Dictionary).duplicate(true)
+	var prop_slots := CharacterCreatorRecipe.prop_slots_with_items()
+	var prop_ids_by_slot: Dictionary = {}
+	for ps in prop_slots:
+		var ids: Array[String] = []
+		for item_v in ps.get("items", []):
+			ids.append(String((item_v as Dictionary).get("id", "")))
+		prop_ids_by_slot[String(ps["id"])] = ids
+
+	# Vary hair across the expanded 11 hairstyles (plus occasional bald).
+	var hair_ids := _slot_item_ids("hair")
+	if not hair_ids.is_empty():
+		if rng.randf() < 0.10:
+			garments.erase("hair")
+		else:
+			garments["hair"] = hair_ids[rng.randi_range(0, hair_ids.size() - 1)]
+
+	# Vary optional facial hair on masculine or stout frames.
+	var beard_ids := _slot_item_ids("facial_hair")
+	if not beard_ids.is_empty():
+		if float(sliders.get("frame", 0.0)) > 0.15 and rng.randf() < 0.45:
+			garments["facial_hair"] = beard_ids[rng.randi_range(0, beard_ids.size() - 1)]
+		elif rng.randf() < 0.35:
+			garments.erase("facial_hair")
+
+	# Vary outer cloak/cape/coat and occasional headgear (never stacking garments.head + props.head).
+	var outer_ids := _slot_item_ids("outer")
+	if not outer_ids.is_empty() and rng.randf() < 0.35:
+		garments["outer"] = outer_ids[rng.randi_range(0, outer_ids.size() - 1)]
+
+	if rng.randf() < 0.40:
+		garments.erase("head")
+		props.erase("head")
+		var head_g := _slot_item_ids("head")
+		var head_p: Array[String] = prop_ids_by_slot.get("head", [])
+		var roll := rng.randf()
+		if roll < 0.25 and not head_g.is_empty():
+			garments["head"] = head_g[rng.randi_range(0, head_g.size() - 1)]
+		elif roll < 0.65 and not head_p.is_empty():
+			props["head"] = head_p[rng.randi_range(0, head_p.size() - 1)]
+
+	# Coherent weapon + off-hand roll (respects two_handed off-hand clearing).
+	var main_ids: Array[String] = prop_ids_by_slot.get("weapon_main", [])
+	var off_ids: Array[String] = prop_ids_by_slot.get("weapon_offhand", [])
+	if not main_ids.is_empty() and rng.randf() < 0.70:
+		var chosen_main := main_ids[rng.randi_range(0, main_ids.size() - 1)]
+		props["weapon_main"] = chosen_main
+		if CharacterCreatorRecipe.is_two_handed_prop(chosen_main):
+			props.erase("weapon_offhand")
+		elif not off_ids.is_empty() and rng.randf() < 0.55:
+			props["weapon_offhand"] = off_ids[rng.randi_range(0, off_ids.size() - 1)]
+		else:
+			props.erase("weapon_offhand")
+
+	# Occasional back item, face accessory, head feature, and face mark.
+	var back_ids: Array[String] = prop_ids_by_slot.get("back_item", [])
+	if not back_ids.is_empty() and rng.randf() < 0.40:
+		props["back_item"] = back_ids[rng.randi_range(0, back_ids.size() - 1)]
+	var face_acc_ids: Array[String] = prop_ids_by_slot.get("face_accessory", [])
+	if not face_acc_ids.is_empty() and rng.randf() < 0.25:
+		props["face_accessory"] = face_acc_ids[rng.randi_range(0, face_acc_ids.size() - 1)]
+	var feat_ids: Array[String] = prop_ids_by_slot.get("head_feature", [])
+	if not feat_ids.is_empty() and rng.randf() < 0.18:
+		props["head_feature"] = feat_ids[rng.randi_range(0, feat_ids.size() - 1)]
+
+	if rng.randf() < 0.35 and not CharacterCreatorRecipe.FACE_MARK_DEFS.is_empty():
+		var mdef: Dictionary = CharacterCreatorRecipe.FACE_MARK_DEFS[rng.randi_range(
+			0, CharacterCreatorRecipe.FACE_MARK_DEFS.size() - 1
+		)]
+		out["face_mark"] = String(mdef["id"])
 	else:
-		garments["hair"] = picked_hair
-	if rng.randf() < 0.35:
-		garments["outer"] = "cloak_traveler" if rng.randf() < 0.7 else "coat_tactical"
+		out["face_mark"] = ""
+
 	out["garments"] = garments
+	out["props"] = props
 
 	var stance_idx := rng.randi_range(0, CharacterCreatorRecipe.STANCE_DEFS.size() - 1)
 	out["stance"] = String(CharacterCreatorRecipe.STANCE_DEFS[stance_idx].id)
-
 	out["base_style"] = CharacterCreatorRecipe.DEFAULT_BASE_STYLE
 
 	return CharacterCreatorRecipe.normalized(out)
+
+
+static func _slot_item_ids(slot_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for sdef in CharacterCreatorRecipe.WARDROBE_SLOTS:
+		if String(sdef["id"]) == slot_id:
+			for item_v in sdef.get("items", []):
+				out.append(String((item_v as Dictionary).get("id", "")))
+			break
+	return out
 
 
 ## Picks a warm tabletop character name for Surprise me / fresh characters.

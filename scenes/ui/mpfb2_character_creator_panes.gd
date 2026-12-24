@@ -1,21 +1,23 @@
 extends RefCounted
 
-## Builders for the 5 calm Paper-themed panes of the MPFB2 Character Creator:
-## 1. Archetypes (6 tabletop cards + Surprise me)
-## 2. Body Type (ONLY the 7 macro sliders from CharacterCreatorRecipe.SLIDER_DEFS + Reset body)
-## 3. Wardrobe (grouped selectors across CharacterCreatorRecipe.WARDROBE_SLOTS)
-## 4. Colors (curated painterly swatch rows + custom ColorPickerButton)
-## 5. Stance & Base (tabletop stances + sculpted miniature base plinth picker)
+## Builders for the Paper-themed Archetypes, Body, Colors, and Stance panes of the
+## MPFB2 Character Creator (Hair & Face, Clothing, and Gear panes live in lazy-loaded
+## scenes/ui/mpfb2_character_creator_gear_panes.gd):
+## 1. Archetypes (Genre SegmentPills + 12 tabletop cards + Surprise me)
+## 2. Body (ONLY the 7 macro sliders from CharacterCreatorRecipe.SLIDER_DEFS + Reset body)
+## 6. Colors (9 semantic swatch rows + Face Mark tint + custom ColorPickerButton)
+## 7. Stance (tabletop stances + sculpted miniature base plinth picker)
 ##
 ## Loaded lazily by path from mpfb2_character_creator.gd so nothing here enters the
 ## startup script graph. Uses only Paper theme variations & primitives (0 theme bypasses).
 
 const MOODS_PATH := "res://utils/mpfb2_preview_moods.gd"
 
-const WARDROBE_GROUPS: Array[Dictionary] = [
-	{"title": "Hair & Head", "slots": ["hair", "facial_hair", "head", "accessory"]},
-	{"title": "Outfit & Armor", "slots": ["torso", "armor", "shoulders", "hands"]},
-	{"title": "Bottoms, Cloak & Boots", "slots": ["legs", "outer", "feet"]},
+const ARCHETYPE_GENRES := [
+	[&"all", "All", "Show all 12 tabletop archetypes"],
+	[&"fantasy", "Fantasy", "Show heroic fantasy classes"],
+	[&"folk", "Folk", "Show everyday folk, bards, and wanderers"],
+	[&"scifi", "Sci-Fi", "Show sci-fi operatives"],
 ]
 
 const BASE_ICONS: Dictionary = {
@@ -25,14 +27,13 @@ const BASE_ICONS: Dictionary = {
 	"brass": "circle-dashed",
 }
 
-const ARCHETYPE_CARD_MIN_H := 112.0
+const ARCHETYPE_CARD_MIN_H := 102.0
 const ARCHETYPE_RING_INSET_X := 6.0
 const ARCHETYPE_RING_INSET_TOP := 8.0
 const ARCHETYPE_RING_INSET_BOTTOM := 6.0
 const PANE_ACTION_MIN_H := 36.0
 const SWATCH_TILE_SIZE := Vector2(36, 36)
 const SWATCH_GAP_PX := 6.0
-const WARDROBE_TILE_SIZE := Vector2(92, 36)
 const STANCE_TILE_SIZE := Vector2(124, 40)
 const BASE_TILE_SIZE := Vector2(124, 44)
 const SLIDER_LABEL_WIDTH := 88.0
@@ -66,7 +67,7 @@ class PaletteDots:
 			draw_arc(center, DOT_RADIUS, 0.0, TAU, 24, rim, RIM_WIDTH, true)
 
 
-## Builds Tab 1: 6 one-click tabletop archetype cards + Surprise me.
+## Builds Tab 1: Genre SegmentPills + 12 one-click tabletop archetype cards + Surprise me.
 static func build_archetypes_pane(on_pick: Callable, on_surprise: Callable) -> Dictionary:
 	var pane := _pane_box("ArchetypesPane")
 	var surprise_btn := _pane_action_button(
@@ -79,9 +80,17 @@ static func build_archetypes_pane(on_pick: Callable, on_surprise: Callable) -> D
 	pane.add_child(_title_row("Archetypes", surprise_btn))
 	pane.add_child(_caption("Start from a tabletop hero, or roll a surprise miniature."))
 
-	var grid := VBoxContainer.new()
+	var genre_pills := SegmentPills.new()
+	genre_pills.name = "ArchetypeGenrePills"
+	for spec in ARCHETYPE_GENRES:
+		genre_pills.add_segment(spec[0] as StringName, String(spec[1]), String(spec[2]))
+	genre_pills.select(&"all")
+	pane.add_child(genre_pills)
+
+	var grid := GridContainer.new()
 	grid.name = "ArchetypeGrid"
-	grid.theme_type_variation = &"BoxContainerSnug"
+	grid.columns = 2
+	grid.theme_type_variation = &"FactsGrid"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane.add_child(grid)
@@ -89,22 +98,33 @@ static func build_archetypes_pane(on_pick: Callable, on_surprise: Callable) -> D
 	var group := ButtonGroup.new()
 	group.allow_unpress = false
 	var buttons: Dictionary = {}
-	var row_box: HBoxContainer = null
-	for idx in CharacterCreatorRecipe.ARCHETYPE_DEFS.size():
-		if idx % 2 == 0:
-			row_box = HBoxContainer.new()
-			row_box.name = "ArchetypeRow%d" % (idx / 2)
-			row_box.theme_type_variation = &"BoxContainerSnug"
-			row_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			grid.add_child(row_box)
-		var arch: Dictionary = CharacterCreatorRecipe.ARCHETYPE_DEFS[idx]
+	var genres_by_id: Dictionary = {}
+	for arch in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		var aid := String(arch.id)
 		var card := _archetype_card(arch, group, on_pick)
-		row_box.add_child(card)
+		grid.add_child(card)
 		buttons[aid] = card
+		genres_by_id[aid] = String(arch.get("genre", "fantasy"))
 
-	return {"pane": pane, "buttons": buttons, "surprise_button": surprise_btn}
+	var apply_genre := func(genre_id: StringName) -> void:
+		var key := String(genre_id)
+		for aid in buttons.keys():
+			var card := buttons[aid] as Control
+			card.visible = (key == "all") or (String(genres_by_id.get(aid, "fantasy")) == key)
+
+	genre_pills.segment_selected.connect(
+		func(id: StringName) -> void:
+			AudioManager.play(&"tick")
+			apply_genre.call(id)
+	)
+
+	return {
+		"pane": pane,
+		"buttons": buttons,
+		"surprise_button": surprise_btn,
+		"genre_pills": genre_pills,
+		"apply_genre": apply_genre,
+	}
 
 
 ## Builds Tab 2: ONLY the 7 concise body-type sliders from SLIDER_DEFS + Reset body.
@@ -117,7 +137,7 @@ static func build_body_pane(on_slider: Callable, on_reset: Callable) -> Dictiona
 		"Reset all seven body sliders to balanced defaults",
 		on_reset
 	)
-	pane.add_child(_title_row("Body Type", reset_btn))
+	pane.add_child(_title_row("Body", reset_btn))
 	pane.add_child(
 		_caption("Seven macro proportions shape your hero while keeping tabletop miniature scale.")
 	)
@@ -143,42 +163,7 @@ static func build_body_pane(on_slider: Callable, on_reset: Callable) -> Dictiona
 	return {"pane": pane, "rows": rows, "reset_button": reset_btn}
 
 
-## Builds Tab 3: Clean grouped wardrobe selectors for all slots in WARDROBE_SLOTS.
-static func build_wardrobe_pane(on_garment: Callable) -> Dictionary:
-	var pane := _pane_box("WardrobePane")
-	pane.add_child(_title_row("Wardrobe", null))
-
-	var by_slot: Dictionary = {}
-	for slot_def in CharacterCreatorRecipe.WARDROBE_SLOTS:
-		by_slot[String(slot_def.id)] = slot_def
-
-	var rows: Dictionary = {}
-	var placed: Dictionary = {}
-	for idx in WARDROBE_GROUPS.size():
-		var group_def: Dictionary = WARDROBE_GROUPS[idx]
-		if idx > 0:
-			pane.add_child(HSeparator.new())
-		var heading := Label.new()
-		heading.name = String(group_def.title).replace(" ", "") + "Heading"
-		heading.text = String(group_def.title)
-		heading.theme_type_variation = &"BodyState"
-		pane.add_child(heading)
-		for slot_v in group_def.slots:
-			var sid := String(slot_v)
-			if not by_slot.has(sid):
-				continue
-			placed[sid] = true
-			rows[sid] = _append_wardrobe_slot(pane, by_slot[sid] as Dictionary, on_garment)
-
-	for slot_def in CharacterCreatorRecipe.WARDROBE_SLOTS:
-		var sid := String(slot_def.id)
-		if not placed.has(sid):
-			rows[sid] = _append_wardrobe_slot(pane, slot_def, on_garment)
-
-	return {"pane": pane, "rows": rows}
-
-
-## Builds Tab 4: Curated painterly tabletop swatch rows + custom ColorPickerButton.
+## Builds Tab 6: 9 semantic painted swatch rows + Face Mark tint + custom ColorPickerButton.
 static func build_colors_pane(on_color: Callable) -> Dictionary:
 	var moods: Variant = load(MOODS_PATH)
 	var pane := _pane_box("ColorsPane")
@@ -191,7 +176,7 @@ static func build_colors_pane(on_color: Callable) -> Dictionary:
 		var cid := String(cdef.id)
 		var label_text := String(cdef.label)
 		var field := VBoxContainer.new()
-		field.name = cid.capitalize() + "ColorField"
+		field.name = cid.capitalize().replace(" ", "") + "ColorField"
 		field.theme_type_variation = &"BoxContainerTight"
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		field.add_child(_caption(label_text))
@@ -245,7 +230,7 @@ static func build_colors_pane(on_color: Callable) -> Dictionary:
 	return {"pane": pane, "swatch_rows": swatch_rows, "pickers": pickers}
 
 
-## Builds Tab 5: Tabletop stance picker + sculpted Miniature Base selector.
+## Builds Tab 7: Tabletop stance picker + sculpted Miniature Base selector.
 static func build_stance_pane(on_stance: Callable, on_base: Callable) -> Dictionary:
 	var pane := _pane_box("StanceBasePane")
 	pane.add_child(_title_row("Stance & Base", null))
@@ -402,32 +387,6 @@ static func _archetype_card(arch: Dictionary, group: ButtonGroup, on_pick: Calla
 				on_pick.call(aid)
 	)
 	return card
-
-
-static func _append_wardrobe_slot(
-	pane: VBoxContainer, slot_def: Dictionary, on_garment: Callable
-) -> TileRow:
-	var sid := String(slot_def.id)
-	var field := VBoxContainer.new()
-	field.name = sid.capitalize() + "Field"
-	field.theme_type_variation = &"BoxContainerTight"
-	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	field.add_child(_caption(String(slot_def.label)))
-
-	var tiles := TileRow.new()
-	tiles.name = sid.capitalize() + "Tiles"
-	tiles.tile_min_size = WARDROBE_TILE_SIZE
-	tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if bool(slot_def.get("optional", true)):
-		tiles.add_tile(&"", "None", "", "No %s" % String(slot_def.label).to_lower())
-	for item_v in slot_def.get("items", []):
-		var item: Dictionary = item_v
-		var gid := String(item.id)
-		tiles.add_tile(StringName(gid), String(item.label), "", String(item.label))
-	tiles.selection_changed.connect(func(id: StringName) -> void: on_garment.call(sid, String(id)))
-	field.add_child(tiles)
-	pane.add_child(field)
-	return tiles
 
 
 static func _custom_color_picker(
