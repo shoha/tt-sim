@@ -676,3 +676,273 @@ func test_in_editor_remix_seed_determinism_layer_preservation_and_undo_redo() ->
 	history.redo()
 	assert_eq(doc_a.map_seed, 88888, "second redo restores seed 88888")
 	await wait_process_frames(2)
+
+
+# ============================================================================
+# 5. Review Regression Tests (Rework Round 1)
+# ============================================================================
+
+
+func test_scale_then_immediate_cross_cell_move_undo_leaves_one_prop() -> void:
+	var map_root := Node3D.new()
+	map_root.name = "LevelMap"
+	add_child_autofree(map_root)
+	var props := AuthoredScatter.create()
+	props.name = MapSourceLoader.PROPS_NODE
+	props.budget = 1_000_000_000
+	props.grow_seconds = 0.0
+	map_root.add_child(props)
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
+	var history := AuthoringHistory.new()
+	var editor := AuthoringEditor.create(doc, map_root, history)
+
+	var rule := editor.species_rule(BIOME, "boulder")
+	editor.place_prop(rule, Vector3(8.5, 0.0, 2.0), Vector3.UP)
+	editor.commit_prop_edit()
+	assert_eq(MapDocument.row_count(props.rows_by_asset()), 1)
+
+	var brush_mode := PlaceBrush.new()
+	var brush := BrushTool.new()
+	add_child_autofree(brush)
+	brush.editor = editor
+	brush.hit = Vector3(8.5, 0.0, 2.0)
+	brush.hit_normal = Vector3.UP
+	brush.pointer = Vector2(100.0, 100.0)
+	brush.press_position = Vector2(100.0, 100.0)
+	brush_mode.frame(brush)
+
+	# Shift+Scroll resize (still uncommitted — before SCALE_COMMIT_SECONDS) then immediate drag
+	# across the x = 10.0 m cell boundary.
+	brush_mode.step(brush, 2)
+	var scaled_size: float = (editor.prop_at(Vector3(8.5, 0.0, 2.0)).row as PackedFloat32Array)[7]
+	assert_gt(scaled_size, 1.0, "prop resized before drag")
+
+	brush_mode.press(brush)
+	brush.pointer = Vector2(140.0, 100.0)
+	brush.hit = Vector3(12.5, 0.0, 2.0)
+	brush_mode.frame(brush)
+	# Mid-drag Shift+Scroll must be ignored so scale and move never interleave.
+	brush_mode.step(brush, 3)
+	brush_mode.end(brush)
+
+	assert_eq(MapDocument.row_count(props.rows_by_asset()), 1, "still 1 prop after drag")
+	assert_almost_eq(
+		(editor.prop_at(Vector3(12.5, 0.0, 2.0)).row as PackedFloat32Array)[7],
+		scaled_size,
+		0.001,
+		"mid-drag step ignored"
+	)
+
+	# Undo Move -> 1 prop (NOT 2!) restored in original cell at scaled size.
+	assert_eq(history.next_undo_label(), "Move")
+	history.undo()
+	assert_eq(
+		MapDocument.row_count(props.rows_by_asset()),
+		1,
+		"undoing move after uncommitted scale leaves 1 prop, never duplicates"
+	)
+	assert_false(editor.prop_at(Vector3(8.5, 0.0, 2.0)).is_empty(), "back in old cell")
+	assert_true(editor.prop_at(Vector3(12.5, 0.0, 2.0)).is_empty(), "cleared from new cell")
+	assert_almost_eq(
+		(editor.prop_at(Vector3(8.5, 0.0, 2.0)).row as PackedFloat32Array)[7],
+		scaled_size,
+		0.001,
+		"keeps scaled size after undoing Move"
+	)
+
+	# Undo Scale -> restores original scale 1.0 cleanly.
+	assert_eq(history.next_undo_label(), "Scale")
+	history.undo()
+	assert_eq(MapDocument.row_count(props.rows_by_asset()), 1)
+	assert_almost_eq(
+		(editor.prop_at(Vector3(8.5, 0.0, 2.0)).row as PackedFloat32Array)[7], 1.0, 0.001
+	)
+	UIManager.clear_tool_hints()
+	await wait_process_frames(2)
+
+
+func test_coalescing_never_merges_across_intervening_edit_and_undo() -> void:
+	var ctrl := AuthoringController.new()
+	add_child_autofree(ctrl)
+	ctrl.level = AuthoringController.new_level()
+	ctrl.offer = MapOffer.of_look({})
+	ctrl.session = AuthoringSession.new()
+	var world: Node3D = autofree(Node3D.new())
+	ctrl._environment.apply_level_environment(ctrl.level, world)
+
+	# Sun1 -> intervening terrain stroke -> Ctrl+Z (undoes stroke) -> Sun2 within 800 ms window.
+	ctrl._meta_history.apply_sun(DefaultSun.settings_for_time(9.0), 1000)
+	var stroke_state := [0]
+	ctrl.history.record(
+		{
+			"label": "Raise",
+			"undo": func() -> void: stroke_state[0] = 0,
+			"redo": func() -> void: stroke_state[0] = 1,
+		}
+	)
+	stroke_state[0] = 1
+	assert_eq(ctrl.history.undo_count(), 2)
+
+	ctrl.history.undo()  # undoes Raise; Sun1 is back on top of _undo
+	assert_eq(stroke_state[0], 0)
+	assert_eq(ctrl.history.undo_count(), 1)
+
+	# Sun2 arrives only 100 ms after Sun1, but Sun1 was sealed by both record() and undo().
+	ctrl._meta_history.apply_sun(DefaultSun.settings_for_time(17.0), 1100)
+	assert_eq(
+		ctrl.history.undo_count(),
+		2,
+		"Sun2 after undoing an intervening edit creates a new undo entry without swallowing Sun1"
+	)
+	ctrl.history.undo()
+	assert_almost_eq(
+		ctrl.level.visual_settings.sun.time_of_day, 9.0, 0.01, "undoing Sun2 restores Sun1"
+	)
+	ctrl.history.undo()
+	assert_almost_eq(
+		ctrl.level.visual_settings.sun.time_of_day,
+		DefaultSun.DEFAULT_TIME_OF_DAY,
+		0.01,
+		"undoing Sun1 restores original time"
+	)
+	ctrl._environment.clear()
+
+
+func test_remix_seed_preserves_and_restores_lakeshore_water_dressing() -> void:
+	var doc := NewMap.create(
+		100, BIOME, 42, PaletteLibrary.DEFAULT_ROOT, StartingLandform.LAKESHORE
+	)
+	if doc.terra == null:
+		var terra := TerraDoc.new()
+		doc.terra = terra
+	if doc.water_bodies.is_empty():
+		var pond := WaterBody.new()
+		pond.id = 1
+		pond.level = -0.2
+		doc.water_bodies.append(pond)
+	WaterDressing.refresh(doc)
+	assert_gt(doc.water_dressing.size(), 0, "lakeshore map has non-empty water_dressing")
+
+	var map_root := Node3D.new()
+	add_child_autofree(map_root)
+	var terrain := AuthoredTerrain.create(doc)
+	map_root.add_child(terrain)
+	var scatter := AuthoredScatter.create()
+	scatter.grow_seconds = 0.0
+	map_root.add_child(scatter)
+	scatter.attach_document(doc)
+
+	var before_dressing := doc.water_dressing.duplicate()
+	var history := AuthoringHistory.new()
+	var res := AuthoringSeedRemix.remix(doc, history, scatter, terrain, null, 54321)
+	assert_true(bool(res.get("ok", false)), "Remix Seed succeeds on lakeshore map")
+	assert_false(terrain.water_dressing_pending(), "terrain refreshed water_dressing on remix")
+
+	var remixed_dressing := doc.water_dressing.duplicate()
+	# Mutate doc.water_dressing to verify Undo truly restores the captured snapshot bytes!
+	doc.water_dressing = PackedByteArray()
+	history.undo()
+	assert_eq(doc.water_dressing, before_dressing, "undo restores exact water_dressing bytes")
+	assert_false(terrain.water_dressing_pending(), "terrain refreshed water_dressing on undo")
+
+	history.redo()
+	assert_eq(doc.water_dressing, remixed_dressing, "redo restores remixed water_dressing bytes")
+	assert_false(terrain.water_dressing_pending(), "terrain refreshed water_dressing on redo")
+	await wait_process_frames(2)
+
+
+func test_enclosed_map_hides_and_blocks_outdoor_place_favorites_and_recents() -> void:
+	var panel := AuthoringPanel.new()
+	panel.theme = AuthoringChrome.surface_theme()
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.size = Vector2(1371.0, 771.0)
+	add_child_autofree(panel)
+	await wait_process_frames(2)
+
+	var outdoor_item := BIOME + "|oak"
+	var enclosed_biomes := NewMapDialog.enclosed_biomes(panel.palette_root)
+	assert_gt(enclosed_biomes.size(), 0)
+	var dungeon_id := String(enclosed_biomes[0]["id"])
+	var enclosed_species := AuthoringPanel.place_species(dungeon_id, panel.palette_root)
+	assert_gt(enclosed_species.size(), 0)
+	var enclosed_item := dungeon_id + "|" + String(enclosed_species[0]["key"])
+
+	panel.place_filter.toggle_favorite(outdoor_item)
+	panel.place_filter.record_recent(outdoor_item)
+	panel.place_filter.toggle_favorite(enclosed_item)
+	panel.place_filter.record_recent(enclosed_item)
+
+	# Switch Place pane to an enclosed map offer.
+	panel.offer_place(dungeon_id, true)
+	var chip_names: Array[String] = []
+	for child in panel.place_filter.recent_flow.get_children():
+		chip_names.append(String(child.name))
+	assert_false(
+		chip_names.has(("Recent_" + outdoor_item).validate_node_name()),
+		"outdoor recent/favorite chip hidden on enclosed map"
+	)
+	assert_true(
+		chip_names.has(("Recent_" + enclosed_item).validate_node_name()),
+		"enclosed recent/favorite chip stays visible"
+	)
+
+	watch_signals(panel)
+	panel.pick_place_item(outdoor_item)
+	assert_signal_not_emitted(panel, "place_selected", "outdoor item blocked on enclosed map")
+	panel.pick_place_item(enclosed_item)
+	assert_signal_emitted(panel, "place_selected", "enclosed item still selectable")
+	panel.end_session()
+	await wait_process_frames(2)
+
+
+func test_parse_seed_rejects_signed_and_overflow_inputs_without_errors() -> void:
+	assert_eq(NewMapSpec.parse_seed(""), -1)
+	assert_eq(NewMapSpec.parse_seed("   "), -1)
+	assert_eq(NewMapSpec.parse_seed("0"), 0)
+	assert_eq(NewMapSpec.parse_seed("2147483647"), 2147483647)
+	assert_eq(NewMapSpec.parse_seed("2147483648"), -2, "above 31-bit max rejected")
+	assert_eq(NewMapSpec.parse_seed("-0"), -2, "signed -0 rejected")
+	assert_eq(NewMapSpec.parse_seed("+42"), -2, "signed +42 rejected")
+	assert_eq(NewMapSpec.parse_seed("-3"), -2, "negative rejected")
+	assert_eq(
+		NewMapSpec.parse_seed("99999999999999999999999"),
+		-2,
+		"huge numeric string rejected without C++ int64 overflow error"
+	)
+
+
+func test_token_add_trims_whitespace_name_and_write_placements_prunes_removed() -> void:
+	var game_map := _make_game_map()
+	var history := AuthoringHistory.new()
+	var staging := AuthoringTokens.new(game_map, history)
+	staging.token_factory = _make_synthetic_token
+	var level := AuthoringController.new_level()
+	# Pre-existing unspawned placement (e.g. missing remote asset) should be preserved by save.
+	var unspawned := TokenPlacement.new()
+	unspawned.placement_id = "unspawned_remote"
+	unspawned.token_name = "Remote Dragon"
+	level.add_token_placement(unspawned)
+	staging.bind_level(level)
+
+	var blank_id := staging.add_token("beasts", "cow", "default", Vector3.ZERO, "   ", 20)
+	assert_ne(blank_id, "")
+	assert_eq(
+		(staging.tokens[blank_id] as BoardToken).token_name,
+		AssetManager.get_asset_display_name("beasts", "cow"),
+		"whitespace-only token_name falls back to display name"
+	)
+	var trimmed_id := staging.add_token("beasts", "cow", "default", Vector3(2, 0, 0), "  Orc  ", 25)
+	assert_eq((staging.tokens[trimmed_id] as BoardToken).token_name, "Orc", "trims edges")
+
+	# Take a separate LevelData snapshot before removing `trimmed_id`, then remove and verify
+	# write_placements() prunes `trimmed_id` while keeping `unspawned_remote`!
+	var copy_level := LevelData.from_dict(level.to_dict())
+	assert_not_null(copy_level.get_token_placement(trimmed_id))
+	assert_true(staging.remove_token(trimmed_id))
+	staging.write_placements(copy_level)
+	assert_null(copy_level.get_token_placement(trimmed_id), "removed token pruned on write")
+	assert_not_null(copy_level.get_token_placement(blank_id), "live token preserved")
+	assert_not_null(copy_level.get_token_placement("unspawned_remote"), "unspawned preserved")
+
+	staging.clear()
+	await wait_process_frames(2)

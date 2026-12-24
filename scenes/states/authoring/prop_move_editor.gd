@@ -68,6 +68,7 @@ func move(handle: Dictionary, hit: Vector3, normal: Vector3) -> Dictionary:
 	var new_cell := PropRows.cell_of(moved_row)
 
 	if not _active:
+		editor.commit_prop_edit()
 		_active = true
 		_before_cells.clear()
 	if not _before_cells.has(old_cell):

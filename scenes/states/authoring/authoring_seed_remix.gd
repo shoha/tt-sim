@@ -105,6 +105,7 @@ static func capture_snapshot(doc: MapDocument) -> Dictionary:
 		"hole_mask": doc.hole_mask.duplicate(),
 		"scatter": _copy_rows(doc.scatter),
 		"mass_anchors": doc.mass_anchors.duplicate(true),
+		"water_dressing": doc.water_dressing.duplicate(),
 		"water_flow": doc.water_flow.duplicate(),
 		"water_flow_size": doc.water_flow_size,
 		"water_flow_stamp": doc.water_flow_stamp,
@@ -126,6 +127,9 @@ static func apply_snapshot(
 	doc.hole_mask = (snap.get("hole_mask", PackedByteArray()) as PackedByteArray).duplicate()
 	doc.scatter = _copy_rows(snap.get("scatter", {}) as Dictionary)
 	doc.mass_anchors = (snap.get("mass_anchors", {}) as Dictionary).duplicate(true)
+	doc.water_dressing = (
+		(snap.get("water_dressing", PackedByteArray()) as PackedByteArray).duplicate()
+	)
 	doc.water_flow = (snap.get("water_flow", PackedByteArray()) as PackedByteArray).duplicate()
 	doc.water_flow_size = snap.get("water_flow_size", Vector2i.ZERO) as Vector2i
 	doc.water_flow_stamp = String(snap.get("water_flow_stamp", ""))
@@ -141,6 +145,8 @@ static func apply_snapshot(
 		var mat := terrain.get_material()
 		if mat != null:
 			mat.set_shader_parameter("breakup_seed", doc.map_seed & 0x7fffffff)
+		if terrain.document != null:
+			terrain.refresh_water_dressing()
 
 	if is_instance_valid(fire_field):
 		FireLook.set_wind(doc.map_seed)
@@ -150,6 +156,8 @@ static func apply_snapshot(
 
 static func _regenerate_without_native(doc: MapDocument, root: String) -> Dictionary:
 	var rows := 0
+	if not doc.water_bodies.is_empty():
+		WaterDressing.refresh(doc)
 	if not doc.biome_ids.is_empty() and not doc.biome_slots.is_empty():
 		var gen := FoliageLibrary.regenerate_sync(doc, root)
 		rows = int(gen.get("rows", 0))
@@ -190,6 +198,7 @@ static func _snapshot_bytes(snap: Dictionary) -> int:
 	var total := 64
 	total += (snap.get("heights", PackedFloat32Array()) as PackedFloat32Array).size() * 4
 	total += (snap.get("hole_mask", PackedByteArray()) as PackedByteArray).size()
+	total += (snap.get("water_dressing", PackedByteArray()) as PackedByteArray).size()
 	total += (snap.get("water_flow", PackedByteArray()) as PackedByteArray).size()
 	var rows: Dictionary = snap.get("scatter", {})
 	for asset_id in rows:

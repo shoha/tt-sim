@@ -79,11 +79,17 @@ static func size_label(feet: int) -> String:
 
 
 ## Parses a typed seed: -1 for none (empty), -2 for anything other than a 31-bit non-negative int.
+## Validates digits and length before calling to_int() so huge numbers never trigger C++ overflow
+## errors and signed forms like "-0" or "+5" are rejected cleanly.
 static func parse_seed(text: String) -> int:
 	var trimmed := text.strip_edges()
 	if trimmed == "":
 		return -1
-	if not trimmed.is_valid_int():
+	if trimmed.length() > 10:
 		return -2
+	for i in trimmed.length():
+		var code := trimmed.unicode_at(i)
+		if code < 48 or code > 57:
+			return -2
 	var value := trimmed.to_int()
 	return value if value >= 0 and value <= 0x7fffffff else -2

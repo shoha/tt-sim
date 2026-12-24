@@ -829,6 +829,8 @@ func apply_place_filter() -> void:
 
 ## Picks a Place item `"<biome_id>|<species_key>"` from the Recent/Favorites strip.
 func pick_place_item(item_id: String) -> void:
+	if not _is_place_item_allowed(item_id):
+		return
 	var parts := item_id.split("|")
 	if parts.size() != 2:
 		return
@@ -842,6 +844,13 @@ func pick_place_item(item_id: String) -> void:
 		place_filter.record_recent(item_id)
 	reveal_place(biome_id)
 	place_selected.emit(biome_id, parts[1])
+
+
+func _is_place_item_allowed(item_id: String) -> bool:
+	if _place_allowed_biomes.is_empty():
+		return true
+	var parts := item_id.split("|")
+	return parts.size() == 2 and _place_allowed_biomes.has(parts[0])
 
 
 ## Filters Paint surface tiles by the active search query and Favorites-only toggle.
@@ -1271,6 +1280,8 @@ func offer_place(lead_id: String, enclosed: bool) -> String:
 		if PaletteLibrary.ENCLOSED_TAG in (entry.get("tags", []) as Array):
 			tagged[String(entry["id"])] = String(entry.get("name", entry["id"]))
 	_place_allowed_biomes = tagged if enclosed else {}
+	if place_filter != null:
+		place_filter.set_item_allowed(_is_place_item_allowed)
 	var any_other := false
 	for biome_id: String in _place_foldouts:
 		var shown := not enclosed or tagged.has(biome_id)

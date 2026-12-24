@@ -29,6 +29,7 @@ var _recents: Array[String] = []
 var _current_id: String = ""
 var _labels: Dictionary = {}
 var _persist: bool = true
+var _item_allowed: Callable = Callable()
 
 
 func _init(
@@ -117,6 +118,17 @@ func _init(
 ## Registers display labels for items (`item_id -> display_label`) used on the Recently Used strip.
 func register_item(item_id: String, display_label: String) -> void:
 	_labels[item_id] = display_label
+
+
+## Sets an optional predicate `func(item_id: String) -> bool` gating which items appear in the
+## Recently Used / Favorites strip and favorite count (e.g. hiding outdoor items on enclosed maps).
+func set_item_allowed(predicate: Callable) -> void:
+	_item_allowed = predicate
+	_sync_controls()
+
+
+func _is_allowed(item_id: String) -> bool:
+	return not _item_allowed.is_valid() or bool(_item_allowed.call(item_id))
 
 
 ## Rebuilds the strip after all items have been registered (e.g. after ensure_paint_tiles).
@@ -233,15 +245,19 @@ func _on_star_toggled(on: bool) -> void:
 
 func _sync_controls() -> void:
 	if star_button != null:
-		var fav := is_favorite(_current_id)
-		star_button.disabled = _current_id == ""
+		var allowed_current := _current_id != "" and _is_allowed(_current_id)
+		var fav := allowed_current and is_favorite(_current_id)
+		star_button.disabled = not allowed_current
 		star_button.set_pressed_no_signal(fav)
 		star_button.text = "★" if fav else "☆"
 		star_button.tooltip_text = (
 			"Remove from favorites" if fav else "Add selected item to favorites"
 		)
 	if favorites_only_button != null:
-		var count := _favorites.size()
+		var count := 0
+		for item_id in _favorites:
+			if _is_allowed(item_id):
+				count += 1
 		favorites_only_button.text = "★ %d" % count if count > 0 else "★"
 	_rebuild_strip()
 
@@ -254,12 +270,12 @@ func _rebuild_strip() -> void:
 		child.queue_free()
 	var shown: Array[String] = []
 	for item_id in _recents:
-		if _labels.has(item_id) and not shown.has(item_id):
+		if _labels.has(item_id) and _is_allowed(item_id) and not shown.has(item_id):
 			shown.append(item_id)
 	for item_id in _favorites:
 		if shown.size() >= MAX_RECENTS:
 			break
-		if _labels.has(item_id) and not shown.has(item_id):
+		if _labels.has(item_id) and _is_allowed(item_id) and not shown.has(item_id):
 			shown.append(item_id)
 	recent_box.visible = not shown.is_empty()
 	for item_id in shown:

@@ -42,6 +42,9 @@ var _level: LevelData = null
 var _rest: Dictionary = {}
 var _id_serial: int = 0
 var _highlighted_token: BoardToken = null
+## placement_ids explicitly removed during this session, so write_placements() prunes them even
+## when passed a separate LevelData copy while preserving any placement that failed to spawn.
+var _removed_ids: Dictionary = {}
 
 
 func _init(game_map: GameMap, history: AuthoringHistory) -> void:
@@ -155,8 +158,9 @@ func add_token(
 	placement.asset_id = asset_id
 	placement.variant_id = variant_id
 	placement.position = _resolve_spawn_position(world_pos)
+	var clean_name := token_name.strip_edges()
 	placement.token_name = (
-		token_name if token_name != "" else AssetManager.get_asset_display_name(pack_id, asset_id)
+		clean_name if clean_name != "" else AssetManager.get_asset_display_name(pack_id, asset_id)
 	)
 	placement.max_health = maxi(1, max_hp)
 	placement.current_health = placement.max_health
@@ -388,11 +392,16 @@ func reground_after_physics() -> void:
 	reground_all()
 
 
-## Copies each token's transform and stats into its placement in `level`, pruning placements
-## whose tokens were removed and adding any staged token missing from `level`.
+## Copies each live token's transform and stats into its placement in `level`, pruning placements
+## explicitly removed in this session and adding any staged token missing from `level` (preserving
+## any pre-existing placement that failed to spawn).
 func write_placements(level: LevelData) -> void:
 	if level == null:
 		return
+	for i in range(level.token_placements.size() - 1, -1, -1):
+		var pid := level.token_placements[i].placement_id
+		if _removed_ids.has(pid) and not tokens.has(pid):
+			level.token_placements.remove_at(i)
 	for placement_id: String in tokens:
 		var token: BoardToken = tokens[placement_id]
 		if not is_instance_valid(token):
@@ -417,6 +426,7 @@ func clear() -> void:
 			token.queue_free()
 	tokens.clear()
 	_rest.clear()
+	_removed_ids.clear()
 
 
 func _build_token(placement: TokenPlacement) -> BoardToken:
@@ -446,6 +456,7 @@ func _spawn_and_register(placement: TokenPlacement) -> BoardToken:
 			_level.add_token_placement(placement)
 		else:
 			_level.get_token_placement(placement.placement_id).sync_from_board_token(token)
+	_removed_ids.erase(placement.placement_id)
 	adopt(placement.placement_id, token)
 	return token
 
@@ -458,6 +469,7 @@ func _despawn_and_unregister(placement_id: String) -> void:
 		selection_changed.emit("")
 	tokens.erase(placement_id)
 	_rest.erase(placement_id)
+	_removed_ids[placement_id] = true
 	if _level != null:
 		_level.remove_token_placement(placement_id)
 	if is_instance_valid(token):

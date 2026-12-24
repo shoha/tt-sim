@@ -374,10 +374,10 @@ func leave(_brush: BrushTool) -> void:
 
 
 ## Scales the hovered prop by `steps` notches (PropRows.stepped_scale); its ring and its pick
-## radius follow its new size.
+## radius follow its new size. Ignored while a drag-move or placement is in progress.
 func step(brush: BrushTool, steps: int) -> void:
 	var editor := brush.editor
-	if editor == null or _hover.is_empty():
+	if editor == null or _hover.is_empty() or not _moving.is_empty() or not _placing.is_empty():
 		return
 	_hover = editor.scale_prop(_hover, steps)
 	var new_scale: float = (_hover.row as PackedFloat32Array)[7]

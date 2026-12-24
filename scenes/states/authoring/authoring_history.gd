@@ -52,6 +52,7 @@ func record(entry: Dictionary) -> void:
 	if _group != null:
 		(_group as Array).append(entry)
 		return
+	seal_coalescing()
 	_undo.append(entry)
 	_redo.clear()
 	while _undo.size() > 1 and (_undo.size() > MAX_ENTRIES or held_bytes() > max_bytes):
@@ -198,6 +199,7 @@ func undo() -> String:
 		return ""
 	var entry: Dictionary = _undo.pop_back()
 	entry.erase("merge_ms")
+	seal_coalescing()
 	var action: Callable = entry.get("undo", Callable())
 	if action.is_valid():
 		action.call()
