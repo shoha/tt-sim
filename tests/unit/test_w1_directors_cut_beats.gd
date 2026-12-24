@@ -821,3 +821,205 @@ func test_director_pane_width_role_gating_and_1_to_9_hotkey_focus_guards() -> vo
 	key_9.keycode = KEY_9
 	key_9.pressed = true
 	assert_false(director.try_handle_hotkey(key_9))
+
+
+# =============================================================================
+# 6. PR #45 REVIEW REGRESSION TESTS (FINDINGS 1-6)
+# =============================================================================
+
+
+func test_review_active_eye_glide_cleanup_escape_yaw_and_rpc_guards() -> void:
+	var rig := _make_game_map_rig()
+	var map: GameMap = rig["map"]
+	var director: DirectorController = rig["director"]
+	var cam := map.get_camera_controller()
+	await wait_process_frames(2)
+
+	# Finding #1: active EyeGlide is cleanly terminated when jumping to a second Eye pose,
+	# calling set_pose_immediate(), or clearing the map (no fighting glide or stale near/far).
+	cam.set_view_mode(cam.orbit_view())
+	cam.set_yaw_now(135.0)
+	var pose_a := {
+		"id": "bm_eye_a",
+		"label": "Eye A",
+		"mode": CameraBookmarks.MODE_EYE,
+		"target": Vector3(2.0, 0.0, 2.0),
+		"eye_pos": Vector3(2.0, 1.6, 2.0),
+		"yaw": 270.0,
+		"pitch": -5.0,
+		"fov": 58.0,
+		"transition_sec": 1.2,
+	}
+	var pose_b := {
+		"id": "bm_eye_b",
+		"label": "Eye B",
+		"mode": CameraBookmarks.MODE_EYE,
+		"target": Vector3(-5.0, 0.0, 6.0),
+		"eye_pos": Vector3(-5.0, 1.6, 6.0),
+		"yaw": 90.0,
+		"pitch": 12.0,
+		"fov": 50.0,
+		"transition_sec": 0.4,
+	}
+	assert_true(director.apply_pose(pose_a, true, false))
+	if EyeGlide.allowed():
+		assert_true(cam.eye.is_view_gliding(), "Tabletop -> Eye A starts EyeGlide")
+	# Immediately jump to Eye B mid-glide: EyeGlide must end cleanly and Eye-to-Eye takes over!
+	assert_true(director.apply_pose(pose_b, true, false))
+	assert_false(cam.eye.is_view_gliding(), "EyeGlide ended before Eye-to-Eye transition")
+	assert_almost_eq(map.camera_node.near, EyeView.NEAR_PLANE, 0.001)
+	assert_almost_eq(map.camera_node.far, EyeView.FAR_PLANE, 0.001)
+	director.advance_transition(0.5)
+	assert_false(director.is_transitioning())
+	assert_almost_eq(cam.eye.foot().x, -5.0, 0.15)
+	assert_almost_eq(cam.eye.foot().y, 6.0, 0.15)
+	assert_almost_eq(CameraRig.wrap_deg(cam.current_yaw()), 90.0, 0.25)
+
+	# Finding #5: Escape mid-EyeGlide pull restores pre-pull tabletop yaw when returning to tabletop!
+	cam.set_view_mode(cam.orbit_view())
+	cam.set_yaw_now(225.0)
+	assert_true(director.apply_pose(pose_a, true, true))
+	if EyeGlide.allowed():
+		assert_true(cam.eye.is_view_gliding())
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		esc.pressed = true
+		assert_true(director.handle_interrupt_input(esc))
+		assert_true(cam.is_tabletop_mode(), "Escape during EyeGlide returns to tabletop")
+		assert_almost_eq(
+			CameraRig.wrap_deg(cam.current_yaw()),
+			225.0,
+			0.25,
+			"Escape mid-EyeGlide preserves exact pre-pull tabletop yaw"
+		)
+
+	# Finding #1 (on_map_clearing): active owned EyeGlide ends cleanly on map clear
+	assert_true(director.apply_pose(pose_a, true, false))
+	director.on_map_clearing()
+	assert_false(cam.eye.is_view_gliding(), "on_map_clearing ends owned EyeGlide")
+	assert_false(director.is_transitioning())
+
+	# Finding #2: RPC methods require authority & NetPeers.is_live() guards prevent dead-peer RPCs
+	var rpc_cfg := (director.get_script() as GDScript).get_rpc_config() as Dictionary
+	assert_eq(
+		int((rpc_cfg["_rpc_camera_pull"] as Dictionary).get("rpc_mode", -1)),
+		MultiplayerAPI.RPC_MODE_AUTHORITY,
+		"_rpc_camera_pull enforces authority RPC mode"
+	)
+	assert_eq(
+		int((rpc_cfg["_rpc_scene_beat_cue"] as Dictionary).get("rpc_mode", -1)),
+		MultiplayerAPI.RPC_MODE_AUTHORITY,
+		"_rpc_scene_beat_cue enforces authority RPC mode"
+	)
+	var detached := DirectorController.new()
+	assert_false(detached.call(&"_can_rpc"), "_can_rpc false when outside scene tree")
+	assert_false(detached.call(&"_can_rpc_peer", 2), "_can_rpc_peer false when outside tree")
+	detached.free()
+	assert_false(director.call(&"_can_rpc_peer", 99), "_can_rpc_peer false for unknown peer")
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	director.set(&"_active_music_override", SceneBeats.MUSIC_STORM)
+	director.call(&"_on_late_joiner_connected", 99)
+	assert_true(director.broadcast_pull(pose_a, false), "broadcast_pull safe on offline peer")
+
+
+func test_review_padded_wire_strings_enclosed_beat_look_and_pane_hidden_refresh() -> void:
+	# Finding #3: padded / uppercase wire strings strictly rejected across pull, beat, and cue codecs
+	for bad_pull: Dictionary in [
+		{
+			"id": "ok",
+			"label": " padded ",
+			"mode": "ortho",
+			"target": {"x": 0.0, "y": 0.0, "z": 0.0},
+		},
+		{
+			"id": "ok",
+			"label": "Ok",
+			"mode": " ortho ",
+			"target": {"x": 0.0, "y": 0.0, "z": 0.0},
+		},
+		{
+			"id": "ok",
+			"label": "Ok",
+			"mode": "ORTHO",
+			"target": {"x": 0.0, "y": 0.0, "z": 0.0},
+		},
+	]:
+		var pkt := _raw_packet_for(bad_pull, CameraBookmarks.PACKET_KIND_PULL)
+		assert_false(bool(CameraBookmarks.decode_pull_packet(pkt)["ok"]))
+
+	for bad_cue: Dictionary in [
+		{"label": " Blood Moon ", "music_track": "storm", "sfx_cue": "", "play_sfx": true},
+		{"label": "Ok", "music_track": " storm ", "sfx_cue": "", "play_sfx": true},
+		{"label": "Ok", "music_track": "STORM", "sfx_cue": "", "play_sfx": true},
+		{"label": "Ok", "music_track": "storm", "sfx_cue": " sfx_thunder ", "play_sfx": true},
+		{"label": "Ok", "music_track": "storm", "sfx_cue": "SFX_THUNDER", "play_sfx": true},
+	]:
+		var pkt := _raw_packet_for(bad_cue, SceneBeats.PACKET_KIND_BEAT_CUE)
+		assert_false(bool(SceneBeats.decode_cue_packet(pkt)["ok"]))
+
+	for bad_beat: Dictionary in [
+		{"id": "b1", "label": " padded "},
+		{"id": "b1", "label": "Ok", "music_track": " dusk "},
+		{"id": "b1", "label": "Ok", "music_track": "DUSK"},
+		{"id": "b1", "label": "Ok", "sfx_cue": " sfx_thunder "},
+		{"id": "b1", "label": "Ok", "bookmark_id": " bm_1 "},
+		{"id": "b1", "label": "Ok", "reveal_token_ids": [" tok_1 "]},
+	]:
+		assert_false(bool(SceneBeats.sanitize_beat(bad_beat, true)["ok"]))
+
+	# Finding #4: built-in outdoor Scene Beat preserves enclosed dungeon/cave look while firing
+	# audio, ambush token reveals, and camera pulls cleanly
+	var rig := _make_game_map_rig()
+	var map: GameMap = rig["map"]
+	var ld: LevelData = rig["level"]
+	var director: DirectorController = rig["director"]
+	await wait_process_frames(2)
+
+	ld.look = RenderStyle.enclosed_look()
+	assert_true(RenderStyle.is_enclosed_look(ld.look))
+	var env_mgr: LevelEnvironmentManager = rig["lpc"].get_environment_manager()
+	env_mgr.apply_level_environment(ld, map.world_viewport)
+
+	var hidden_t := _make_live_token(
+		"dungeon_ambush_1", "Mimic", Vector3(3.0, 0.0, 3.0), false, map
+	)
+	var dungeon_beat := (
+		director
+		. beats
+		. add_beat(
+			{
+				"label": "Dungeon Ambush",
+				"mood_preset": "outdoor_sunset",
+				"look": {"mood": "dusk", "sky_style": RenderStyle.SKY_STYLE_DARK_FANTASY},
+				"music_track": SceneBeats.MUSIC_STORM,
+				"reveal_token_ids": ["dungeon_ambush_1"],
+			}
+		)
+	)
+
+	# Finding #6: DirectorPane refreshes hidden-token count immediately on scene_beat_played
+	var pane := DirectorPane.new()
+	add_child_autofree(pane)
+	pane.bind_controller(director)
+	assert_eq(pane.beat_include_hidden_check.text, "Reveal GM-hidden tokens (1)")
+
+	var blood_res := director.play_beat(SceneBeats.BUILTIN_BLOOD_MOON, false)
+	assert_true(bool(blood_res["ok"]))
+	assert_true(
+		RenderStyle.is_enclosed_look(ld.look),
+		"Built-in Blood Moon beat preserves enclosed dungeon look"
+	)
+
+	var ambush_res := director.play_beat(String(dungeon_beat["id"]), false)
+	assert_true(bool(ambush_res["ok"]))
+	assert_true(
+		RenderStyle.is_enclosed_look(ld.look),
+		"Custom beat with outdoor look preserves enclosed dungeon look"
+	)
+	assert_true(hidden_t.is_visible_to_players, "Hidden ambush token revealed inside dungeon")
+	assert_eq(AudioManager.get_music_mood(), &"storm", "Music mood still applied in dungeon")
+	assert_eq(
+		pane.beat_include_hidden_check.text,
+		"Reveal GM-hidden tokens (0)",
+		"DirectorPane refreshes hidden token count immediately after Play Beat"
+	)

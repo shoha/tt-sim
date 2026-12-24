@@ -270,11 +270,18 @@ func frame_ground(at: Vector2, _zoom: float) -> void:
 func set_pose_immediate(
 	foot_xz: Vector2, yaw_deg: float, pitch_deg: float, lens_fov: float = EyeRig.FOV_DEFAULT
 ) -> void:
+	if glide.is_active():
+		glide.end()
+	_home_after_glide = false
+	_leave_after_frame = -1
 	_glide = null
 	_foot = EyeRig.clamp_foot(foot_xz, _bounds)
 	_foot_y = _ground_y(_foot)
 	_lens_target = EyeRig.clamp_lens(lens_fov)
 	_lens = _lens_target
+	if is_instance_valid(game_map) and is_instance_valid(game_map.camera_node):
+		game_map.camera_node.near = NEAR_PLANE
+		game_map.camera_node.far = FAR_PLANE
 	_apply_fov()
 	controller.set_yaw_now(yaw_deg)
 	controller.set_pitch_now(clampf(pitch_deg, EyeRig.PITCH_MIN, EyeRig.PITCH_MAX))

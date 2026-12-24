@@ -115,6 +115,8 @@ func bind_controller(ctrl: DirectorController) -> void:
 			_controller.pull_preference_changed.connect(_on_ctrl_pull_pref_changed)
 		if not _controller.transition_state_changed.is_connected(_on_ctrl_transition_changed):
 			_controller.transition_state_changed.connect(_on_ctrl_transition_changed)
+		if not _controller.scene_beat_played.is_connected(_on_ctrl_scene_beat_played):
+			_controller.scene_beat_played.connect(_on_ctrl_scene_beat_played)
 	sync_from_controller()
 
 
@@ -437,6 +439,8 @@ func _disconnect_controller() -> void:
 			_controller.pull_preference_changed.disconnect(_on_ctrl_pull_pref_changed)
 		if _controller.transition_state_changed.is_connected(_on_ctrl_transition_changed):
 			_controller.transition_state_changed.disconnect(_on_ctrl_transition_changed)
+		if _controller.scene_beat_played.is_connected(_on_ctrl_scene_beat_played):
+			_controller.scene_beat_played.disconnect(_on_ctrl_scene_beat_played)
 	_controller = null
 
 
@@ -445,6 +449,10 @@ func _on_ctrl_pull_pref_changed(_allow: bool) -> void:
 
 
 func _on_ctrl_transition_changed(_active: bool) -> void:
+	sync_from_controller()
+
+
+func _on_ctrl_scene_beat_played(_beat: Dictionary, _revealed: Array[String]) -> void:
 	sync_from_controller()
 
 

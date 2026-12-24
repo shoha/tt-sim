@@ -71,7 +71,7 @@ func setup(game_map: GameMap) -> void:
 
 ## Loads persisted camera bookmarks and custom Scene Beats from `level_data`.
 func on_map_loaded(level_data: LevelData) -> void:
-	_stop_transition_internal(false)
+	_stop_transition_internal(false, true)
 	_level_data = level_data
 	_has_pre_pull_pose = false
 	_pre_pull_pose = {}
@@ -96,7 +96,7 @@ func sync_to_level_data(level_data: LevelData = null) -> void:
 
 ## Resets transient director state when a map unloads.
 func on_map_clearing() -> void:
-	_stop_transition_internal(false)
+	_stop_transition_internal(false, true)
 	_level_data = null
 	_has_pre_pull_pose = false
 	_pre_pull_pose = {}
@@ -281,11 +281,7 @@ func broadcast_pull(pose: Dictionary, smooth: bool = true) -> bool:
 	if packet.is_empty():
 		return false
 	apply_pose(clean_pose, smooth, false)
-	if (
-		NetworkManager.is_networked()
-		and NetworkManager.is_host()
-		and multiplayer.multiplayer_peer != null
-	):
+	if NetworkManager.is_networked() and NetworkManager.is_host() and _can_rpc():
 		_rpc_camera_pull.rpc(packet)
 	return true
 
@@ -316,7 +312,7 @@ func apply_pose(pose: Dictionary, smooth: bool = true, is_remote_pull: bool = fa
 			_pre_pull_pose = snap
 			_has_pre_pull_pose = true
 
-	_stop_transition_internal(false)
+	_stop_transition_internal(false, true)
 
 	var dur := (
 		0.0
@@ -353,6 +349,13 @@ func apply_pose(pose: Dictionary, smooth: bool = true, is_remote_pull: bool = fa
 		if dur <= 0.0:
 			cam_ctrl.eye.set_pose_immediate(foot, yaw, pitch, fov)
 			return true
+		if cam_ctrl.eye.is_view_gliding() or cam_ctrl.eye.is_leaving():
+			cam_ctrl.eye.set_pose_immediate(
+				cam_ctrl.eye.foot(),
+				cam_ctrl.current_yaw(),
+				cam_ctrl.current_pitch(),
+				cam_ctrl.eye.fov_deg()
+			)
 		var start_foot := cam_ctrl.eye.foot()
 		var start_yaw := cam_ctrl.current_yaw()
 		_begin_pose_transition(
@@ -423,7 +426,7 @@ func return_to_tabletop(smooth: bool = true) -> bool:
 	if cam_ctrl == null:
 		return false
 	if is_transitioning():
-		_stop_transition_internal(false)
+		_stop_transition_internal(false, true)
 	if cam_ctrl.view_mode() == cam_ctrl.eye:
 		if cam_ctrl.eye.is_view_gliding():
 			cam_ctrl.eye.glide.end()
@@ -454,13 +457,17 @@ func interrupt_transition(return_to_tabletop_if_eye_glide: bool = false) -> bool
 	if not is_transitioning():
 		return false
 	var was_eye_glide := _eye_glide_owned
-	_stop_transition_internal(true)
+	_stop_transition_internal(true, false)
 	if was_eye_glide:
 		var cam_ctrl := _camera_controller()
 		if cam_ctrl != null and cam_ctrl.eye != null:
 			if return_to_tabletop_if_eye_glide:
 				cam_ctrl.eye.glide.end()
 				if cam_ctrl.view_mode() == cam_ctrl.eye:
+					if _has_pre_pull_pose:
+						cam_ctrl.set_yaw_now(
+							float(_pre_pull_pose.get("yaw", cam_ctrl.current_yaw()))
+						)
 					cam_ctrl.set_view_mode(cam_ctrl.tabletop_view())
 			elif cam_ctrl.eye.is_view_gliding():
 				cam_ctrl.eye.skip_view_glide()
@@ -668,11 +675,7 @@ func play_beat(beat_id: String, smooth_camera: bool = true) -> Dictionary:
 	_active_music_override = music_track
 	_active_beat_label = label
 	_apply_beat_audio(music_track, sfx_cue, true)
-	if (
-		NetworkManager.is_networked()
-		and NetworkManager.is_host()
-		and multiplayer.multiplayer_peer != null
-	):
+	if NetworkManager.is_networked() and NetworkManager.is_host() and _can_rpc():
 		var cue_packet := SceneBeats.encode_cue_packet(label, music_track, sfx_cue, true)
 		if not cue_packet.is_empty():
 			_rpc_scene_beat_cue.rpc(cue_packet)
@@ -755,12 +758,12 @@ func handle_scene_beat_cue_rpc(sender_id: int, bytes: PackedByteArray) -> bool:
 	return true
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("authority", "call_remote", "reliable")
 func _rpc_camera_pull(bytes: PackedByteArray) -> void:
 	handle_camera_pull_rpc(multiplayer.get_remote_sender_id(), bytes)
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("authority", "call_remote", "reliable")
 func _rpc_scene_beat_cue(bytes: PackedByteArray) -> void:
 	handle_scene_beat_cue_rpc(multiplayer.get_remote_sender_id(), bytes)
 
@@ -768,6 +771,14 @@ func _rpc_scene_beat_cue(bytes: PackedByteArray) -> void:
 # =============================================================================
 # INTERNALS
 # =============================================================================
+
+
+func _can_rpc() -> bool:
+	return is_inside_tree() and NetPeers.is_live(multiplayer)
+
+
+func _can_rpc_peer(peer_id: int) -> bool:
+	return _can_rpc() and (peer_id in multiplayer.get_peers())
 
 
 func _begin_pose_transition(spec: Dictionary, is_remote_pull: bool) -> void:
@@ -779,13 +790,23 @@ func _begin_pose_transition(spec: Dictionary, is_remote_pull: bool) -> void:
 	transition_state_changed.emit(true)
 
 
-func _stop_transition_internal(was_interrupted: bool) -> void:
+func _stop_transition_internal(was_interrupted: bool, end_eye_glide: bool = false) -> void:
+	var was_eye_glide := _eye_glide_owned
 	var was_running := _transition_active or _eye_glide_owned
 	_transition_active = false
 	_eye_glide_owned = false
 	_is_remote_pull = false
 	_transition = {}
 	set_process(false)
+	if end_eye_glide and was_eye_glide:
+		var cam_ctrl := _camera_controller()
+		if cam_ctrl != null and cam_ctrl.eye != null and cam_ctrl.eye.is_view_gliding():
+			cam_ctrl.eye.set_pose_immediate(
+				cam_ctrl.eye.foot(),
+				cam_ctrl.current_yaw(),
+				cam_ctrl.current_pitch(),
+				cam_ctrl.eye.fov_deg()
+			)
 	if was_running and not was_interrupted:
 		transition_state_changed.emit(false)
 	elif was_running and was_interrupted:
@@ -917,7 +938,7 @@ func _on_beats_changed() -> void:
 func _on_late_joiner_connected(peer_id: int) -> void:
 	if not NetworkManager.is_networked() or not NetworkManager.is_host():
 		return
-	if multiplayer.multiplayer_peer == null or _active_music_override.is_empty():
+	if _active_music_override.is_empty() or not _can_rpc_peer(peer_id):
 		return
 	var cue_packet := SceneBeats.encode_cue_packet(
 		_active_beat_label if not _active_beat_label.is_empty() else "Scene Beat",

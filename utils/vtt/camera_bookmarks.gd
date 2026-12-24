@@ -216,38 +216,12 @@ static func sanitize_bookmark(raw: Variant, strict_wire: bool = true) -> Diction
 		return {"ok": false, "bookmark": {}, "problem": "bookmark must be a Dictionary"}
 	var d := raw as Dictionary
 
-	# ID validation (raw length checked BEFORE stripping when strict_wire).
-	var id_v: Variant = d.get("id", "")
-	if not id_v is String:
-		return {"ok": false, "bookmark": {}, "problem": "id must be String"}
-	var raw_id := id_v as String
-	if strict_wire:
-		if raw_id.length() > MAX_ID_LEN:
-			return {"ok": false, "bookmark": {}, "problem": "id exceeds max length"}
-		if raw_id != raw_id.strip_edges():
-			return {"ok": false, "bookmark": {}, "problem": "id has padding whitespace"}
-	var clean_id := raw_id.strip_edges().left(MAX_ID_LEN)
-	if not strict_wire and clean_id.is_empty():
-		return {"ok": false, "bookmark": {}, "problem": "empty bookmark id"}
-
-	# Label validation.
-	var label_v: Variant = d.get("label", "View")
-	if not label_v is String:
-		return {"ok": false, "bookmark": {}, "problem": "label must be String"}
-	var raw_label := label_v as String
-	if strict_wire and raw_label.length() > MAX_LABEL_LEN:
-		return {"ok": false, "bookmark": {}, "problem": "label exceeds max length"}
-	var clean_label := raw_label.strip_edges().left(MAX_LABEL_LEN)
-	if clean_label.is_empty():
-		clean_label = "View"
-
-	# Mode validation.
-	var mode_v: Variant = d.get("mode", MODE_ORTHO)
-	if not mode_v is String:
-		return {"ok": false, "bookmark": {}, "problem": "mode must be String"}
-	var mode := (mode_v as String).strip_edges().to_lower()
-	if not ALLOWED_MODES.has(mode):
-		return {"ok": false, "bookmark": {}, "problem": "invalid camera mode"}
+	var strs := _parse_bookmark_strings(d, strict_wire)
+	if not bool(strs["ok"]):
+		return {"ok": false, "bookmark": {}, "problem": String(strs["problem"])}
+	var clean_id: String = strs["id"]
+	var clean_label: String = strs["label"]
+	var mode: String = strs["mode"]
 
 	# Target Vector3 validation.
 	var target_res := _parse_vec3(d.get("target", Vector3.ZERO), strict_wire)
@@ -387,6 +361,49 @@ static func decode_pull_packet(bytes: PackedByteArray) -> Dictionary:
 	if not bool(checked["ok"]):
 		return {"ok": false, "pose": {}, "problem": String(checked["problem"])}
 	return {"ok": true, "pose": checked["bookmark"], "problem": ""}
+
+
+static func _parse_bookmark_strings(d: Dictionary, strict_wire: bool) -> Dictionary:
+	var id_v: Variant = d.get("id", "")
+	if not id_v is String:
+		return {"ok": false, "problem": "id must be String"}
+	var raw_id := id_v as String
+	if strict_wire:
+		if raw_id.length() > MAX_ID_LEN:
+			return {"ok": false, "problem": "id exceeds max length"}
+		if raw_id != raw_id.strip_edges():
+			return {"ok": false, "problem": "id has padding whitespace"}
+	var clean_id := raw_id.strip_edges().left(MAX_ID_LEN)
+	if not strict_wire and clean_id.is_empty():
+		return {"ok": false, "problem": "empty bookmark id"}
+
+	var label_v: Variant = d.get("label", "View")
+	if not label_v is String:
+		return {"ok": false, "problem": "label must be String"}
+	var raw_label := label_v as String
+	if strict_wire:
+		if raw_label.length() > MAX_LABEL_LEN:
+			return {"ok": false, "problem": "label exceeds max length"}
+		if raw_label != raw_label.strip_edges():
+			return {"ok": false, "problem": "label has padding whitespace"}
+	var clean_label := raw_label.strip_edges().left(MAX_LABEL_LEN)
+	if clean_label.is_empty():
+		clean_label = "View"
+
+	var mode_v: Variant = d.get("mode", MODE_ORTHO)
+	if not mode_v is String:
+		return {"ok": false, "problem": "mode must be String"}
+	var raw_mode := mode_v as String
+	var mode := ""
+	if strict_wire:
+		if raw_mode.length() > 16 or not ALLOWED_MODES.has(raw_mode):
+			return {"ok": false, "problem": "invalid camera mode"}
+		mode = raw_mode
+	else:
+		mode = raw_mode.strip_edges().to_lower()
+		if not ALLOWED_MODES.has(mode):
+			return {"ok": false, "problem": "invalid camera mode"}
+	return {"ok": true, "id": clean_id, "label": clean_label, "mode": mode}
 
 
 static func _parse_finite_float(value: Variant) -> Dictionary:

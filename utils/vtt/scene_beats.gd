@@ -270,17 +270,20 @@ static func capture_from_level(
 
 
 ## Builds a patched LevelVisualState from `base_level` with `beat`'s atmosphere/sun/sky/weather.
+## Preserves an enclosed map's `look` (dungeon/cave/crypt) so firing a built-in outdoor beat inside
+## an enclosed map never breaks its enclosed look while still applying audio/reveals/camera pulls.
 static func build_visual_state(base_level: LevelData, beat: Dictionary) -> LevelVisualState:
 	var state := (
 		LevelVisualState.from_level_data(base_level)
 		if base_level != null
 		else LevelVisualState.new()
 	)
+	var preserve_enclosed := base_level != null and RenderStyle.is_enclosed_look(base_level.look)
 	if beat.has("mood_preset"):
 		state.environment_preset = EnvironmentPresets.sanitize_preset_name(
 			String(beat.get("mood_preset", ""))
 		)
-	if beat.has("look") and beat["look"] is Dictionary:
+	if beat.has("look") and beat["look"] is Dictionary and not preserve_enclosed:
 		state.look = RenderStyle.sanitize_look(beat["look"])
 	if beat.has("sky_state") and beat["sky_state"] is Dictionary:
 		state.environment_overrides = EnvironmentPresets.overrides_from_json(beat["sky_state"])
@@ -393,8 +396,11 @@ static func sanitize_beat(raw: Variant, strict_wire: bool = true) -> Dictionary:
 	if not label_v is String:
 		return {"ok": false, "beat": {}, "problem": "label must be String"}
 	var raw_label := label_v as String
-	if strict_wire and raw_label.length() > MAX_LABEL_LEN:
-		return {"ok": false, "beat": {}, "problem": "label exceeds max length"}
+	if strict_wire:
+		if raw_label.length() > MAX_LABEL_LEN:
+			return {"ok": false, "beat": {}, "problem": "label exceeds max length"}
+		if raw_label != raw_label.strip_edges():
+			return {"ok": false, "beat": {}, "problem": "label has padding whitespace"}
 	var clean_label := raw_label.strip_edges().left(MAX_LABEL_LEN)
 	if clean_label.is_empty():
 		clean_label = "Scene Beat"
@@ -429,27 +435,40 @@ static func sanitize_beat(raw: Variant, strict_wire: bool = true) -> Dictionary:
 	var music_v: Variant = d.get("music_track", MUSIC_AUTO)
 	if not music_v is String:
 		return {"ok": false, "beat": {}, "problem": "music_track must be String"}
-	var music_track := (music_v as String).strip_edges().to_lower()
-	if not ALLOWED_MUSIC_TRACKS.has(music_track):
-		if strict_wire:
+	var raw_music := music_v as String
+	var music_track := MUSIC_AUTO
+	if strict_wire:
+		if raw_music.length() > 16 or not ALLOWED_MUSIC_TRACKS.has(raw_music):
 			return {"ok": false, "beat": {}, "problem": "invalid music_track"}
-		music_track = MUSIC_AUTO
+		music_track = raw_music
+	else:
+		music_track = raw_music.strip_edges().to_lower()
+		if not ALLOWED_MUSIC_TRACKS.has(music_track):
+			music_track = MUSIC_AUTO
 
 	var sfx_v: Variant = d.get("sfx_cue", SFX_NONE)
 	if not sfx_v is String:
 		return {"ok": false, "beat": {}, "problem": "sfx_cue must be String"}
-	var sfx_cue := (sfx_v as String).strip_edges().to_lower()
-	if not ALLOWED_SFX_CUES.has(sfx_cue):
-		if strict_wire:
+	var raw_sfx := sfx_v as String
+	var sfx_cue := SFX_NONE
+	if strict_wire:
+		if raw_sfx.length() > 32 or not ALLOWED_SFX_CUES.has(raw_sfx):
 			return {"ok": false, "beat": {}, "problem": "invalid sfx_cue"}
-		sfx_cue = SFX_NONE
+		sfx_cue = raw_sfx
+	else:
+		sfx_cue = raw_sfx.strip_edges().to_lower()
+		if not ALLOWED_SFX_CUES.has(sfx_cue):
+			sfx_cue = SFX_NONE
 
 	var bm_v: Variant = d.get("bookmark_id", "")
 	if not bm_v is String:
 		return {"ok": false, "beat": {}, "problem": "bookmark_id must be String"}
 	var raw_bm := bm_v as String
-	if strict_wire and raw_bm.length() > MAX_ID_LEN:
-		return {"ok": false, "beat": {}, "problem": "bookmark_id exceeds max length"}
+	if strict_wire:
+		if raw_bm.length() > MAX_ID_LEN:
+			return {"ok": false, "beat": {}, "problem": "bookmark_id exceeds max length"}
+		if raw_bm != raw_bm.strip_edges():
+			return {"ok": false, "beat": {}, "problem": "bookmark_id has padding whitespace"}
 	var bookmark_id := raw_bm.strip_edges().left(MAX_ID_LEN)
 
 	var reveal_v: Variant = d.get("reveal_token_ids", [])
@@ -463,8 +482,13 @@ static func sanitize_beat(raw: Variant, strict_wire: bool = true) -> Dictionary:
 		if not item is String:
 			continue
 		var raw_tid := item as String
-		if strict_wire and raw_tid.length() > MAX_TOKEN_ID_LEN:
-			return {"ok": false, "beat": {}, "problem": "reveal token id exceeds max length"}
+		if strict_wire:
+			if raw_tid.length() > MAX_TOKEN_ID_LEN:
+				return {"ok": false, "beat": {}, "problem": "reveal token id exceeds max length"}
+			if raw_tid != raw_tid.strip_edges():
+				return {
+					"ok": false, "beat": {}, "problem": "reveal token id has padding whitespace"
+				}
 		var tid := raw_tid.strip_edges().left(MAX_TOKEN_ID_LEN)
 		if tid.is_empty() or seen_tok.has(tid):
 			continue
@@ -561,22 +585,23 @@ static func decode_cue_packet(bytes: PackedByteArray) -> Dictionary:
 	var raw_label := label_v as String
 	if raw_label.length() > MAX_LABEL_LEN:
 		return {"ok": false, "cue": {}, "problem": "label exceeds max length"}
-	var clean_label := raw_label.strip_edges()
-	if clean_label.is_empty():
+	if raw_label != raw_label.strip_edges():
+		return {"ok": false, "cue": {}, "problem": "label has padding whitespace"}
+	if raw_label.is_empty():
 		return {"ok": false, "cue": {}, "problem": "empty label"}
 
 	var music_v: Variant = d.get("music_track", MUSIC_AUTO)
 	if not music_v is String:
 		return {"ok": false, "cue": {}, "problem": "music_track must be String"}
-	var music_track := (music_v as String).strip_edges().to_lower()
-	if not ALLOWED_MUSIC_TRACKS.has(music_track):
+	var raw_music := music_v as String
+	if raw_music.length() > 16 or not ALLOWED_MUSIC_TRACKS.has(raw_music):
 		return {"ok": false, "cue": {}, "problem": "invalid music_track"}
 
 	var sfx_v: Variant = d.get("sfx_cue", SFX_NONE)
 	if not sfx_v is String:
 		return {"ok": false, "cue": {}, "problem": "sfx_cue must be String"}
-	var sfx_cue := (sfx_v as String).strip_edges().to_lower()
-	if not ALLOWED_SFX_CUES.has(sfx_cue):
+	var raw_sfx := sfx_v as String
+	if raw_sfx.length() > 32 or not ALLOWED_SFX_CUES.has(raw_sfx):
 		return {"ok": false, "cue": {}, "problem": "invalid sfx_cue"}
 
 	var play_sfx_v: Variant = d.get("play_sfx", true)
@@ -588,9 +613,9 @@ static func decode_cue_packet(bytes: PackedByteArray) -> Dictionary:
 		"problem": "",
 		"cue":
 		{
-			"label": clean_label,
-			"music_track": music_track,
-			"sfx_cue": sfx_cue,
+			"label": raw_label,
+			"music_track": raw_music,
+			"sfx_cue": raw_sfx,
 			"play_sfx": bool(play_sfx_v),
 		},
 	}
