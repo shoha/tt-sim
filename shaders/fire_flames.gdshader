@@ -1,184 +1,103 @@
 shader_type spatial;
-// The persistent fire's flames (FireField places them, FireLook draws them and binds the book):
-// drawings baked by a small 2D fire simulation (tools/fire_sim/bake_fire_book.py, shipped as
-// assets/fire/fire_book.res, FireBook). Each drawing grows out of the last: a lumpy emitter
-// feeds a flame scalar that rises on its own heat, curls and burns down, so the tips stretch and
-// tear off as pieces that rise, shrink and cool. Round 6 of the reference fit (spike-flipbook
-// de7f3d16) shaped the book.
-//
-// A layer holds what the draw thresholds, not colors: R the flame field (0.5 at the edge), G
-// the material's heat (baked from its age, the heat it carries from the inlet, a carried patch
-// noise and, for old material, its depth inside its piece), B the sparks (short ovals along the
-// flow), A a soft halo. The book's last layer, a tiling tear tile, is not read (the look has no
-// tear; FireBook still validates it).
-//
-// The look is painted tongues (card look-fire round 3; the owner's pick, 2026-11-30): hand-drawn
-// fire held on twos (the whole flame, its drawing, lean, lick and sparks change HOLD_RATE times a
-// second). The book is read LOOK_BLUR mips coarser (broad columns, none of the small torn noise),
-// FAR_BLUR more at the default zoom; the column is licked side to side the more the higher it
-// reaches, and parted into two or three tongues that taper to points: cosine partings across the
-// tile, drifting with the lick, cut deep high up (TONGUE_CUT_H; a squat mass whose top sits below
-// that keeps a rounder top). Per pixel the edge is thresholded crisp at any size (by the field's own screen
-// gradient) and the color banded on the heat in flat tones nested inside the outline (near the
-// edge the material reads older, except at the foot, which keeps its heat): a cream heart, a gold
-// body, an orange edge and small crimson tips (TONGUE_UP). Blended premultiplied: the halo is a
-// tight painted rim (the baked halo's top only, with some cover, so it reads as paint laid round
-// the flame rather than light over what stands behind), the orange and red bands glow a little
-// and the sparks bloom under the screen glow. At night the body gets an orange over-bright the
-// screen glow blooms into an aura; by day a lone fire's cream heart blooms less (DAY_CORE), a hot
-// merged one as much as at night. The night gate sits below sunset's low sun, so sunset gets the
-// day's look. The foot lifts the field near the bottom and feathers out along a round line, so no
-// fire stands on a flat card edge. Depth melt against the scene's depth. The ground's part of the
-// look (amber pools, dark char) is the Painted ground's burn_ground (painter_ground_body).
-//
-// The book holds sequences of a few emitter widths, sorted into classes (narrow tongue, medium,
-// wide mass; class_first gives each class's first sequence). A fire picks its class by its width
-// share (the plan's width over its height), and a sequence in the class, a start drawing, a
-// mirror, a size and its own height, width, lean and partings by hashing its seed: the plan's
-// per-fire seed (the map seed and the lattice point) in INSTANCE_CUSTOM.w, an integer hashed with
-// integer arithmetic, so every GPU and every transform draws the same fire and neighbors are
-// never one stamp. The quad keeps the tile's texels square (its width follows its height), is
-// tightened to the sequence's baked bounds, split into rows (FireLook.ROW_CUTS) and leaned by
-// moving them.
-//
-// Until FireLook binds the book, `drawings` is 0 and every quad collapses: nothing draws.
+// V2 multi-layered hand-painted gouache flames (FireField / FireLook):
+//   - 2-card crossed/curved painterly flame cluster close up (`UV2.x > 0.5` companion layer),
+//     collapsing cleanly to 1 billboard past LOD_SINGLE_DIST_M (45 m) in the vertex shader.
+//   - 4-step gouache palette (#FFF7D6 cream heart -> #FFB324 gold body -> #F04E14 vermilion
+//     licking tongues -> translucent crimson brush wisps) + self-contained soft premul warm
+//     painted aura that radiates cleanly under TONE_MAPPER_LINEAR with env.glow_enabled = false.
+//   - Smooth Wind curl advection + 16 Hz painterly brush-edge silhouette boil, rain height
+//     damping (`weather_surface.x`), TOWARD_CAMERA = 0 in Perspective (grounded in EyeView &
+//     PerspectiveOrbitView), depth melt, and painter_air_apply atmospheric distance haze.
+//   - 4 user varyings (<= 6 budget, 19/31 Metal slots on mobile & forward_plus).
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 
 #include "res://shaders/fire_noise.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 global uniform vec4 foliage_sun;
 // The mood's flame core (PainterFireTint): rgb a LINEAR tone, a the share of it the cream heart
-// takes over TONE_CREAM. 0 (every mood but a realm's, and Classic) draws the shader's own.
+// takes over TONE_CREAM. 0 draws the shader's own.
 global uniform vec4 fire_flame_core;
+global uniform vec4 weather_surface;
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
-// The book (FireLook binds it from FireBook): its layers, each sequence's bounds in the tile's UV
-// (left, top, right, bottom), each class's first sequence and the drawings a sequence.
+// Optional FireBook flipbook (bound when loaded; procedural gouache fallback runs when
+// `procedural_only > 0`, and `drawings == 0 && procedural_only == 0` collapses quads).
 uniform sampler2DArray flipbook : filter_linear_mipmap, repeat_disable;
 uniform vec4 seq_bounds[16];
 uniform ivec4 class_first = ivec4(0, 3, 5, 8);
 uniform int drawings = 0;
-// The map's wind (FireLook.wind_for): a direction in world XZ times FireLook.WIND_LEAN. Its
-// length is the lean; its direction gives way to the global wind's (flame_wind).
+uniform int procedural_only = 0;
 uniform vec2 wind = vec2(0.25, 0.0);
 
-// The depth melt: how far behind the scene a flame fades out, and how far in front it is whole.
 const float PROXIMITY_FADE = 0.35;
 const float OCCLUDE_TOLERANCE = 0.25;
-// The book's drawings a second (12 drawings a second, a drawing's own rate jittered a little),
-// and the times a second the whole flame changes (on twos at 24: each held 1 / HOLD_RATE s).
-const float DRAWING_RATE = 12.0;
+const float DRAWING_RATE = 14.0;
 const float RATE_JITTER = 0.08;
-const float HOLD_RATE = 12.0;
-// The tile's height in flame heights, and the width shares a medium and a wide mass start at
-// (the stragglers, below 0.8, take the small lively flames; the fires, 0.9-1.1, and the blaze's
-// flames, 1.05, the masses).
+// 16 Hz painterly brush-edge boil (lively gouache brushwork without stiff 12 Hz quad snapping).
+const float HOLD_RATE = 16.0;
 const float ROOM = 2.1;
 const vec2 CLASS_SHARE = vec2(0.8, 1.0);
-// How far a flame stands toward the camera (meters, and a share of its half width), so it draws
-// over the ground it stands in.
+// Orthographic depth bias; scaled to 0.0 in Perspective (PROJECTION_MATRIX[3][3] < 0.5) so
+// EyeView / PerspectiveOrbitView flames stay grounded on their coal beds.
 const float TOWARD_CAMERA_M = 0.12;
 const float TOWARD_CAMERA = 0.25;
-// Each fire's size range (a share of its plan size).
+// Companion cross-plane collapses past 45 m camera distance for single-billboard far LOD.
+const float LOD_SINGLE_DIST_M = 45.0;
 const vec2 SIZE_JITTER = vec2(0.87, 1.13);
-// Each fire's height, width and lean jitter (shares of its height; a hot blaze fire takes them
-// whole, any other half).
 const vec3 SHAPE_JITTER = vec3(0.25, 0.18, 0.15);
-// The tile's height in texels (the drawing's texels a pixel) and its width over its height (96 x
-// 128 texels).
 const float BOOK_TEXELS = 128.0;
 const float TILE_ASPECT = 0.75;
-// The extra mips the book is read coarser everywhere; the drawing's texels a pixel over which
-// the draw turns to its far form (zoom 8 is about 0.2-0.6, the default zoom 0.8-1.5), where it is
-// read up to FAR_BLUR mips coarser still.
-const float LOOK_BLUR = 1.6;
-const vec2 FAR_AT = vec2(0.5, 1.0);
-const float FAR_BLUR = 1.5;
-// The night gate on foliage_sun.w (the sun's weight: about 0.01 at the sunset preset's low sun,
-// 0 at night).
-const vec2 NIGHT_GATE = vec2(0.002, 0.008);
-// The bed temperature at a flame's foot rides in its kind's fraction, scaled by this
-// (FireLook.FOOT_SHARE).
+const float LOOK_BLUR = 0.85;
+const vec2 FAR_AT = vec2(0.55, 1.15);
+const float FAR_BLUR = 1.1;
+const vec2 NIGHT_GATE = vec2(0.004, 0.28);
 const float FOOT_SHARE = 0.99;
-// The foot's soft fade (flame heights) so the drawing never ends on a straight cut; it reaches
-// higher toward the tile's sides (FOOT_CURVE), so the foot fades as one round bottom; and the
-// field lifted by up to FOOT_LIFT over the bottom FOOT_LIFT_H (the foot's corners round off).
 const float FOOT_SOFT = 0.2;
-const float FOOT_CURVE = 2.5;
-const float FOOT_LIFT = 0.18;
+const float FOOT_CURVE = 2.4;
+const float FOOT_LIFT = 0.16;
 const float FOOT_LIFT_H = 0.3;
-// The foot's heat over which a fire counts as a hot, merged one.
 const vec2 HOT_FROM = vec2(0.35, 0.95);
-// The lean: its least share of the wind's when the wind blows along the view, and the most
-// (squared rows) a row moves.
 const float LEAN_MIN = 0.65;
 const float LEAN_REACH = 1.4;
 const float SIDE_SOFT = 0.15;
-// The lick: its sway (tile UV at one flame height, growing with the height squared), its waves a
-// flame height and its rate (radians a second).
-const float TONGUE_SWAY = 0.045;
-const float TONGUE_K = 3.0;
-const float TONGUE_RATE = 6.5;
-// The partings: their frequency across the tile (radians), the field they cut at their deepest
-// over the taper all of the top loses, and the heights (flame heights) the cut grows over.
-const float TONGUE_SPLIT = 30.0;
-const float TONGUE_CUT = 0.5;
-const float TONGUE_TAPER = 0.1;
-const vec2 TONGUE_CUT_H = vec2(0.25, 1.2);
-// The tips' heat (crimson high up), the heights it grows over, and the foot's band (flame heights)
-// below which the tones do not nest (the foot keeps its heat).
-const float TONGUE_UP = 0.28;
-const vec2 TONGUE_UP_H = vec2(0.5, 1.3);
-const vec2 TONGUE_FOOT_H = vec2(0.08, 0.45);
-// The heat's weight, the color stops (cream to gold, gold to amber, amber to orange, orange to
-// crimson), the bands' least blend and how much softer they blend far, and the edge push (heat
-// units added at the outline, over that much field).
-const float LOOK_HEAT = 0.6;
-const vec4 LOOK_STOPS = vec4(0.02, 0.09, 0.19, 0.3);
-const float LOOK_BLEED = 0.012;
-const float LOOK_FAR_SOFT = 0.012;
+const float TONGUE_SWAY = 0.052;
+const float TONGUE_K = 3.2;
+const float TONGUE_RATE = 6.8;
+const float TONGUE_SPLIT = 22.0;
+const float TONGUE_CUT = 0.42;
+const float TONGUE_TAPER = 0.12;
+const vec2 TONGUE_CUT_H = vec2(0.25, 1.25);
+const float TONGUE_UP = 0.30;
+const vec2 TONGUE_UP_H = vec2(0.45, 1.35);
+const vec2 TONGUE_FOOT_H = vec2(0.08, 0.42);
+const float LOOK_HEAT = 0.62;
+const vec4 LOOK_STOPS = vec4(0.05, 0.15, 0.27, 0.40);
+const float LOOK_BLEED = 0.018;
+const float LOOK_FAR_SOFT = 0.014;
 const vec2 LOOK_RIM = vec2(0.22, 0.5);
-// Linear colors: the tones, saturated so the bodies do not read pastel after the tonemap.
-const vec3 TONE_CREAM = vec3(1.0, 0.88, 0.55);
-const vec3 TONE_GOLD = vec3(1.0, 0.6, 0.07);
-const vec3 TONE_AMBER = vec3(1.0, 0.34, 0.02);
-const vec3 TONE_ORANGE = vec3(0.98, 0.2, 0.02);
-const vec3 TONE_CRIMSON = vec3(0.7, 0.025, 0.05);
-// The over-brights the screen glow blooms: the cream heart's (by day a lone fire's takes DAY_CORE
-// of it), the body's at night and the orange and red bands' (tips, pieces), each in its tint; the
-// sparks'.
-const vec3 HOT_GLOW = vec3(1.0, 0.32, 0.05);
+// Linear 4-step gouache palette (#FFF7D6 -> #FFB324 -> #F04E14 -> translucent crimson brush wisps).
+const vec3 TONE_CREAM = vec3(1.0, 0.935, 0.675);
+const vec3 TONE_GOLD = vec3(1.0, 0.455, 0.018);
+const vec3 TONE_AMBER = vec3(0.95, 0.24, 0.012);
+const vec3 TONE_ORANGE = vec3(0.87, 0.075, 0.008);
+const vec3 TONE_CRIMSON = vec3(0.46, 0.012, 0.015);
+// Self-contained soft premul warm painted aura (radiates cleanly under TONE_MAPPER_LINEAR).
+const vec3 AURA_WARM = vec3(1.0, 0.42, 0.055);
+const vec3 AURA_OUTER = vec3(0.88, 0.18, 0.015);
+const float AURA_DAY = 0.22;
+const float AURA_NIGHT = 0.58;
 const vec3 EMBER_TINT = vec3(1.0, 0.22, 0.02);
-const float CORE_GLOW = 0.2;
-const float DAY_CORE = 0.2;
-const float BODY_NIGHT_GLOW = 0.075;
-const float EMBER_GLOW = 0.07;
-const float SPARK_GLOW = 1.2;
-// The painted rim: the baked halo's cut (so the quad's edge never shows), the part of what is
-// left it keeps (its top), its cover, its share by day and at night, and its color.
-const float HALO_CUT = 0.08;
-const vec3 HALO_RIM = vec3(0.45, 0.8, 0.65);
-const float HALO_DAY = 0.5;
-const float HALO_NIGHT = 0.85;
-const vec3 HALO_COLOR = vec3(1.0, 0.42, 0.05);
 const vec3 SPARK_WHITE = vec3(1.0, 0.95, 0.72);
 const vec3 SPARK_GOLD = vec3(1.0, 0.6, 0.16);
-// The book's own sparks are bound to the body: white-gold only where the field (with its tongue
-// cuts) reaches SPARK_TIE of the outline; a spark out in the air is a flame-colored ember, amber
-// near the body and crimson by SPARK_COOL_H flame heights, SPARK_AIR of its strength (so its
-// drawn oval is smaller) and gone over SPARK_FADE_H. The book puts an airborne spark in 22 to 47
-// of each sequence's 48 drawings, up to 22 of the 32 rows of its LOOK_BLUR mip above the body's
-// top; drawn white-gold and bloomed, it read as a white dash hanging over a hearth.
 const vec2 SPARK_TIE = vec2(-0.2, 0.0);
 const float SPARK_AIR = 0.6;
 const vec2 SPARK_COOL_H = vec2(0.5, 1.3);
 const vec2 SPARK_FADE_H = vec2(1.1, 1.7);
 const float KIND_SPARK = 1.0;
-// A spark's rise and drift (meters) over its life, and its lives a second.
 const float SPARK_RISE_M = 1.8;
 const float SPARK_RATE = 0.45;
 const float SPARK_DRIFT_M = 0.45;
-// The picks hashed from a fire's seed.
 const uint PICK_SEQUENCE = 1u;
 const uint PICK_PHASE = 2u;
 const uint PICK_MIRROR = 3u;
@@ -189,16 +108,14 @@ const uint PICK_WIDE = 7u;
 const uint PICK_TILT = 8u;
 const uint PICK_HOTNESS = 9u;
 
-// (kind, spark life, hot, the fire's parting phase)
+// 4 user varyings total (<= 6 ceiling -> 19/31 Metal slots):
+// (kind + 2.0*companion_flag, spark life / companion_weight, hot, parting phase)
 varying flat vec4 f_state;
-// (hotness, the lick's phase, layer)
+// (hotness, smooth lick phase, flipbook layer or -1.0 for procedural)
 varying flat vec3 f_bands;
-// The tile's UV (unmirrored), or a spark's quad UV.
 varying vec2 f_uv;
+varying vec3 f_world;
 
-// The wind the flames lean on: `wind`'s length (FireLook.WIND_LEAN) along the global wind
-// (wind.md phase f, so the flames lean the way their smoke does), along the map's own `wind`
-// when the motion scale is 0 (WindDrift.smoke_dir_at).
 vec2 flame_wind() {
 	vec2 still = length(wind) > 1e-4 ? normalize(wind) : wind_dir.xy;
 	vec2 mixed = mix(still, wind_dir.xy, wind_motion());
@@ -206,14 +123,12 @@ vec2 flame_wind() {
 	return dir * length(wind);
 }
 
-// PCG's integer hash.
 uint fire_pcg(uint v) {
 	uint state = v * 747796405u + 2891336453u;
 	uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
 	return (word >> 22u) ^ word;
 }
 
-// Pick `k` (0..1) of the fire whose seed is `fire`, in integer arithmetic.
 float fire_pick(uint fire, uint k) {
 	return float(fire_pcg(fire ^ fire_pcg(k)) >> 8u) * (1.0 / 16777216.0);
 }
@@ -223,8 +138,12 @@ void vertex() {
 	float foot = clamp((INSTANCE_CUSTOM.z - kind) / FOOT_SHARE, 0.0, 1.0);
 	float seed = fract(INSTANCE_CUSTOM.x);
 	uint fire = uint(INSTANCE_CUSTOM.w + 0.5);
+	bool is_companion = UV2.x > 0.5;
 	float w = length(MODEL_MATRIX[0].xyz);
 	float h = length(MODEL_MATRIX[1].xyz);
+	float rain = clamp(weather_surface.x, 0.0, 1.0);
+	// Heavy rain gently shrinks flames.
+	h *= (1.0 - 0.30 * rain);
 	float grow = 1.0;
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	vec2 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xy;
@@ -232,15 +151,29 @@ void vertex() {
 	vec2 right = vec2(up.y, -up.x);
 	vec2 local = VERTEX.xy + 0.5;
 	vec3 center = (VIEW_MATRIX * vec4(origin, 1.0)).xyz;
+	float cam_dist = length(center);
+	bool is_persp = PROJECTION_MATRIX[3][3] < 0.5;
+	bool can_draw = (drawings > 0 || procedural_only > 0);
+	// Past 45 m in Perspective (or far tabletop ortho view >= 16 m), collapse companion
+	// crossed-plane to 1 single billboard for lean GPU fill cost!
+	float ortho_h = is_persp ? 0.0 : (2.0 / max(abs(PROJECTION_MATRIX[1][1]), 1e-4));
+	if (is_companion && (
+		abs(kind - KIND_SPARK) < 0.5
+		|| (is_persp && cam_dist > LOD_SINGLE_DIST_M)
+		|| (!is_persp && ortho_h >= 16.0)
+	)) {
+		can_draw = false;
+	}
 	vec3 bands = vec3(0.0);
 	float hot = 0.0;
 	float clock = 0.0;
 	float parting = 0.0;
-	vec2 offset;
-	// On twos: every clock the flame reads holds for 1 / HOLD_RATE s.
-	float now = floor(TIME * HOLD_RATE) / HOLD_RATE;
+	vec2 offset = vec2(0.0);
+	float smooth_now = TIME;
+	float boil_now = floor(TIME * HOLD_RATE) / HOLD_RATE;
+	float z_shift = 0.0;
 	if (abs(kind - KIND_SPARK) < 0.5) {
-		float life = fract(now * SPARK_RATE * (0.7 + 0.6 * fract(seed * 7.1)) + seed * 5.0);
+		float life = fract(smooth_now * SPARK_RATE * (0.7 + 0.6 * fract(seed * 7.1)) + seed * 5.0);
 		clock = life;
 		vec2 drift = flame_wind() / max(length(wind), 1e-4) * SPARK_DRIFT_M;
 		vec3 rise = vec3(drift.x, 0.0, drift.y) * life;
@@ -254,144 +187,192 @@ void vertex() {
 		vec2 blown = flame_wind();
 		vec2 wind_view = (VIEW_MATRIX * vec4(blown.x, 0.0, blown.y, 0.0)).xy;
 		float across = dot(wind_view, right) / max(length(wind_view), 1e-4);
-		float gust = fire_noise(origin.xz * 0.22 - blown * now * 2.4);
-		// A soft sign, so a wind veering through the view axis swings the flames over.
+		float gust = fire_noise(origin.xz * 0.22 - blown * smooth_now * 2.4);
 		float side = clamp(across / SIDE_SOFT, -1.0, 1.0);
 		float lean_m = side * mix(LEAN_MIN, 1.0, abs(across)) * length(blown) * h;
 		lean_m *= (0.85 + 0.3 * gust) * (0.9 + 0.2 * fract(seed * 29.3));
 		parting = fire_pick(fire, PICK_PARTING);
 		grow *= mix(SIZE_JITTER.x, SIZE_JITTER.y, fire_pick(fire, PICK_SIZE));
-		// Each fire's own height, width and lean (a blaze row of one height and lean reads as a
-		// comb), the most on a hot blaze fire.
 		hot = smoothstep(HOT_FROM.x, HOT_FROM.y, foot);
 		vec3 jit = SHAPE_JITTER * mix(0.5, 1.0, hot);
 		float tall = 1.0 + jit.x * (2.0 * fire_pick(fire, PICK_TALL) - 1.0);
 		float wide = 1.0 + jit.y * (2.0 * fire_pick(fire, PICK_WIDE) - 1.0);
 		float tilt = jit.z * (2.0 * fire_pick(fire, PICK_TILT) - 1.0) * h;
-		float rate = DRAWING_RATE * (1.0 + RATE_JITTER * (2.0 * fract(seed * 13.7) - 1.0));
-		float frame = now * rate + seed * 17.0;
-		float drawing = floor(frame);
-		drawing += floor(fire_pick(fire, PICK_PHASE) * float(drawings));
-		// The class by the plan's width share (a straggler's single flame is narrow, a fire's
-		// mass wide), a sequence in it by the seed.
-		float share = w / max(h, 1e-3);
-		int klass = share < CLASS_SHARE.x ? 0 : (share < CLASS_SHARE.y ? 1 : 2);
-		int first = class_first[klass];
-		int count = max(class_first[klass + 1] - first, 1);
-		int pick = first + min(int(fire_pick(fire, PICK_SEQUENCE) * float(count)), count - 1);
-		int d = int(mod(drawing, float(max(drawings, 1))));
-		float layer = float(pick * drawings + d);
+		float layer = -1.0;
 		bool mirrored = fire_pick(fire, PICK_MIRROR) < 0.5;
-		vec4 b = seq_bounds[pick];
+		vec4 b = vec4(0.08, 0.04, 0.92, 0.98);
+		if (drawings > 0) {
+			float rate = DRAWING_RATE * (1.0 + RATE_JITTER * (2.0 * fract(seed * 13.7) - 1.0));
+			float frame = boil_now * rate + seed * 17.0 + (is_companion ? 11.0 : 0.0);
+			float drawing = floor(frame) + floor(fire_pick(fire, PICK_PHASE) * float(drawings));
+			float share = w / max(h, 1e-3);
+			int klass = share < CLASS_SHARE.x ? 0 : (share < CLASS_SHARE.y ? 1 : 2);
+			int first = class_first[klass];
+			int count = max(class_first[klass + 1] - first, 1);
+			int pick = first + min(int(fire_pick(fire, PICK_SEQUENCE) * float(count)), count - 1);
+			int d = int(mod(drawing, float(max(drawings, 1))));
+			layer = float(pick * drawings + d);
+			b = seq_bounds[pick];
+		}
+		if (is_companion) {
+			mirrored = !mirrored;
+			// Smoothly cross-fade companion plane: by camera distance in Perspective (30 -> 45 m)
+			// and by orthographic view height in Orthographic (10 -> 16 m, since OrbitView keeps
+			// Camera3D >= 52 m away).
+			clock = is_persp
+				? (1.0 - smoothstep(30.0, LOD_SINGLE_DIST_M, cam_dist))
+				: (1.0 - smoothstep(10.0, 16.0, ortho_h));
+			// Angled companion layer gives 3D volume around the flame core in EyeView/Orbit.
+			float comp_sign = (fire_pick(fire, PICK_PARTING) > 0.5) ? 1.0 : -1.0;
+			z_shift = -0.14 * w * comp_sign * (local.x - 0.5) - 0.05 * w;
+			wide *= 0.86;
+			tall *= 0.88;
+			tilt += comp_sign * 0.10 * h;
+		}
 		vec2 span = mirrored ? vec2(1.0 - b.z, 1.0 - b.x) : b.xz;
 		float uv_y = mix(b.w, b.y, local.y);
 		float v = (1.0 - uv_y) * ROOM;
 		float u = mix(span.x, span.y, local.x);
 		f_uv = vec2(mirrored ? 1.0 - u : u, uv_y);
-		// Square texels: the tile is TILE_ASPECT as wide as it is tall.
 		float tile_w = TILE_ASPECT * ROOM * h;
-		offset = right * ((u - 0.5) * tile_w * wide + (lean_m + tilt) * min(v * v, LEAN_REACH));
+		// Smooth continuous wind curl wave combined with held brush-edge boil.
+		float curl = sin(v * 2.4 - smooth_now * 5.2 + parting * 6.283) * 0.055 * h * smoothstep(0.15, 1.2, v);
+		offset = right * ((u - 0.5) * tile_w * wide + (lean_m + tilt) * min(v * v, LEAN_REACH) + curl);
 		offset += up * v * h * tall;
 		float hotness = mix(-0.04, 0.04, fire_pick(fire, PICK_HOTNESS)) - 0.05 * hot;
-		// The lick's phase, held with the rest.
-		bands = vec3(hotness, now * TONGUE_RATE + parting * 6.283, layer);
+		bands = vec3(hotness, smooth_now * TONGUE_RATE + parting * 6.283 + (is_companion ? 2.1 : 0.0), layer);
 	}
-	f_state = vec4(kind, clock, hot, parting);
+	f_state = vec4(kind + (is_companion ? 2.0 : 0.0), clock, hot, parting);
 	f_bands = bands;
-	vec3 at = center + vec3(offset * grow, TOWARD_CAMERA_M + TOWARD_CAMERA * 0.5 * w);
-	// No book bound yet: every corner on one point, so nothing is drawn.
-	VERTEX = drawings > 0 ? at : vec3(0.0);
+	// Grounded in Perspective (TOWARD_CAMERA = 0); slight forward lift only in Orthographic.
+	float toward = is_persp ? 0.0 : (TOWARD_CAMERA_M + TOWARD_CAMERA * 0.5 * w);
+	vec3 at = center + vec3(offset * grow, toward + z_shift);
+	f_world = (INV_VIEW_MATRIX * vec4(at, 1.0)).xyz;
+	VERTEX = can_draw ? at : vec3(0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 void fragment() {
-	vec3 color;
-	float shape;
-	vec3 glow = vec3(0.0);
-	float cover = 0.0;
-	if (abs(f_state.x - KIND_SPARK) < 0.5) {
+	float raw_kind = f_state.x;
+	bool is_companion = raw_kind > 1.5;
+	float kind = is_companion ? (raw_kind - 2.0) : raw_kind;
+	float comp_fade = is_companion ? clamp(f_state.y, 0.0, 1.0) * 0.72 : 1.0;
+	vec3 color = vec3(0.0);
+	float shape = 0.0;
+	vec3 aura = vec3(0.0);
+	float aura_cover = 0.0;
+	if (abs(kind - KIND_SPARK) < 0.5) {
 		float r = length(f_uv * 2.0 - 1.0);
 		float life = f_state.y;
 		shape = (1.0 - smoothstep(0.25, 1.0, r)) * (1.0 - smoothstep(0.55, 0.95, life));
 		color = mix(SPARK_WHITE, SPARK_GOLD, smoothstep(0.0, 0.6, r));
 		color = mix(color, EMBER_TINT, smoothstep(0.3, 0.9, life));
 	} else {
-		// The drawing's texels a pixel; past FAR_AT.x the book is read up to FAR_BLUR mips coarser.
-		float rho = max(length(dFdx(f_uv)), length(dFdy(f_uv))) * BOOK_TEXELS;
-		float far = smoothstep(FAR_AT.x, FAR_AT.y, rho);
 		float v = (1.0 - f_uv.y) * ROOM;
-		// The column licked side to side, the more the higher it reaches.
+		float night = 1.0 - smoothstep(NIGHT_GATE.x, NIGHT_GATE.y, foliage_sun.w);
+		float boil_t = floor(TIME * HOLD_RATE) / HOLD_RATE;
 		float sway = TONGUE_SWAY * v * v * sin(v * TONGUE_K - f_bands.y);
 		vec2 tongue_uv = f_uv + vec2(sway, 0.0);
-		vec4 book = texture(flipbook, vec3(tongue_uv, f_bands.z), FAR_BLUR * far + LOOK_BLUR);
-		float inside = book.r - 0.5;
-		// The foot: the field lifts near the bottom.
+		float across = 2.0 * f_uv.x - 1.0;
+
+		float inside = 0.0;
+		float heat_base = 0.0;
+		float spark = 0.0;
+		float far = 0.0;
+		float brush_n = 0.5;
+		if (f_bands.z >= 0.0) {
+			float rho = max(length(dFdx(f_uv)), length(dFdy(f_uv))) * BOOK_TEXELS;
+			far = smoothstep(FAR_AT.x, FAR_AT.y, rho);
+			vec4 book = texture(flipbook, vec3(tongue_uv, f_bands.z), FAR_BLUR * far + LOOK_BLUR);
+			inside = book.r - 0.5;
+			// Only evaluate analytic brush breakup near the visible silhouette (saves GPU ALU on empty pixels).
+			if (inside > -0.32) {
+				vec2 n_uv = vec2(tongue_uv.x * 4.2 + f_state.w * 7.3, v * 2.6 - boil_t * 3.1);
+				brush_n = fire_noise(n_uv);
+				if (far < 0.6) {
+					brush_n = brush_n * 0.68 + fire_noise(n_uv * 2.3 + vec2(3.7, -boil_t * 2.2)) * 0.32;
+				}
+				inside += (brush_n - 0.5) * 0.14;
+			}
+			heat_base = book.g * LOOK_HEAT;
+			spark = min(book.b * (1.0 + 0.5 * FAR_BLUR * far), 1.0);
+		} else {
+			vec2 n_uv = vec2(tongue_uv.x * 4.2 + f_state.w * 7.3, v * 2.6 - boil_t * 3.1);
+			brush_n = fire_noise(n_uv) * 0.68 + fire_noise(n_uv * 2.3 + vec2(3.7, -boil_t * 2.2)) * 0.32;
+			float taper = mix(0.46, 0.06, smoothstep(0.0, 1.55, v));
+			float cx = abs(tongue_uv.x - 0.5);
+			inside = (taper - cx) * 1.85 + (brush_n - 0.48) * 0.42 - smoothstep(1.15, 1.85, v) * 0.55;
+			heat_base = clamp(v * 0.24 + cx * 0.35 - (brush_n - 0.5) * 0.18, 0.0, 1.0);
+		}
+
 		float lift = 1.0 - smoothstep(0.0, FOOT_LIFT_H, v);
 		inside -= FOOT_LIFT * lift * lift;
-		// The top parted into two or three tongues that taper to points, the partings drifting
-		// with the lick.
 		float parting = cos(
 			(tongue_uv.x - 0.5) * TONGUE_SPLIT + f_state.w * 6.283 + 0.8 * sin(f_bands.y * 0.43)
 		);
 		float high = smoothstep(TONGUE_CUT_H.x, TONGUE_CUT_H.y, v);
 		inside -= high * (TONGUE_TAPER + TONGUE_CUT * (0.5 + 0.5 * parting));
 		float px = max(fwidth(inside), 1e-4);
-		float across = 2.0 * f_uv.x - 1.0;
 		float foot_soft = FOOT_SOFT * (1.0 + FOOT_CURVE * across * across);
-		shape = smoothstep(-px, px, inside) * smoothstep(0.0, foot_soft, v);
-		float spark = min(book.b * (1.0 + 0.6 * FAR_BLUR * far), 1.0);
-		float night = 1.0 - smoothstep(NIGHT_GATE.x, NIGHT_GATE.y, foliage_sun.w);
-		// The painted rim: only the top of the baked halo, the few texels hugging the outline.
-		float halo = clamp((book.a - HALO_CUT) / (1.0 - HALO_CUT), 0.0, 1.0);
-		halo = smoothstep(HALO_RIM.x, HALO_RIM.y, halo) * mix(HALO_DAY, HALO_NIGHT, night);
-		cover = halo * HALO_RIM.z;
-		if (shape <= 0.0 && spark <= 0.004 && halo <= 0.002) {
+		float foot_mask = smoothstep(0.0, foot_soft, v);
+		shape = smoothstep(-px * 1.2, px * 1.2, inside) * foot_mask;
+
+		// Soft translucent outer crimson brush wisps extending just outside the crisp core.
+		float wisp_band = smoothstep(-0.18, 0.02, inside + (brush_n - 0.5) * 0.12) * (1.0 - shape);
+		float wisp_a = wisp_band * smoothstep(0.18, 0.95, v) * foot_mask * 0.48;
+
+		// Smooth, seamless self-contained soft premul warm painted aura (glows cleanly under
+		// TONE_MAPPER_LINEAR while letting outer quad corners early-discard with zero oval seam!).
+		vec2 aura_d = vec2(across * 1.28, (v - 0.54) / 0.78);
+		float rad = length(aura_d);
+		float aura_env = smoothstep(1.0, 0.05, rad);
+		aura_env = aura_env * aura_env * aura_env * foot_mask;
+		float aura_pulse = 0.90 + 0.10 * sin(f_bands.y * 1.3 + f_state.w * 6.283);
+		float aura_str = aura_env * aura_pulse * mix(AURA_DAY, AURA_NIGHT, night) * (is_companion ? 0.0 : 1.0);
+		vec3 aura_col = mix(AURA_OUTER, AURA_WARM, smoothstep(0.15, 0.85, aura_env));
+		aura = aura_col * aura_str;
+		aura_cover = aura_str * mix(0.22, 0.32, night);
+
+		if (shape <= 0.002 && wisp_a <= 0.002 && spark <= 0.004 && aura_str <= 0.006) {
 			discard;
 		}
-		// The heat, per fire a little hotter or cooler; nested inside the outline above the foot
-		// (near the edge the material reads older), the tips crimson.
-		float e = book.g * LOOK_HEAT + f_bands.x;
+
+		float e = heat_base + f_bands.x;
 		float above_foot = smoothstep(TONGUE_FOOT_H.x, TONGUE_FOOT_H.y, v);
-		e += LOOK_RIM.x * (1.0 - smoothstep(0.0, LOOK_RIM.y, inside)) * above_foot;
+		e += LOOK_RIM.x * (1.0 - smoothstep(0.0, LOOK_RIM.y, max(inside, 0.0))) * above_foot;
 		e += TONGUE_UP * smoothstep(TONGUE_UP_H.x, TONGUE_UP_H.y, v);
-		// Far, the bands blend softly (crisp band edges along the streaks read as strands at the
-		// default zoom); the outline stays crisp. The bands crisp at the pixel's own scale.
+		// Slight brushstroke temperature modulation for richer painted texture.
+		e += (brush_n - 0.5) * 0.055;
 		float bleed = max(LOOK_BLEED + LOOK_FAR_SOFT * far, fwidth(e));
 		vec4 s = LOOK_STOPS;
 		vec3 cream = mix(TONE_CREAM, fire_flame_core.rgb, fire_flame_core.a);
 		color = mix(cream, TONE_GOLD, smoothstep(s.x - bleed, s.x + bleed, e));
 		color = mix(color, TONE_AMBER, smoothstep(s.y - bleed, s.y + bleed, e));
 		color = mix(color, TONE_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
-		float hot_red = smoothstep(s.w - bleed, s.w + bleed, e);
-		color = mix(color, TONE_CRIMSON, hot_red);
-		// Only the cream heart blooms; the orange and red glow a little. By day a lone fire's heart
-		// blooms less, a hot, merged fire keeps it. At night the body gets an orange over-bright for
-		// the aura.
-		float core_glow = mix(DAY_CORE, 1.0, max(night, f_state.z));
-		float core_zone = 1.0 - smoothstep(0.0, s.x, e);
-		color += HOT_GLOW * CORE_GLOW * core_glow * core_zone;
-		float body_zone = 1.0 - smoothstep(s.y, s.z, e);
-		color += HOT_GLOW * BODY_NIGHT_GLOW * night * body_zone;
-		float ember = smoothstep(s.z - bleed, s.z + bleed, e) * (1.0 - 0.5 * hot_red);
-		color += EMBER_TINT * EMBER_GLOW * ember;
-		// Sparks at the outline: white-gold, bright enough to bloom. Out in the air: a smaller
-		// amber-to-crimson ember with no bloom, gone high up, so no white piece stands apart.
+		color = mix(color, TONE_CRIMSON, smoothstep(s.w - bleed, s.w + bleed, e));
+		// Blend translucent outer crimson brush wisps cleanly around the silhouette.
+		float body_a = max(shape, wisp_a);
+		color = mix(TONE_CRIMSON * 1.15, color, shape / max(body_a, 1e-4));
+		shape = body_a;
+
+		// Sparks bound to the body remain white-gold; airborne book sparks cool to crimson embers.
 		float tied = smoothstep(SPARK_TIE.x, SPARK_TIE.y, inside);
 		spark *= mix(SPARK_AIR * (1.0 - smoothstep(SPARK_FADE_H.x, SPARK_FADE_H.y, v)), 1.0, tied);
 		vec3 spark_color = mix(SPARK_GOLD, SPARK_WHITE, smoothstep(0.4, 0.9, spark));
-		spark_color *= 1.0 + SPARK_GLOW * smoothstep(0.3, 0.8, spark);
 		vec3 ember_color = mix(TONE_AMBER, TONE_CRIMSON, smoothstep(SPARK_COOL_H.x, SPARK_COOL_H.y, v));
 		spark_color = mix(ember_color, spark_color, tied);
 		color = mix(color, spark_color, spark * (1.0 - shape));
 		shape = max(shape, smoothstep(0.05, 0.5, spark));
-		glow = HALO_COLOR * halo;
 	}
+
 	float depth_tex = textureLod(depth_texture, SCREEN_UV, 0.0).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_tex, 1.0);
 	behind.xyz /= behind.w;
 	float melt = smoothstep(-OCCLUDE_TOLERANCE, PROXIMITY_FADE, VERTEX.z - behind.z);
-	float alpha = clamp(shape, 0.0, 1.0) * melt;
-	ALBEDO = color * alpha + glow * (1.0 - alpha) * melt;
-	// The painted rim covers part of what lies behind it.
-	ALPHA = alpha + (1.0 - alpha) * cover * melt;
+	float alpha = clamp(shape * comp_fade, 0.0, 1.0) * melt;
+	if (alpha > 0.01) {
+		color = painter_air_apply(color, f_world, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+	}
+	ALBEDO = color * alpha + aura * (1.0 - alpha) * melt;
+	ALPHA = alpha + (1.0 - alpha) * aura_cover * melt;
 }

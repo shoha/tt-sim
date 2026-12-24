@@ -63,7 +63,8 @@ const SPARK_FIRE_MIN := 35
 
 
 ## The fires of diff block `block` of `doc` (FireField.STRIDE floats each, shuffled), or empty
-## without a fire mask.
+## without a fire mask. Runs an exact empty-block early-out and delegates to pure C++17
+## TTFireNative when available, falling back cleanly to identical GDScript.
 static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 	var count := doc.sample_count()
 	if doc.fire_mask.size() != count or doc.heights.size() != count:
@@ -72,6 +73,22 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 	if not rect.has_area():
 		return PackedFloat32Array()
 	var step := doc.sample_step()
+	var pad := FireNative.block_pad_samples(step)
+	if not FireNative.block_has_fire(
+		doc.fire_mask, doc.samples_x(), doc.samples_z(), block, pad, FireField.EMBER_MIN
+	):
+		return PackedFloat32Array()
+	var native_plan: Variant = FireNative.plan_block(doc, block)
+	if native_plan is PackedFloat32Array:
+		return native_plan
+	return _plan_block_gdscript(doc, rect, step)
+
+
+## Pure GDScript reference implementation of plan_block (used when TTFireNative is absent and
+## verified against C++17 in parity tests).
+static func _plan_block_gdscript(
+	doc: MapDocument, rect: Rect2i, step: Vector2
+) -> PackedFloat32Array:
 	var half := doc.extent_m() * 0.5
 	var low := -half + Vector2(rect.position) * step
 	var high := -half + Vector2(rect.end) * step
@@ -104,11 +121,15 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 			if entry.is_empty() or not _stands(doc, Vector2(entry[0], entry[2]), half, step):
 				continue
 			var at := (Vector2(entry[0], entry[2]) + half) / step
-			entry[1] = ScatterGenerator.triangle_height(doc.heights, doc.samples_x(), doc.samples_z(), at)
+			entry[1] = ScatterGenerator.triangle_height(
+				doc.heights, doc.samples_x(), doc.samples_z(), at
+			)
 			entry[FireField.SEED] = FireField.plan_seed(doc.map_seed, ix, iz)
 			entries.append(entry)
-	entries.sort_custom(func(a: PackedFloat32Array, b: PackedFloat32Array) -> bool:
-		return a[FireField.SEED] < b[FireField.SEED])
+	entries.sort_custom(
+		func(a: PackedFloat32Array, b: PackedFloat32Array) -> bool:
+			return a[FireField.SEED] < b[FireField.SEED]
+	)
 	var out := PackedFloat32Array()
 	for entry: PackedFloat32Array in entries:
 		out.append_array(entry)

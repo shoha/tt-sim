@@ -295,9 +295,7 @@ func test_the_warmup_covers_the_fire_shaders() -> void:
 	assert_has(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_flames.gdshader")
 	assert_does_not_have(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_field.gdshader")
 	assert_has(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_smoke_book.gdshader")
-	assert_does_not_have(
-		GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_field_smoke.gdshader"
-	)
+	assert_does_not_have(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_field_smoke.gdshader")
 	assert_does_not_have(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_glow_bake.gdshader")
 	assert_has(GraphicsWarmup.COVERED_SHADERS, "res://shaders/fire_ground_bake.gdshader")
 	var sources := "\n".join(GraphicsWarmup.shader_sources())
@@ -451,8 +449,11 @@ func test_a_refresh_lands_exactly_what_a_rebuild_plans() -> void:
 		assert_eq(field._heat.to_byte_array(), fresh._heat.to_byte_array(), label + ": heat")
 		assert_eq(field._pools.to_byte_array(), fresh._pools.to_byte_array(), label + ": pools")
 		assert_eq(field._counts, fresh._counts, label + ": the shown flames")
-		for block in fresh._chunks:
-			var mine := (field._chunks[block] as MultiMeshInstance3D).multimesh.buffer
-			var theirs := (fresh._chunks[block] as MultiMeshInstance3D).multimesh.buffer
-			assert_eq(theirs.size(), int(fresh._counts[block]) * FireLook.INSTANCE_FLOATS)
-			assert_eq(mine, theirs, label + ": the drawn flames of " + str(block))
+		if fresh.flames_batch() != null:
+			assert_not_null(field.flames_batch(), label + ": unified flames batch")
+			var mine := field.flames_batch().multimesh.buffer
+			var theirs := fresh.flames_batch().multimesh.buffer
+			assert_eq(theirs.size(), fresh.flame_count() * FireLook.INSTANCE_FLOATS)
+			assert_eq(mine, theirs, label + ": the unified drawn flames batch")
+		else:
+			assert_null(field.flames_batch(), label + ": no flames batch when empty")

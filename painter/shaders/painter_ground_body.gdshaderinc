@@ -692,69 +692,92 @@ varying vec3 f_form;
 #include "res://painter/shaders/painter_field.gdshaderinc"
 #endif
 
-// The painted ground fire's scale on the classic char: the classic colors are linear albedo for a
-// filmic tonemap, and the painted tonemap is linear at exposure 1.
-const float BURN_LIFT = 4.5;
+// The painted ground fire (V2 compact RG8 fire_state: R = active fire intensity, G = char
+// progression from dried straw -> glowing coal crust -> cooling ash -> blackened char).
+// Zero new Metal varyings: procedural coal plates and glowing fissures use existing p_noise().
 const vec3 BURN_STRAW = vec3(0.5, 0.38, 0.14);
 const vec3 BURN_SHADE = vec3(0.62, 0.6, 0.68);
-// The flames' ground (painted tongues, card look-fire round 3; the owner's pick, 2026-11-30). The
-// char keeps to the ground's own light (its lit color's luminance over BURN_CHAR_REF, at least
-// BURN_CHAR_FLOOR of it), so it stays as much darker than the meadow at night as by day (a fixed
-// char was about as light as the night's meadow), a little warm (BURN_CHAR_TINT).
 const float BURN_CHAR_REF = 0.25;
 const float BURN_CHAR_FLOOR = 0.12;
 const vec3 BURN_CHAR_TINT = vec3(1.0, 0.85, 0.75);
-// The pools: one soft amber mass round each foot, brightest at its heart (card fire-default: three
-// crisp steps read as a fried egg, a light center in a darker ring). Its color runs outer, middle,
-// heart over the glow's brightest channel from the first step to the last, and its edge fades in
-// from the first step to halfway to the second (the mass keeps its size). Each step is swayed by
-// the char's edge noise and its bold tone field, so the mass is lobed rather than a round disc
-// (linear emission, the heart below the flames' body). The steps sit high (a small heart round
-// each foot, dark char between the fires).
-const vec3 BURN_POOL_STEPS = vec3(0.1, 0.38, 0.8);
-const vec2 BURN_POOL_SWAY = vec2(0.6, 0.6);
-const vec3 BURN_POOL_OUTER = vec3(0.28, 0.04, 0.01);
-const vec3 BURN_POOL_MID = vec3(0.55, 0.13, 0.015);
-const vec3 BURN_POOL_HEART = vec3(0.75, 0.27, 0.03);
+const vec3 BURN_COAL_DARK = vec3(0.032, 0.022, 0.017);
+const vec3 BURN_COAL_WARM = vec3(0.095, 0.056, 0.034);
+const vec3 BURN_ASH_TONE = vec3(0.24, 0.225, 0.215);
+const vec3 BURN_BLACKENED = vec3(0.018, 0.014, 0.013);
+// Stepped gouache ember ramp (linear emission): deep crimson fringe, molten orange crust, and hot
+// gold-amber only inside glowing fissures between dark charred coal plates.
+const vec3 BURN_POOL_OUTER = vec3(0.32, 0.038, 0.008);
+const vec3 BURN_POOL_MID = vec3(0.68, 0.155, 0.016);
+const vec3 BURN_POOL_HEART = vec3(0.95, 0.36, 0.038);
 
-// The persistent fire at map point `xz`: the dried band, the scorch and the char laid on the role's
-// lit and shade colors (the char in flat steps of its tone, its edge broken by a brush noise), and
-// the pool of light. One fetch where nothing burns, two where it does.
+// The persistent & event fire at map point `xz`, reading the compact RG8 fire_state texture
+// (`fire_sim_map`: R = active fire intensity, G = char progression) with world-space p_noise()
+// breakup: ragged scorch edge, dried straw -> coal crust -> ash -> blackened char, and pulsing
+// glowing fissures between dark coal-plate islands (never solid flat orange blobs). One fetch
+// where nothing burns.
 vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	vec2 st = (xz - fire_sim_rect.xy) / fire_sim_rect.zw;
-	float edge = 1.0 / float(textureSize(fire_sim_map, 0).x);
-	st.x = clamp(st.x, edge, 1.0 - edge) * 0.5;
-	vec4 terms = texture(fire_sim_map, st);
-	if (terms.x + terms.y + terms.z <= 0.0) {
+	if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0) {
 		return vec3(0.0);
 	}
+	vec2 fs = texture(fire_sim_map, st).rg;
+	float fire_i = fs.r;
+	float char_p = fs.g;
+	if (fire_i <= 0.004 && char_p <= 0.004) {
+		return vec3(0.0);
+	}
+	float edge_n = p_noise(p * 0.65 + vec3(13.7, 0.0, 29.3));
+	float brush = p_noise(p * 2.1 + 31.0);
+	float coal_n = p_noise(p * 3.4 + vec3(7.1, 0.0, 53.9));
+	float crack_n = p_noise(p * 5.8 + vec3(41.2, 0.0, 17.5));
+	float ragged = clamp(char_p + (edge_n - 0.5) * 0.14 + (brush - 0.5) * 0.08, 0.0, 1.0);
+
+	// Stage 1 (0.02..0.28): ragged dried straw & scorched perimeter.
+	float dry = smoothstep(0.02, 0.18, ragged) * (1.0 - smoothstep(0.24, 0.36, ragged));
+	float scorch = smoothstep(0.10, 0.30, ragged) * (1.0 - smoothstep(0.32, 0.44, ragged));
 	float lit_l = dot(lit, vec3(0.3, 0.59, 0.11));
 	float k = clamp(lit_l / 0.25, 0.6, 1.2);
-	lit = mix(lit, BURN_STRAW * k, terms.y);
-	shd = mix(shd, BURN_STRAW * k * 0.45, terms.y);
-	lit *= mix(vec3(1.0), vec3(0.55, 0.4, 0.28), terms.z);
-	shd *= mix(vec3(1.0), vec3(0.55, 0.4, 0.28), terms.z);
-	if (terms.x <= 0.0) {
+	lit = mix(lit, BURN_STRAW * k, dry * 0.72);
+	shd = mix(shd, BURN_STRAW * k * 0.45, dry * 0.72);
+	lit *= mix(vec3(1.0), vec3(0.55, 0.4, 0.28), scorch);
+	shd *= mix(vec3(1.0), vec3(0.55, 0.4, 0.28), scorch);
+
+	// Stages 2..4 (0.24..1.0): glowing coal crust -> ash-flecked char -> blackened deadwood char.
+	float burnt = smoothstep(0.22, 0.36, ragged);
+	if (burnt > 0.002) {
+		float keep = clamp(lit_l / BURN_CHAR_REF, BURN_CHAR_FLOOR, 1.0);
+		float band_n = floor((coal_n * 0.65 + brush * 0.35) * 5.0 + 0.5) / 5.0;
+		vec3 coal_col = mix(BURN_COAL_DARK, BURN_COAL_WARM, band_n);
+		// Ash blotches peak in stage 3 (0.62..0.86) and linger lightly in blackened hollows.
+		float ash_stage = smoothstep(0.56, 0.76, char_p) * (1.0 - 0.55 * smoothstep(0.84, 0.98, char_p));
+		float ash_patch = smoothstep(0.42, 0.68, edge_n * 0.6 + brush * 0.4);
+		vec3 char_col = mix(coal_col, BURN_ASH_TONE, ash_stage * ash_patch * 0.75);
+		float black_stage = smoothstep(0.82, 0.98, char_p);
+		char_col = mix(char_col, BURN_BLACKENED, black_stage * (0.65 + 0.35 * (1.0 - ash_patch)));
+		vec3 char_lit = char_col * BURN_CHAR_TINT * keep;
+		lit = mix(lit, char_lit, burnt);
+		shd = mix(shd, char_lit * BURN_SHADE, burnt);
+	}
+
+	if (fire_i <= 0.015) {
 		return vec3(0.0);
 	}
-	float brush = p_noise(p * 2.1 + 31.0);
-	float burnt = smoothstep(0.4, 0.6, terms.x + (brush - 0.5) * 0.4);
-	float tone = floor(terms.w * 6.0 + 0.5) / 6.0;
-	float keep = clamp(lit_l / BURN_CHAR_REF, BURN_CHAR_FLOOR, 1.0);
-	vec3 char_lit = fire_char_of(tone) * BURN_LIFT * BURN_CHAR_TINT * keep;
-	lit = mix(lit, char_lit, burnt);
-	shd = mix(shd, char_lit * BURN_SHADE, burnt);
-	vec4 glow = texture(fire_sim_map, st + vec2(0.5, 0.0));
-	float breathe = 0.88 + 0.12 * sin(clock * FIRE_BREATHE + glow.w * 12.0);
-	vec3 g = glow.rgb * glow.rgb * (FIRE_SIM_GLOW_MAX * breathe);
-	float peak = max(g.r, max(g.g, g.b));
-	float sway = 1.0 + (brush - 0.5) * BURN_POOL_SWAY.x + (terms.w - 0.3) * BURN_POOL_SWAY.y;
-	vec3 at = BURN_POOL_STEPS * max(sway, 0.5);
-	float mass = smoothstep(at.x, mix(at.x, at.y, 0.5), peak);
-	float heat = smoothstep(at.x, at.z, peak);
-	vec3 pool = mix(BURN_POOL_OUTER, BURN_POOL_MID, smoothstep(0.0, 0.6, heat));
-	pool = mix(pool, BURN_POOL_HEART, smoothstep(0.45, 1.0, heat));
-	return pool * mass;
+	// Dark charred coal-plate islands with pulsing glowing fissures between plates so dense Blaze
+	// beds retain rich gouache contrast instead of washing out to flat solid orange.
+	float plate = smoothstep(0.44, 0.68, coal_n);
+	float fissure = 1.0 - smoothstep(0.025, 0.145, abs(crack_n - 0.5));
+	float breathe = 0.84 + 0.16 * sin(clock * FIRE_BREATHE + edge_n * 9.5 + coal_n * 4.5);
+	float rain_damp = 1.0 - clamp(weather_surface.x, 0.0, 1.0) * 0.5;
+	float sway = clamp(fire_i + (brush - 0.5) * 0.16, 0.0, 1.0);
+	float glow_k = clamp(
+		sway * mix(1.0, 0.32, plate) + sway * fissure * 0.68,
+		0.0,
+		1.0
+	);
+	float mass = smoothstep(0.06, 0.24, sway) * max(burnt, smoothstep(0.12, 0.35, fire_i));
+	vec3 pool = mix(BURN_POOL_OUTER, BURN_POOL_MID, smoothstep(0.12, 0.58, glow_k));
+	pool = mix(pool, BURN_POOL_HEART, smoothstep(0.55, 0.94, glow_k));
+	return pool * mass * breathe * rain_damp;
 }
 
 #ifndef PAINTER_CLIP_ONLY

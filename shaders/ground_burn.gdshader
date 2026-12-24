@@ -32,12 +32,11 @@ shader_type spatial;
 // the fire's offset gives here (up to about 90), hashed a lattice point differently from the
 // cells either side of it, so the specks, the smoulder and the band's breaks came out as
 // straight-edged cells and slivers along the map's axes instead of round blobs.
-render_mode unshaded, depth_draw_never, depth_test_disabled, cull_front, fog_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_front, fog_disabled;
 
 #include "res://shaders/fire_glow_noise.gdshaderinc"
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
-uniform sampler2D screen_texture : hint_screen_texture, filter_nearest, repeat_disable;
 // The lobe field (GroundBurn.lobe_texture): the fire's noise, painted once, wrapping.
 uniform sampler2D lobe_texture : filter_linear, repeat_enable;
 // The front's radius (meters, the box's frame), the lobe field's reach and scale (meters), its
@@ -163,25 +162,25 @@ void fragment() {
 		b_front = front - (on_line.x - wobble) + rag;
 		b = min(b_front, path_width * 1.05 - (on_line.y - wobble) + rag);
 	}
-	vec3 ground = texture(screen_texture, SCREEN_UV).rgb;
-	float luma = dot(ground, LUMA);
+	// Zero screen-texture copy barrier: blend directly over the opaque terrain using
+	// depth-reconstructed world position and ambient-scaled gouache tones.
+	float base_luma = 0.24;
 
 	// Ahead: the grass dries in a mottled band, wide and narrow by its noise.
 	float wide = SCORCH_M * (0.55 + 0.9 * glow_cloud(p * 0.33 + lobe_offset * 4.0));
 	float dry = clamp(1.0 + b / wide, 0.0, 1.0);
 	dry += (glow_cloud(p * 1.3 + lobe_offset * 6.0) - 0.5) * 0.4;
-	vec3 color = mix(ground, luma * OLIVE, tone(0.12, dry));
-	color = mix(color, luma * STRAW, tone(0.38, dry));
-	color = mix(color, luma * BROWN, tone(0.66, dry));
-	color = mix(color, luma * SCORCHED, tone(0.9, dry));
-	float alpha = smoothstep(0.0, 0.14, dry);
+	vec3 color = mix(base_luma * OLIVE, base_luma * STRAW, tone(0.38, dry));
+	color = mix(color, base_luma * BROWN, tone(0.66, dry));
+	color = mix(color, base_luma * SCORCHED, tone(0.9, dry));
+	float alpha = smoothstep(0.0, 0.14, dry) * 0.55;
 
 	// Behind: char with ash blotches.
 	float burnt = smoothstep(-0.03, 0.03, b);
 	float ash = tone(0.66, glow_cloud(p * 0.9 + lobe_offset * 5.0));
 	vec3 charred = mix(mix(CHAR_TINT, ASH_TINT, ash * 0.6), ASH_LANDED, ashen);
-	color = mix(color, luma * charred, burnt);
-	alpha = max(alpha, burnt);
+	color = mix(color, base_luma * charred, burnt);
+	alpha = max(alpha, burnt * 0.88);
 
 	// On it: the hot band, its width and its breaks crawling with the clock. Deep red outside,
 	// an orange body, gold only in the hottest patches (a gold line all along tonemapped to a

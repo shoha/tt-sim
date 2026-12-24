@@ -62,6 +62,12 @@ const SILENT := 0.001
 ## An empty slot's cell.
 const NONE := Vector2i(2147483647, 2147483647)
 
+## Perspective view defaults for EyeView & PerspectiveOrbitView distance attenuation:
+## reference look distance bounds (meters) when projecting the camera ray onto the ground plane.
+const PERSP_FOCUS_MIN_M := 6.0
+const PERSP_FOCUS_MAX_M := 60.0
+const PERSP_FLAT_FOCUS_M := 10.0
+
 ## The burning clusters (FireClusters.find), largest first, in this node's frame, each with its
 ## "spots" (place).
 var _clusters: Array[Dictionary] = []
@@ -76,9 +82,11 @@ var _next: Array[Dictionary] = []
 var _started: Array[bool] = []
 ## The manifest entry's gain (dB), under every player's own.
 var _base_db := 0.0
-## The view the players were last picked for: the camera's place, axis and size.
+## The view the players were last picked for: the camera's place, axis, size and perspective focus.
 var _view_eye := Vector3.INF
+var _view_focus := Vector3.INF
 var _view_size := 0.0
+var _view_persp := false
 
 
 func _init() -> void:
@@ -103,7 +111,7 @@ func place(found: Array[Dictionary], spots: Dictionary = {}) -> void:
 		heard["spots"] = spots.get(cluster["cell"], PackedVector3Array([cluster["at"]]))
 		_clusters.append(heard)
 	_repick(_view())
-	set_process(not _players.is_empty())
+	set_process(not _players.is_empty() or not _clusters.is_empty())
 
 
 ## Moves every player's gain `delta` seconds toward its target, moves a faded-out player to its
@@ -205,32 +213,107 @@ static func gain_for(size_m2: float) -> float:
 	return sqrt(clampf(size_m2 / FULL_SIZE_M2, 0.0, 1.0))
 
 
-## The camera's view in this node's frame: [eye, axis, size], or empty without a camera (or out
-## of the tree). The size is taken into the frame too (camera.size is in world units; a level's
-## map_scale scales the map and this node with it). A perspective camera counts as no view
-## (every cluster heard).
+## Effective perspective frustum height (meters) at distance `dist_m` for vertical `fov_deg`:
+## `2.0 * dist_m * tan(fov / 2)`. Pure.
+static func perspective_view_size(dist_m: float, fov_deg: float) -> float:
+	var half_rad := deg_to_rad(clampf(fov_deg, 1.0, 170.0) * 0.5)
+	return 2.0 * maxf(dist_m, 1.0) * tan(half_rad)
+
+
+## Picks up to MAX_PLAYERS clusters for a perspective camera (EyeView or PerspectiveOrbitView)
+## at `eye` looking along unit `axis` with vertical `fov_deg`, attenuating distant fires cleanly
+## using 3D distance to both the camera eye and the looked-at ground focus point scaled by the
+## perspective frustum width `2.0 * dist * tan(fov / 2)`. Pure.
+static func pick_perspective(
+	candidates: Array[Dictionary],
+	eye: Vector3,
+	axis: Vector3,
+	fov_deg: float,
+	focus_dist_m: float = -1.0
+) -> Array[Dictionary]:
+	var ray_dist := focus_dist_m
+	if ray_dist <= 0.0:
+		if axis.y < -0.15:
+			ray_dist = clampf(maxf(eye.y, 1.0) / (-axis.y), PERSP_FOCUS_MIN_M, PERSP_FOCUS_MAX_M)
+		else:
+			ray_dist = PERSP_FLAT_FOCUS_M
+	var view_m := perspective_view_size(ray_dist, fov_deg)
+	var focus := eye + axis * ray_dist
+	var full := maxf(FULL_SHARE * view_m, FULL_MIN_M)
+	var reach := maxf(REACH_SHARE * view_m, REACH_MIN_M)
+	var heard: Array[Dictionary] = []
+	for cluster in candidates:
+		var at: Vector3 = cluster["at"]
+		var spots: PackedVector3Array = cluster.get("spots", PackedVector3Array([at]))
+		var best_spot := at
+		var best_dist := INF
+		for spot in spots:
+			var d := minf(spot.distance_to(eye), spot.distance_to(focus))
+			if d < best_dist:
+				best_dist = d
+				best_spot = spot
+		var edge_dist := maxf(best_dist - SPOT_REACH_M, 0.0)
+		var shown := 1.0 - smoothstep(full, reach, edge_dist)
+		var gain := gain_for(float(cluster["size"])) * shown
+		if gain > 0.0:
+			heard.append({"cell": cluster["cell"], "at": best_spot, "gain": gain})
+	var order: Array = range(heard.size())
+	order.sort_custom(
+		func(a: int, b: int) -> bool:
+			if heard[a]["gain"] != heard[b]["gain"]:
+				return heard[a]["gain"] > heard[b]["gain"]
+			return a < b
+	)
+	var out: Array[Dictionary] = []
+	for k in mini(MAX_PLAYERS, order.size()):
+		out.append(heard[order[k]])
+	return out
+
+
+## The camera's view in this node's frame: [eye, axis, size, is_perspective, fov_deg, ray_dist],
+## or empty without a camera (or out of the tree). For perspective cameras (EyeView and
+## PerspectiveOrbitView), computes the finite frustum height `2.0 * dist * tan(fov / 2)` so
+## distant fires attenuate properly instead of roaring map-wide at full volume.
 func _view() -> Array:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:
 		return []
 	var into_local := global_transform.affine_inverse()
+	var eye := into_local * camera.global_position
 	var forward := into_local.basis * -camera.global_basis.z
-	var size := INF
+	var scale_len := forward.length()
+	var axis := forward.normalized()
 	if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-		size = camera.size * forward.length()
-	return [into_local * camera.global_position, forward.normalized(), size]
+		return [eye, axis, camera.size * scale_len, false, 0.0, 0.0]
+	var ray_dist := (
+		clampf(maxf(eye.y, 1.0) / (-axis.y), PERSP_FOCUS_MIN_M, PERSP_FOCUS_MAX_M)
+		if axis.y < -0.15
+		else PERSP_FLAT_FOCUS_M
+	)
+	var size := perspective_view_size(ray_dist, camera.fov)
+	return [eye, axis, size, true, camera.fov, ray_dist]
 
 
-## Whether `view` moved or zoomed by REPICK_SHARE of its height since the last pick.
+## Whether `view` moved, rotated (in perspective) or zoomed by REPICK_SHARE of its height
+## since the last pick.
 func _view_moved(view: Array) -> bool:
-	if view.is_empty() or _players.is_empty():
+	if view.is_empty() or (_players.is_empty() and _clusters.is_empty()):
 		return false
+	var is_persp: bool = view.size() > 3 and bool(view[3])
+	if is_persp != _view_persp:
+		return true
 	var size: float = view[2]
 	if not is_finite(size) or not is_finite(_view_size):
 		return size != _view_size
 	var eye: Vector3 = view[0]
 	var step := REPICK_SHARE * size
-	return eye.distance_to(_view_eye) > step or absf(size - _view_size) > step
+	if eye.distance_to(_view_eye) > step or absf(size - _view_size) > step:
+		return true
+	if is_persp:
+		var focus := eye + (view[1] as Vector3) * float(view[5])
+		if focus.distance_to(_view_focus) > step:
+			return true
+	return false
 
 
 ## Picks the players' clusters for `view` (_view) and points each slot at its own: a slot keeps
@@ -239,9 +322,16 @@ func _repick(view: Array) -> void:
 	var eye: Vector3 = Vector3.ZERO if view.is_empty() else view[0]
 	var axis: Vector3 = Vector3.DOWN if view.is_empty() else view[1]
 	var size: float = INF if view.is_empty() else view[2]
+	var is_persp: bool = view.size() > 3 and bool(view[3])
 	_view_eye = eye
+	_view_focus = eye + axis * float(view[5]) if is_persp else eye
 	_view_size = size
-	var picked := pick(_clusters, eye, axis, size)
+	_view_persp = is_persp
+	var picked: Array[Dictionary]
+	if is_persp:
+		picked = pick_perspective(_clusters, eye, axis, float(view[4]), float(view[5]))
+	else:
+		picked = pick(_clusters, eye, axis, size)
 	if not picked.is_empty():
 		_make_players()
 	var wanted: Array[Vector2i] = []
