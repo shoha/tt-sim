@@ -557,18 +557,13 @@ _MSYS_POSIX_PREFIX_RE = re.compile(
     r"^/(mingw32|mingw64|ucrt64|clang32|clang64|clangarm64|msys64|usr)(/|$)",
     re.IGNORECASE,
 )
-_MINGW_LLVM_COMPILERS = ("x86_64-w64-mingw32-clang++.exe", "clang++.exe")
+_MINGW_LLVM_COMPILERS = ("x86_64-w64-mingw32-clang++.exe",)
 _MINGW_GCC_COMPILERS = ("x86_64-w64-mingw32-g++.exe",)
-_MINGW_SIBLING_COMPILERS = (
-    "x86_64-w64-mingw32-clang++.exe",
-    "x86_64-w64-mingw32-clang.exe",
-    "x86_64-w64-mingw32-g++.exe",
-    "x86_64-w64-mingw32-gcc.exe",
-)
+_CMD_QUOTE_TRIGGER_RE = re.compile(r'[\s&<>()@^|;"]')
 
 
-def _wrap_windows_batch_cmd(cmd: list[str]) -> list[str]:
-    """On Windows, wrap .cmd/.bat commands with cmd.exe /c for shell=False execution."""
+def _resolve_windows_batch_exe(cmd: list[str]) -> list[str]:
+    """On Windows, resolve an extensionless command to its .cmd/.bat shim path if present."""
     if os.name != "nt" or not cmd:
         return cmd
     exe = cmd[0]
@@ -576,18 +571,48 @@ def _wrap_windows_batch_cmd(cmd: list[str]) -> list[str]:
     if not lower.endswith((".cmd", ".bat", ".exe", ".com")):
         resolved = shutil.which(exe)
         if resolved and resolved.lower().endswith((".cmd", ".bat")):
-            exe = resolved
-            lower = exe.lower()
-    if lower.endswith((".cmd", ".bat")):
-        return ["cmd.exe", "/c", exe, *cmd[1:]]
+            return [resolved, *cmd[1:]]
     return cmd
+
+
+def _is_windows_abs_path(path: str) -> bool:
+    return (
+        os.path.isabs(path)
+        or bool(re.match(r"^[A-Za-z]:[/\\]", path))
+        or path.startswith("\\\\")
+    )
+
+
+def _quote_windows_cmd_arg(arg: str) -> str:
+    """Quote one argument for inclusion inside cmd.exe /d /s /c \"...\"."""
+    if not arg:
+        return '""'
+    if not _CMD_QUOTE_TRIGGER_RE.search(arg):
+        return arg
+    escaped = re.sub(r'(\\*)"', r'\1\1\\"', arg)
+    escaped = re.sub(r"(\\+)$", r"\1\1", escaped)
+    return f'"{escaped}"'
+
+
+def _build_windows_batch_cmdline(
+    cmd: list[str],
+    env: dict[str, str] | None = None,
+) -> tuple[str, str | None]:
+    """Build a cmd.exe /d /s /c command line and optional executable for a .cmd/.bat command."""
+    src_env = os.environ if env is None else env
+    comspec = (src_env.get("ComSpec") or src_env.get("COMSPEC") or "cmd.exe").strip() or "cmd.exe"
+    inner = " ".join(_quote_windows_cmd_arg(arg) for arg in cmd)
+    cmdline = f'"{comspec}" /d /s /c "{inner}"'
+    executable = comspec if _is_windows_abs_path(comspec) else None
+    return cmdline, executable
 
 
 def _inspect_mingw_prefix(path: str) -> tuple[bool, bool]:
     """Validate a Windows MinGW/llvm-mingw root and return (is_valid, use_llvm).
 
     Rejects MSYS2/Git Bash POSIX prefixes such as /mingw64 and requires an existing
-    <root>/bin directory containing a Windows Clang or MinGW GCC C++ compiler.
+    <root>/bin directory containing x86_64-w64-mingw32-clang++.exe or
+    x86_64-w64-mingw32-g++.exe (matching native/godot-cpp/tools/windows.py).
     """
     raw = path.strip()
     if not raw:
@@ -656,8 +681,8 @@ def resolve_windows_mingw(env: dict[str, str] | None = None) -> tuple[str, bool]
     Priority order:
       1. TT_MINGW_PREFIX (if valid)
       2. MINGW_PREFIX (if valid; rejects MSYS2/Git Bash POSIX values like /mingw64)
-      3. x86_64-w64-mingw32-clang++, clang++ (with sibling MinGW compilers), or
-         x86_64-w64-mingw32-g++ on PATH whose parent directory is `bin`
+      3. x86_64-w64-mingw32-clang++ or x86_64-w64-mingw32-g++ on PATH whose parent
+         directory is `bin`
       4. Common install roots (Scoop mingw-mstorsjo-llvm-msvcrt / llvm-mingw,
          C:/llvm-mingw, D:/llvm-mingw)
     """
@@ -672,11 +697,7 @@ def resolve_windows_mingw(env: dict[str, str] | None = None) -> tuple[str, bool]
             return os.path.expanduser(raw).rstrip("/\\"), use_llvm
 
     search_path = (src_env.get("PATH") or src_env.get("Path")) if env is not None else None
-    for tool, require_sibling_mingw in (
-        ("x86_64-w64-mingw32-clang++", False),
-        ("clang++", True),
-        ("x86_64-w64-mingw32-g++", False),
-    ):
+    for tool in ("x86_64-w64-mingw32-clang++", "x86_64-w64-mingw32-g++"):
         found = shutil.which(tool) if env is None else shutil.which(tool, path=search_path)
         if not found:
             continue
@@ -684,10 +705,6 @@ def resolve_windows_mingw(env: dict[str, str] | None = None) -> tuple[str, bool]
         if os.path.basename(parent).lower() != "bin":
             continue
         root = os.path.dirname(parent)
-        if require_sibling_mingw and not any(
-            os.path.isfile(os.path.join(parent, sib)) for sib in _MINGW_SIBLING_COMPILERS
-        ):
-            continue
         valid, use_llvm = _inspect_mingw_prefix(root)
         if valid:
             return root.rstrip("/\\"), use_llvm
@@ -732,16 +749,16 @@ def resolve_builder() -> list[str] | None:
     override = os.environ.get("TT_SCONS_CMD", "").strip()
     if override:
         parsed = parse_command_override(override)
-        return _wrap_windows_batch_cmd(parsed) if parsed else None
+        return _resolve_windows_batch_exe(parsed) if parsed else None
     scons_path = shutil.which("scons")
     if scons_path:
-        return _wrap_windows_batch_cmd([scons_path])
+        return [scons_path]
     uvx_path = shutil.which("uvx")
     if uvx_path:
-        return _wrap_windows_batch_cmd([uvx_path, "--from", "scons", "scons"])
+        return [uvx_path, "--from", "scons", "scons"]
     pipx_path = shutil.which("pipx")
     if pipx_path:
-        return _wrap_windows_batch_cmd([pipx_path, "run", "scons"])
+        return [pipx_path, "run", "scons"]
     return None
 
 
@@ -939,14 +956,22 @@ def _run_build_locked(
                 ]
             )
 
+    run_args: list[str] | str = cmd
+    run_executable: str | None = None
+    if os.name == "nt" and cmd and cmd[0].lower().endswith((".cmd", ".bat")):
+        run_args, run_executable = _build_windows_batch_cmdline(cmd, env=child_env)
+
     if not quiet:
-        print(f"native_sync: running {' '.join(cmd)}", file=log_stream)
+        display = run_args if isinstance(run_args, str) else " ".join(cmd)
+        print(f"native_sync: running {display}", file=log_stream)
 
     proc_stdout = subprocess.DEVNULL if quiet else (sys.stderr if json_output else None)
     proc_stderr = subprocess.DEVNULL if quiet else None
     try:
         proc = subprocess.run(
-            cmd,
+            run_args,
+            executable=run_executable,
+            shell=False,
             cwd=repo_root,
             env=child_env,
             stdout=proc_stdout,
