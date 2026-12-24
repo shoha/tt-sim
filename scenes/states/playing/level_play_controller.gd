@@ -218,6 +218,12 @@ func _on_level_loader_level_loaded(level_data: LevelData) -> void:
 			los.configure(
 				level_data.grid_cell_size, level_data.display_unit, level_data.display_unit_per_cell
 			)
+		var pins := _game_map.map_pins_controller
+		if pins != null:
+			pins.on_map_loaded(level_data)
+		var pings := _game_map.ping_controller
+		if pings != null and vc != null and vc.fow != null:
+			pings.set_map_bounds(vc.fow.bounds)
 	level_loaded.emit(level_data)
 
 
@@ -232,6 +238,15 @@ func _on_level_loader_level_cleared() -> void:
 			vc.on_map_clearing()
 		if _game_map.vtt_hud != null:
 			_game_map.vtt_hud.on_map_clearing()
+		var pins := _game_map.map_pins_controller
+		if pins != null:
+			pins.on_map_clearing()
+		var pings := _game_map.ping_controller
+		if pings != null:
+			pings.on_map_clearing()
+		var mtool := _game_map.get_measure_tool()
+		if mtool != null:
+			mtool.on_map_clearing()
 	level_cleared.emit()
 
 
@@ -562,6 +577,8 @@ func duplicate_token(token: BoardToken) -> BoardToken:
 ## Forwards to LevelPlayLoader -- kept as a same-named method here since
 ## gameplay_menu_controller.gd calls this directly.
 func save_level() -> String:
+	if _game_map != null and _game_map.map_pins_controller != null and active_level_data != null:
+		_game_map.map_pins_controller.sync_to_level_data(active_level_data)
 	var path: String = _save_level_impl.call()
 	if not path.is_empty() and active_level_data != null:
 		_saved_tokens = TokenSaveState.of_placements(active_level_data.token_placements)

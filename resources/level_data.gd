@@ -142,6 +142,11 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 @export_group("Tokens")
 @export var token_placements: Array[TokenPlacement] = []
 
+## Map annotations & numbered room/trap pins (G3). Stored sparsely in level.json when non-empty;
+## GM-only entries are strictly stripped by NetworkManager.with_map_hashes() before network sync.
+@export_group("Annotations")
+@export var map_pins: Array[Dictionary] = []
+
 ## Content hash per map file (streaming variant id -> SHA-256 hex), filled only on a level
 ## the host broadcast (see MapFileHash). Never saved: not exported, and to_dict() writes it
 ## only when non-empty, which a level loaded from disk never is.
@@ -309,6 +314,10 @@ func duplicate_level() -> LevelData:
 		new_placement.placement_id = TokenPlacement._generate_id()
 		new_level.token_placements.append(new_placement)
 
+	for pin in map_pins:
+		if pin is Dictionary:
+			new_level.map_pins.append(pin.duplicate(true))
+
 	return new_level
 
 
@@ -397,6 +406,8 @@ func to_dict() -> Dictionary:
 		data["map_offset"] = SerializationUtils.vec3_to_dict(map_offset)
 	if has_spawn_point:
 		data["spawn_point"] = SerializationUtils.vec3_to_dict(spawn_point)
+	if not map_pins.is_empty():
+		data["map_pins"] = sanitize_map_pins(map_pins)
 	return data
 
 
@@ -488,7 +499,108 @@ static func from_dict(data: Dictionary) -> LevelData:
 		if placement_data is Dictionary:
 			level.token_placements.append(TokenPlacement.from_dict(placement_data))
 
+	level.map_pins = sanitize_map_pins(data.get("map_pins", []))
+
 	return level
+
+
+## Sanitizes an untrusted array of map pin dicts (pure primitive validation; keeps LevelData off
+## any extra start-up boot-graph classes). Caps count at 128 and coordinate bounds at 4096 m.
+static func sanitize_map_pins(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not raw is Array:
+		return out
+	const ALLOWED_CATS: PackedStringArray = ["room", "trap", "clue", "quest", "secret"]
+	for entry in raw as Array:
+		if out.size() >= 128:
+			break
+		if not entry is Dictionary:
+			continue
+		var d := entry as Dictionary
+		var id_v: Variant = d.get("id", "")
+		if not id_v is String:
+			continue
+		var pin_id := (id_v as String).strip_edges().left(48)
+		if pin_id.is_empty():
+			continue
+		var pos_dict: Variant = d.get("position", null)
+		var px := 0.0
+		var py := 0.0
+		var pz := 0.0
+		if pos_dict is Vector3:
+			var pv := pos_dict as Vector3
+			if not (is_finite(pv.x) and is_finite(pv.y) and is_finite(pv.z)):
+				continue
+			px = pv.x
+			py = pv.y
+			pz = pv.z
+		elif pos_dict is Dictionary:
+			var pd := pos_dict as Dictionary
+			var xv: Variant = pd.get("x", null)
+			var yv: Variant = pd.get("y", null)
+			var zv: Variant = pd.get("z", null)
+			if not (
+				(xv is float or xv is int)
+				and (yv is float or yv is int)
+				and (zv is float or zv is int)
+			):
+				continue
+			px = float(xv)
+			py = float(yv)
+			pz = float(zv)
+			if not (is_finite(px) and is_finite(py) and is_finite(pz)):
+				continue
+		else:
+			continue
+		if absf(px) > 4096.0 or absf(py) > 4096.0 or absf(pz) > 4096.0:
+			continue
+		var cat_v: Variant = d.get("category", "room")
+		var cat := (
+			String(cat_v) if cat_v is String and ALLOWED_CATS.has(cat_v as String) else "room"
+		)
+		var title_v: Variant = d.get("title", "")
+		var title := (title_v as String).strip_edges().left(64) if title_v is String else ""
+		var body_v: Variant = d.get("body", "")
+		var body := (body_v as String).strip_edges().left(512) if body_v is String else ""
+		var num_v: Variant = d.get("number", 0)
+		var num := clampi(int(num_v), 0, 999) if (num_v is int or num_v is float) else 0
+		var gm_v: Variant = d.get("gm_only", false)
+		var gm_only := bool(gm_v) if gm_v is bool else false
+		var aname_v: Variant = d.get("author_name", "")
+		var aname := (aname_v as String).strip_edges().left(40) if aname_v is String else ""
+		(
+			out
+			. append(
+				{
+					"id": pin_id,
+					"position": {"x": px, "y": py, "z": pz},
+					"title": title,
+					"body": body,
+					"category": cat,
+					"number": num,
+					"gm_only": gm_only,
+					"author_name": aname,
+				}
+			)
+		)
+	return out
+
+
+## In-place strips every `gm_only: true` pin from a serialized level dictionary before network
+## broadcast to Players.
+static func strip_gm_only_pins_from_dict(level_dict: Dictionary) -> void:
+	if not level_dict.has("map_pins"):
+		return
+	var sanitized := sanitize_map_pins(level_dict.get("map_pins", []))
+	var public_pins: Array[Dictionary] = []
+	for p in sanitized:
+		if not bool(p.get("gm_only", false)):
+			p["gm_only"] = false
+			public_pins.append(p)
+	if public_pins.is_empty():
+		level_dict.erase("map_pins")
+	else:
+		level_dict["map_pins"] = public_pins
 
 
 ## The spawn point a level dictionary holds ({"x", "y", "z"}, each a finite number), or null

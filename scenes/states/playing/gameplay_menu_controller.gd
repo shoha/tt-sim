@@ -49,6 +49,10 @@ var _fow_pane: FowPane = null
 var _dice_pane: VttDicePane = null
 ## VttHudController whose signals are bound to this menu.
 var _vtt_hud: VttHudController = null
+## The MapPinsController whose signals the Pins pane follows.
+var _map_pins_controller: MapPinsController = null
+## Built lazily on first click of the Pins pebble.
+var _pins_pane: MapPinsPane = null
 ## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
 var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
@@ -133,6 +137,7 @@ func _build_hud() -> void:
 	hud.los_pressed.connect(_on_los_pressed)
 	hud.cutaway_pressed.connect(_on_cutaway_pressed)
 	hud.fow_pressed.connect(_on_fow_pressed)
+	hud.pins_pressed.connect(_on_pins_pressed)
 	hud.settings_pressed.connect(UIManager.open_settings)
 	hud.leave_pressed.connect(EventBus.pause_requested.emit)
 	room_drawer.save_requested.connect(_save_level)
@@ -209,6 +214,8 @@ func _close_other_cards(keep: StringName) -> void:
 		hud.fow_card.visible = false
 	if keep != &"dice":
 		hud.dice_card.visible = false
+	if keep != &"pins":
+		hud.pins_card.visible = false
 	if keep != &"room" and room_drawer.is_open:
 		room_drawer.close()
 	_sync_picked()
@@ -350,6 +357,38 @@ func _on_fow_pressed() -> void:
 	_sync_picked()
 
 
+func _on_pins_pressed() -> void:
+	var card := hud.pins_card
+	if not card.visible:
+		_close_other_cards(&"pins")
+	if _pins_pane == null:
+		_pins_pane = MapPinsPane.new()
+		hud.pins_body.add_child(_pins_pane)
+		_pins_pane.bind_controller(_game_map_pins_controller)
+	_sync_pins_pane()
+	card.visible = not card.visible
+	_sync_picked()
+
+
+func _sync_pins_pane(_arg: Variant = null) -> void:
+	if _pins_pane != null:
+		_pins_pane.sync_from_controller(_game_map_pins_controller())
+
+
+func _on_pin_edit_requested(pin: Dictionary) -> void:
+	if not hud.pins_card.visible:
+		_on_pins_pressed()
+	if _pins_pane != null:
+		_pins_pane.load_pin_for_edit(pin)
+
+
+func _game_map_pins_controller() -> MapPinsController:
+	if not _level_play_controller:
+		return null
+	var game_map := _level_play_controller.get_game_map()
+	return game_map.map_pins_controller if game_map else null
+
+
 func _connect_fow_pane(pane: FowPane) -> void:
 	pane.fow_enabled_toggled.connect(
 		func(on: bool) -> void:
@@ -463,6 +502,8 @@ func _sync_picked(_arg: Variant = null) -> void:
 	hud.set_picked(hud.fow_pebble, hud.fow_card.visible or (vc != null and vc.is_brush_active()))
 	hud.set_picked(hud.initiative_pebble, hud.initiative_bar.visible)
 	hud.set_picked(hud.dice_pebble, hud.dice_card.visible)
+	var pins := _game_map_pins_controller()
+	hud.set_picked(hud.pins_pebble, hud.pins_card.visible or (pins != null and pins.is_placing()))
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
 	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
@@ -532,7 +573,38 @@ func _update_hud() -> void:
 				vtt.focus_token_requested.connect(_on_roster_token_chosen)
 	elif vtt != null:
 		vtt.refresh_ui()
+	var pins := _game_map_pins_controller()
+	if pins != _map_pins_controller:
+		_disconnect_map_pins_signals()
+		_map_pins_controller = pins
+		if pins != null:
+			if not pins.pins_changed.is_connected(_sync_pins_pane):
+				pins.pins_changed.connect(_sync_pins_pane)
+			if not pins.placing_toggled.is_connected(_on_pins_placing_changed):
+				pins.placing_toggled.connect(_on_pins_placing_changed)
+			if not pins.pin_edit_requested.is_connected(_on_pin_edit_requested):
+				pins.pin_edit_requested.connect(_on_pin_edit_requested)
 	_sync_fow_pane()
+	_sync_pins_pane()
+	_sync_picked()
+
+
+func _disconnect_map_pins_signals() -> void:
+	if is_instance_valid(_map_pins_controller):
+		for pair: Array in [
+			[_map_pins_controller.pins_changed, _sync_pins_pane],
+			[_map_pins_controller.placing_toggled, _on_pins_placing_changed],
+			[_map_pins_controller.pin_edit_requested, _on_pin_edit_requested],
+		]:
+			var sig := pair[0] as Signal
+			var cb := pair[1] as Callable
+			if sig.is_connected(cb):
+				sig.disconnect(cb)
+	_map_pins_controller = null
+
+
+func _on_pins_placing_changed(_active: bool) -> void:
+	_sync_pins_pane()
 	_sync_picked()
 
 
@@ -568,6 +640,7 @@ func _disconnect_visibility_signals() -> void:
 
 func _on_fow_preview_changed(_previewing: bool) -> void:
 	_sync_fow_pane()
+	_sync_pins_pane()
 	_refresh_plates()
 
 
@@ -643,9 +716,12 @@ func _exit_tree() -> void:
 	_disconnect_los_signals()
 	_disconnect_visibility_signals()
 	_disconnect_vtt_signals()
+	_disconnect_map_pins_signals()
 	if is_instance_valid(_cutaway_map):
 		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+		if _cutaway_map.pins_panel_toggle_requested.is_connected(_on_pins_pressed):
+			_cutaway_map.pins_panel_toggle_requested.disconnect(_on_pins_pressed)
 	_cutaway_map = null
 	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
@@ -675,10 +751,14 @@ func setup(level_play_controller: LevelPlayController) -> void:
 	if is_instance_valid(_cutaway_map):
 		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
+		if _cutaway_map.pins_panel_toggle_requested.is_connected(_on_pins_pressed):
+			_cutaway_map.pins_panel_toggle_requested.disconnect(_on_pins_pressed)
 	_cutaway_map = _level_play_controller.get_game_map()
 	if is_instance_valid(_cutaway_map):
 		if not _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.connect(_sync_picked)
+		if not _cutaway_map.pins_panel_toggle_requested.is_connected(_on_pins_pressed):
+			_cutaway_map.pins_panel_toggle_requested.connect(_on_pins_pressed)
 
 	# Show default gameplay input hints
 	_set_default_hints()
@@ -769,6 +849,7 @@ func _on_level_cleared() -> void:
 		hud.fow_card.visible = false
 		hud.dice_card.visible = false
 		hud.initiative_bar.visible = false
+		hud.pins_card.visible = false
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)

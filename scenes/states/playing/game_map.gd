@@ -32,6 +32,8 @@ extends GameMapBase
 ## Emitted whenever non-destructive Cutaway View toggles on or off (hides cave overhang roofs and
 ## multi-story building roofs without modifying MapDocument or FowField).
 signal cutaway_view_changed(enabled: bool)
+## Emitted when the user presses N in play mode to toggle the Map Pins panel.
+signal pins_panel_toggle_requested
 
 ## A dragged token's ground downcast starts this far above the terrain's highest ground.
 const DRAG_GROUND_CAST_CLEARANCE_M := 1.0
@@ -68,6 +70,10 @@ var visibility_controller: VisibilityController = null
 var los_preview: LosPreviewOverlay = null
 ## Live VTT HUD controller (Initiative tracker, Dice roller + log, P2P sync).
 var vtt_hud: VttHudController = null
+## Shared Networked Pings & GM Focus Beacons controller (Play mode).
+var ping_controller: PingController = null
+## 3D Floating Map Annotations & Numbered Room/Trap Pins controller (Play mode).
+var map_pins_controller: MapPinsController = null
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -191,6 +197,7 @@ func _match_world_render() -> void:
 func setup(level_play_controller: LevelPlayController) -> void:
 	_level_play_controller = level_play_controller
 	_setup_visibility_tools()
+	_setup_tactical_tools()
 	_drag_place.setup(self, Callable(_level_play_controller, "spawn_asset"))
 
 	# Store home camera position for reset (Home key).
@@ -266,9 +273,31 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_camera_controller.record_mouse_position(event.position)
 
+	# Observe press/motion for short-click Pings (Alt+Click / MMB) without interfering with
+	# Alt+Drag camera orbit or MMB camera pan; short releases fire right after orbit/pan clean up.
+	var over_gui := _is_mouse_over_gui()
+	var ping_blocked := _is_ping_blocked()
+	if not authoring_mode and ping_controller != null:
+		if (
+			event is InputEventMouseMotion
+			or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
+		):
+			var over_tok := (
+				event is InputEventMouseButton
+				and _is_mouse_over_visible_token((event as InputEventMouseButton).position)
+			)
+			ping_controller.observe_input(event, over_gui, ping_blocked, over_tok)
+
 	# Alt + left drag orbits the view; it comes before every tool so a token drag, a brush stroke
 	# or a selection never starts under it (CameraRig.orbit_action).
-	if _camera_controller.handle_orbit_input(event, _is_mouse_over_gui()):
+	if _camera_controller.handle_orbit_input(event, over_gui):
+		if (
+			not authoring_mode
+			and ping_controller != null
+			and event is InputEventMouseButton
+			and not (event as InputEventMouseButton).pressed
+		):
+			ping_controller.observe_input(event, over_gui, ping_blocked, false)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -276,76 +305,12 @@ func _input(event: InputEvent) -> void:
 	if _drag_place.handle_input(event):
 		return
 
-	# Toggle measure tool — handled in _input (not _unhandled_key_input) because
-	# SubViewportContainer routing can swallow key events before they reach
-	# _unhandled_key_input. Uses both the input action and a direct keycode
-	# fallback in case the project hasn't reloaded the input map yet.
-	if event is InputEventKey and event.pressed and not event.echo:
-		if not _is_text_input_focused():
-			var is_m_key: bool = event.is_action_pressed("measure_toggle") or event.keycode == KEY_M
-			if is_m_key and _measure_tool:
-				_measure_tool.toggle()
-				get_viewport().set_input_as_handled()
-				return
-
-			if not authoring_mode and event.keycode == KEY_L and los_preview:
-				los_preview.toggle()
-				get_viewport().set_input_as_handled()
-				return
-
-			var is_g_key: bool = event.keycode == KEY_G
-			if is_g_key:
-				_grid_visibility.toggle_explicit()
-				get_viewport().set_input_as_handled()
-				return
-
-			var is_f1_key: bool = event.is_action_pressed("help_toggle") or event.keycode == KEY_F1
-			if is_f1_key:
-				UIManager.toggle_help()
-				get_viewport().set_input_as_handled()
-				return
-
-			var is_f3_key: bool = (
-				event.is_action_pressed("perf_overlay_toggle") or event.keycode == KEY_F3
-			)
-			if is_f3_key and _perf_overlay:
-				_perf_overlay.toggle()
-				if _debug_render_toggles:
-					_debug_render_toggles.set_panel_visible(_perf_overlay.is_visible_overlay())
-				get_viewport().set_input_as_handled()
-				return
-
-			# 1..9 flip the first nine DebugRenderToggles switches in panel order, and 0
-			# flips the tenth, but ONLY while the perf overlay (F3) is open -- so these
-			# digits stay free during normal play and the shortcut is live only when the
-			# panel it mirrors is on screen. Deliberately unmodified rather than
-			# Shift+digit: a bare digit is the fastest thing to hit while watching the
-			# overlay, and gating on the overlay already keeps it out of the way the rest
-			# of the time. (The validation bridge's _inject_key() parses chords such
-			# as "Shift+1", so a modifier combo would be drivable too.) A convenience, not a
-			# workaround: these checkboxes are also clickable
-			# through the validation bridge's click_control -- see
-			# DebugRenderToggles.toggle_by_index().
-			if (
-				event.keycode >= KEY_1
-				and event.keycode <= KEY_9
-				and _debug_render_toggles
-				and _perf_overlay
-				and _perf_overlay.is_visible_overlay()
-			):
-				_debug_render_toggles.toggle_by_index(event.keycode - KEY_1)
-				get_viewport().set_input_as_handled()
-				return
-
-			if (
-				event.keycode == KEY_0
-				and _debug_render_toggles
-				and _perf_overlay
-				and _perf_overlay.is_visible_overlay()
-			):
-				_debug_render_toggles.toggle_by_index(9)
-				get_viewport().set_input_as_handled()
-				return
+	# Toggle measure/LOS/pins/grid/help/perf hotkeys — handled in _input because
+	# SubViewportContainer routing can swallow key events before _unhandled_key_input.
+	if event is InputEventKey and event.pressed and not event.echo and not _is_text_input_focused():
+		if _handle_play_hotkeys(event as InputEventKey):
+			get_viewport().set_input_as_handled()
+			return
 
 	# Undo / Redo (ui_undo / ui_redo: Ctrl+Z / Ctrl+Y / Cmd+Shift+Z) — GM only in play.
 	# In authoring or while a brush is out (the Events pane's in play, an authoring tool),
@@ -370,10 +335,16 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	# Active modal map tools (authoring brush, sun gizmo, FoW brush, LOS preview, measure).
+	# Active modal map tools (brush, sun gizmo, FoW brush, LOS preview, pin placing, measure).
 	if _handle_modal_tools_input(event):
 		get_viewport().set_input_as_handled()
 		return
+
+	# Floating 3D map pins hover/click interaction when no modal tool is active.
+	if not authoring_mode and map_pins_controller != null:
+		if map_pins_controller.handle_board_input(event, over_gui):
+			get_viewport().set_input_as_handled()
+			return
 
 	# Mouse motion: pan handling (MMB or RMB)
 	if event is InputEventMouseMotion:
@@ -398,16 +369,19 @@ func _input(event: InputEvent) -> void:
 		_camera_controller.cancel_pan()
 		return
 
-	# Middle-mouse button: pan camera
+	# Middle-mouse button: pan camera (short tap on empty ground also fires a shared ping)
 	if event.button_index == MOUSE_BUTTON_MIDDLE:
 		if event.pressed:
 			InputProfile.notify_middle_click()
-			# Don't start panning if the mouse is over a token — let
-			# BoardTokenController handle rotation via _unhandled_input.
-			if not _camera_controller.is_mouse_over_token(event.position):
+			# Don't start panning if the mouse is over a visible token — let
+			# BoardTokenController handle rotation via _unhandled_input, while never leaking
+			# FoW-hidden or GM-hidden tokens in Player perspective.
+			if not _is_mouse_over_visible_token(event.position):
 				_camera_controller.start_pan(event.position)
 		else:
 			_camera_controller.stop_pan()
+			if not authoring_mode and ping_controller != null:
+				ping_controller.observe_input(event, over_gui, ping_blocked, false)
 		return
 
 	# Right-mouse button: alternative pan (on empty space, not during measure)
@@ -443,6 +417,41 @@ func _input(event: InputEvent) -> void:
 		_camera_controller.zoom_out_step()
 
 
+func _handle_play_hotkeys(event: InputEventKey) -> bool:
+	var is_m_key: bool = event.is_action_pressed("measure_toggle") or event.keycode == KEY_M
+	if is_m_key and _measure_tool:
+		_measure_tool.toggle()
+		return true
+	if not authoring_mode and event.keycode == KEY_L and los_preview:
+		los_preview.toggle()
+		return true
+	if not authoring_mode and event.keycode == KEY_N and map_pins_controller:
+		pins_panel_toggle_requested.emit()
+		return true
+	if event.keycode == KEY_G:
+		_grid_visibility.toggle_explicit()
+		return true
+	if event.is_action_pressed("help_toggle") or event.keycode == KEY_F1:
+		UIManager.toggle_help()
+		return true
+	if (
+		(event.is_action_pressed("perf_overlay_toggle") or event.keycode == KEY_F3)
+		and _perf_overlay
+	):
+		_perf_overlay.toggle()
+		if _debug_render_toggles:
+			_debug_render_toggles.set_panel_visible(_perf_overlay.is_visible_overlay())
+		return true
+	if _debug_render_toggles and _perf_overlay and _perf_overlay.is_visible_overlay():
+		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			_debug_render_toggles.toggle_by_index(event.keycode - KEY_1)
+			return true
+		if event.keycode == KEY_0:
+			_debug_render_toggles.toggle_by_index(9)
+			return true
+	return false
+
+
 func _handle_modal_tools_input(event: InputEvent) -> bool:
 	var over_gui := _is_mouse_over_gui()
 	var text_focused := event is InputEventKey and _is_text_input_focused()
@@ -469,6 +478,10 @@ func _handle_modal_tools_input(event: InputEvent) -> bool:
 	if los_preview and los_preview.is_active():
 		if not text_focused and not should_bypass_world_tool(event, over_gui, false):
 			if los_preview.handle_input(event):
+				return true
+	if map_pins_controller and map_pins_controller.is_placing():
+		if not text_focused and not should_bypass_world_tool(event, over_gui, false):
+			if map_pins_controller.handle_placing_input(event):
 				return true
 	if _measure_tool and _measure_tool.is_active():
 		if not text_focused and not should_bypass_world_tool(event, over_gui, false):
@@ -534,6 +547,8 @@ func setup_measure_tool() -> void:
 	_measure_tool.name = "MeasureTool"
 	add_child(_measure_tool)
 	_measure_tool.setup(camera_node, world_viewport, self)
+	if visibility_controller != null:
+		_measure_tool.set_visibility_controller(visibility_controller)
 	_measure_tool.toggled.connect(_on_measure_tool_toggled)
 	# MeasureTool doesn't exist yet when CameraController is constructed in
 	# _ready() -- wire the reference here instead, once it does, so
@@ -581,6 +596,8 @@ func _on_sun_gizmo_toggled(active: bool) -> void:
 		visibility_controller.deactivate_brush()
 	if active and los_preview and los_preview.is_active():
 		los_preview.deactivate()
+	if active and map_pins_controller and map_pins_controller.is_placing():
+		map_pins_controller.cancel_placing()
 
 
 ## Create the map brush (see BrushTool): authoring's, or in play the GM's Events pane's
@@ -623,6 +640,8 @@ func _on_brush_tool_toggled(active: bool) -> void:
 		visibility_controller.deactivate_brush()
 	if active and los_preview and los_preview.is_active():
 		los_preview.deactivate()
+	if active and map_pins_controller and map_pins_controller.is_placing():
+		map_pins_controller.cancel_placing()
 
 
 ## Create and configure VisibilityController (default OFF) and 3D LosPreviewOverlay.
@@ -643,6 +662,8 @@ func _setup_visibility_tools() -> void:
 		_camera_controller.markers.is_gm_view = _is_gm_perspective
 	if vtt_hud != null:
 		vtt_hud.setup(self)
+	if _measure_tool != null:
+		_measure_tool.set_visibility_controller(visibility_controller)
 
 
 func _is_gm_perspective() -> bool:
@@ -657,6 +678,122 @@ func _on_play_drag_committed(moves: Array[Dictionary]) -> void:
 	_action_history.record_token_moves(moves)
 
 
+## Create and configure PingController and MapPinsController for Play mode.
+func _setup_tactical_tools() -> void:
+	if not ping_controller:
+		ping_controller = PingController.new()
+		ping_controller.name = "PingController"
+		add_child(ping_controller)
+		ping_controller.setup(camera_node, world_viewport, self)
+		ping_controller.focus_beacon_received.connect(_on_focus_beacon_received)
+	if not map_pins_controller:
+		map_pins_controller = MapPinsController.new()
+		map_pins_controller.name = "MapPinsController"
+		add_child(map_pins_controller)
+		map_pins_controller.setup(camera_node, world_viewport, self)
+		map_pins_controller.set_visibility_controller(visibility_controller)
+		map_pins_controller.placing_toggled.connect(_on_map_pins_placing_toggled)
+		map_pins_controller.pin_focus_requested.connect(focus_camera_on)
+
+
+func _on_focus_beacon_received(world_pos: Vector3, _sender_name: String) -> void:
+	if drag_and_drop_node != null and drag_and_drop_node.is_dragging():
+		return
+	focus_camera_on(world_pos)
+
+
+func _on_map_pins_placing_toggled(active: bool) -> void:
+	_update_dragging_enabled()
+	if active and _measure_tool and _measure_tool.is_active():
+		_measure_tool.deactivate()
+	if active and _sun_gizmo and _sun_gizmo.is_active():
+		_sun_gizmo.deactivate()
+	if active and _brush_tool and _brush_tool.is_active():
+		_brush_tool.deactivate()
+	if active and visibility_controller and visibility_controller.is_brush_active():
+		visibility_controller.deactivate_brush()
+	if active and los_preview and los_preview.is_active():
+		los_preview.deactivate()
+
+
+## Raycasts TOKEN_COLLISION_LAYER with collider RID exclusion so Middle-click pan/ping never
+## treats FoW-hidden or GM-hidden tokens as present in Player perspective (zero FoW side-channel).
+func _is_mouse_over_visible_token(screen_pos: Vector2) -> bool:
+	if camera_node == null or world_viewport == null:
+		return false
+	var world: World3D = world_viewport.find_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var player_view := (
+		visibility_controller.is_player_perspective()
+		if visibility_controller != null and is_instance_valid(visibility_controller)
+		else not NetworkManager.has_gm_access()
+	)
+	var from := camera_node.project_ray_origin(screen_pos)
+	var reach := maxf(1000.0, camera_node.far)
+	var to := from + camera_node.project_ray_normal(screen_pos) * reach
+	var space := world.direct_space_state
+	var exclude: Array[RID] = []
+	for _attempt in 8:
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = CameraController.TOKEN_COLLISION_LAYER
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		var bt := _board_token_from_collider(hit.get("collider"))
+		if bt == null:
+			return true
+		if _is_token_visible_to_viewer(bt, player_view):
+			return true
+		var rid_v: Variant = hit.get("rid")
+		if rid_v is RID and (rid_v as RID).is_valid():
+			exclude.append(rid_v as RID)
+		else:
+			return false
+	return false
+
+
+static func _board_token_from_collider(collider: Variant) -> BoardToken:
+	if not collider is Node:
+		return null
+	var cur := collider as Node
+	while cur != null:
+		if cur is BoardToken:
+			return cur as BoardToken
+		cur = cur.get_parent()
+	return null
+
+
+static func _is_token_visible_to_viewer(token: BoardToken, player_view: bool) -> bool:
+	if not player_view:
+		return true
+	if token.is_hidden_by_fow() or not token.is_visible_to_players:
+		return false
+	if token.rigid_body != null and not token.rigid_body.visible:
+		return false
+	return true
+
+
+func _is_ping_blocked() -> bool:
+	if _is_text_input_focused():
+		return true
+	if drag_and_drop_node != null and drag_and_drop_node.is_dragging():
+		return true
+	return _any_modal_tool_active()
+
+
+func _any_modal_tool_active() -> bool:
+	return (
+		(_measure_tool != null and _measure_tool.is_active())
+		or (_sun_gizmo != null and _sun_gizmo.is_active())
+		or (_brush_tool != null and _brush_tool.is_active())
+		or (visibility_controller != null and visibility_controller.is_brush_active())
+		or (los_preview != null and los_preview.is_active())
+		or (map_pins_controller != null and map_pins_controller.is_placing())
+	)
+
+
 func _on_fow_brush_toggled(active: bool) -> void:
 	_update_dragging_enabled()
 	if active and _measure_tool and _measure_tool.is_active():
@@ -667,6 +804,8 @@ func _on_fow_brush_toggled(active: bool) -> void:
 		_brush_tool.deactivate()
 	if active and los_preview and los_preview.is_active():
 		los_preview.deactivate()
+	if active and map_pins_controller and map_pins_controller.is_placing():
+		map_pins_controller.cancel_placing()
 
 
 func _on_los_preview_toggled(active: bool) -> void:
@@ -679,6 +818,8 @@ func _on_los_preview_toggled(active: bool) -> void:
 		_brush_tool.deactivate()
 	if active and visibility_controller and visibility_controller.is_brush_active():
 		visibility_controller.deactivate_brush()
+	if active and map_pins_controller and map_pins_controller.is_placing():
+		map_pins_controller.cancel_placing()
 
 
 ## Get the action history (for undo recording from external code).
@@ -699,6 +840,8 @@ func _on_measure_tool_toggled(active: bool) -> void:
 		visibility_controller.deactivate_brush()
 	if active and los_preview and los_preview.is_active():
 		los_preview.deactivate()
+	if active and map_pins_controller and map_pins_controller.is_placing():
+		map_pins_controller.cancel_placing()
 
 
 ## Token dragging is suppressed while either modal map tool is active.
@@ -710,13 +853,7 @@ func _on_measure_tool_toggled(active: bool) -> void:
 func _update_dragging_enabled() -> void:
 	if not drag_and_drop_node:
 		return
-	var tool_active: bool = (
-		(_measure_tool != null and _measure_tool.is_active())
-		or (_sun_gizmo != null and _sun_gizmo.is_active())
-		or (_brush_tool != null and _brush_tool.is_active())
-		or (visibility_controller != null and visibility_controller.is_brush_active())
-		or (los_preview != null and los_preview.is_active())
-	)
+	var tool_active: bool = _any_modal_tool_active()
 	# Authoring shows the level's tokens and lets them be moved while no brush is out.
 	drag_and_drop_node.dragging_enabled = not tool_active
 
@@ -996,6 +1133,12 @@ func notify_map_clearing() -> void:
 		vtt_hud.on_map_clearing()
 	if drag_and_drop_node != null:
 		drag_and_drop_node.clear_selection()
+	if ping_controller != null:
+		ping_controller.on_map_clearing()
+	if map_pins_controller != null:
+		map_pins_controller.on_map_clearing()
+	if _measure_tool != null:
+		_measure_tool.on_map_clearing()
 	AvatarShadeCache.clear()
 	_clear_mpfb2_recipe_caches()
 
