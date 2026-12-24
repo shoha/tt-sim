@@ -23,6 +23,7 @@ const MAX_POLY_VERTS := 64
 const MAX_NAME_LEN := 80
 const MAX_ID_LEN := 64
 const MAX_PLAN_COORD_M := 64.0
+const MAX_ROOF_RISE_M := 20.0
 
 const VALID_PORTAL_KINDS := [
 	BuildingPlan.PORTAL_DOOR,
@@ -466,7 +467,12 @@ static func _parse_roof(raw: Variant) -> Variant:
 		return "numeric field invalid"
 	if not axis is String or (String(axis) != "x" and String(axis) != "z"):
 		return "axis invalid"
-	if absf(float(base_y)) > MapDocument.MAX_ABS_HEIGHT_M or float(ridge_y) < float(base_y):
+	if (
+		absf(float(base_y)) > MapDocument.MAX_ABS_HEIGHT_M
+		or absf(float(ridge_y)) > MapDocument.MAX_ABS_HEIGHT_M
+		or float(ridge_y) < float(base_y)
+		or float(ridge_y) - float(base_y) > MAX_ROOF_RISE_M
+	):
 		return "roof heights invalid"
 	if float(overhang) < 0.0 or float(overhang) > 3.0:
 		return "overhang out of range"

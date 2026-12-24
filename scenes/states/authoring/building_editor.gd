@@ -100,32 +100,33 @@ func place_building(
 	return bid
 
 
-## Live-previews moving/turning building `building_id` during a drag without recording history.
+## Live-previews moving/turning building `building_id` during a drag by updating its existing
+## `BuildingView`'s transform directly (zero per-frame mesh, light-pool, or FoW rebuilds).
 func preview_building(building_id: int, center_map: Vector2, yaw: float) -> bool:
 	var e := _editor()
 	if e == null:
 		return false
-	var list := records()
-	var idx := BuildingCatalog.index_of(list, building_id)
+	var idx := BuildingCatalog.index_of(e.document.buildings, building_id)
 	if idx < 0:
 		return false
-	if not _previewed.has(building_id):
-		_previewed[building_id] = list[idx].duplicate(true)
-	var updated: Dictionary = list[idx].duplicate(true)
-	updated["center"] = center_map
-	updated["yaw"] = wrapf(yaw, -PI, PI)
-	updated["base_y"] = _ground_map_y(e.document, center_map)
-	list[idx] = updated
-	var check: Variant = BuildingCatalog.list_from(
-		BuildingCatalog.list_json(list), e.document.extent_m()
-	)
-	if check is String:
+	var half := e.document.extent_m() * 0.5 + Vector2(2.0, 2.0)
+	if (
+		not is_finite(center_map.x)
+		or not is_finite(center_map.y)
+		or absf(center_map.x) > half.x
+		or absf(center_map.y) > half.y
+	):
 		return false
-	apply_list(BuildingCatalog.list_json(list))
+	if not _previewed.has(building_id):
+		_previewed[building_id] = e.document.buildings[idx].duplicate(true)
+	var base_y := _ground_map_y(e.document, center_map)
+	var mgr := BuildingManager.of_map(e.map_root)
+	if mgr != null:
+		return mgr.preview_transform(building_id, center_map, yaw, base_y)
 	return true
 
 
-## Reverts an uncommitted drag preview for `building_id` back to its pre-drag record.
+## Reverts an uncommitted drag preview for `building_id` back to its pre-drag transform.
 func end_preview(building_id: int) -> void:
 	if not _previewed.has(building_id):
 		return
@@ -134,11 +135,9 @@ func end_preview(building_id: int) -> void:
 	var e := _editor()
 	if e == null:
 		return
-	var list := records()
-	var idx := BuildingCatalog.index_of(list, building_id)
-	if idx >= 0:
-		list[idx] = orig
-		apply_list(BuildingCatalog.list_json(list))
+	var mgr := BuildingManager.of_map(e.map_root)
+	if mgr != null:
+		mgr.restore_transform(building_id, orig)
 
 
 ## Moves building `building_id` to `new_center_world` (re-sampling terrain height) as one

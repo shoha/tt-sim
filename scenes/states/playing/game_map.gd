@@ -788,6 +788,8 @@ static func _board_token_from_collider(collider: Variant) -> BoardToken:
 
 
 static func _is_token_visible_to_viewer(token: BoardToken, player_view: bool) -> bool:
+	if token.is_hidden_by_cutaway():
+		return false
 	if not player_view:
 		return true
 	if token.is_hidden_by_fow() or not token.is_visible_to_players:

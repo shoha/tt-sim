@@ -64,6 +64,7 @@ var _map_bounds := Rect2(-32.0, -32.0, 64.0, 64.0)
 
 var _overlay_mesh: MeshInstance3D = null
 var _overlay_mat: ShaderMaterial = null
+var _building_skip_mask_tex: ImageTexture = null
 var _brush_canvas: CanvasLayer = null
 var _brush_draw: Control = null
 
@@ -127,6 +128,7 @@ func on_map_loaded(
 	extract_occluders()
 	_sync_existing_tokens()
 	if enabled:
+		_sync_overlay_uniforms()
 		mark_dirty()
 	else:
 		_set_overlay_visible(false)
@@ -143,9 +145,12 @@ func on_map_clearing() -> void:
 	_map_doc = null
 	_building_views.clear()
 	_room_view = null
+	_building_skip_mask_tex = null
 	if _overlay_mat != null:
 		_overlay_mat.set_shader_parameter("fow_vis", null)
 		_overlay_mat.set_shader_parameter("fow_exp", null)
+		_overlay_mat.set_shader_parameter("fow_skip_mask", null)
+		_overlay_mat.set_shader_parameter("fow_skip_on", 0.0)
 	if is_instance_valid(_own_fow):
 		_own_fow.reset_explored()
 		fow = _own_fow
@@ -177,6 +182,7 @@ func set_enabled(on: bool, broadcast := true) -> void:
 		set_process(false)
 	else:
 		_ensure_overlay_mesh()
+		_configure_fow_field()
 		_occluders_dirty = true
 		mark_dirty()
 		recompute_now()
@@ -356,15 +362,10 @@ func extract_occluders() -> void:
 		var per_floor: Array[PackedVector2Array] = [_occluders.segments_2d]
 		fow.set_external_occluders(per_floor, _occluders.wall_quads_3d, _occluders.slabs_3d)
 	elif _building_views.size() == 1:
-		if (
-			not _occluders.segments_2d.is_empty()
-			or not _occluders.outdoor_wall_quads_3d.is_empty()
-			or not _occluders.outdoor_slabs_3d.is_empty()
-		):
-			var per_floor: Array[PackedVector2Array] = [_occluders.segments_2d]
-			fow.set_external_occluders(
-				per_floor, _occluders.outdoor_wall_quads_3d, _occluders.outdoor_slabs_3d
-			)
+		var per_floor: Array[PackedVector2Array] = [_occluders.segments_2d]
+		fow.set_external_occluders(
+			per_floor, _occluders.outdoor_wall_quads_3d, _occluders.outdoor_slabs_3d
+		)
 	else:
 		var per_floor: Array[PackedVector2Array] = []
 		for fi in fow.floor_count:
@@ -489,6 +490,14 @@ func apply_sync_bytes(bytes: PackedByteArray) -> bool:
 					)
 				)
 				return false
+			if (
+				_building_views.size() == 1
+				and is_instance_valid(_building_views[0])
+				and _building_views[0].fow == null
+			):
+				var ensured := _building_views[0].ensure_fow()
+				if ensured != null:
+					fow = ensured
 			if not fow.deserialize_explored(explored):
 				return false
 			default_vision_radius_m = float(data["default_radius_m"])
@@ -760,10 +769,52 @@ func _set_overlay_visible(shown: bool) -> void:
 			bv.set_fow_enabled(shown)
 
 
+func _has_yard_building() -> bool:
+	for bv in _building_views:
+		if is_instance_valid(bv) and bv.has_yard():
+			return true
+	return false
+
+
+func _rebuild_building_skip_mask() -> void:
+	_building_skip_mask_tex = null
+	if fow == null or _building_views.is_empty() or _has_yard_building():
+		return
+	var res := fow.resolution
+	var texel_m := maxf(fow.bounds.size.x, fow.bounds.size.y) / float(maxi(res, 1))
+	if texel_m <= 0.0:
+		return
+	var grid_sz := Vector2i(res, res)
+	var step_x := fow.bounds.size.x / float(res)
+	var step_z := fow.bounds.size.y / float(res)
+	var bytes := PackedByteArray()
+	bytes.resize(res * res)
+	bytes.fill(0)
+	for bv in _building_views:
+		if not is_instance_valid(bv) or bv.plan == null or bv.plan.footprint.size() < 3:
+			continue
+		var r := bv.plan.bounds_2d()
+		var x0 := clampi(floori((r.position.x - fow.bounds.position.x) / step_x) - 1, 0, res)
+		var z0 := clampi(floori((r.position.y - fow.bounds.position.y) / step_z) - 1, 0, res)
+		var x1 := clampi(ceili((r.end.x - fow.bounds.position.x) / step_x) + 1, 0, res)
+		var z1 := clampi(ceili((r.end.y - fow.bounds.position.y) / step_z) + 1, 0, res)
+		for j in range(z0, z1):
+			var pz := fow.bounds.position.y + (float(j) + 0.5) * step_z
+			for i in range(x0, x1):
+				var px := fow.bounds.position.x + (float(i) + 0.5) * step_x
+				if bv.plan.is_inside_footprint(Vector2(px, pz)):
+					bytes[j * res + i] = 255
+	var img := Image.create_from_data(grid_sz.x, grid_sz.y, false, Image.FORMAT_L8, bytes)
+	_building_skip_mask_tex = ImageTexture.create_from_image(img)
+
+
 func _sync_overlay_uniforms() -> void:
 	if fow == null:
 		return
-	var use_building_shader := not _building_views.is_empty()
+	# Only a standalone BuildingView carrying its own SummerYard replaces FowOverlay whole-map;
+	# outdoor-mounted enterable buildings render their own per-floor FoW while FowOverlay shades
+	# the surrounding outdoor terrain and discards inside building footprints via fow_skip_mask.
+	var use_building_shader := _has_yard_building()
 	_set_overlay_visible(enabled and not use_building_shader)
 	for bv in _building_views:
 		if is_instance_valid(bv):
@@ -774,10 +825,15 @@ func _sync_overlay_uniforms() -> void:
 	_ensure_overlay_mesh()
 	if _overlay_mat == null:
 		return
+	if not _building_views.is_empty() and _building_skip_mask_tex == null:
+		_rebuild_building_skip_mask()
 	_overlay_mat.set_shader_parameter("fow_vis", fow.get_visible_texture(0))
 	_overlay_mat.set_shader_parameter("fow_exp", fow.get_explored_texture(0))
 	_overlay_mat.set_shader_parameter("fow_rect", fow.shader_rect())
 	_overlay_mat.set_shader_parameter("gm_mode", 0.0 if is_player_perspective() else 1.0)
+	var skip_on := not _building_views.is_empty() and _building_skip_mask_tex != null
+	_overlay_mat.set_shader_parameter("fow_skip_mask", _building_skip_mask_tex if skip_on else null)
+	_overlay_mat.set_shader_parameter("fow_skip_on", 1.0 if skip_on else 0.0)
 	_overlay_mesh.visible = true
 
 
@@ -966,11 +1022,20 @@ func _walk_map_views(node: Node) -> void:
 
 
 func _configure_fow_field() -> void:
+	_building_skip_mask_tex = null
 	if _building_views.size() == 1 and is_instance_valid(_building_views[0]):
 		var bv := _building_views[0]
 		if bv.fow != null and is_instance_valid(bv.fow):
 			fow = bv.fow
 			return
+		if enabled:
+			var prev := fow
+			var ensured := bv.ensure_fow()
+			if ensured != null:
+				if prev != null and prev != ensured:
+					ensured.deserialize_explored(prev.serialize_explored())
+				fow = ensured
+				return
 	var max_floors := 1
 	for bv in _building_views:
 		if is_instance_valid(bv) and bv.plan != null:

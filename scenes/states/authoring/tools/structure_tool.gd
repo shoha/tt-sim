@@ -142,6 +142,7 @@ func connect_pane(controller: AuthoringController, pane: Control) -> void:
 
 
 func _connect_enterable(controller: AuthoringController, pane: StructureToolPane) -> void:
+	pane.set_enterable_available(true)
 	if controller.brush == null:
 		return
 	var mode := of(controller.brush)

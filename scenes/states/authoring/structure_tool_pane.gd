@@ -165,6 +165,7 @@ var _card_for: String = ""
 var _refs: Array[String] = []
 var _variant_refs: Array[String] = []
 var _selected_ref: String = ""
+var _enterable_available: bool = false
 var _enterable_mode: bool = false
 var _picked_blueprint: String = BuildingCatalog.BLUEPRINT_TAVERN
 
@@ -651,14 +652,26 @@ func _show_palette(shown: bool) -> void:
 	_empty.visible = pal_shown and _served == 0
 
 
+## Enables or hides the Authoring-only Enterable Interiors foldout and Make Enterable button
+## (stays hidden in Play's Events drawer where enterable building placement is not wired).
+func set_enterable_available(available: bool) -> void:
+	_enterable_available = available
+	if interiors_foldout != null:
+		interiors_foldout.visible = available
+	if make_enterable_button != null:
+		make_enterable_button.visible = available
+	if not available and _enterable_mode:
+		set_enterable_mode(false)
+
+
 ## Switches the Enterable Interiors mode silently and updates pane visibility.
 func set_enterable_mode(on: bool) -> void:
-	_enterable_mode = on
+	_enterable_mode = on and _enterable_available
 	if enterable_toggle != null:
-		enterable_toggle.set_pressed_no_signal(on)
-	if on and interiors_foldout != null:
+		enterable_toggle.set_pressed_no_signal(_enterable_mode)
+	if _enterable_mode and interiors_foldout != null:
 		interiors_foldout.expanded = true
-	if on:
+	if _enterable_mode:
 		selection_box.visible = false
 		place_strip.visible = false
 	else:
@@ -704,6 +717,7 @@ func _build_enterable_section() -> void:
 	interiors_foldout = Foldout.new()
 	interiors_foldout.name = "EnterableInteriorsFoldout"
 	interiors_foldout.title = ENTERABLE_TITLE
+	interiors_foldout.visible = false
 	add_child(interiors_foldout)
 
 	var body_pad := MarginContainer.new()
@@ -771,7 +785,9 @@ func _build_enterable_section() -> void:
 	cutaway_tabs.select(&"roof")
 	cutaway_tabs.tab_selected.connect(
 		func(tab_id: StringName) -> void:
-			var fi := 0 if tab_id == &"f0" else (1 if tab_id == &"f1" else 2)
+			var fi := (
+				0 if tab_id == &"f0" else (1 if tab_id == &"f1" else BuildingCatalog.MAX_STORIES)
+			)
 			cutaway_preview_changed.emit(fi)
 	)
 	body.add_child(cutaway_tabs)
@@ -930,6 +946,7 @@ func _build_selection() -> void:
 	)
 	make_enterable_button.focus_mode = Control.FOCUS_NONE
 	make_enterable_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	make_enterable_button.visible = false
 	make_enterable_button.pressed.connect(convert_to_enterable_requested.emit)
 	add_selection_section(make_enterable_button)
 	# The buttons sit in pairs, the safe ones first, Remove apart from Done. New actions add a row

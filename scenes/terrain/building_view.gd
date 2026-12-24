@@ -68,8 +68,9 @@ var _saved_cam_view := Vector3(-0.707, -0.707, 1.8)
 
 
 ## Builds the full multi-story scene from `building_plan`, attaching `FloorLightPools` and
-## `FowField` and wiring all shader uniforms. Pass `include_yard = false` and `placement`
-## (`{"id", "center", "yaw", "base_y"}`) when mounting onto an outdoor authored map.
+## optionally `FowField` and wiring all shader uniforms. Pass `include_yard = false`, `placement`,
+## and `allocate_fow = false` when mounting onto an outdoor authored map via `BuildingManager`
+## (avoiding unused GPU SubViewports in Authoring or when FoW is disabled).
 func setup(
 	building_plan: BuildingPlan,
 	bounds := Rect2(-16.0, -16.0, 32.0, 32.0),
@@ -77,7 +78,8 @@ func setup(
 	open_sky := true,
 	include_yard := true,
 	placement := {},
-	light_bounds := Rect2()
+	light_bounds := Rect2(),
+	allocate_fow := true
 ) -> void:
 	_include_yard = include_yard
 	_local_plan = building_plan
@@ -110,16 +112,38 @@ func setup(
 		if fow.get_parent() == self:
 			remove_child(fow)
 		fow.queue_free()
-	fow = FowField.new()
-	fow.name = "FowField"
-	add_child(fow)
-	fow.setup(plan, world_bounds, FowField.DEFAULT_RESOLUTION)
+		fow = null
+	if allocate_fow:
+		ensure_fow()
 
 	_build_scene_geometry()
 	_build_grid_decks()
 	sync_shader_bindings()
 	set_view_floor(0 if include_yard else plan.floor_count())
 	apply_cutaway_view(Vector3(0.55, 0.55, 1.8))
+
+
+## Lazily creates and configures this view's own `FowField` (idempotent). Called immediately by
+## standalone fixture setups and on demand by `VisibilityController` when FoW is enabled on a
+## single-building outdoor map.
+func ensure_fow() -> FowField:
+	if fow != null and is_instance_valid(fow):
+		return fow
+	if plan == null:
+		return null
+	fow = FowField.new()
+	fow.name = "FowField"
+	add_child(fow)
+	fow.setup(plan, world_bounds, FowField.DEFAULT_RESOLUTION)
+	if not _all_materials.is_empty():
+		sync_shader_bindings()
+	return fow
+
+
+## True when this view owns a standalone `SummerYard` covering `world_bounds` (false when mounted
+## onto outdoor `AuthoredTerrain` by `BuildingManager`).
+func has_yard() -> bool:
+	return _include_yard and _yard_node != null and is_instance_valid(_yard_node)
 
 
 ## Sets which floor the camera is viewing (`0` = Ground, `1` = Balcony/Upper, `2` = Roof/Exterior).
@@ -512,9 +536,11 @@ func _build_scene_geometry() -> void:
 		mi.name = entry[0]
 		mi.mesh = entry[1]
 		mi.material_override = entry[2]
-		mi.set_instance_shader_parameter(&"floor_idx", geom_plan.floor_count() - 1)
+		mi.set_instance_shader_parameter(
+			&"floor_idx", 0 if not _include_yard else geom_plan.floor_count() - 1
+		)
 		mi.set_instance_shader_parameter(&"indoor_surface", 0.0)
-		mi.set_instance_shader_parameter(&"apply_fow", 0.0)
+		mi.set_instance_shader_parameter(&"apply_fow", 0.0 if _include_yard else 1.0)
 		_roof_node.add_child(mi)
 
 

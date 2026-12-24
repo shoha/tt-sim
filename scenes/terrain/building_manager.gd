@@ -93,7 +93,7 @@ func sync(doc: MapDocument) -> void:
 			"yaw": float(rec.get("yaw", 0.0)),
 			"base_y": float(rec.get("base_y", 0.0)),
 		}
-		bv.setup(local_plan, map_bounds, null, open_sky, false, placement, lp_bounds)
+		bv.setup(local_plan, map_bounds, null, open_sky, false, placement, lp_bounds, false)
 		_views[bid] = bv
 		_signatures[bid] = sig
 		any_changed = true
@@ -148,7 +148,8 @@ func max_floor_count() -> int:
 	return highest
 
 
-## Highest walkable world Y across all currently visible building floors (for token drag downcasts).
+## Highest walkable world Y across all currently visible building floors (for token drag downcasts),
+## transformed into world space on scaled/offset maps.
 func world_top() -> float:
 	var top := -INF
 	for bv: BuildingView in _views.values():
@@ -159,7 +160,32 @@ func world_top() -> float:
 			var f := bv.plan.get_floor(fi)
 			if not f.is_empty():
 				top = maxf(top, float(f.get("floor_y", 0.0)) + 0.5)
+	if top == -INF:
+		return -INF
+	if is_inside_tree():
+		return (global_transform * Vector3(0.0, top, 0.0)).y
 	return top
+
+
+## Moves the existing `BuildingView` transform directly during an Authoring drag preview without
+## rebuilding meshes, light pools, or FoW SubViewports every frame.
+func preview_transform(building_id: int, center_map: Vector2, yaw: float, base_y: float) -> bool:
+	var bv := view_of(building_id)
+	if bv == null:
+		return false
+	bv.position = Vector3(center_map.x, base_y, center_map.y)
+	bv.rotation = Vector3(0.0, wrapf(yaw, -PI, PI), 0.0)
+	return true
+
+
+## Restores `building_id`'s `BuildingView` transform from `rec` after a canceled drag preview.
+func restore_transform(building_id: int, rec: Dictionary) -> void:
+	var bv := view_of(building_id)
+	if bv == null or rec.is_empty():
+		return
+	var c: Vector2 = rec.get("center", Vector2.ZERO)
+	bv.position = Vector3(c.x, float(rec.get("base_y", 0.0)), c.y)
+	bv.rotation = Vector3(0.0, float(rec.get("yaw", 0.0)), 0.0)
 
 
 ## Returns the id of the enterable building whose world footprint holds `map_xz`, or -1.

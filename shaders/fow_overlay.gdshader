@@ -18,6 +18,11 @@ uniform sampler2D depth_texture : hint_depth_texture;
 uniform sampler2D fow_vis : filter_linear, repeat_disable;
 uniform sampler2D fow_exp : filter_linear, repeat_disable;
 uniform vec4 fow_rect = vec4(-16.0, -16.0, 0.03125, 0.03125);
+// Optional building-footprint mask (L8, 1.0 inside outdoor-mounted BuildingView footprints):
+// skips pixels shaded per-floor by BuildingView's own shaders so outdoor terrain receives FoW
+// with zero double-glazing and zero Floor 0 fog painted over upper stories.
+uniform sampler2D fow_skip_mask : filter_nearest, repeat_disable;
+uniform float fow_skip_on = 0.0;
 // 0.0 = Player (or Preview as Player): opaque deep ink shroud on unexplored.
 // 1.0 = GM view: translucent indigo dim so the GM sees the full map underneath.
 uniform float gm_mode = 0.0;
@@ -72,6 +77,16 @@ void fragment() {
 	vec4 view_pos = INV_PROJECTION_MATRIX * clip_pos;
 	view_pos /= view_pos.w;
 	vec3 world_pos = (INV_VIEW_MATRIX * view_pos).xyz;
+
+	if (fow_skip_on > 0.5) {
+		vec2 suv = (world_pos.xz - fow_rect.xy) * fow_rect.zw;
+		if (suv.x >= 0.0 && suv.y >= 0.0 && suv.x <= 1.0 && suv.y <= 1.0) {
+			ivec2 ssz = textureSize(fow_skip_mask, 0);
+			if (ssz.x > 0 && ssz.y > 0 && texture(fow_skip_mask, suv).r > 0.5) {
+				discard;
+			}
+		}
+	}
 
 	vec2 ve = fow_sample(world_pos.xz);
 	float brush = fow_vnoise(world_pos.xz * 2.4) * 0.16 - 0.08;

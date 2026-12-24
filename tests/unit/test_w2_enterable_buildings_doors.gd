@@ -442,10 +442,20 @@ func test_authoring_place_move_rotate_delete_convert_and_undo_redo() -> void:
 	assert_eq(doc.structures.size(), 0, "single redo re-applies conversion")
 	assert_eq(doc.buildings.size(), 2)
 
-	# Verify StructureToolPane Enterable Interiors controls & ShadowGutter compliance.
+	# Verify StructureToolPane hides enterable controls by default (Play Events drawer)
+	# and exposes them cleanly with 0 ShadowGutter violations once enabled in Authoring.
 	var pane := StructureToolPane.new()
 	pane.custom_minimum_size = Vector2(240.0, 0.0)
 	add_child_autofree(pane)
+	assert_false(
+		pane.interiors_foldout.visible, "Enterable foldout stays hidden in Play Events drawer"
+	)
+	assert_false(
+		pane.make_enterable_button.visible, "Make enterable stays hidden in Play Events drawer"
+	)
+	pane.set_enterable_available(true)
+	assert_true(pane.interiors_foldout.visible, "Enterable foldout shown in Authoring")
+	assert_true(pane.make_enterable_button.visible, "Make enterable shown in Authoring")
 	pane.interiors_foldout.expanded = true
 	await wait_process_frames(2)
 	for tw in get_tree().get_processed_tweens():
@@ -454,7 +464,14 @@ func test_authoring_place_move_rotate_delete_convert_and_undo_redo() -> void:
 	assert_not_null(pane.enterable_toggle)
 	assert_eq(pane.blueprint_buttons.size(), 3, "3 enterable blueprint chips")
 	assert_eq(pane.cutaway_tabs.tab_ids().size(), 3, "1F / 2F / Roof cutaway preview tabs")
-	assert_not_null(pane.make_enterable_button, "Make enterable button exists on selection bar")
+	var emitted_floors: Array[int] = []
+	pane.cutaway_preview_changed.connect(func(fi: int) -> void: emitted_floors.append(fi))
+	pane.cutaway_tabs.tab_selected.emit(&"roof")
+	assert_eq(
+		emitted_floors,
+		[BuildingCatalog.MAX_STORIES],
+		"Roof tab emits BuildingCatalog.MAX_STORIES so 3F/4F buildings show full roof"
+	)
 	assert_lte(pane.size.x, 480.0, "StructureToolPane stays strictly <= 480 px")
 	assert_eq(
 		ShadowGutter.violations(pane.interiors_foldout),
@@ -492,6 +509,10 @@ func test_play_floor_switcher_grid_decks_token_hiding_and_root_window_focus_guar
 		"Floor Switcher pill has 0 ShadowGutter violations"
 	)
 
+	assert_null(
+		bv.fow, "Outdoor BuildingManager mount skips FowField SubViewports while FoW is OFF"
+	)
+	bv.ensure_fow()
 	var fow_updates_before := bv.fow.update_count()
 
 	# Roof view (2): roof visible, all tokens unhidden by cutaway, 0 deck layers.
@@ -730,4 +751,230 @@ func test_clickable_doors_light_fow_p2p_sync_late_joiner_and_gm_lock() -> void:
 			Callable(probe_bpc, &"_on_late_joiner_connected")
 		),
 		"late_joiner_connected disconnected cleanly on _exit_tree"
+	)
+
+
+# =============================================================================
+# 7. REWORK ROUND 1 REGRESSION TESTS (OUTDOOR FOW, ROOF/FOW DOOR GATES, DRAG/REMOTE
+#    CUTAWAY, TOKEN CLICK PRIORITY, SCALED WORLD_TOP, FAST PREVIEW & RIDGE BOUNDS)
+# =============================================================================
+
+
+func test_outdoor_fow_overlay_active_with_skip_mask_and_clears_stale_occluders() -> void:
+	var ctx := _make_play_map_with_tavern()
+	var bv: BuildingView = ctx["view"]
+	var hero := _make_token("OutdoorScout", "rw_scout", TavernFixture.HALL_OBSERVER_POS, true)
+	assert_not_null(hero)
+
+	# Outdoor BuildingView does NOT own a SummerYard -> FowOverlay stays active for outdoor
+	# terrain with fow_skip_mask masking out the building footprint (0 double-glazing).
+	assert_false(bv.has_yard(), "outdoor mounted BuildingView has_yard() == false")
+	assert_null(bv.fow, "outdoor mounted BuildingView starts with 0 FowField SubViewports")
+
+	var vc := VisibilityController.new()
+	add_child_autofree(vc)
+	vc.setup(null, ctx["cam"], null)
+	vc.on_map_loaded(LevelData.new(), ctx["root"], ctx["doc"])
+	vc.set_enabled(true, false)
+
+	assert_not_null(bv.fow, "enabling FoW lazily allocates BuildingView FowField")
+	assert_eq(vc.fow, bv.fow, "single-building map binds BuildingView FowField")
+	assert_not_null(vc._overlay_mesh, "FowOverlay mesh created for outdoor terrain")
+	assert_true(vc._overlay_mesh.visible, "FowOverlay stays VISIBLE on outdoor authored maps")
+	assert_almost_eq(
+		float(vc._overlay_mat.get_shader_parameter("fow_skip_on")),
+		1.0,
+		0.001,
+		"FowOverlay enables building footprint skip mask to avoid double-glazing"
+	)
+	assert_not_null(
+		vc._overlay_mat.get_shader_parameter("fow_skip_mask"), "fow_skip_mask texture bound"
+	)
+
+	# Outdoor custom occluders apply AND clear cleanly when emptied (no stale wall retained).
+	vc.set_custom_occluders(
+		PackedVector2Array([Vector2(0.0, 6.0), Vector2(4.0, 6.0)]),
+		PackedFloat32Array([0.0, 6.0, 4.0, 6.0, 0.0, 3.0, 55.0])
+	)
+	vc.recompute_now()
+	assert_false(vc.fow._ext_segments_2d[0].is_empty(), "custom outdoor occluder injected")
+	vc.set_custom_occluders(PackedVector2Array(), PackedFloat32Array())
+	vc.recompute_now()
+	assert_true(
+		vc.fow._ext_segments_2d[0].is_empty(),
+		"clearing custom occluders clears single-building FowField external occluders"
+	)
+
+	# Standalone fixture WITH SummerYard still suppresses FowOverlay as before.
+	var stand_root := Node3D.new()
+	add_child_autofree(stand_root)
+	var stand_bv := BuildingView.new()
+	stand_root.add_child(stand_bv)
+	stand_bv.setup(TavernFixture.build(), Rect2(-16.0, -16.0, 32.0, 32.0), null, true, true)
+	assert_true(stand_bv.has_yard(), "standalone fixture owns SummerYard")
+	vc.on_map_loaded(LevelData.new(), stand_root, null)
+	vc.set_enabled(true, false)
+	assert_false(vc._overlay_mesh.visible, "standalone SummerYard BuildingView hides FowOverlay")
+
+
+func test_doors_blocked_through_closed_roof_unexplored_fow_and_token_clicks() -> void:
+	var ctx := _make_play_map_with_tavern()
+	var bv: BuildingView = ctx["view"]
+	var hero := _make_token("Hero", "rw_h", TavernFixture.HALL_OBSERVER_POS, true)
+	assert_not_null(hero)
+
+	var vc := VisibilityController.new()
+	add_child_autofree(vc)
+	vc.setup(null, ctx["cam"], null)
+	vc.on_map_loaded(LevelData.new(), ctx["root"], ctx["doc"])
+	vc.set_enabled(true, false)
+	vc.set_preview_as_player(true)
+
+	var bpc := BuildingPlayController.new()
+	add_child_autofree(bpc)
+	bpc.visibility_controller = vc
+	bpc.setup(null, ctx["cam"], null)
+	bpc.on_map_loaded(LevelData.new(), ctx["root"], ctx["doc"])
+
+	# 1. Closed Roof (cutaway_floor = 2): interior storeroom door is NOT pickable or E-reachable,
+	#    while exterior front door remains pickable!
+	bpc.set_cutaway_floor(2)
+	assert_false(bv.roof_hidden, "Roof is closed")
+	assert_true(
+		bpc.pick_door_from_ray(Vector3(0.0, 1.1, 0.0), Vector3(1.0, 0.0, 0.0)).is_empty(),
+		"Interior storeroom door cannot be ray-picked through a closed roof"
+	)
+	assert_true(
+		bpc.find_nearest_door(Vector3(2.5, 0.0, 0.0), 1.5).is_empty(),
+		"Interior storeroom door cannot be E-interacted through a closed roof"
+	)
+	var ext_pick := bpc.pick_door_from_ray(Vector3(0.0, 1.1, 8.0), Vector3(0.0, 0.0, -1.0))
+	assert_eq(
+		String(ext_pick.get("portal_id", "")),
+		"door_front",
+		"Exterior front door stays clickable even with Roof shown"
+	)
+
+	# 2. Unexplored FoW door (Floor 1 door_guest_north with observer only on Floor 0):
+	#    never picked, never toggled locally in Player view, and refused by Host RPC!
+	bpc.set_cutaway_floor(1)
+	assert_true(
+		bpc.pick_door_from_ray(Vector3(1.0, 4.3, -4.3), Vector3(1.0, 0.0, 0.0)).is_empty(),
+		"Unexplored Floor 1 interior door is invisible to Player ray-pick"
+	)
+	assert_true(
+		bpc.find_nearest_door(Vector3(2.5, 3.2, -4.3), 2.0).is_empty(),
+		"Unexplored Floor 1 interior door is invisible to Player E-interact"
+	)
+	var unexp := bpc.request_toggle_door(1, "door_guest_north", false)
+	assert_eq(
+		String(unexp.get("reason", "")),
+		"unexplored",
+		"Player request_toggle_door refuses unexplored door"
+	)
+	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
+	NetworkManager.set_player_role(NetworkManager.PlayerRole.GM)
+	NetworkManager._players[42] = {"name": "Rogue", "role": NetworkManager.PlayerRole.PLAYER}
+	assert_false(
+		bpc.handle_client_door_toggle(42, 1, "door_guest_north"),
+		"Host refuses client RPC toggling an unexplored interior door"
+	)
+	assert_false(bv.plan.is_door_open("door_guest_north"), "Unexplored door stays closed")
+
+	# 3. Visible token standing in doorway yields click to token selection instead of toggling door.
+	bpc.set_cutaway_floor(0)
+	bpc.token_under_pointer = func(_pos: Vector2) -> bool: return true
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = ctx["cam"].unproject_position(Vector3(3.0, 1.1, 0.0))
+	assert_false(
+		bpc.handle_input(click), "Door click yields when pointer is over a visible board token"
+	)
+	assert_false(bv.plan.is_door_open("door_storeroom"), "Door stayed closed under token click")
+	bpc.token_under_pointer = Callable()
+
+	# Cutaway-hidden token never blocks visibility hit checks.
+	var cut_tok := _make_token("Upstairs", "rw_cut", Vector3(0.0, 3.2, 3.0), false)
+	cut_tok.set_cutaway_hidden(true)
+	assert_false(
+		GameMap._is_token_visible_to_viewer(cut_tok, false),
+		"Cutaway-hidden token is treated as non-blocking even in GM view"
+	)
+
+
+func test_drag_remote_token_cutaway_scaled_world_top_fast_preview_and_ridge_bounds() -> void:
+	# 1. Mid-drag transform_updated & remote network interpolation update upper-floor cutaway.
+	var ctx := _make_play_map_with_tavern()
+	var mgr: BuildingManager = ctx["mgr"]
+	var mover := _make_token("Climber", "rw_climb", Vector3(-0.5, 0.0, 3.2), false)
+	var bpc := BuildingPlayController.new()
+	add_child_autofree(bpc)
+	bpc.setup(null, ctx["cam"], null)
+	bpc.on_map_loaded(LevelData.new(), ctx["root"], ctx["doc"])
+	bpc.set_cutaway_floor(0)
+	assert_false(mover.is_hidden_by_cutaway(), "Token on Floor 0 starts visible on 1F cutaway")
+
+	# Mid-drag transform_updated moving token onto Floor 1 balcony hides it immediately.
+	mover.rigid_body.global_position = Vector3(-0.5, 3.2, 3.2)
+	mover.transform_updated.emit()
+	assert_true(
+		mover.is_hidden_by_cutaway(), "Mid-drag transform_updated hides token moved to Floor 1"
+	)
+
+	# Remote network interpolation moving token back to Floor 0 without signals updates via _process.
+	mover.rigid_body.global_position = Vector3(-0.5, 0.0, 3.2)
+	await wait_process_frames(2)
+	assert_false(
+		mover.is_hidden_by_cutaway(),
+		"Remote network interpolation moving token to Floor 0 restores visibility"
+	)
+
+	# 2. BuildingManager.world_top() respects scaled/offset map transforms.
+	var unscaled_top := mgr.world_top()
+	mgr.scale = Vector3(2.0, 2.0, 2.0)
+	mgr.position = Vector3(0.0, 3.0, 0.0)
+	assert_almost_eq(
+		mgr.world_top(),
+		unscaled_top * 2.0 + 3.0,
+		0.01,
+		"BuildingManager.world_top() transforms through global_transform on scaled/offset maps"
+	)
+	mgr.scale = Vector3.ONE
+	mgr.position = Vector3.ZERO
+
+	# 3. Authoring preview_building() moves existing BuildingView directly without rebuilding!
+	var map_root := Node3D.new()
+	map_root.name = "LevelMap"
+	add_child_autofree(map_root)
+	var doc := MapDocument.create_flat(Vector2i(24, 24), "grass", "v", 9)
+	map_root.add_child(AuthoredTerrain.create(doc))
+	var history := AuthoringHistory.new()
+	var editor := AuthoringEditor.create(doc, map_root, history)
+	var bid := editor.buildings.place_building(
+		BuildingCatalog.BLUEPRINT_WATCHTOWER, Vector3(0.0, 0.0, 0.0), 0.0
+	)
+	var emgr := BuildingManager.of_map(map_root)
+	var bv_before := emgr.view_of(bid)
+	assert_true(editor.buildings.preview_building(bid, Vector2(4.0, -2.0), 0.5))
+	assert_same(
+		emgr.view_of(bid), bv_before, "preview_building() reuses existing BuildingView (0 rebuild)"
+	)
+	assert_almost_eq(bv_before.position.x, 4.0, 0.01, "preview_building() updates position live")
+	assert_almost_eq(bv_before.rotation.y, 0.5, 0.01, "preview_building() updates rotation live")
+	editor.buildings.end_preview(bid)
+	assert_same(emgr.view_of(bid), bv_before, "end_preview() restores transform without rebuild")
+	assert_almost_eq(bv_before.position.x, 0.0, 0.01, "end_preview() restored original position")
+
+	# 4. BuildingPlanIO rejects excessive ridge_y / roof rise bounds.
+	var bad_ridge := BuildingCatalog.serialize_plan(TavernFixture.build())
+	(bad_ridge["roof"] as Dictionary)["ridge_y"] = 5000.0
+	assert_true(
+		BuildingCatalog.deserialize_plan(bad_ridge) is String, "ridge_y > MAX_ABS_HEIGHT_M rejected"
+	)
+	var bad_rise := BuildingCatalog.serialize_plan(TavernFixture.build())
+	(bad_rise["roof"] as Dictionary)["ridge_y"] = 60.0
+	assert_true(
+		BuildingCatalog.deserialize_plan(bad_rise) is String,
+		"ridge_y - base_y > MAX_ROOF_RISE_M rejected"
 	)

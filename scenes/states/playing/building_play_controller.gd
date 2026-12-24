@@ -35,6 +35,8 @@ var floor_tabs: SegmentedTabs = null
 var hovered_door: Dictionary = {}
 ## Optional direct VisibilityController binding (auto-resolved from `_game_map` when unset).
 var visibility_controller: VisibilityController = null
+## Optional test/host seam (`func(screen_pos: Vector2) -> bool`): overrides visible-token hit test.
+var token_under_pointer: Callable = Callable()
 
 var _game_map: GameMap = null
 var _camera: Camera3D = null
@@ -51,6 +53,7 @@ var _hover_pointer := Vector2.INF
 var _hover_dirty := false
 var _last_cam_basis := Basis()
 var _tracked_tokens: Dictionary = {}  # instance_id -> BoardToken
+var _token_floor_cache: Dictionary = {}  # instance_id -> last observed floor index
 var _client_door_times: Dictionary = {}  # peer_id -> last toggle time (s)
 
 
@@ -216,7 +219,7 @@ func handle_input(event: InputEvent) -> bool:
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 			return false
-		if _is_pointer_blocked():
+		if _is_pointer_blocked(mb.position):
 			return false
 		var hit := pick_door_at_screen(mb.position)
 		if hit.is_empty():
@@ -247,11 +250,16 @@ func _is_text_input_focused() -> bool:
 	return false
 
 
-func _is_pointer_blocked() -> bool:
+func _is_pointer_blocked(screen_pos := Vector2.INF) -> bool:
 	if _game_map != null:
 		if _game_map.is_mouse_over_gui():
 			return true
 		if _game_map.drag_and_drop_node != null and _game_map.drag_and_drop_node.is_dragging():
+			return true
+		if screen_pos != Vector2.INF and _game_map._is_mouse_over_visible_token(screen_pos):
+			return true
+	if screen_pos != Vector2.INF and token_under_pointer.is_valid():
+		if bool(token_under_pointer.call(screen_pos)):
 			return true
 	return false
 
@@ -265,9 +273,13 @@ func _process(_delta: float) -> void:
 		if cb != _last_cam_basis:
 			_last_cam_basis = cb
 			_apply_camera_cutaway(_camera)
+	if cutaway_floor < max_floor_count():
+		_poll_remote_token_floors()
 	if _hover_dirty:
 		_hover_dirty = false
-		var next_hover := {} if _is_pointer_blocked() else pick_door_at_screen(_hover_pointer)
+		var next_hover := (
+			{} if _is_pointer_blocked(_hover_pointer) else pick_door_at_screen(_hover_pointer)
+		)
 		if (
 			int(next_hover.get("building_id", -1)) != int(hovered_door.get("building_id", -1))
 			or String(next_hover.get("portal_id", "")) != String(hovered_door.get("portal_id", ""))
@@ -309,12 +321,18 @@ func pick_door_from_ray(ray_origin: Vector3, ray_dir: Vector3) -> Dictionary:
 	var dir := (inv.basis * ray_dir).normalized()
 	var best_t := INF
 	var best: Dictionary = {}
+	var vc := _active_visibility_controller()
+	var enforce_fow := vc != null and vc.enabled and vc.is_player_perspective()
 	for bv in _building_views:
 		if not is_instance_valid(bv) or bv.plan == null:
 			continue
 		for p: Dictionary in bv.plan.door_portals():
 			var fi := int(p.get("floor", 0))
 			if fi > bv.view_floor:
+				continue
+			if not bv.roof_hidden and not bool(p.get("exterior", false)):
+				continue
+			if enforce_fow and not _is_door_known_in_fow(p, vc):
 				continue
 			var f := bv.plan.get_floor(fi)
 			if f.is_empty():
@@ -353,12 +371,18 @@ func find_nearest_door(world_pos: Vector3, max_dist_m := DOOR_INTERACT_REACH_M) 
 	var map_xform := _map_xform()
 	var local_pos := map_xform.affine_inverse() * world_pos
 	var pos_xz := Vector2(local_pos.x, local_pos.z)
+	var vc := _active_visibility_controller()
+	var enforce_fow := vc != null and vc.enabled and vc.is_player_perspective()
 	for bv in _building_views:
 		if not is_instance_valid(bv) or bv.plan == null:
 			continue
 		for p: Dictionary in bv.plan.door_portals():
 			var fi := int(p.get("floor", 0))
 			if fi > bv.view_floor:
+				continue
+			if not bv.roof_hidden and not bool(p.get("exterior", false)):
+				continue
+			if enforce_fow and not _is_door_known_in_fow(p, vc):
 				continue
 			var f := bv.plan.get_floor(fi)
 			if f.is_empty():
@@ -406,6 +430,15 @@ func request_toggle_door(building_id: int, portal_id: String, animate: bool = tr
 	var p := bv.plan.get_portal(portal_id)
 	if p.is_empty() or String(p.get("kind", "")) != BuildingPlan.PORTAL_DOOR:
 		return {}
+	var vc := _active_visibility_controller()
+	if (
+		vc != null
+		and vc.enabled
+		and vc.is_player_perspective()
+		and not _is_door_known_in_fow(p, vc)
+	):
+		door_refused.emit(building_id, portal_id, "unexplored")
+		return {"refused": true, "reason": "unexplored"}
 	if bool(p.get("locked", false)) and not NetworkManager.has_gm_access():
 		var label := String(p.get("label", portal_id))
 		door_refused.emit(building_id, portal_id, "locked")
@@ -568,6 +601,15 @@ func handle_client_door_toggle(sender_id: int, building_id: Variant, portal_id: 
 	var p := bv.plan.get_portal(pid)
 	if p.is_empty() or String(p.get("kind", "")) != BuildingPlan.PORTAL_DOOR:
 		return false
+	var vc := _active_visibility_controller()
+	if (
+		vc != null
+		and vc.enabled
+		and not _is_peer_gm(sender_id)
+		and not _is_door_known_in_fow(p, vc)
+	):
+		door_refused.emit(bid, pid, "unexplored")
+		return false
 	if bool(p.get("locked", false)):
 		door_refused.emit(bid, pid, "locked")
 		return false
@@ -644,7 +686,7 @@ func _rebuild_floor_tabs(max_floors: int) -> void:
 	if parent == null:
 		return
 	parent.remove_child(floor_tabs)
-	floor_tabs.queue_free()
+	floor_tabs.free()
 	floor_tabs = SegmentedTabs.new()
 	floor_tabs.name = "FloorSwitcherTabs"
 	for fi in range(max_floors):
@@ -936,6 +978,8 @@ func _sync_tracked_tokens() -> void:
 			_tracked_tokens[tid] = tok
 			if not tok.transform_changed.is_connected(_on_token_moved):
 				tok.transform_changed.connect(_on_token_moved)
+			if not tok.transform_updated.is_connected(_on_token_moved):
+				tok.transform_updated.connect(_on_token_moved)
 	for tid: int in _tracked_tokens.keys():
 		if not live.has(tid):
 			_disconnect_token(tid)
@@ -945,20 +989,88 @@ func _disconnect_all_tokens() -> void:
 	for tid: int in _tracked_tokens.keys():
 		_disconnect_token(tid)
 	_tracked_tokens.clear()
+	_token_floor_cache.clear()
 
 
 func _disconnect_token(tid: int) -> void:
 	var tok: Variant = _tracked_tokens.get(tid)
 	_tracked_tokens.erase(tid)
+	_token_floor_cache.erase(tid)
 	if is_instance_valid(tok):
 		var bt := tok as BoardToken
-		if bt != null and bt.transform_changed.is_connected(_on_token_moved):
-			bt.transform_changed.disconnect(_on_token_moved)
+		if bt != null:
+			if bt.transform_changed.is_connected(_on_token_moved):
+				bt.transform_changed.disconnect(_on_token_moved)
+			if bt.transform_updated.is_connected(_on_token_moved):
+				bt.transform_updated.disconnect(_on_token_moved)
 
 
 func _on_token_moved() -> void:
 	if has_buildings():
 		_apply_token_cutaway()
+
+
+func _poll_remote_token_floors() -> void:
+	var inv := _map_xform().affine_inverse()
+	var any_changed := false
+	for tid: int in _tracked_tokens.keys():
+		var raw: Variant = _tracked_tokens.get(tid)
+		if not is_instance_valid(raw):
+			continue
+		var tok := raw as BoardToken
+		if tok == null:
+			continue
+		var pos := inv * _token_world_pos(tok)
+		var xz := Vector2(pos.x, pos.z)
+		var cur_fi := -1
+		for bv in _building_views:
+			if is_instance_valid(bv) and bv.plan != null and bv.plan.is_inside_footprint(xz):
+				cur_fi = bv.plan.floor_index_for_y(pos.y)
+				break
+		if int(_token_floor_cache.get(tid, -2)) != cur_fi:
+			_token_floor_cache[tid] = cur_fi
+			any_changed = true
+	if any_changed:
+		_apply_token_cutaway()
+
+
+func _active_visibility_controller() -> VisibilityController:
+	if is_instance_valid(visibility_controller):
+		return visibility_controller
+	if _game_map != null and is_instance_valid(_game_map.visibility_controller):
+		return _game_map.visibility_controller
+	return null
+
+
+static func _is_door_known_in_fow(p: Dictionary, vc: VisibilityController) -> bool:
+	if vc == null or not vc.enabled or vc.fow == null:
+		return true
+	var fi := int(p.get("floor", 0))
+	var pa: Vector2 = p["a"]
+	var pb: Vector2 = p["b"]
+	var mid := (pa + pb) * 0.5
+	var ab := pb - pa
+	if ab.length_squared() < 1e-6:
+		return vc.fow.is_visible_2d(fi, mid) or vc.fow.is_explored_2d(fi, mid)
+	var normal := Vector2(-ab.y, ab.x).normalized() * 0.45
+	var side_a := mid + normal
+	var side_b := mid - normal
+	return (
+		vc.fow.is_visible_2d(fi, side_a)
+		or vc.fow.is_visible_2d(fi, side_b)
+		or vc.fow.is_explored_2d(fi, side_a)
+		or vc.fow.is_explored_2d(fi, side_b)
+	)
+
+
+static func _is_peer_gm(peer_id: int) -> bool:
+	if peer_id == 1:
+		return true
+	var info: Variant = NetworkManager.get_players().get(peer_id)
+	if info is Dictionary:
+		var role := int((info as Dictionary).get("role", NetworkManager.PlayerRole.PLAYER))
+		return role == NetworkManager.PlayerRole.GM
+	return false
 
 
 static func _swung_door_end(pa: Vector2, pb: Vector2) -> Vector2:
