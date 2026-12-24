@@ -54,6 +54,7 @@ func _setup_context_menu() -> void:
 		_context_menu.edit_avatar_requested.connect(_on_context_menu_edit_avatar_requested)
 		_context_menu.sightline_requested.connect(_on_context_menu_sightline_requested)
 		_context_menu.vision_changed.connect(_on_context_menu_vision_changed)
+		_context_menu.status_effects_changed.connect(_on_context_menu_status_effects_changed)
 
 
 ## Open the context menu for a token at the given screen position.
@@ -405,3 +406,17 @@ func _on_context_menu_vision_changed(
 		return
 	token.set_vision_radius(vision_radius_m)
 	token.set_darkvision_radius(darkvision_radius_m)
+
+
+func _on_context_menu_status_effects_changed(token: BoardToken, effects: Array[String]) -> void:
+	if not is_instance_valid(token) or not NetworkManager.has_gm_access():
+		return
+	var old_effects := token.status_effects.duplicate()
+	var next_effects := TokenStatus.normalize_list(effects)
+	if old_effects == next_effects:
+		return
+	if _game_map._action_history:
+		_game_map._action_history.record_property_change(
+			token.network_id, "status_effects", old_effects, next_effects
+		)
+	token.set_status_effects(next_effects)

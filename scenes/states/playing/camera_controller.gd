@@ -70,6 +70,8 @@ const REFERENCE_ASPECT := 16.0 / 9.0  # Reference window aspect ratio for frustu
 var ground_top_y: float = 0.0
 ## The on-screen compass and tilt handle, or null before setup().
 var compass: CameraCompass = null
+## The world-viewport token map pins and painted HP/status overlay, or null before setup().
+var markers: TokenMarkers = null
 ## The eye-level view (always there, active or not); set_view_mode(eye) or F9 makes it active.
 var eye: EyeView = EyeView.new()
 
@@ -155,7 +157,7 @@ func setup(game_map: GameMap) -> void:
 	# React to viewport resizes (e.g. window resize) so aspect correction stays current
 	game_map.world_viewport.size_changed.connect(_on_viewport_size_changed)
 	_view = CameraView.new(self, game_map)
-	var markers := TokenMarkers.attach(
+	markers = TokenMarkers.attach(
 		game_map.world_viewport, game_map.camera_node, game_map.is_mouse_over_gui
 	)
 	markers.turn_requested.connect(_turn_toward)

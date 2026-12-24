@@ -230,6 +230,56 @@ func toggle_visibility() -> void:
 	set_visible_to_players(not is_visible_to_players)
 
 
+# Status effect management
+func has_status_effect(effect: String) -> bool:
+	return TokenStatus.has_effect(status_effects, effect)
+
+
+func add_status_effect(effect: String) -> bool:
+	var norm := TokenStatus.normalize_effect(effect)
+	if norm.is_empty() or status_effects.size() >= TokenStatus.MAX_EFFECTS_PER_TOKEN:
+		return false
+	if TokenStatus.has_effect(status_effects, norm):
+		return false
+	status_effects.append(norm)
+	status_effect_added.emit(norm)
+	return true
+
+
+func remove_status_effect(effect: String) -> bool:
+	var target := TokenStatus.normalize_effect(effect).to_lower()
+	if target.is_empty():
+		return false
+	for i in status_effects.size():
+		if status_effects[i].to_lower() == target:
+			var removed := status_effects[i]
+			status_effects.remove_at(i)
+			status_effect_removed.emit(removed)
+			return true
+	return false
+
+
+func toggle_status_effect(effect: String) -> bool:
+	if has_status_effect(effect):
+		remove_status_effect(effect)
+		return false
+	return add_status_effect(effect)
+
+
+func set_status_effects(effects: Array) -> void:
+	var next := TokenStatus.normalize_list(effects)
+	if next == status_effects:
+		return
+	var prev := status_effects.duplicate()
+	status_effects = next
+	for old_eff in prev:
+		if not TokenStatus.has_effect(status_effects, old_eff):
+			status_effect_removed.emit(old_eff)
+	for new_eff in status_effects:
+		if not TokenStatus.has_effect(prev, new_eff):
+			status_effect_added.emit(new_eff)
+
+
 ## Sets per-token vision radius in meters (< 0.0 inherits default vision radius; 0.0 = blind).
 func set_vision_radius(radius_m: float) -> void:
 	var clamped := -1.0 if radius_m < 0.0 else clampf(radius_m, 0.0, 200.0)

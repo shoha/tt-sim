@@ -10,6 +10,10 @@ extends RefCounted
 const WORDS := {
 	&"tokens": "Tokens",
 	&"tokens_tip": "Add a token to the table",
+	&"initiative": "Turns",
+	&"initiative_tip": "Initiative and turn order tracker",
+	&"dice": "Dice",
+	&"dice_tip": "Dice roller and table roll log",
 	&"measure": "Measure",
 	&"measure_tip": "Measure distances (M). Tab changes the shape, right click ends it",
 	&"sightline": "Sightline",

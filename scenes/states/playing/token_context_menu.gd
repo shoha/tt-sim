@@ -19,12 +19,19 @@ signal rename_requested(token: BoardToken, new_name: String)
 signal edit_avatar_requested(token: BoardToken)
 signal sightline_requested(token: BoardToken)
 signal vision_changed(token: BoardToken, vision_radius_m: float, darkvision_radius_m: float)
+signal status_effects_changed(token: BoardToken, effects: Array[String])
 
 var target_token: BoardToken = null
 var _sightline_button: Button = null
 var _vision_container: VBoxContainer = null
 var _vision_input: SpinBox = null
 var _darkvision_input: SpinBox = null
+var _conditions_foldout: Foldout = null
+var _condition_checks: Dictionary = {}  # condition name -> CheckBox
+var _custom_conditions_box: HFlowContainer = null
+var _custom_condition_input: LineEdit = null
+var _conditions_readonly_label: Label = null
+var _updating_conditions: bool = false
 
 @onready var input_field: LineEdit = get_node(
 	"MenuPanel/VBoxContainer/CustomDamageContainer/HPAdjustmentInput"
@@ -52,6 +59,7 @@ func _ready() -> void:
 	trans_in_type = UiMotion.ARRIVE_TRANS
 	trans_out_type = UiMotion.EXIT_TRANS
 	_build_visibility_controls()
+	_build_conditions_controls()
 	super._ready()
 
 
@@ -123,6 +131,74 @@ func _build_visibility_controls() -> void:
 	vbox.move_child(_vision_container, insert_at + 1)
 
 
+func _build_conditions_controls() -> void:
+	var vbox := get_node_or_null("MenuPanel/VBoxContainer") as VBoxContainer
+	if vbox == null:
+		return
+	var insert_at := vbox.get_child_count() - 1
+	var sep4 := vbox.get_node_or_null("HSeparator4")
+	if sep4 != null:
+		insert_at = sep4.get_index()
+
+	_conditions_readonly_label = Label.new()
+	_conditions_readonly_label.name = "ConditionsReadonlyLabel"
+	_conditions_readonly_label.theme_type_variation = &"Caption"
+	_conditions_readonly_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_conditions_readonly_label.visible = false
+	vbox.add_child(_conditions_readonly_label)
+	vbox.move_child(_conditions_readonly_label, insert_at)
+
+	_conditions_foldout = Foldout.new()
+	_conditions_foldout.name = "ConditionsFoldout"
+	_conditions_foldout.title = "Conditions"
+	_conditions_foldout.button_room = true
+
+	var grid := GridContainer.new()
+	grid.name = "ConditionsGrid"
+	grid.columns = 2
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_conditions_foldout.add_child(grid)
+
+	for cond in TokenStatus.STANDARD_CONDITIONS:
+		var check := CheckBox.new()
+		check.name = "Cond_" + cond
+		check.text = cond
+		check.toggled.connect(_on_standard_condition_toggled.bind(cond))
+		grid.add_child(check)
+		_condition_checks[cond] = check
+
+	_custom_conditions_box = HFlowContainer.new()
+	_custom_conditions_box.name = "CustomConditionsBox"
+	_custom_conditions_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_custom_conditions_box.visible = false
+	_conditions_foldout.add_child(_custom_conditions_box)
+
+	var custom_row := HBoxContainer.new()
+	custom_row.name = "CustomConditionRow"
+	custom_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_row.theme_type_variation = &"BoxContainerSnug"
+
+	_custom_condition_input = LineEdit.new()
+	_custom_condition_input.name = "CustomConditionInput"
+	_custom_condition_input.placeholder_text = "Custom tag..."
+	_custom_condition_input.max_length = TokenStatus.MAX_EFFECT_LEN
+	_custom_condition_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_custom_condition_input.text_submitted.connect(_on_custom_condition_added)
+	custom_row.add_child(_custom_condition_input)
+
+	var add_btn := Button.new()
+	add_btn.name = "AddConditionButton"
+	add_btn.theme_type_variation = &"Secondary"
+	add_btn.text = "Add"
+	add_btn.pressed.connect(_on_custom_condition_added)
+	custom_row.add_child(add_btn)
+
+	_conditions_foldout.add_child(custom_row)
+
+	vbox.add_child(_conditions_foldout)
+	vbox.move_child(_conditions_foldout, insert_at + 1)
+
+
 func open_for_token(token: BoardToken, at_position: Vector2) -> void:
 	target_token = token
 	_update_menu_content()
@@ -181,6 +257,14 @@ func _update_menu_content() -> void:
 		health_label.visible = can_see_health
 		if can_see_health:
 			health_label.text = "HP: %d/%d" % [target_token.current_health, target_token.max_health]
+		else:
+			var cue := TokenStatus.health_cue_text(
+				0 if not target_token.is_alive else target_token.current_health,
+				target_token.max_health
+			)
+			if not cue.is_empty():
+				health_label.visible = true
+				health_label.text = "Condition: %s" % cue.capitalize()
 	if separator1:
 		separator1.visible = health_label.visible if health_label else true
 
@@ -242,8 +326,110 @@ func _update_menu_content() -> void:
 	if _sightline_button:
 		_sightline_button.visible = true
 
+	_refresh_conditions_ui(is_gm)
+
 	# Permission buttons
 	_update_permission_buttons(is_gm, is_networked, my_peer_id)
+
+
+func _refresh_conditions_ui(is_gm: bool) -> void:
+	if target_token == null or not is_instance_valid(target_token):
+		return
+	var active := target_token.status_effects
+	if _conditions_readonly_label != null:
+		if not is_gm and not active.is_empty():
+			_conditions_readonly_label.text = "Status: %s" % ", ".join(active)
+			_conditions_readonly_label.visible = true
+		else:
+			_conditions_readonly_label.visible = false
+	if _conditions_foldout == null:
+		return
+	_conditions_foldout.visible = is_gm
+	if not is_gm:
+		return
+	_conditions_foldout.title = (
+		"Conditions (%d)" % active.size() if not active.is_empty() else "Conditions"
+	)
+	_updating_conditions = true
+	for cond in TokenStatus.STANDARD_CONDITIONS:
+		var check := _condition_checks.get(cond) as CheckBox
+		if check != null:
+			check.set_pressed_no_signal(TokenStatus.has_effect(active, cond))
+	_updating_conditions = false
+	_rebuild_custom_condition_chips(active)
+
+
+func _rebuild_custom_condition_chips(active: Array[String]) -> void:
+	if _custom_conditions_box == null:
+		return
+	for child in _custom_conditions_box.get_children():
+		_custom_conditions_box.remove_child(child)
+		child.queue_free()
+	var custom_count := 0
+	for eff in active:
+		if TokenStatus.has_effect(TokenStatus.STANDARD_CONDITIONS, eff):
+			continue
+		var chip_btn := Button.new()
+		chip_btn.theme_type_variation = &"Secondary"
+		chip_btn.text = "%s ×" % eff
+		chip_btn.tooltip_text = "Remove condition “%s”" % eff
+		chip_btn.pressed.connect(_on_remove_condition_pressed.bind(eff))
+		_custom_conditions_box.add_child(chip_btn)
+		custom_count += 1
+	_custom_conditions_box.visible = custom_count > 0
+
+
+func _on_standard_condition_toggled(pressed: bool, condition_name: String) -> void:
+	if _updating_conditions or target_token == null or not is_instance_valid(target_token):
+		return
+	var next := target_token.status_effects.duplicate()
+	if pressed:
+		if not TokenStatus.has_effect(next, condition_name):
+			next.append(condition_name)
+	else:
+		var filtered: Array[String] = []
+		var target_key := condition_name.to_lower()
+		for eff in next:
+			if eff.to_lower() != target_key:
+				filtered.append(eff)
+		next = filtered
+	var clean := TokenStatus.normalize_list(next)
+	status_effects_changed.emit(target_token, clean)
+	_refresh_conditions_ui(NetworkManager.has_gm_access())
+	AudioManager.play(&"tick")
+
+
+func _on_custom_condition_added(_submitted: String = "") -> void:
+	if (
+		target_token == null
+		or not is_instance_valid(target_token)
+		or _custom_condition_input == null
+	):
+		return
+	var tag := TokenStatus.normalize_effect(_custom_condition_input.text)
+	_custom_condition_input.clear()
+	if tag.is_empty():
+		return
+	var next := target_token.status_effects.duplicate()
+	if not TokenStatus.has_effect(next, tag):
+		next.append(tag)
+	var clean := TokenStatus.normalize_list(next)
+	status_effects_changed.emit(target_token, clean)
+	_refresh_conditions_ui(NetworkManager.has_gm_access())
+	AudioManager.play(&"tick")
+
+
+func _on_remove_condition_pressed(condition_name: String) -> void:
+	if target_token == null or not is_instance_valid(target_token):
+		return
+	var filtered: Array[String] = []
+	var target_key := condition_name.to_lower()
+	for eff in target_token.status_effects:
+		if eff.to_lower() != target_key:
+			filtered.append(eff)
+	status_effects_changed.emit(target_token, filtered)
+	_refresh_conditions_ui(NetworkManager.has_gm_access())
+	AudioManager.play(&"tick")
 
 
 ## Whether `token` is an avatar this peer may edit in the builder: the GM (or anyone in a

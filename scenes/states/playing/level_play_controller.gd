@@ -230,6 +230,8 @@ func _on_level_loader_level_cleared() -> void:
 		var vc := _game_map.visibility_controller
 		if vc != null:
 			vc.on_map_clearing()
+		if _game_map.vtt_hud != null:
+			_game_map.vtt_hud.on_map_clearing()
 	level_cleared.emit()
 
 
@@ -551,6 +553,8 @@ func duplicate_token(token: BoardToken) -> BoardToken:
 	# A hidden source produces a hidden copy. Goes through the setter so the
 	# visibility visuals update and the network sees it.
 	new_token.set_visible_to_players(token.is_visible_to_players)
+	if not token.status_effects.is_empty():
+		new_token.set_status_effects(token.status_effects)
 	return new_token
 
 
@@ -705,12 +709,20 @@ func reset_loading_state() -> void:
 ## patched onto a snapshot of the current level state and the whole state is
 ## re-applied, so every key goes through the one apply path.
 func _on_visual_settings_received(settings: Dictionary) -> void:
+	var handled_keys := 0
 	if settings.has("fow_sync") and settings["fow_sync"] is PackedByteArray:
+		handled_keys += 1
 		var vc := _game_map.visibility_controller if _game_map != null else null
 		if vc != null:
 			vc.apply_sync_bytes(settings["fow_sync"] as PackedByteArray)
-		if settings.size() == 1:
-			return
+	if _game_map != null and _game_map.vtt_hud != null:
+		for vtt_key: String in ["vtt_initiative", "vtt_dice", "vtt_dice_log"]:
+			if settings.has(vtt_key):
+				handled_keys += 1
+		if handled_keys > 0:
+			_game_map.vtt_hud.apply_visual_settings_sync(settings)
+	if handled_keys > 0 and settings.size() == handled_keys:
+		return
 	if settings.has("map_scale"):
 		_level_loader.set_map_scale(settings["map_scale"])
 	if not active_level_data:

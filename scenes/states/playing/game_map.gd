@@ -66,6 +66,8 @@ var cutaway_view: bool = false:
 var visibility_controller: VisibilityController = null
 ## 3D Line-of-Sight & Cover Sightline Preview tool (created by setup_visibility_tools()).
 var los_preview: LosPreviewOverlay = null
+## Live VTT HUD controller (Initiative tracker, Dice roller + log, P2P sync).
+var vtt_hud: VttHudController = null
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -164,6 +166,12 @@ func _ready() -> void:
 	_ground_thinner.name = "GroundThinner"
 	add_child(_ground_thinner)
 	_ground_thinner.setup(self)
+	vtt_hud = VttHudController.new()
+	vtt_hud.name = "VttHudController"
+	add_child(vtt_hud)
+	if drag_and_drop_node != null:
+		drag_and_drop_node.gui_blocked = _is_mouse_over_gui
+		drag_and_drop_node.drag_committed.connect(_on_play_drag_committed)
 	# The Interface size changes the window's content scale, which also fires size_changed.
 	get_window().size_changed.connect(_match_world_render)
 	_match_world_render()
@@ -631,6 +639,22 @@ func _setup_visibility_tools() -> void:
 		add_child(los_preview)
 		los_preview.setup(camera_node, world_viewport, self, visibility_controller)
 		los_preview.toggled.connect(_on_los_preview_toggled)
+	if _camera_controller != null and is_instance_valid(_camera_controller.markers):
+		_camera_controller.markers.is_gm_view = _is_gm_perspective
+	if vtt_hud != null:
+		vtt_hud.setup(self)
+
+
+func _is_gm_perspective() -> bool:
+	if not NetworkManager.has_gm_access():
+		return false
+	return visibility_controller == null or not visibility_controller.preview_as_player
+
+
+func _on_play_drag_committed(moves: Array[Dictionary]) -> void:
+	if authoring_mode or _action_history == null or not NetworkManager.has_gm_access():
+		return
+	_action_history.record_token_moves(moves)
 
 
 func _on_fow_brush_toggled(active: bool) -> void:
@@ -968,6 +992,10 @@ func notify_map_clearing() -> void:
 		los_preview.deactivate()
 	if visibility_controller != null:
 		visibility_controller.on_map_clearing()
+	if vtt_hud != null:
+		vtt_hud.on_map_clearing()
+	if drag_and_drop_node != null:
+		drag_and_drop_node.clear_selection()
 	AvatarShadeCache.clear()
 	_clear_mpfb2_recipe_caches()
 
