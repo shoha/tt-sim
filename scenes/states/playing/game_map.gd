@@ -86,6 +86,8 @@ var ping_controller: PingController = null
 var map_pins_controller: MapPinsController = null
 ## Director's Cut Camera Bookmarks, Synced Eye-View Reveals & Scene Beats controller (Play mode).
 var director_controller: DirectorController = null
+## Terrain-colliding 3D painted dice tray (lazily created on first Play roll; idle = 0 cost).
+var dice_tray: Dice3DTray = null
 
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
@@ -1199,6 +1201,8 @@ func notify_map_clearing() -> void:
 		map_pins_controller.on_map_clearing()
 	if director_controller != null:
 		director_controller.on_map_clearing()
+	if is_instance_valid(dice_tray):
+		dice_tray.clear()
 	if _measure_tool != null:
 		_measure_tool.on_map_clearing()
 	AvatarShadeCache.clear()

@@ -112,6 +112,8 @@ var seed_row: HBoxContainer
 var seed_edit: LineEdit
 var seed_randomize_button: Button
 var seed_error_label: Label
+var template_box: HBoxContainer
+var template_picker: OptionButton
 var create_button: Button
 var cancel_button: Button
 
@@ -120,6 +122,8 @@ var _season: String = RenderStyle.SEASON_SUMMER
 var _season_picked_by_user: bool = false
 var _biome_id: String = NewMap.BARE_BIOME
 var _landform: String = StartingLandform.DEFAULT
+var _template: String = ""
+var _applying_template: bool = false
 ## The landform a biome map goes back to after Bare ground switched the row to Flat, and
 ## whether the row still shows that automatic Flat (an author's own pick clears it).
 var _biome_landform: String = StartingLandform.DEFAULT
@@ -202,6 +206,9 @@ func _on_panel_ready() -> void:
 	_top_gap.custom_minimum_size = Vector2(6.0, 0.0)
 	_top_gap.visible = false
 	_top_row.add_child(_top_gap)
+
+	_build_template_box()
+	_top_box.add_child(template_box)
 
 	_build_seed_box()
 	_top_box.add_child(seed_box)
@@ -422,6 +429,35 @@ func _exit_tree() -> void:
 		EventBus.foliage_library_changed.disconnect(_on_libraries_changed)
 
 
+func _build_template_box() -> void:
+	template_box = HBoxContainer.new()
+	template_box.name = "TemplateRow"
+	template_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	template_box.theme_type_variation = &"BoxContainerTight"
+	template_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var lbl := Label.new()
+	lbl.name = "TemplateLabel"
+	lbl.text = "Encounter"
+	lbl.theme_type_variation = &"Caption"
+	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	template_box.add_child(lbl)
+
+	template_picker = OptionButton.new()
+	template_picker.name = "TemplatePicker"
+	template_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	template_picker.custom_minimum_size = Vector2(140.0, SIZE_TILE_SIZE.y)
+	template_picker.tooltip_text = "Optional one-click encounter diorama or 5-room dungeon preset"
+	template_picker.add_item("Custom (manual)", 0)
+	template_picker.set_item_metadata(0, "")
+	for i in EncounterDioramaGenerator.PRESETS.size():
+		var pid := EncounterDioramaGenerator.PRESETS[i]
+		template_picker.add_item(EncounterDioramaGenerator.display_name(pid), i + 1)
+		template_picker.set_item_metadata(i + 1, pid)
+	template_picker.item_selected.connect(_on_template_selected)
+	template_box.add_child(template_picker)
+
+
 func _build_seed_box() -> void:
 	seed_box = VBoxContainer.new()
 	seed_box.name = "SeedField"
@@ -519,6 +555,8 @@ func _fit_to_canvas() -> void:
 	_seed_caption_label.visible = not wide
 	_seed_inline_label.visible = wide
 	var seed_parent: Node = _top_row if wide else _top_box
+	if template_box != null and template_box.get_parent() != seed_parent:
+		template_box.reparent(seed_parent, false)
 	if seed_box != null and seed_box.get_parent() != seed_parent:
 		seed_box.reparent(seed_parent, false)
 	if season_field.tiles.columns != BIOME_COLUMNS:
@@ -643,9 +681,58 @@ func current_spec() -> Dictionary:
 		"season": "" if enclosed else _season,
 		"seed": seed_value,
 	}
+	if _template != "":
+		spec["template"] = _template
 	if preset.has("depth_ft"):
 		spec.depth_ft = int(preset.depth_ft)
 	return spec
+
+
+## Selects an encounter template by id ("" for Custom manual mode).
+func select_template(template_id: String) -> void:
+	if template_picker == null:
+		_template = template_id if EncounterDioramaGenerator.is_valid_template(template_id) else ""
+		return
+	var target := template_id if EncounterDioramaGenerator.is_valid_template(template_id) else ""
+	for idx in template_picker.item_count:
+		if String(template_picker.get_item_metadata(idx)) == target:
+			template_picker.select(idx)
+			_on_template_selected(idx)
+			return
+
+
+func _on_template_selected(idx: int) -> void:
+	if template_picker == null or idx < 0 or idx >= template_picker.item_count:
+		return
+	_template = String(template_picker.get_item_metadata(idx))
+	if _template == "":
+		_refresh_landform_caption()
+		return
+	_applying_template = true
+	var meta: Dictionary = EncounterDioramaGenerator.METADATA.get(_template, {})
+	var target_biome := String(meta.get("biome_id", ""))
+	if target_biome != "" and not PaletteLibrary.biome(target_biome, palette_root).is_empty():
+		_on_biome_selected(StringName(target_biome))
+	var target_landform := String(meta.get("landform", StartingLandform.FLAT))
+	if not EncounterDioramaGenerator.is_enclosed_template(_template):
+		_auto_flat = false
+		_set_landform(target_landform)
+	var target_season := String(meta.get("season", ""))
+	if RenderStyle.is_season_mood(target_season):
+		_season = target_season
+		if season_field != null:
+			season_field.select_season(_season)
+	_applying_template = false
+	if landform_caption != null and not is_enclosed_pick():
+		landform_caption.text = EncounterDioramaGenerator.caption(_template)
+
+
+func _clear_template_on_manual_pick() -> void:
+	if _applying_template or _template == "":
+		return
+	_template = ""
+	if template_picker != null:
+		template_picker.select(0)
 
 
 ## The header's line when the library chose the size: "A 150 x 100 ft map. Pick a place and a
@@ -695,6 +782,7 @@ func _sync_season_for_biome() -> void:
 ## Bare ground starts Flat (plain ground to shape by hand); picking a biome again brings
 ## back the landform the row showed before, unless the author has picked one since.
 func _on_biome_selected(id: StringName) -> void:
+	_clear_template_on_manual_pick()
 	var was_bare := _biome_id == NewMap.BARE_BIOME
 	_biome_id = NewMap.BARE_BIOME if id == BARE_TILE else String(id)
 	# One pick across the library fields: the others show nothing chosen.
@@ -714,6 +802,7 @@ func _on_biome_selected(id: StringName) -> void:
 
 
 func _on_landform_selected(id: StringName) -> void:
+	_clear_template_on_manual_pick()
 	_auto_flat = false
 	_landform = String(id).trim_prefix(LANDFORM_PREFIX)
 	_refresh_landform_caption()

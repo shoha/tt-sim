@@ -144,6 +144,7 @@ func _build_hud() -> void:
 	hud.settings_pressed.connect(UIManager.open_settings)
 	hud.leave_pressed.connect(EventBus.pause_requested.emit)
 	room_drawer.save_requested.connect(_save_level)
+	room_drawer.export_requested.connect(_on_export_requested)
 	room_drawer.drawer_moved.connect(_sync_picked)
 	level_edit_panel.drawer_opened.connect(_sync_picked)
 	level_edit_panel.drawer_closed.connect(_on_visuals_closed)
@@ -224,6 +225,17 @@ func _close_other_cards(keep: StringName) -> void:
 	if keep != &"room" and room_drawer.is_open:
 		room_drawer.close()
 	_sync_picked()
+
+
+## Opens the Universal VTT (.dd2vtt), Battlemap PNG & Diorama Postcard export dialog.
+func _on_export_requested() -> void:
+	if _level_play_controller == null or not _level_play_controller.has_active_level():
+		return
+	if room_drawer != null and room_drawer.is_open:
+		room_drawer.close()
+	var script: GDScript = load("res://utils/export/map_export_dialog.gd")
+	if script != null:
+		script.call("open_for_play", self, _level_play_controller)
 
 
 ## The map name pebble opens the room card, or closes it; opening it closes the other cards.

@@ -130,7 +130,8 @@
 		"res://tests/unit/test_g2_vtt_hud_initiative_dice_status.gd",
 		"res://tests/unit/test_g3_pings_pins_aoe_templates.gd",
 		"res://tests/unit/test_w2_enterable_buildings_doors.gd",
-		"res://tests/unit/test_w1_directors_cut_beats.gd"
+		"res://tests/unit/test_w1_directors_cut_beats.gd",
+		"res://tests/unit/test_c2_dioramas_3d_dice_export.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

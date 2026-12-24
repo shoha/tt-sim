@@ -206,6 +206,7 @@ func _build_ui() -> void:
 	panel.redo_pressed.connect(redo)
 	panel.tokens_pressed.connect(_on_tokens_pressed)
 	panel.remix_pressed.connect(remix_seed)
+	AuthoringTemplateApplier.wire_controller(self)
 	panel.atmosphere_pressed.connect(_on_atmosphere_pressed)
 	panel.contours_pressed.connect(_on_contours_pressed)
 	panel.cutaway_pressed.connect(_on_cutaway_pressed)
@@ -296,6 +297,8 @@ static func new_level() -> LevelData:
 ## (start_enclosed). The rock and its seed room are where the map starts, as a biome's cover is,
 ## so the history is cleared after them: Undo on a fresh dungeon has nothing to take back.
 func _fill_enclosed() -> void:
+	if document != null and document.rooms != null:
+		return
 	if editor == null or not start_enclosed(editor):
 		push_warning("AuthoringController: the enclosed map could not be filled with rock")
 	history.clear()

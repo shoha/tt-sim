@@ -21,6 +21,8 @@ const KEY_AUTHORING_WELCOME_DONE := "authoring_welcome_done"
 ## Per-pane palette favorites and recently used items ("biome", "place", "paint").
 const KEY_PALETTE_FAVORITES_PREFIX := "authoring_favorites_"
 const KEY_PALETTE_RECENTS_PREFIX := "authoring_recents_"
+## Whether rolling from Play's Dice Roller launches 3D painted dice onto the map terrain.
+const KEY_DICE_3D_ENABLED := "dice_3d_board_enabled"
 
 ## Test seam: tests put a temporary file here; the game keeps Paths.SETTINGS_PATH.
 static var settings_path: String = Paths.SETTINGS_PATH
@@ -112,6 +114,15 @@ static func save_palette_recents(scope: String, items: Array) -> void:
 		KEY_PALETTE_RECENTS_PREFIX + scope,
 		items.map(func(item: Variant) -> String: return String(item))
 	)
+
+
+## Whether 3D painted board dice launch on Play dice rolls (true by default).
+static func load_dice_3d_enabled() -> bool:
+	return bool(_load().get_value(SECTION, KEY_DICE_3D_ENABLED, true))
+
+
+static func save_dice_3d_enabled(enabled: bool) -> void:
+	_save(KEY_DICE_3D_ENABLED, enabled)
 
 
 static func _load_string_array(key: String) -> Array[String]:

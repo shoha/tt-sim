@@ -155,6 +155,9 @@ static func create(
 ## enclosed (PaletteLibrary.is_enclosed). Such a map is flat with no water and no cover, opens
 ## filled with rock on the Rooms tab, and is drawn in RenderStyle.ENCLOSED_MOOD.
 static func is_enclosed_spec(spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> bool:
+	var template_id := String(spec.get("template", ""))
+	if template_id != "":
+		return EncounterDioramaGenerator.is_enclosed_template(template_id)
 	var biome_id := String(spec.get("biome_id", BARE_BIOME))
 	if biome_id == BARE_BIOME or String(spec.get("proving_ground", "")) != "":
 		return false
@@ -162,15 +165,26 @@ static func is_enclosed_spec(spec: Dictionary, root: String = PaletteLibrary.DEF
 
 
 ## create() from the new-map spec NewMapDialog emits and AuthoringController opens:
-## {"size_ft" (the width), "depth_ft", "biome_id", "seed", "landform"}, each optional
-## (DEFAULT_SIZE_FT, the width, BARE_BIOME, a fresh random_seed(), StartingLandform.FLAT), and
-## "prims" (create()'s `prims`; NewMapBuild sets it while the core's library is built).
+## {"size_ft" (the width), "depth_ft", "biome_id", "seed", "landform", optional "template"},
+## each optional (DEFAULT_SIZE_FT, the width, BARE_BIOME, a fresh random_seed(),
+## StartingLandform.FLAT), and "prims" (create()'s `prims`; NewMapBuild sets it while the core's
+## library is built).
 static func from_spec(spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> MapDocument:
 	# The biome designer's map (ProvingGround): "proving_ground" is the palette biome id.
 	if String(spec.get("proving_ground", "")) != "":
 		return ProvingGround.build(
 			String(spec["proving_ground"]),
 			{"root": root, "seed": int(spec.get("seed", ProvingGround.SEED))}
+		)
+	var template_id := String(spec.get("template", ""))
+	if template_id != "" and EncounterDioramaGenerator.is_valid_template(template_id):
+		return EncounterDioramaGenerator.generate(
+			template_id,
+			int(spec.get("size_ft", DEFAULT_SIZE_FT)),
+			int(spec.get("seed", random_seed())),
+			root,
+			int(spec.get("depth_ft", 0)),
+			String(spec.get("biome_id", ""))
 		)
 	return create(
 		int(spec.get("size_ft", DEFAULT_SIZE_FT)),
@@ -189,6 +203,9 @@ static func from_spec(spec: Dictionary, root: String = PaletteLibrary.DEFAULT_RO
 static func opening_status(spec: Dictionary) -> String:
 	if String(spec.get("proving_ground", "")) != "":
 		return "Setting up the proving ground..."
+	var template_id := String(spec.get("template", ""))
+	if template_id != "" and EncounterDioramaGenerator.is_valid_template(template_id):
+		return "Generating %s..." % EncounterDioramaGenerator.display_name(template_id)
 	var kind := String(spec.get("landform", StartingLandform.FLAT))
 	if kind == StartingLandform.FLAT or not StartingLandform.NAMES.has(kind):
 		return "Building the map..."
