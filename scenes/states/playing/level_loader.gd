@@ -475,6 +475,9 @@ func _finalize_map_loading(map: Node3D) -> void:
 		_level_play_controller._environment_manager,
 		_level_play_controller.active_level_data
 	)
+	var ambience := AmbienceDirector.of(_level_play_controller._game_map)
+	if ambience != null and _level_play_controller.loaded_map_document != null:
+		ambience.set_map_document(_level_play_controller.loaded_map_document)
 	_level_play_controller._view_fit.fit(map, _level_play_controller.loaded_map_document)
 	_apply_foliage_density(map)
 	var generation := _load_generation

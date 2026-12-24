@@ -829,6 +829,9 @@ static func install(
 	# fit_grid_ground_async() has sampled its ground. Water (either kind) raises both to its
 	# surface where it is deep enough to float in (WaterSurface).
 	game_map.set_ground_terrain(terrain, WaterGlbUtils.has_water(map))
+	AmbienceDirector.attach(
+		game_map, environment, map, level, terrain.document if terrain != null else null
+	)
 	if level:
 		var tool := game_map.get_measure_tool()
 		if tool:

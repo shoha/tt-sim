@@ -895,6 +895,7 @@ static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
 ## Call before loading a new map; notify_map_loaded() follows it.
 func notify_map_clearing() -> void:
 	cutaway_view = false
+	AmbienceDirector.detach(self)
 	AvatarShadeCache.clear()
 	_clear_mpfb2_recipe_caches()
 
@@ -903,6 +904,7 @@ func notify_map_clearing() -> void:
 
 
 func _exit_tree() -> void:
+	AmbienceDirector.detach(self)
 	_clear_mpfb2_recipe_caches()
 
 
@@ -951,6 +953,9 @@ func apply_weather_overrides(overrides: Dictionary, look: Variant) -> void:
 	Wind.apply_weather_dict(drawn, _level_key())
 	if _weather_renderer:
 		_weather_renderer.apply_weather(drawn)
+	var ambience := AmbienceDirector.of(self)
+	if ambience != null:
+		ambience.apply_weather(drawn, look)
 	if _weather_environment != null:
 		_weather_environment.apply_weather_settings(drawn, look)
 
@@ -967,6 +972,7 @@ func _level_key() -> String:
 ## A fresh renderer is created on the next setup_weather() call.
 func clear_weather() -> void:
 	_weather_environment = null
+	AmbienceDirector.detach(self)
 	Wind.set_from_weather(WeatherSettings.default())
 	if _weather_renderer:
 		_weather_renderer.queue_free()

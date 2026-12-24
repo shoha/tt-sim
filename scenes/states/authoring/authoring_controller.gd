@@ -654,6 +654,10 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	editor.edited.connect(_refresh_tools)
 	editor.edited.connect(_refresh_layers_pane)
 	editor.edited.connect(_sync_cave_view_look)
+	var ambience := AmbienceDirector.of(_game_map)
+	if ambience != null:
+		ambience.set_map_document(document)
+		editor.edited.connect(ambience.mark_water_dirty)
 	if not editor.terra.landed.is_connected(_on_terra_landed):
 		editor.terra.landed.connect(_on_terra_landed)
 	if panel != null and panel.terra_layers_pane != null:

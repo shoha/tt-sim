@@ -124,7 +124,8 @@
 		"res://tests/unit/test_desk_rule.gd",
 		"res://tests/unit/test_slider_focus.gd",
 		"res://tests/unit/test_primitive_picks.gd",
-		"res://tests/unit/test_sk1_procedural_skybox.gd"
+		"res://tests/unit/test_sk1_procedural_skybox.gd",
+		"res://tests/unit/test_v3_procedural_audio_soundscape.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

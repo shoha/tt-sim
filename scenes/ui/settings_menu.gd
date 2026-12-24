@@ -24,8 +24,8 @@ enum WaterQuality {
 const _RENDERING_METHOD_VALUES := StartupSettings.RENDERING_METHOD_VALUES
 const _RELAUNCH_SENTINEL_ARG := StartupSettings.RELAUNCH_SENTINEL_ARG
 
-## Shows the Music volume row. Off until the game plays music.
-const SHOW_MUSIC_VOLUME := false
+## Shows the Music volume row on the Settings > Sound tab.
+const SHOW_MUSIC_VOLUME := true
 
 ## The Graphics tab's Quality row (SettingsQuality), loaded by path when the menu opens so the
 ## quality scripts stay off the start-up graph that this file is on.
@@ -269,8 +269,7 @@ func _on_panel_ready() -> void:
 		[ui_slider, ui_label, AudioManager.BUS_UI],
 	]:
 		binding[0].value_changed.connect(_on_volume_changed.bind(binding[1], binding[2]))
-	# The game has no music yet, so a Music slider would control nothing. The row comes
-	# back when music does; its saved value and bus are kept meanwhile.
+	# Music volume slider controls BUS_MUSIC (procedural ambient tabletop music).
 	music_slider.get_parent().visible = SHOW_MUSIC_VOLUME
 
 	# Graphics. The toggles and option buttons here and the P2P toggle have no handler of their

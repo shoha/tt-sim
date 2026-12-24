@@ -61,6 +61,7 @@ func _checks(menu: SettingsMenu) -> Array[CheckButton]:
 func _sliders(menu: SettingsMenu) -> Array[HSlider]:
 	return [
 		menu.master_slider,
+		menu.music_slider,
 		menu.sfx_slider,
 		menu.ui_slider,
 		menu.cell_tint_opacity_slider,
@@ -148,10 +149,10 @@ func test_a_second_reset_mid_tween_requests_no_tick() -> void:
 	assert_eq(_count(&"tick"), 1, "a slider the user moves ticks again")
 
 
-func test_the_music_row_is_hidden_until_there_is_music() -> void:
+func test_the_music_row_is_visible_with_ambient_music() -> void:
 	var menu := _open_settings()
-	assert_false(SettingsMenu.SHOW_MUSIC_VOLUME)
-	assert_false(menu.music_slider.get_parent().visible)
+	assert_true(SettingsMenu.SHOW_MUSIC_VOLUME)
+	assert_true(menu.music_slider.get_parent().visible)
 	assert_true(menu.master_slider.get_parent().visible)
 
 
