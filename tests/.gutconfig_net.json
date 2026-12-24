@@ -53,7 +53,8 @@
 		"res://tests/unit/test_token_state_wire.gd",
 		"res://tests/unit/test_token_transform_pack.gd",
 		"res://tests/unit/test_version_gate.gd",
-		"res://tests/unit/test_visual_broadcast_throttle.gd"
+		"res://tests/unit/test_visual_broadcast_throttle.gd",
+		"res://tests/unit/test_g1_play_visibility_fow_los.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

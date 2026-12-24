@@ -199,6 +199,8 @@ func _on_coordinator_download_failed(level_folder: String, error: String) -> voi
 ## external listeners connected to LevelPlayController are unaffected by the
 ## extraction.
 func _on_token_spawner_token_added(token: BoardToken) -> void:
+	if _game_map != null and _game_map.visibility_controller != null:
+		_game_map.visibility_controller.track_token(token)
 	token_added.emit(token)
 
 
@@ -207,15 +209,33 @@ func _on_token_spawner_token_added(token: BoardToken) -> void:
 ## LevelPlayController and never to the loader.
 func _on_level_loader_level_loaded(level_data: LevelData) -> void:
 	_saved_tokens = TokenSaveState.of_placements(level_data.token_placements)
+	if _game_map != null:
+		var vc := _game_map.visibility_controller
+		if vc != null:
+			vc.on_map_loaded(level_data, loaded_map_instance, loaded_map_document)
+		var los := _game_map.los_preview
+		if los != null:
+			los.configure(
+				level_data.grid_cell_size, level_data.display_unit, level_data.display_unit_per_cell
+			)
 	level_loaded.emit(level_data)
 
 
 func _on_level_loader_level_cleared() -> void:
 	_saved_tokens = {}
+	if _game_map != null:
+		var los := _game_map.los_preview
+		if los != null and los.is_active():
+			los.deactivate()
+		var vc := _game_map.visibility_controller
+		if vc != null:
+			vc.on_map_clearing()
 	level_cleared.emit()
 
 
 func _on_level_loader_token_spawned(token: BoardToken, placement: TokenPlacement) -> void:
+	if _game_map != null and _game_map.visibility_controller != null:
+		_game_map.visibility_controller.track_token(token)
 	token_spawned.emit(token, placement)
 
 
@@ -685,6 +705,12 @@ func reset_loading_state() -> void:
 ## patched onto a snapshot of the current level state and the whole state is
 ## re-applied, so every key goes through the one apply path.
 func _on_visual_settings_received(settings: Dictionary) -> void:
+	if settings.has("fow_sync") and settings["fow_sync"] is PackedByteArray:
+		var vc := _game_map.visibility_controller if _game_map != null else null
+		if vc != null:
+			vc.apply_sync_bytes(settings["fow_sync"] as PackedByteArray)
+		if settings.size() == 1:
+			return
 	if settings.has("map_scale"):
 		_level_loader.set_map_scale(settings["map_scale"])
 	if not active_level_data:

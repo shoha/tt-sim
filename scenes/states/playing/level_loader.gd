@@ -553,21 +553,17 @@ func _get_foliage_overrides() -> Dictionary:
 	return {}
 
 
-## Pass current scale settings from level data to the measure tool.
+## Pass current scale settings from level data to the measure tool and LOS preview.
 func _configure_measure_tool() -> void:
-	if not _level_play_controller._game_map:
+	if not _level_play_controller._game_map or not _level_play_controller.active_level_data:
 		return
+	var ld := _level_play_controller.active_level_data
 	var tool := _level_play_controller._game_map.get_measure_tool()
-	if not tool or not _level_play_controller.active_level_data:
-		return
-	(
-		tool
-		. configure(
-			_level_play_controller.active_level_data.grid_cell_size,
-			_level_play_controller.active_level_data.display_unit,
-			_level_play_controller.active_level_data.display_unit_per_cell,
-		)
-	)
+	if tool:
+		tool.configure(ld.grid_cell_size, ld.display_unit, ld.display_unit_per_cell)
+	var los := _level_play_controller._game_map.los_preview
+	if los:
+		los.configure(ld.grid_cell_size, ld.display_unit, ld.display_unit_per_cell)
 
 
 ## Configure grid overlay, grid snap, and drag ruler from level data.

@@ -17,8 +17,14 @@ signal duplicate_requested(token: BoardToken)
 signal rename_requested(token: BoardToken, new_name: String)
 ## An avatar token's owner (CONTROL) or the GM asks to edit its recipe in the builder.
 signal edit_avatar_requested(token: BoardToken)
+signal sightline_requested(token: BoardToken)
+signal vision_changed(token: BoardToken, vision_radius_m: float, darkvision_radius_m: float)
 
 var target_token: BoardToken = null
+var _sightline_button: Button = null
+var _vision_container: VBoxContainer = null
+var _vision_input: SpinBox = null
+var _darkvision_input: SpinBox = null
 
 @onready var input_field: LineEdit = get_node(
 	"MenuPanel/VBoxContainer/CustomDamageContainer/HPAdjustmentInput"
@@ -45,7 +51,76 @@ func _ready() -> void:
 	scale_out_to = Vector2(0.96, 0.96)
 	trans_in_type = UiMotion.ARRIVE_TRANS
 	trans_out_type = UiMotion.EXIT_TRANS
+	_build_visibility_controls()
 	super._ready()
+
+
+func _build_visibility_controls() -> void:
+	var vbox := get_node_or_null("MenuPanel/VBoxContainer") as VBoxContainer
+	if vbox == null:
+		return
+	var insert_at := vbox.get_child_count() - 1
+	var close_btn := vbox.get_node_or_null("CloseButton")
+	if close_btn != null:
+		insert_at = close_btn.get_index()
+
+	_sightline_button = Button.new()
+	_sightline_button.name = "CheckSightlineButton"
+	_sightline_button.theme_type_variation = &"Secondary"
+	_sightline_button.text = "Check Sightline"
+	_sightline_button.tooltip_text = "Preview 3D line of sight and cover from this token"
+	_sightline_button.pressed.connect(_on_check_sightline_pressed)
+	vbox.add_child(_sightline_button)
+	vbox.move_child(_sightline_button, insert_at)
+
+	_vision_container = VBoxContainer.new()
+	_vision_container.name = "VisionContainer"
+	_vision_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vision_container.theme_type_variation = &"BoxContainerSnug"
+
+	var vis_row := HBoxContainer.new()
+	vis_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vis_lbl := Label.new()
+	vis_lbl.text = "Vision (m)"
+	vis_lbl.theme_type_variation = &"Body"
+	vis_row.add_child(vis_lbl)
+	_vision_input = SpinBox.new()
+	_vision_input.name = "VisionRadiusInput"
+	_vision_input.min_value = -1.0
+	_vision_input.max_value = 100.0
+	_vision_input.step = 1.0
+	_vision_input.value = -1.0
+	_vision_input.tooltip_text = "-1 uses table default, 0 = blind"
+	_vision_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vis_row.add_child(_vision_input)
+	_vision_container.add_child(vis_row)
+
+	var dv_row := HBoxContainer.new()
+	dv_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dv_lbl := Label.new()
+	dv_lbl.text = "Darkvision (m)"
+	dv_lbl.theme_type_variation = &"Body"
+	dv_row.add_child(dv_lbl)
+	_darkvision_input = SpinBox.new()
+	_darkvision_input.name = "DarkvisionRadiusInput"
+	_darkvision_input.min_value = 0.0
+	_darkvision_input.max_value = 100.0
+	_darkvision_input.step = 1.0
+	_darkvision_input.value = 0.0
+	_darkvision_input.tooltip_text = "Minimum vision reach override in meters"
+	_darkvision_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dv_row.add_child(_darkvision_input)
+	_vision_container.add_child(dv_row)
+
+	var apply_vis := Button.new()
+	apply_vis.name = "SetVisionButton"
+	apply_vis.theme_type_variation = &"Secondary"
+	apply_vis.text = "Set Vision"
+	apply_vis.pressed.connect(_on_set_vision_pressed)
+	_vision_container.add_child(apply_vis)
+
+	vbox.add_child(_vision_container)
+	vbox.move_child(_vision_container, insert_at + 1)
 
 
 func open_for_token(token: BoardToken, at_position: Vector2) -> void:
@@ -159,6 +234,13 @@ func _update_menu_content() -> void:
 		duplicate_button.visible = is_gm
 	if remove_button:
 		remove_button.visible = is_gm
+	if _vision_container:
+		_vision_container.visible = is_gm
+		if is_gm:
+			_vision_input.value = target_token.vision_radius_m
+			_darkvision_input.value = target_token.darkvision_radius_m
+	if _sightline_button:
+		_sightline_button.visible = true
 
 	# Permission buttons
 	_update_permission_buttons(is_gm, is_networked, my_peer_id)
@@ -382,6 +464,22 @@ func _on_revoke_control_pressed() -> void:
 func _on_assign_control_pressed() -> void:
 	if target_token and is_instance_valid(target_token):
 		control_assign_requested.emit(target_token)
+		AudioManager.play(&"tick")
+		close_menu()
+
+
+func _on_check_sightline_pressed() -> void:
+	if target_token and is_instance_valid(target_token):
+		sightline_requested.emit(target_token)
+		AudioManager.play(&"tick")
+		close_menu()
+
+
+func _on_set_vision_pressed() -> void:
+	if target_token and is_instance_valid(target_token):
+		vision_changed.emit(
+			target_token, float(_vision_input.value), float(_darkvision_input.value)
+		)
 		AudioManager.play(&"tick")
 		close_menu()
 

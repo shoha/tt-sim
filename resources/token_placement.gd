@@ -38,6 +38,8 @@ extends Resource
 ## Visibility
 @export_group("Visibility")
 @export var is_visible_to_players: bool = true
+@export var vision_radius_m: float = -1.0
+@export var darkvision_radius_m: float = 0.0
 
 ## Status effects
 @export_group("Status")
@@ -97,6 +99,8 @@ func sync_from_board_token(token: Node3D) -> void:
 	max_health = token.max_health
 	current_health = token.current_health
 	is_visible_to_players = token.is_visible_to_players
+	vision_radius_m = token.vision_radius_m
+	darkvision_radius_m = token.darkvision_radius_m
 	status_effects = token.status_effects.duplicate()
 	is_alive = token.is_alive
 
@@ -125,6 +129,8 @@ func apply_to_token(token: Node3D) -> void:
 	token.status_effects = status_effects.duplicate()
 	# Use the setter to ensure visibility visuals are updated
 	token.set_visible_to_players(is_visible_to_players)
+	token.vision_radius_m = vision_radius_m
+	token.darkvision_radius_m = darkvision_radius_m
 
 
 ## Convert to dictionary for network transmission (and level.json). "avatar_recipe" is
@@ -148,6 +154,10 @@ func to_dict() -> Dictionary:
 	}
 	if is_avatar():
 		out["avatar_recipe"] = avatar_recipe.duplicate(true)
+	if vision_radius_m >= 0.0:
+		out["vision_radius_m"] = vision_radius_m
+	if darkvision_radius_m > 0.0:
+		out["darkvision_radius_m"] = darkvision_radius_m
 	return out
 
 
@@ -172,6 +182,8 @@ static func from_dict(data: Dictionary) -> TokenPlacement:
 	placement.max_health = data.get("max_health", 100)
 	placement.current_health = data.get("current_health", 100)
 	placement.is_visible_to_players = data.get("is_visible_to_players", true)
+	placement.vision_radius_m = float(data.get("vision_radius_m", -1.0))
+	placement.darkvision_radius_m = float(data.get("darkvision_radius_m", 0.0))
 
 	# Handle typed array conversion for status_effects
 	var effects_data = data.get("status_effects", [])

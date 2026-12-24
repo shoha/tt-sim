@@ -37,6 +37,7 @@ signal health_changed(new_health: int, max_health: int, old_health: int)
 signal died
 signal revived
 signal token_visibility_changed(is_visible: bool)
+signal vision_changed
 signal status_effect_added(effect: String)
 signal status_effect_removed(effect: String)
 signal transform_changed  # Emitted for any position/rotation/scale change
@@ -67,6 +68,10 @@ const REMOVAL_ANIM_DURATION: float = 0.2
 # Visibility and game state
 @export var is_visible_to_players: bool = true
 @export var is_hidden_from_gm: bool = false
+## Per-token vision radius in meters (< 0.0 inherits the table default; 0.0 is blind).
+@export var vision_radius_m: float = -1.0
+## Darkvision radius override in meters (> 0.0 guarantees at least this vision reach).
+@export var darkvision_radius_m: float = 0.0
 
 # Status effects (could be expanded to a proper status effect system)
 @export var status_effects: Array[String] = []
@@ -95,6 +100,11 @@ var _highlight_colors: Array[Color] = []
 
 ## Tracks the last value passed to set_interactive() for lock-release restoration.
 var _is_interactive: bool = false
+## Purely local Fog-of-War perspective state (never synced or saved): hides unseen enemies for
+## Players (and Preview as Player) and softly dims unseen enemies for the GM without mutating
+## `is_visible_to_players`.
+var _fow_hidden: bool = false
+var _fow_gm_dimmed: bool = false
 
 ## peer_id currently holding the drag lock on this token, or 0 if free.
 var _drag_locked_by: int = 0
@@ -220,14 +230,53 @@ func toggle_visibility() -> void:
 	set_visible_to_players(not is_visible_to_players)
 
 
+## Sets per-token vision radius in meters (< 0.0 inherits default vision radius; 0.0 = blind).
+func set_vision_radius(radius_m: float) -> void:
+	var clamped := -1.0 if radius_m < 0.0 else clampf(radius_m, 0.0, 200.0)
+	if is_equal_approx(vision_radius_m, clamped):
+		return
+	vision_radius_m = clamped
+	vision_changed.emit()
+
+
+## Sets per-token darkvision override in meters (0.0 disables darkvision override).
+func set_darkvision_radius(radius_m: float) -> void:
+	var clamped := clampf(radius_m, 0.0, 200.0)
+	if is_equal_approx(darkvision_radius_m, clamped):
+		return
+	darkvision_radius_m = clamped
+	vision_changed.emit()
+
+
+## Local-only Fog of War visibility override applied by VisibilityController. Does not touch
+## `is_visible_to_players` (the GM's saved manual hide state).
+func set_fow_visibility(visible_in_fow: bool, gm_dimmed: bool = false) -> void:
+	var next_hidden := not visible_in_fow
+	var next_dimmed := visible_in_fow and gm_dimmed
+	if _fow_hidden == next_hidden and _fow_gm_dimmed == next_dimmed:
+		return
+	_fow_hidden = next_hidden
+	_fow_gm_dimmed = next_dimmed
+	_update_visibility_visuals()
+	TokenGhost.dress(self)
+
+
+## True when local Fog of War currently hides this token from the active perspective.
+func is_hidden_by_fow() -> bool:
+	return _fow_hidden
+
+
 func _update_visibility_visuals() -> void:
 	# Apply visual feedback when visibility is toggled
 	# GM sees hidden tokens as semi-transparent, players don't see them at all
 	if rigid_body:
-		if is_visible_to_players:
-			# Visible to everyone
+		if _fow_hidden:
+			rigid_body.visible = false
+			rigid_body.input_ray_pickable = false
+		elif is_visible_to_players:
+			# Visible to everyone (or softly dimmed for GM when outside player FoW)
 			rigid_body.visible = true
-			_set_mesh_transparency(rigid_body, 1.0)
+			_set_mesh_transparency(rigid_body, 0.55 if _fow_gm_dimmed else 1.0)
 			# The player-side hide branch below clears input_ray_pickable; re-derive it
 			# from the permission state so a re-shown token can be hovered again.
 			set_interactive(_is_interactive)

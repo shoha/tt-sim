@@ -412,6 +412,11 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	hud.events_card.visible = true
 	await _audit("events card", hud)
 	hud.events_card.visible = false
+	if hud.fow_body.get_child_count() == 0:
+		hud.fow_body.add_child(FowPane.new())
+	hud.fow_card.visible = true
+	await _audit("fow card", hud)
+	hud.fow_card.visible = false
 	var room_card := menu.get("room_drawer") as RoomDrawer
 	room_card.available = true
 	room_card.update_visibility()

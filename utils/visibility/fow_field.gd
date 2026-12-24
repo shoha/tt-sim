@@ -44,6 +44,11 @@ var _exp_bits: Array[PackedByteArray] = []
 var _cached_plan_rev := -1
 var _wall_quads_3d := PackedFloat32Array()
 var _slabs_3d: Array = []
+## External occluders used when `_plan == null` (live Play maps without a BuildingPlan:
+## RoomView walls, MapDocument walls/structures, or custom test occluders).
+var _ext_segments_2d: Array[PackedVector2Array] = []
+var _ext_wall_quads_3d := PackedFloat32Array()
+var _ext_slabs_3d: Array = []
 
 ## Per-floor GPU SubViewports & canvas items (drawn synchronously via RenderingServer).
 var _vis_vps: Array[SubViewport] = []
@@ -99,12 +104,52 @@ func setup(
 	world_bounds := Rect2(-16.0, -16.0, 32.0, 32.0),
 	tex_resolution := DEFAULT_RESOLUTION
 ) -> void:
+	_init_floors(plan, world_bounds, maxi(1, plan.floor_count()), tex_resolution)
+	_sync_plan_3d()
+
+
+## Configures the FoW field for an arbitrary live Play map (no BuildingPlan required: authored
+## terrain, RoomView dungeons, walls/structures, or Blender GLB maps). Supply occluders via
+## `set_external_occluders()`.
+func setup_dynamic(
+	world_bounds := Rect2(-16.0, -16.0, 32.0, 32.0),
+	num_floors := 1,
+	tex_resolution := DEFAULT_RESOLUTION
+) -> void:
+	_init_floors(null, world_bounds, maxi(1, num_floors), tex_resolution)
+
+
+## Replaces external 2D/3D occluders used when `_plan == null`. Invalidates cached visibility
+## polygons so the next `recompute()` reflects the new geometry immediately.
+func set_external_occluders(
+	segments_2d_per_floor: Array[PackedVector2Array],
+	wall_quads_3d := PackedFloat32Array(),
+	slabs_3d: Array = []
+) -> void:
+	_ext_segments_2d.clear()
+	for fi in floor_count:
+		if fi < segments_2d_per_floor.size():
+			_ext_segments_2d.append(segments_2d_per_floor[fi].duplicate())
+		else:
+			_ext_segments_2d.append(PackedVector2Array())
+	_ext_wall_quads_3d = wall_quads_3d.duplicate()
+	_ext_slabs_3d = slabs_3d.duplicate(true)
+	if _plan == null:
+		_wall_quads_3d = _ext_wall_quads_3d
+		_slabs_3d = _ext_slabs_3d
+	for fi in _last_vis_polys.size():
+		_last_vis_polys[fi] = []
+
+
+func _init_floors(
+	plan: BuildingPlan, world_bounds: Rect2, num_floors: int, tex_resolution: int
+) -> void:
 	_connect_post_draw()
 	_clear_viewports()
 	_plan = plan
 	bounds = world_bounds
 	resolution = maxi(32, tex_resolution)
-	floor_count = maxi(1, plan.floor_count())
+	floor_count = maxi(1, num_floors)
 	_cached_plan_rev = -1
 	_vis_polys.clear()
 	_last_vis_polys.clear()
@@ -114,10 +159,16 @@ func setup(
 	_exp_flushed.clear()
 	_exp_pending_fans.clear()
 	_exp_mask_texs.clear()
+	_ext_segments_2d.clear()
+	_ext_wall_quads_3d = PackedFloat32Array()
+	_ext_slabs_3d = []
+	_wall_quads_3d = PackedFloat32Array()
+	_slabs_3d = []
 	var bitset_bytes := _bitset_byte_count()
 	for fi in floor_count:
 		_vis_polys.append([])
 		_last_vis_polys.append([])
+		_ext_segments_2d.append(PackedVector2Array())
 		var bits := PackedByteArray()
 		bits.resize(bitset_bytes)
 		bits.fill(0)
@@ -128,7 +179,6 @@ func setup(
 		_exp_pending_fans.append([])
 		_exp_mask_texs.append(null)
 		_create_floor_viewports(fi)
-	_sync_plan_3d()
 
 
 ## Replaces the active player observer list and recomputes visibility + FoW.
@@ -190,18 +240,124 @@ func reset_explored() -> void:
 			_exp_vps[fi].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Marks every texel on `floor_idx` (or every floor when `floor_idx < 0`) as explored.
+func reveal_all(floor_idx := -1) -> void:
+	var total := resolution * resolution
+	var full_bytes := total >> 3
+	var rem_bits := total & 7
+	for fi in floor_count:
+		if floor_idx >= 0 and fi != floor_idx:
+			continue
+		var bits := _exp_bits[fi]
+		for bi in full_bytes:
+			bits[bi] = 255
+		if rem_bits > 0 and full_bytes < bits.size():
+			bits[full_bytes] = (1 << rem_bits) - 1
+		_refresh_explored_gpu(fi)
+	revision += 1
+
+
+## Paints a circular manual Reveal (`reveal = true`) or Hide (`reveal = false`) fog brush dab
+## centered at `world_xz` with `radius_m` directly into `_exp_bits[floor_idx]`. Returns true when
+## at least one bit changed.
+func paint_explored_circle(
+	floor_idx: int, world_xz: Vector2, radius_m: float, reveal: bool
+) -> bool:
+	if floor_idx < 0 or floor_idx >= _exp_bits.size() or radius_m <= 1e-4:
+		return false
+	if bounds.size.x <= 1e-4 or bounds.size.y <= 1e-4:
+		return false
+	var step_x := bounds.size.x / float(resolution)
+	var step_z := bounds.size.y / float(resolution)
+	var ix0 := clampi(
+		floori((world_xz.x - radius_m - bounds.position.x) / step_x), 0, resolution - 1
+	)
+	var ix1 := clampi(
+		ceili((world_xz.x + radius_m - bounds.position.x) / step_x), 0, resolution - 1
+	)
+	var iz0 := clampi(
+		floori((world_xz.y - radius_m - bounds.position.y) / step_z), 0, resolution - 1
+	)
+	var iz1 := clampi(
+		ceili((world_xz.y + radius_m - bounds.position.y) / step_z), 0, resolution - 1
+	)
+	var rad_sq := radius_m * radius_m
+	var bits := _exp_bits[floor_idx]
+	var changed := false
+	for iz in range(iz0, iz1 + 1):
+		var pz := bounds.position.y + (float(iz) + 0.5) * step_z
+		var dz := pz - world_xz.y
+		var dz_sq := dz * dz
+		if dz_sq > rad_sq:
+			continue
+		var row_base := iz * resolution
+		for ix in range(ix0, ix1 + 1):
+			var px := bounds.position.x + (float(ix) + 0.5) * step_x
+			var dx := px - world_xz.x
+			if dx * dx + dz_sq > rad_sq:
+				continue
+			var bit := row_base + ix
+			var byte_i := bit >> 3
+			var mask := 1 << (bit & 7)
+			var cur := bits[byte_i]
+			var next := (cur | mask) if reveal else (cur & ~mask)
+			if next != cur:
+				bits[byte_i] = next
+				changed = true
+	if changed:
+		_refresh_explored_gpu(floor_idx)
+		revision += 1
+	return changed
+
+
+## Returns a duplicate of the packed explored bitset for `floor_idx` (for compact delta sync).
+func get_explored_bitset(floor_idx: int) -> PackedByteArray:
+	if floor_idx < 0 or floor_idx >= _exp_bits.size():
+		return PackedByteArray()
+	return _exp_bits[floor_idx].duplicate()
+
+
+## Replaces the explored bitset on `floor_idx` and refreshes its GPU texture. Returns false if the
+## floor index or byte length does not match.
+func set_explored_bitset(floor_idx: int, bits: PackedByteArray) -> bool:
+	if floor_idx < 0 or floor_idx >= _exp_bits.size():
+		return false
+	if bits.size() != _bitset_byte_count():
+		return false
+	_exp_bits[floor_idx] = bits.duplicate()
+	_refresh_explored_gpu(floor_idx)
+	revision += 1
+	return true
+
+
+func _refresh_explored_gpu(floor_idx: int) -> void:
+	_last_vis_polys[floor_idx] = []
+	_exp_needs_clear[floor_idx] = true
+	_exp_dirty_for_draw[floor_idx] = true
+	_exp_flushed[floor_idx] = false
+	if floor_idx < _exp_vps.size():
+		_compact_explored_canvas(floor_idx)
+		_exp_vps[floor_idx].render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+		_exp_vps[floor_idx].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 ## Recomputes exact 2D per-floor visibility polygons, 3D cross-floor atrium projections, and
 ## submits exact star-shaped triangle fans synchronously to the GPU `SubViewport`s (`UPDATE_ONCE`).
 func recompute() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
-	if _plan == null:
+	if floor_count <= 0:
 		return {"ms": 0.0, "polygons": 0}
 	_sync_plan_3d()
 
 	var floor_segs: Array[PackedVector2Array] = []
 	var floor_fans: Array[Array] = []
 	for fi in floor_count:
-		floor_segs.append(_plan.occluder_segments_2d(fi, false))
+		if _plan != null:
+			floor_segs.append(_plan.occluder_segments_2d(fi, false))
+		elif fi < _ext_segments_2d.size():
+			floor_segs.append(_ext_segments_2d[fi])
+		else:
+			floor_segs.append(PackedVector2Array())
 		_vis_polys[fi] = []
 		floor_fans.append([])
 
@@ -216,7 +372,7 @@ func recompute() -> Dictionary:
 			_vis_polys[fi].append(poly)
 			floor_fans[fi].append({"center": orig2, "poly": poly, "star": true})
 			total_polys += 1
-			if fi > 0:
+			if _plan != null and fi > 0:
 				var f_dict := _plan.get_floor(fi)
 				var openings: Array = f_dict.get("slab_openings", [])
 				if not openings.is_empty():
@@ -551,7 +707,11 @@ func _append_fans_to_canvas(ci_rid: RID, fans: Array) -> void:
 
 
 func _sync_plan_3d() -> void:
-	if _plan == null or _cached_plan_rev == _plan.revision:
+	if _plan == null:
+		_wall_quads_3d = _ext_wall_quads_3d
+		_slabs_3d = _ext_slabs_3d
+		return
+	if _cached_plan_rev == _plan.revision:
 		return
 	_cached_plan_rev = _plan.revision
 	_wall_quads_3d = _plan.wall_quads_3d()
@@ -595,12 +755,12 @@ func _clear_viewports() -> void:
 		if is_instance_valid(vp):
 			if vp.get_parent() != null:
 				vp.get_parent().remove_child(vp)
-			vp.queue_free()
+			vp.free()
 	for vp in _exp_vps:
 		if is_instance_valid(vp):
 			if vp.get_parent() != null:
 				vp.get_parent().remove_child(vp)
-			vp.queue_free()
+			vp.free()
 	_vis_vps.clear()
 	_exp_vps.clear()
 	_vis_nodes.clear()

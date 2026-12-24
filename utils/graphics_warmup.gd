@@ -69,6 +69,8 @@ const EXCLUDED_SHADERS := {
 	"multi-story enterable building cutaway ghosts only, loaded with a BuildingView",
 	"res://shaders/building_wall_ghost_depth.gdshader":
 	"multi-story enterable building cutaway ghost depth pass only, loaded with a BuildingView",
+	"res://shaders/fow_overlay.gdshader":
+	"live Play Fog of War depth overlay only, loaded when Fog of War is enabled",
 	"res://shaders/pixelate.gdshader": "no references in the code",
 	"res://shaders/sharpen.gdshader": "no references in the code",
 	"res://shaders/selected_indicator.gdshader": "no references in the code",

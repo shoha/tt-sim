@@ -57,6 +57,10 @@ extends Resource
 @export_group("Visibility")
 @export var is_visible_to_players: bool = true
 @export var is_hidden_from_gm: bool = false
+## Per-token vision radius in meters (< 0.0 inherits the table's default vision radius; 0.0 blind).
+@export var vision_radius_m: float = -1.0
+## Darkvision radius override in meters (> 0.0 guarantees at least this vision reach).
+@export var darkvision_radius_m: float = 0.0
 
 ## Status effects
 @export_group("Status")
@@ -100,6 +104,8 @@ static func from_board_token(token: Node3D) -> TokenState:
 	# Visibility
 	state.is_visible_to_players = token.is_visible_to_players
 	state.is_hidden_from_gm = token.is_hidden_from_gm
+	state.vision_radius_m = token.vision_radius_m
+	state.darkvision_radius_m = token.darkvision_radius_m
 
 	# Status
 	state.status_effects = token.status_effects.duplicate()
@@ -139,6 +145,13 @@ func apply_to_token(token: Node3D, use_interpolation: bool = true) -> void:
 	# Visibility (use setter to update visuals)
 	token.set_visible_to_players(is_visible_to_players)
 	token.is_hidden_from_gm = is_hidden_from_gm
+	if (
+		not is_equal_approx(token.vision_radius_m, vision_radius_m)
+		or not is_equal_approx(token.darkvision_radius_m, darkvision_radius_m)
+	):
+		token.vision_radius_m = vision_radius_m
+		token.darkvision_radius_m = darkvision_radius_m
+		token.vision_changed.emit()
 
 	# Status effects
 	token.status_effects = status_effects.duplicate()
@@ -167,6 +180,10 @@ func to_dict() -> Dictionary:
 	}
 	if not avatar_recipe.is_empty():
 		out["avatar_recipe"] = avatar_recipe.duplicate(true)
+	if vision_radius_m >= 0.0:
+		out["vision_radius_m"] = vision_radius_m
+	if darkvision_radius_m > 0.0:
+		out["darkvision_radius_m"] = darkvision_radius_m
 	return out
 
 
@@ -193,6 +210,8 @@ static func from_dict(data: Dictionary) -> TokenState:
 	state.is_alive = data.get("is_alive", true)
 	state.is_visible_to_players = data.get("is_visible_to_players", true)
 	state.is_hidden_from_gm = data.get("is_hidden_from_gm", false)
+	state.vision_radius_m = float(data.get("vision_radius_m", -1.0))
+	state.darkvision_radius_m = float(data.get("darkvision_radius_m", 0.0))
 	# Handle typed array conversion for status_effects
 	var effects_data = data.get("status_effects", [])
 	state.status_effects.clear()
@@ -216,10 +235,11 @@ func diff(other: TokenState) -> Dictionary:
 		"is_alive",
 		"is_visible_to_players",
 		"is_hidden_from_gm",
+		"vision_radius_m",
+		"darkvision_radius_m",
 		"status_effects",
 		"avatar_recipe",
 	]:
 		if get(prop) != other.get(prop):
 			changes[prop] = other.get(prop)
 	return changes
-
