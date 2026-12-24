@@ -13,8 +13,8 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-// Selects which per-instance surface tint slot (0..2) modulates albedo_color on multi-surface garments.
-uniform int tint_slot : hint_range(0, 2) = 0;
+// Selects which per-instance surface tint slot (0..2, or -1 to use albedo_color directly).
+uniform int tint_slot : hint_range(-1, 2) = 0;
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_albedo_tex = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,8 +30,8 @@ uniform float glass_mode : hint_range(0.0, 1.0) = 0.0;
 uniform float fold_ink_strength : hint_range(0.0, 0.8) = 0.28;
 uniform float brush_strength : hint_range(0.0, 0.5) = 0.16;
 uniform float foot_dark_strength : hint_range(0.0, 0.5) = 0.18;
-// Merged board-token garment path: COLOR.rgb = linear albedo tint, COLOR.a = nmm_metalness,
-// UV2.x = material preset index (0..6), UV2.y = per-vertex inertia_hem_weight (0.0 or 0.85).
+// Merged board-token garment/prop path: COLOR.rgb = linear albedo tint, COLOR.a = nmm_metalness,
+// UV2.x = material preset index (0..8), UV2.y = hem sway weight (> 0) or -1.0 rigid-prop floor clamp sentinel.
 uniform bool use_merged_attributes = false;
 uniform sampler2DArray merged_albedo_array : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray merged_normal_array : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -66,7 +66,7 @@ varying vec4 f_props;
 
 void vertex() {
 	float inertia_hem_scale = instance_inertia.w;
-	float eff_hem_weight = use_merged_attributes ? UV2.y : inertia_hem_weight;
+	float eff_hem_weight = use_merged_attributes ? max(UV2.y, 0.0) : inertia_hem_weight;
 	if (eff_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
 		float hem_scale = clamp(inertia_hem_scale, 0.35, 1.35);
 		float hem_w = smoothstep(0.85 * hem_scale, 0.18 * hem_scale, VERTEX.y) * eff_hem_weight;
@@ -76,7 +76,7 @@ void vertex() {
 	}
 	float floor_clamp_weight = instance_floor_clamp.x;
 	float floor_clamp_y = instance_floor_clamp.y;
-	bool allow_floor_clamp = !use_merged_attributes || (UV2.y > 0.001);
+	bool allow_floor_clamp = !use_merged_attributes || (abs(UV2.y) > 0.001);
 	if (floor_clamp_weight > 0.001 && allow_floor_clamp) {
 		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 		float clamp_knee = 0.008;
@@ -102,7 +102,7 @@ void fragment() {
 	float eff_fold_ink = fold_ink_strength;
 
 	if (use_merged_attributes) {
-		int pidx = clamp(int(round(UV2.x)), 0, 6);
+		int pidx = clamp(int(round(UV2.x)), 0, 8);
 		float uvs = 8.5;
 		float nsc = 0.06;
 		if (pidx == 0) {
@@ -129,15 +129,23 @@ void fragment() {
 			uvs = 8.5;
 			nsc = 0.08;
 			eff_fold_ink = 0.28;
+		} else if (pidx == 6) {
+			uvs = 3.5;
+			nsc = 0.07;
+			eff_fold_ink = 0.28;
+		} else if (pidx == 7) {
+			uvs = 6.5;
+			nsc = 0.08;
+			eff_fold_ink = 0.28;
 		} else {
 			uvs = 1.0;
 			nsc = 0.0;
 			eff_fold_ink = 0.20;
 		}
 		eff_nmm = COLOR.a;
-		eff_glass = pidx == 6 ? 1.0 : 0.0;
+		eff_glass = pidx == 8 ? 1.0 : 0.0;
 		col = COLOR.rgb * tint_0.rgb;
-		if (pidx < 6) {
+		if (pidx < 8) {
 			vec3 uvw = vec3(UV * uvs, float(pidx));
 			vec3 tcol = texture(merged_albedo_array, uvw).rgb;
 			col *= mix(vec3(1.0), tcol, 0.38);
@@ -148,7 +156,7 @@ void fragment() {
 		}
 	} else {
 		vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
-		vec3 inst_tint = tint_slot == 0 ? tint_0.rgb : (tint_slot == 1 ? tint_1.rgb : tint_2.rgb);
+		vec3 inst_tint = tint_slot < 0 ? vec3(1.0) : (tint_slot == 0 ? tint_0.rgb : (tint_slot == 1 ? tint_1.rgb : tint_2.rgb));
 		col = albedo_color.rgb * inst_tint;
 		if (use_albedo_tex) {
 			// Blend micro-weave softly so fabric reads as broad gouache, never noisy PBR grain.

@@ -1,0 +1,64 @@
+{
+  "id": "pack_adventurer_bedroll",
+  "display_name": "Adventurer Pack & Bedroll",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.105,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/pack_adventurer_bedroll/pack_adventurer_bedroll.glb",
+  "tint_materials": [
+    "PackLeather",
+    "PackBedroll",
+    "PackBuckles"
+  ],
+  "material_types": {
+    "PackLeather": "leather",
+    "PackBedroll": "cloth_velvet",
+    "PackBuckles": "metal_gold"
+  },
+  "material_roles": {
+    "PackLeather": "leather",
+    "PackBedroll": "secondary",
+    "PackBuckles": "accent"
+  },
+  "default_colors": {
+    "PackLeather": [
+      0.45,
+      0.28,
+      0.16,
+      1.0
+    ],
+    "PackBedroll": [
+      0.29,
+      0.44,
+      0.34,
+      1.0
+    ],
+    "PackBuckles": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "adventurer",
+    "travel",
+    "back_item"
+  ],
+  "visual_tris": 604,
+  "proxy_tris": 60
+}

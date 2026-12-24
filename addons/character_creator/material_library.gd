@@ -24,6 +24,8 @@ const PRESET_LEATHER := "leather"
 const PRESET_METAL_STEEL := "metal_steel"
 const PRESET_METAL_GOLD := "metal_gold"
 const PRESET_SCIFI_TECH := "scifi_tech"
+const PRESET_WOOD_GRAIN := "wood_grain"
+const PRESET_FUR_PELT := "fur_pelt"
 const PRESET_HAIR := "hair"
 const PRESET_HAIR_CARDS := "hair_cards"
 const PRESET_VISOR_GLASS := "visor_glass"
@@ -35,10 +37,13 @@ const ALL_PRESETS: PackedStringArray = [
 	PRESET_METAL_STEEL,
 	PRESET_METAL_GOLD,
 	PRESET_SCIFI_TECH,
+	PRESET_WOOD_GRAIN,
+	PRESET_FUR_PELT,
 	PRESET_HAIR,
 	PRESET_VISOR_GLASS,
 ]
 
+const MERGED_TEXTURED_LAYER_COUNT := 8
 const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 	PRESET_CLOTH_LINEN,
 	PRESET_CLOTH_VELVET,
@@ -46,6 +51,8 @@ const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 	PRESET_METAL_STEEL,
 	PRESET_METAL_GOLD,
 	PRESET_SCIFI_TECH,
+	PRESET_WOOD_GRAIN,
+	PRESET_FUR_PELT,
 	PRESET_VISOR_GLASS,
 ]
 
@@ -92,38 +99,38 @@ static func nmm_metalness_for_preset(preset_id: String) -> float:
 			return 0.0
 
 
-## Shared 6-layer VRAM-compressed albedo Texture2DArray for merged opaque garments.
+## Shared 8-layer VRAM-compressed albedo Texture2DArray for merged opaque garments & props.
 static func get_merged_albedo_array() -> Texture2DArray:
 	if _merged_albedo_array != null:
 		return _merged_albedo_array
 	var imgs: Array[Image] = []
-	for i in 6:
+	for i in MERGED_TEXTURED_LAYER_COUNT:
 		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
 		var tex := load_texture(str(cfg.get("albedo", "")))
 		if tex != null:
 			var img := tex.get_image()
 			if img != null:
 				imgs.append(img)
-	if imgs.size() == 6:
+	if imgs.size() == MERGED_TEXTURED_LAYER_COUNT:
 		var arr := Texture2DArray.new()
 		if arr.create_from_images(imgs) == OK:
 			_merged_albedo_array = arr
 	return _merged_albedo_array
 
 
-## Shared 6-layer VRAM-compressed normal Texture2DArray for merged opaque garments.
+## Shared 8-layer VRAM-compressed normal Texture2DArray for merged opaque garments & props.
 static func get_merged_normal_array() -> Texture2DArray:
 	if _merged_normal_array != null:
 		return _merged_normal_array
 	var imgs: Array[Image] = []
-	for i in 6:
+	for i in MERGED_TEXTURED_LAYER_COUNT:
 		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
 		var tex := load_texture(str(cfg.get("normal", "")))
 		if tex != null:
 			var img := tex.get_image()
 			if img != null:
 				imgs.append(img)
-	if imgs.size() == 6:
+	if imgs.size() == MERGED_TEXTURED_LAYER_COUNT:
 		var arr := Texture2DArray.new()
 		if arr.create_from_images(imgs) == OK:
 			_merged_normal_array = arr
@@ -247,6 +254,36 @@ static func get_preset_config(preset_id: String) -> Dictionary:
 				"anisotropy_enabled": false,
 				"clearcoat_enabled": false,
 			}
+		PRESET_WOOD_GRAIN:
+			return {
+				"albedo": "%s/wood_grain_albedo.png" % MATERIALS_DIR,
+				"normal": "%s/wood_grain_normal.png" % MATERIALS_DIR,
+				"roughness_tex": "%s/wood_grain_roughness.png" % MATERIALS_DIR,
+				"uv_scale": Vector3(3.5, 3.5, 3.5),
+				"normal_scale": 0.24,
+				"roughness": 1.0,
+				"metallic": 0.0,
+				"specular": 0.24,
+				"rim_enabled": false,
+				"anisotropy_enabled": false,
+				"clearcoat_enabled": false,
+			}
+		PRESET_FUR_PELT:
+			return {
+				"albedo": "%s/fur_pelt_albedo.png" % MATERIALS_DIR,
+				"normal": "%s/fur_pelt_normal.png" % MATERIALS_DIR,
+				"roughness_tex": "%s/fur_pelt_roughness.png" % MATERIALS_DIR,
+				"uv_scale": Vector3(6.5, 6.5, 6.5),
+				"normal_scale": 0.30,
+				"roughness": 1.0,
+				"metallic": 0.0,
+				"specular": 0.20,
+				"rim_enabled": true,
+				"rim": 0.26,
+				"rim_tint": 0.55,
+				"anisotropy_enabled": false,
+				"clearcoat_enabled": false,
+			}
 		PRESET_HAIR:
 			return {
 				"albedo": "%s/hair_strands_albedo.png" % MATERIALS_DIR,
@@ -340,6 +377,14 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		or "iron" in n
 	):
 		return PRESET_METAL_STEEL
+
+	# Carved wood / timber / hafts / shields
+	if "wood" in n or "haft" in n or "timber" in n or "oak" in n or "plank" in n or "staff" in n:
+		return PRESET_WOOD_GRAIN
+
+	# Fur pelts / fleece / trim
+	if "fur" in n or "pelt" in n or "fleece" in n:
+		return PRESET_FUR_PELT
 
 	# Pebbled leather (boots, belts, straps, gloves)
 	if "leather" in n or "boot" in n or "belt" in n or "strap" in n or "glove" in n:
@@ -458,7 +503,7 @@ static func create_garment_painted_material(
 	if preset_id == "plinth_stone":
 		base_preset = PRESET_CLOTH_LINEN
 	elif preset_id == "plinth_wood":
-		base_preset = PRESET_LEATHER
+		base_preset = PRESET_WOOD_GRAIN
 	elif preset_id == "plinth_brass":
 		base_preset = PRESET_METAL_GOLD
 
@@ -507,6 +552,14 @@ static func create_garment_painted_material(
 			fold_ink = 0.28
 		PRESET_SCIFI_TECH:
 			nmm = 0.16
+			nscale = 0.08
+			fold_ink = 0.28
+		PRESET_WOOD_GRAIN:
+			nmm = 0.0
+			nscale = 0.07
+			fold_ink = 0.28
+		PRESET_FUR_PELT:
+			nmm = 0.0
 			nscale = 0.08
 			fold_ink = 0.28
 		PRESET_VISOR_GLASS:

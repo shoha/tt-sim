@@ -115,6 +115,7 @@ static func clear_caches() -> void:
 	_shared_shadow_proxy_mat = null
 	Mpfb2BoardPack.clear_caches()
 	MaterialLibrary.clear_caches()
+	Mpfb2PropAttacher.clear_caches()
 	if ResourceLoader.has_cached("res://scenes/board_token/mpfb2_token_view.gd"):
 		load("res://scenes/board_token/mpfb2_token_view.gd").call("clear_static_caches")
 	_stats_baked_hits = 0
@@ -327,12 +328,15 @@ static func get_cached_merged_garments(merge_key: String) -> Dictionary:
 
 ## Returns or builds cached merged garment & hair ArrayMeshes keyed by recipe merge signature.
 static func get_or_build_merged_garments(
-	merge_key: String, garment_items: Array[Dictionary], bone_map: Dictionary
+	merge_key: String,
+	garment_items: Array[Dictionary],
+	bone_map: Dictionary,
+	prop_items: Array[Dictionary] = []
 ) -> Dictionary:
 	var cached := get_cached_merged_garments(merge_key)
 	if not cached.is_empty():
 		return cached
-	var res := Mpfb2MeshOptimizer.merge_baked_garments(garment_items, bone_map)
+	var res := Mpfb2MeshOptimizer.merge_baked_garments(garment_items, bone_map, prop_items)
 	_store_merged_garments(merge_key, res)
 	return res
 
@@ -654,7 +658,8 @@ static func get_or_build_shadow_ghost_proxy(
 	garment_items: Array[Dictionary],
 	bone_map: Dictionary,
 	skeleton: Skeleton3D = null,
-	unstripped_body_arrays: Array = []
+	unstripped_body_arrays: Array = [],
+	prop_items: Array[Dictionary] = []
 ) -> ArrayMesh:
 	var cached := get_cached_shadow_ghost_proxy(proxy_key)
 	if cached != null:
@@ -676,7 +681,7 @@ static func get_or_build_shadow_ghost_proxy(
 		neutral_bones
 	)
 	var proxy := Mpfb2MeshOptimizer.build_shadow_ghost_proxy_fast(
-		body_arr, body_topo, garment_items, bone_map
+		body_arr, body_topo, garment_items, bone_map, prop_items
 	)
 	_lru_put_mesh(_proxy_mesh_cache, _live_proxy_refs, proxy_key, proxy, RECIPE_CACHE_MAX_ENTRIES)
 	return proxy

@@ -53,9 +53,14 @@ var _lod1_specs: Dictionary = {}  # MeshInstance3D -> {"key", "target", "preserv
 var _baked_garment_specs: Array[Dictionary] = []  # lightweight metadata only (zero ArrayMesh refs)
 var _baked_resolved_morphs: Dictionary = {}
 var _baked_tuck_weights: Dictionary = {}
+var _baked_props: Dictionary = {}
+var _baked_prop_tints: Dictionary = {}
+var _baked_sliders: Dictionary = {}
+var _baked_garment_slots: Dictionary = {}
 var _baked_morph_sig: String = ""
 var _baked_tuck_sig: String = ""
 var _baked_garment_sig: String = ""
+var _baked_prop_sig: String = ""
 var _current_animation: String = ""
 var _animation_paused: bool = false
 var _base_speed_scale: float = 1.0
@@ -529,6 +534,7 @@ func _update_layer_tuck_blend_shapes() -> void:
 
 func unequip_all() -> void:
 	_clear_merged_and_proxy_meshes()
+	Mpfb2PropAttacher.clear_live_props(self)
 	var slots: Array = _equipped_slots.keys()
 	for s in slots:
 		unequip_slot(str(s))
@@ -572,6 +578,16 @@ func set_eyebrow_color(color: Color) -> bool:
 	if _set_mesh_material_albedo(eyebrows_mesh, "Eyebrows", color, "hair_color"):
 		applied = true
 	return applied
+
+
+func set_face_mark(mark_index: int, color: Color) -> void:
+	if mask_compositor != null:
+		mask_compositor.set_face_mark(mark_index, color)
+
+
+func set_face_mark_color(color: Color) -> void:
+	if mask_compositor != null:
+		mask_compositor.set_face_mark_color(color)
 
 
 func set_shading_mode(mode: String) -> void:
@@ -636,6 +652,7 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
 	set_eyebrow_color(recipe.eyebrow_color)
+	set_face_mark(CharacterCreatorRecipe.face_mark_index(recipe.face_mark), recipe.face_mark_color)
 	set_shading_mode(recipe.shading_mode)
 	if mask_compositor != null:
 		mask_compositor.set_cutout_enabled(true)
@@ -672,6 +689,16 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 	set_morphs(recipe.morph_weights, true)
 	# Re-apply layer tuck blend shapes after morphs & garment equips settle.
 	_update_layer_tuck_blend_shapes()
+	# Attach live < 1 ms BoneAttachment3D rigid props for Character Creator preview.
+	if not recipe.equipped_props.is_empty():
+		Mpfb2PropAttacher.attach_live_props(
+			self,
+			recipe.equipped_props,
+			recipe.prop_material_tints,
+			recipe.sliders,
+			recipe.equipped_garments,
+			shading_mode
+		)
 	return OK
 
 
@@ -699,6 +726,7 @@ func apply_recipe_baked(
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
 	set_eyebrow_color(recipe.eyebrow_color)
+	set_face_mark(CharacterCreatorRecipe.face_mark_index(recipe.face_mark), recipe.face_mark_color)
 	set_shading_mode(recipe.shading_mode)
 
 	if mask_compositor != null:
@@ -849,13 +877,20 @@ func apply_recipe_baked(
 				return eq_err
 
 	_baked_garment_sig = ";".join(g_parts)
+	_baked_props = recipe.equipped_props.duplicate(true)
+	_baked_prop_tints = recipe.prop_material_tints.duplicate(true)
+	_baked_sliders = recipe.sliders.duplicate(true)
+	_baked_garment_slots = recipe.equipped_garments.duplicate(true)
+	_baked_prop_sig = Mpfb2PropAttacher.prop_signature(
+		_baked_props, _baked_sliders, _baked_garment_slots
+	)
 	_lod_level = 0
 	_lod0_meshes.clear()
 	_lod1_meshes.clear()
 	_lod1_specs.clear()
 
 	if use_merged:
-		# Update skeleton rest poses & canonical body Skin before building bone-radial proxy.
+		# Update skeleton rest poses & canonical body Skin before building bone-radial proxy & props.
 		set_morphs(recipe.morph_weights, true)
 		_install_merged_and_proxy_meshes(
 			baked_body, ephemeral_unstripped_body_arrays, resolved_morphs, morph_sig, mask_combo
@@ -864,6 +899,15 @@ func apply_recipe_baked(
 	else:
 		_surfaces_merged = false
 		set_morphs(recipe.morph_weights, true)
+		if not _baked_props.is_empty():
+			Mpfb2PropAttacher.attach_live_props(
+				self,
+				_baked_props,
+				_baked_prop_tints,
+				_baked_sliders,
+				_baked_garment_slots,
+				shading_mode
+			)
 
 	_meshes_baked = true
 	return OK
@@ -951,10 +995,12 @@ func _on_async_lod1_ready(mi: MeshInstance3D, expected_lod0: ArrayMesh, built: A
 			mi.set_surface_override_material(0, mat0)
 
 
-## Refreshes baked vertex-color tints on merged garment & hair meshes without rebaking
+## Refreshes baked vertex-color tints on merged garment, prop & hair meshes without rebaking
 ## BaseBody or the shadow/ghost proxy mesh.
-func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {}) -> void:
-	if not _surfaces_merged or _baked_garment_specs.is_empty():
+func refresh_merged_tints(
+	mat_tints: Dictionary, garment_tints: Dictionary = {}, prop_tints: Dictionary = {}
+) -> void:
+	if not _surfaces_merged or (_baked_garment_specs.is_empty() and _baked_props.is_empty()):
 		return
 	_garment_material_tints.clear()
 	for gid in mat_tints.keys():
@@ -962,6 +1008,8 @@ func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {})
 		if sub_v is Dictionary:
 			_garment_material_tints[str(gid)] = (sub_v as Dictionary).duplicate()
 	_garment_tints = garment_tints.duplicate()
+	if not prop_tints.is_empty():
+		_baked_prop_tints = prop_tints.duplicate(true)
 	for spec in _baked_garment_specs:
 		var gid := String(spec["id"])
 		spec["mat_tints"] = (
@@ -978,7 +1026,12 @@ func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {})
 		var ephemeral_items := _build_ephemeral_garment_items(
 			_baked_resolved_morphs, _baked_tuck_weights
 		)
-		merged = Mpfb2AssetCache.get_or_build_merged_garments(merge_key, ephemeral_items, bone_map)
+		var prop_items := Mpfb2PropAttacher.build_baked_prop_items(
+			skeleton, _baked_props, _baked_prop_tints, _baked_sliders, _baked_garment_slots
+		)
+		merged = Mpfb2AssetCache.get_or_build_merged_garments(
+			merge_key, ephemeral_items, bone_map, prop_items
+		)
 	var garments_mesh := merged.get("garments_mesh") as ArrayMesh
 	var hair_mesh := merged.get("hair_mesh") as ArrayMesh
 
@@ -1078,14 +1131,23 @@ func _install_merged_and_proxy_meshes(
 	var proxy_key := (
 		"px|%s|%s|%s|%s" % [_base_glb_path, morph_sig, _baked_garment_sig, _baked_tuck_sig]
 	)
+	if not _baked_prop_sig.is_empty():
+		proxy_key += "|p:%s" % _baked_prop_sig
 
 	var merged := Mpfb2AssetCache.get_cached_merged_garments(merge_key)
 	var proxy_mesh := Mpfb2AssetCache.get_cached_shadow_ghost_proxy(proxy_key)
 	var ephemeral_items: Array[Dictionary] = []
+	var prop_items: Array[Dictionary] = []
 	if merged.is_empty() or proxy_mesh == null:
 		ephemeral_items = _build_ephemeral_garment_items(resolved_morphs, _baked_tuck_weights)
+		if not _baked_props.is_empty():
+			prop_items = Mpfb2PropAttacher.build_baked_prop_items(
+				skeleton, _baked_props, _baked_prop_tints, _baked_sliders, _baked_garment_slots
+			)
 	if merged.is_empty():
-		merged = Mpfb2AssetCache.get_or_build_merged_garments(merge_key, ephemeral_items, bone_map)
+		merged = Mpfb2AssetCache.get_or_build_merged_garments(
+			merge_key, ephemeral_items, bone_map, prop_items
+		)
 
 	var garments_mesh := merged.get("garments_mesh") as ArrayMesh
 	var hair_mesh := merged.get("hair_mesh") as ArrayMesh
@@ -1173,7 +1235,8 @@ func _install_merged_and_proxy_meshes(
 			ephemeral_items,
 			bone_map,
 			skeleton,
-			ephemeral_unstripped_body_arrays
+			ephemeral_unstripped_body_arrays,
+			prop_items
 		)
 	if proxy_mesh != null and proxy_mesh.get_surface_count() > 0:
 		var sp := MeshInstance3D.new()
@@ -1215,7 +1278,13 @@ func _merged_color_cache_key() -> String:
 		if ft is Color:
 			sub.append("*=%s" % (ft as Color).to_html(false))
 		cparts.append("%s:%s" % [gid, ",".join(sub)])
-	return "%s|%s|%s|%s" % [_baked_morph_sig, _baked_garment_sig, _baked_tuck_sig, ";".join(cparts)]
+	var base_key := (
+		"%s|%s|%s|%s" % [_baked_morph_sig, _baked_garment_sig, _baked_tuck_sig, ";".join(cparts)]
+	)
+	if not _baked_prop_sig.is_empty():
+		var pt_sig := Mpfb2PropAttacher.prop_tint_signature(_baked_props, _baked_prop_tints)
+		base_key += "|p:%s|%s" % [_baked_prop_sig, pt_sig]
+	return base_key
 
 
 static func _mesh_tri_count(mesh: ArrayMesh) -> int:
@@ -1252,6 +1321,11 @@ func _clear_merged_and_proxy_meshes() -> void:
 	_baked_garment_specs.clear()
 	_baked_resolved_morphs.clear()
 	_baked_tuck_weights.clear()
+	_baked_props.clear()
+	_baked_prop_tints.clear()
+	_baked_sliders.clear()
+	_baked_garment_slots.clear()
+	_baked_prop_sig = ""
 
 
 func _ensure_live_base_meshes() -> void:
@@ -1373,6 +1447,9 @@ func get_all_character_meshes() -> Array[MeshInstance3D]:
 		for mi in get_equipped_meshes(str(slot)):
 			if not out.has(mi):
 				out.append(mi)
+	for pmi in Mpfb2PropAttacher.get_live_prop_meshes(self):
+		if not out.has(pmi):
+			out.append(pmi)
 	return out
 
 

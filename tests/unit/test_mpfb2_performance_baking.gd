@@ -10,7 +10,7 @@ extends GutTest
 ## (d) Mpfb2CharacterCreator preview keeps live 50-blendshape morphs for instant 7-slider edits.
 ## (e) Spawning & freeing tokens produces zero orphan nodes and clear_caches() resets cleanly.
 ## (f) Warm identical spawn stays well under 50 ms (TimingBudget-scaled for CI headroom).
-## (g) All 41 MPFB2 textures under res://assets/materials/ ship VRAM-compressed with mipmaps.
+## (g) All 48 MPFB2 textures under res://assets/materials/ ship VRAM-compressed with mipmaps.
 
 const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
 const MATERIALS_DIR := "res://assets/materials"
@@ -376,7 +376,7 @@ func test_spawn_and_free_leaks_zero_orphans_and_warm_spawn_is_under_50ms() -> vo
 	after_clear.free()
 
 
-# --- (g): All 41 MPFB2 textures under assets/materials/ are VRAM-compressed with mipmaps ------
+# --- (g): All 48 MPFB2 textures under assets/materials/ are VRAM-compressed with mipmaps ------
 
 
 func test_all_mpfb2_material_textures_are_vram_compressed_with_mipmaps() -> void:
@@ -406,9 +406,9 @@ func test_all_mpfb2_material_textures_are_vram_compressed_with_mipmaps() -> void
 	gut.p(
 		"All %d MPFB2 material textures compressed+mipmapped: %.2f MB total" % [png_count, total_mb]
 	)
-	assert_eq(png_count, 41, "verified all 41 MPFB2 material PNGs")
+	assert_eq(png_count, 48, "verified all 48 MPFB2 material PNGs")
 	assert_lt(
-		total_mb, 30.0, "all 41 compressed textures total < 30 MB (was 74.83 MB uncompressed)"
+		total_mb, 32.0, "all 48 compressed textures total < 32 MB (was 74.83 MB uncompressed)"
 	)
 
 

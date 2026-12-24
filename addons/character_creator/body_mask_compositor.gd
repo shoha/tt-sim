@@ -10,6 +10,7 @@ const DEFAULT_RESOLUTION := 512
 const BODY_CUTOUT_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
 const FACE_ATLAS_PATH := "res://assets/materials/face_atlas_2d.png"
 const FACE_ATLAS_MASK_PATH := "res://assets/materials/face_atlas_2d_mask.png"
+const FACE_MARKS_PATH := "res://assets/materials/face_marks_atlas.png"
 const FACE_ATLAS_GRID := Vector2(4.0, 2.0)
 
 var resolution: int = DEFAULT_RESOLUTION
@@ -27,6 +28,8 @@ var _face_eye_color: Color = CharacterRecipe.DEFAULT_EYE_COLOR
 var _face_brow_color: Color = CharacterRecipe.DEFAULT_EYEBROW_COLOR
 var _face_tile: Vector2 = Vector2.ZERO
 var _face_arcane_glow: float = 0.0
+var _face_mark_index: int = 0
+var _face_mark_color: Color = Color(0.659, 0.267, 0.220, 1.0)
 var _material_is_shared: bool = false
 var _batch_depth: int = 0
 var _dirty: bool = false
@@ -81,6 +84,13 @@ static func build_body_shader_material(
 	if face_mask != null:
 		mat.set_shader_parameter("face_atlas_mask", face_mask)
 	mat.set_shader_parameter("face_atlas_grid", FACE_ATLAS_GRID)
+
+	# Bind optional 4x2 2D painted gouache face detail marks decal atlas on UV2.
+	var face_marks := MaterialLibrary.load_texture(FACE_MARKS_PATH)
+	mat.set_shader_parameter("face_marks_enabled", face_marks != null)
+	if face_marks != null:
+		mat.set_shader_parameter("face_marks_tex", face_marks)
+	mat.set_shader_parameter("face_marks_grid", FACE_ATLAS_GRID)
 
 	if cutout_tex != null:
 		mat.set_shader_parameter("cutout_mask", cutout_tex)
@@ -167,6 +177,21 @@ func set_face_arcane_glow(glow: float) -> void:
 	_push_face_state()
 
 
+func set_face_mark(mark_index: int, color: Color) -> void:
+	var clamped_idx := clampi(mark_index, 0, 8)
+	_face_mark_index = clamped_idx
+	set_face_mark_color(color)
+	_push_face_state()
+
+
+func set_face_mark_color(color: Color) -> void:
+	var changed := not _face_mark_color.is_equal_approx(color)
+	_face_mark_color = color
+	if _bound_mesh != null and is_instance_valid(_bound_mesh):
+		if changed or _bound_mesh.get_instance_shader_parameter(&"face_mark_color") == null:
+			_bound_mesh.set_instance_shader_parameter(&"face_mark_color", color)
+
+
 func set_stylized_shading(enabled: bool) -> void:
 	var next_mode := (
 		CharacterRecipe.SHADING_TTSIM_PAINTED
@@ -232,6 +257,7 @@ func _push_all_instance_params() -> void:
 	_bound_mesh.set_instance_shader_parameter(&"skin_color", _skin_color)
 	_bound_mesh.set_instance_shader_parameter(&"face_eye_color", _face_eye_color)
 	_bound_mesh.set_instance_shader_parameter(&"face_brow_color", _face_brow_color)
+	_bound_mesh.set_instance_shader_parameter(&"face_mark_color", _face_mark_color)
 	_push_face_state()
 
 
@@ -239,7 +265,8 @@ func _push_face_state() -> void:
 	if _bound_mesh == null or not is_instance_valid(_bound_mesh):
 		return
 	_bound_mesh.set_instance_shader_parameter(
-		&"face_state", Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, 0.0)
+		&"face_state",
+		Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, float(_face_mark_index))
 	)
 
 

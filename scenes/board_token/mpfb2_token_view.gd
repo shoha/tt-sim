@@ -82,6 +82,7 @@ var _living_idle_enabled := true
 var _is_dragging := false
 var _shadow_batch: MultiMeshInstance3D = null
 var _equipped_garments: Dictionary = {}
+var _equipped_props: Dictionary = {}
 var _baked_mesh_key := ""
 var _last_morph_sig := ""
 var _animation_tree: Node = null
@@ -171,33 +172,51 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	var morphs := CharacterCreatorRecipe.resolve_morphs(norm)
 	var colors := CharacterCreatorRecipe.resolve_colors(norm)
 	var mat_tints := CharacterCreatorRecipe.resolve_garment_material_tints(norm)
+	var prop_tints := CharacterCreatorRecipe.resolve_prop_material_tints(norm)
 	var next_garments: Dictionary = norm.garments
+	var next_props: Dictionary = norm.props
 	var morph_sig := Mpfb2AssetCache.morph_signature(morphs)
+	var prop_sig := Mpfb2PropAttacher.prop_signature(next_props, norm.sliders, next_garments)
 	var mesh_changed := true
 
 	if keep_live_morphs:
 		_baked_mesh_key = ""
-		if _equipped_garments != next_garments or recipe.is_empty() or assembler.is_baked():
-			var addon_recipe := _build_addon_recipe(norm, morphs, colors, mat_tints, next_garments)
+		if (
+			_equipped_garments != next_garments
+			or _equipped_props != next_props
+			or recipe.is_empty()
+			or assembler.is_baked()
+		):
+			var addon_recipe := Mpfb2PropAttacher.build_addon_recipe(
+				norm, morphs, colors, mat_tints
+			)
 			var err := assembler.apply_recipe(addon_recipe, garment_catalog())
 			if err != OK:
 				push_error("Mpfb2TokenView: apply_recipe failed (err=%d)" % err)
 				return false
 			_equipped_garments = next_garments.duplicate(true)
+			_equipped_props = next_props.duplicate(true)
 		else:
-			_apply_tints_only(colors, mat_tints)
+			Mpfb2PropAttacher.apply_view_tints(assembler, colors, mat_tints, prop_tints, norm)
 			if morph_sig != _last_morph_sig:
 				assembler.set_morphs(morphs, true)
 				assembler.call(&"_update_layer_tuck_blend_shapes")
+				Mpfb2PropAttacher.update_live_prop_transforms(
+					assembler, next_props, norm.sliders, next_garments
+				)
 			else:
 				mesh_changed = false
 	else:
-		var mesh_key := "%s|%s" % [morph_sig, _garment_signature(next_garments)]
+		var mesh_key := (
+			"%s|%s|%s" % [morph_sig, Mpfb2PropAttacher.garment_signature(next_garments), prop_sig]
+		)
 		if mesh_key == _baked_mesh_key and not recipe.is_empty() and assembler.is_baked():
-			_apply_tints_only(colors, mat_tints)
+			Mpfb2PropAttacher.apply_view_tints(assembler, colors, mat_tints, prop_tints, norm)
 			mesh_changed = false
 		else:
-			var addon_recipe := _build_addon_recipe(norm, morphs, colors, mat_tints, next_garments)
+			var addon_recipe := Mpfb2PropAttacher.build_addon_recipe(
+				norm, morphs, colors, mat_tints
+			)
 			var err := assembler.apply_recipe_baked(
 				addon_recipe, garment_catalog(), true, disable_cutout_when_stripped
 			)
@@ -206,12 +225,14 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 				return false
 			_baked_mesh_key = mesh_key
 			_equipped_garments = next_garments.duplicate(true)
+			_equipped_props = next_props.duplicate(true)
 
 	_last_morph_sig = morph_sig
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
 	_ensure_modifiers()
 	_ensure_expression_controller()
+	Mpfb2PropAttacher.sync_view_controllers(norm, colors, expression_controller, living_modifier)
 	_refresh_motion_profile_and_contacts(mesh_changed)
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
@@ -219,52 +240,6 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	invalidate_ground_slope()
 	_step_manual_skeleton_now()
 	return true
-
-
-func _build_addon_recipe(
-	norm: Dictionary,
-	morphs: Dictionary,
-	colors: Dictionary,
-	mat_tints: Dictionary,
-	next_garments: Dictionary
-) -> CharacterRecipe:
-	var addon_recipe := CharacterRecipe.new()
-	addon_recipe.preset_name = String(norm.archetype)
-	addon_recipe.skin_color = colors["skin"] as Color
-	addon_recipe.eye_color = colors["eyes"] as Color
-	addon_recipe.eyebrow_color = colors["eyebrows"] as Color
-	addon_recipe.shading_mode = MaterialLibrary.SHADING_TTSIM_PAINTED
-	addon_recipe.morph_weights = morphs
-	addon_recipe.equipped_garments = next_garments.duplicate(true)
-	addon_recipe.garment_material_tints = mat_tints
-	return addon_recipe
-
-
-func _apply_tints_only(colors: Dictionary, mat_tints: Dictionary) -> void:
-	assembler.set_skin_color(colors["skin"] as Color)
-	assembler.set_eye_color(colors["eyes"] as Color)
-	assembler.set_eyebrow_color(colors["eyebrows"] as Color)
-	if assembler.is_surfaces_merged():
-		assembler.refresh_merged_tints(mat_tints)
-		return
-	for gid_v in mat_tints.keys():
-		var gid := String(gid_v)
-		var sub: Dictionary = mat_tints[gid_v]
-		for mname_v in sub.keys():
-			assembler.set_garment_material_tint(gid, String(mname_v), sub[mname_v] as Color)
-
-
-static func _garment_signature(garments: Dictionary) -> String:
-	if garments.is_empty():
-		return ""
-	var slots: Array = garments.keys()
-	slots.sort()
-	var parts := PackedStringArray()
-	for s in slots:
-		var gid := String(garments[s]).strip_edges()
-		if not gid.is_empty():
-			parts.append("%s=%s" % [String(s), gid])
-	return ";".join(parts)
 
 
 func _contact_garment_signature() -> String:
@@ -999,6 +974,7 @@ func _collect_floor_clamp_meshes() -> Array[MeshInstance3D]:
 	for mi in _collect_flowing_garment_meshes():
 		if not out.has(mi):
 			out.append(mi)
+	Mpfb2PropAttacher.append_prop_floor_clamp_meshes(assembler, _equipped_props, out)
 	return out
 
 

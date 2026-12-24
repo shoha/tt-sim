@@ -59,6 +59,27 @@ func run() -> int:
 			return 1
 		pending_entries.append(g_entry)
 
+	# 3. All rigid 1-bone prop entries under res://assets/props/ (0 morph chunks!).
+	var prop_cat := PropCatalog.new()
+	prop_cat.load_catalog()
+	var prop_by_glb: Dictionary = {}
+	for p_v in prop_cat.get_all_props():
+		var p := p_v as Dictionary
+		var pp := String(p.get("glb_path", "")).strip_edges()
+		var pid := String(p.get("id", "")).strip_edges()
+		if not pp.is_empty():
+			prop_by_glb[pp] = pid
+	var prop_glbs: Array = prop_by_glb.keys()
+	prop_glbs.sort()
+	for pp_v in prop_glbs:
+		var pp := String(pp_v)
+		var pid := String(prop_by_glb[pp])
+		var p_entry := _build_prop_entry(pp, pid)
+		if p_entry.is_empty():
+			push_error("build_mpfb2_morph_pack: failed to extract prop %s (%s)" % [pid, pp])
+			return 1
+		pending_entries.append(p_entry)
+
 	# Reserve fixed-width TOC padding so payload offsets never shift when TOC numbers fill in.
 	var toc_entries_placeholder: Dictionary = {}
 	for pe in pending_entries:
@@ -81,7 +102,7 @@ func run() -> int:
 		var gp := String(pe["glb_path"])
 		var payload_dict: Dictionary = pe["payload"]
 		var surf_blobs: Array = pe["surf_blobs"]  # [{mi, s, comp, raw_size}]
-		var meshes_list: Array = payload_dict["meshes"]
+		var meshes_list: Array = payload_dict.get("meshes", []) as Array
 
 		# Place one ZSTD-compressed sparse morph chunk per surface and record exact file offset.
 		for sb_v in surf_blobs:
@@ -264,6 +285,25 @@ func _build_garment_entry(glb_path: String, gid: String) -> Dictionary:
 			"proxy_topos": proxy_topos,
 		},
 		"surf_blobs": surf_blobs,
+	}
+
+
+func _build_prop_entry(glb_path: String, _pid: String) -> Dictionary:
+	var tpl := Mpfb2PropCache.get_prop_template(glb_path, true)
+	if tpl.is_empty():
+		return {}
+	var mat_specs := _extract_material_specs(tpl.get("materials", []) as Array)
+	var visual_surfaces: Array = tpl.get("visual_surfaces", []) as Array
+	return {
+		"glb_path": glb_path,
+		"payload":
+		{
+			"kind": "prop",
+			"visual_surfaces": visual_surfaces,
+			"materials": mat_specs,
+			"proxy_arrays": tpl.get("proxy_arrays", []) as Array,
+		},
+		"surf_blobs": [],
 	}
 
 

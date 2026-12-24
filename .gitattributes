@@ -25,6 +25,8 @@ assets/base_mesh/*.mpfb2cache filter=lfs diff=lfs merge=lfs -text
 assets/animations/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/garments/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/garments/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/props/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/props/**/*.png filter=lfs diff=lfs merge=lfs -text
 assets/materials/**/*.png filter=lfs diff=lfs merge=lfs -text
 
 # The built-in token packs (res://builtin_packs/, docs/ASSET_MANAGEMENT.md "Built-in packs"), the

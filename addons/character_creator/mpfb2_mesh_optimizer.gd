@@ -78,7 +78,7 @@ static func build_bone_remap(skin_binds: Array, bone_map: Dictionary) -> PackedI
 ## "garment_slots": Array[String], "hair_slots": Array[String],
 ## "has_flowing_garments": bool, "tint_colors": PackedColorArray}`.
 static func merge_baked_garments(
-	garment_items: Array[Dictionary], bone_map: Dictionary
+	garment_items: Array[Dictionary], bone_map: Dictionary, prop_items: Array[Dictionary] = []
 ) -> Dictionary:
 	var g_buf := _make_merge_buf(true)
 	var h_buf := _make_merge_buf(false)
@@ -180,6 +180,34 @@ static func merge_baked_garments(
 						g_buf
 					)
 
+	# Merge rigid 1-bone props directly into MergedGarments (+0 draw calls, +0 nodes!).
+	# Encodes UV2.y = -1.0 sentinel so supine down01 floor_clamp_y clamps props cleanly with 0 hem sway.
+	var empty_remap := PackedInt32Array()
+	for pitem in prop_items:
+		var pslot := String(pitem.get("slot", ""))
+		var psurfs: Array = pitem.get("surfaces", [])
+		for ps_v in psurfs:
+			var ps := ps_v as Dictionary
+			var arr: Array = ps.get("arrays", [])
+			if arr.is_empty():
+				continue
+			var preset := String(ps.get("preset", MaterialLibrary.PRESET_CLOTH_LINEN))
+			var col: Color = ps.get("color", Color.WHITE) as Color
+			var lin := col.srgb_to_linear()
+			var pidx := MaterialLibrary.merged_preset_index(preset)
+			var nmm := MaterialLibrary.nmm_metalness_for_preset(preset)
+			var uv2_y := float(ps.get("uv2_y", -1.0))
+			if not pslot.is_empty() and not garment_slots.has(pslot):
+				garment_slots.append(pslot)
+			accent_tints.append(col)
+			_append_surface(
+				arr,
+				empty_remap,
+				Color(lin.r, lin.g, lin.b, nmm),
+				Vector2(float(pidx), uv2_y),
+				g_buf
+			)
+
 	# Order tint colors so authentic main outfit hues lead while keeping secondary/hair fallbacks
 	# when primary is foliage green (e.g. Woodland Ranger under green canopies).
 	var tint_colors := _collect_authentic_tints(primary_tints, accent_tints, hair_tints)
@@ -203,6 +231,7 @@ static func merge_baked_garments(
 		"garment_slots": garment_slots,
 		"hair_slots": hair_slots,
 		"has_flowing_garments": has_flowing,
+		"has_rigid_props": not prop_items.is_empty(),
 		"tint_colors": tint_colors,
 	}
 
@@ -421,7 +450,8 @@ static func build_shadow_ghost_proxy_fast(
 	unstripped_body_arrays: Array,
 	body_topo: Dictionary,
 	garment_items: Array[Dictionary],
-	bone_map: Dictionary
+	bone_map: Dictionary,
+	prop_items: Array[Dictionary] = []
 ) -> ArrayMesh:
 	var p_verts := PackedVector3Array()
 	var p_src_norms := PackedVector3Array()
@@ -487,6 +517,27 @@ static func build_shadow_ghost_proxy_fast(
 		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
 		_append_proxy_from_topo(
 			arr, g_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
+		)
+
+	# Append rigid 1-bone prop ProxyHulls so ShadowProxy & TokenGhost A2 outlines include
+	# swords, shields, backpacks, and wings at +0 draw calls & +0 extra nodes!
+	var id_remap := PackedInt32Array()
+	for pitem in prop_items:
+		var parr: Array = pitem.get("proxy_arrays", [])
+		if parr.is_empty():
+			continue
+		var pidx_v: Variant = parr[Mesh.ARRAY_INDEX]
+		if not (pidx_v is PackedInt32Array) or (pidx_v as PackedInt32Array).is_empty():
+			continue
+		_append_proxy_part(
+			parr,
+			pidx_v as PackedInt32Array,
+			id_remap,
+			p_verts,
+			p_src_norms,
+			p_bones,
+			p_weights,
+			p_indices
 		)
 
 	if p_verts.is_empty() or p_indices.is_empty():

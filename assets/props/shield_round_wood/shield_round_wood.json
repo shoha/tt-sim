@@ -1,0 +1,73 @@
+{
+  "id": "shield_round_wood",
+  "display_name": "Round Timber Shield",
+  "slot": "weapon_offhand",
+  "attach_bone": "lowerarm_l",
+  "anchor_offset": [
+    -0.056,
+    0.145,
+    0.008
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "forearm_shield",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/shield_round_wood/shield_round_wood.glb",
+  "tint_materials": [
+    "ShieldWood",
+    "ShieldRim",
+    "ShieldBoss",
+    "ShieldStraps"
+  ],
+  "material_types": {
+    "ShieldWood": "wood_grain",
+    "ShieldRim": "metal_steel",
+    "ShieldBoss": "metal_gold",
+    "ShieldStraps": "leather"
+  },
+  "material_roles": {
+    "ShieldWood": "wood",
+    "ShieldRim": "metal",
+    "ShieldBoss": "accent",
+    "ShieldStraps": "leather"
+  },
+  "default_colors": {
+    "ShieldWood": [
+      0.55,
+      0.35,
+      0.19,
+      1.0
+    ],
+    "ShieldRim": [
+      0.56,
+      0.6,
+      0.66,
+      1.0
+    ],
+    "ShieldBoss": [
+      0.84,
+      0.67,
+      0.28,
+      1.0
+    ],
+    "ShieldStraps": [
+      0.34,
+      0.21,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "shield",
+    "offhand"
+  ],
+  "visual_tris": 722,
+  "proxy_tris": 94
+}
