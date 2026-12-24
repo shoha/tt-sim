@@ -1,0 +1,74 @@
+{
+  "id": "bow_longbow",
+  "display_name": "Recurve Longbow",
+  "slot": "weapon_main",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    -0.046,
+    0.088,
+    -0.046
+  ],
+  "anchor_rot_deg": [
+    18.0,
+    4.0,
+    -90.0
+  ],
+  "grip_style": "bow_left",
+  "two_handed": true,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/bow_longbow/bow_longbow.glb",
+  "tint_materials": [
+    "BowWood",
+    "BowGrip",
+    "BowTips",
+    "BowString"
+  ],
+  "material_types": {
+    "BowWood": "wood_grain",
+    "BowGrip": "leather",
+    "BowTips": "metal_gold",
+    "BowString": "cloth_linen"
+  },
+  "material_roles": {
+    "BowWood": "wood",
+    "BowGrip": "leather",
+    "BowTips": "accent",
+    "BowString": "secondary"
+  },
+  "default_colors": {
+    "BowWood": [
+      0.56,
+      0.36,
+      0.19,
+      1.0
+    ],
+    "BowGrip": [
+      0.35,
+      0.21,
+      0.12,
+      1.0
+    ],
+    "BowTips": [
+      0.86,
+      0.7,
+      0.3,
+      1.0
+    ],
+    "BowString": [
+      0.86,
+      0.82,
+      0.72,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "ranger",
+    "ranged",
+    "weapon",
+    "two_handed"
+  ],
+  "visual_tris": 384,
+  "proxy_tris": 56
+}

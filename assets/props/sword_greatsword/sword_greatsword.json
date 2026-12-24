@@ -1,0 +1,65 @@
+{
+  "id": "sword_greatsword",
+  "display_name": "Heroic Greatsword",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.024,
+    0.094,
+    0.032
+  ],
+  "anchor_rot_deg": [
+    12.0,
+    12.0,
+    -44.0
+  ],
+  "grip_style": "two_hand_heavy",
+  "two_handed": true,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/sword_greatsword/sword_greatsword.glb",
+  "tint_materials": [
+    "GreatswordBlade",
+    "GreatswordGuard",
+    "GreatswordGrip"
+  ],
+  "material_types": {
+    "GreatswordBlade": "metal_steel",
+    "GreatswordGuard": "metal_gold",
+    "GreatswordGrip": "leather"
+  },
+  "material_roles": {
+    "GreatswordBlade": "metal",
+    "GreatswordGuard": "accent",
+    "GreatswordGrip": "leather"
+  },
+  "default_colors": {
+    "GreatswordBlade": [
+      0.66,
+      0.71,
+      0.78,
+      1.0
+    ],
+    "GreatswordGuard": [
+      0.86,
+      0.69,
+      0.28,
+      1.0
+    ],
+    "GreatswordGrip": [
+      0.34,
+      0.2,
+      0.12,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "melee",
+    "weapon",
+    "two_handed"
+  ],
+  "visual_tris": 502,
+  "proxy_tris": 34
+}

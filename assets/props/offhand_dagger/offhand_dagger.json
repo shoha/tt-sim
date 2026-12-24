@@ -1,0 +1,65 @@
+{
+  "id": "offhand_dagger",
+  "display_name": "Parrying Main-Gauche",
+  "slot": "weapon_offhand",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    -0.026,
+    0.094,
+    -0.006
+  ],
+  "anchor_rot_deg": [
+    14.0,
+    -12.0,
+    38.0
+  ],
+  "grip_style": "offhand_hold",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/offhand_dagger/offhand_dagger.glb",
+  "tint_materials": [
+    "OffDaggerBlade",
+    "OffDaggerGuard",
+    "OffDaggerGrip"
+  ],
+  "material_types": {
+    "OffDaggerBlade": "metal_steel",
+    "OffDaggerGuard": "metal_gold",
+    "OffDaggerGrip": "leather"
+  },
+  "material_roles": {
+    "OffDaggerBlade": "metal",
+    "OffDaggerGuard": "accent",
+    "OffDaggerGrip": "leather"
+  },
+  "default_colors": {
+    "OffDaggerBlade": [
+      0.64,
+      0.69,
+      0.76,
+      1.0
+    ],
+    "OffDaggerGuard": [
+      0.85,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "OffDaggerGrip": [
+      0.33,
+      0.2,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "rogue",
+    "duelist",
+    "melee",
+    "offhand"
+  ],
+  "visual_tris": 314,
+  "proxy_tris": 0
+}

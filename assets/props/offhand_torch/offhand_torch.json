@@ -1,0 +1,74 @@
+{
+  "id": "offhand_torch",
+  "display_name": "Adventurer Torch",
+  "slot": "weapon_offhand",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    0.018,
+    0.084,
+    -0.008
+  ],
+  "anchor_rot_deg": [
+    10.0,
+    -18.0,
+    56.0
+  ],
+  "grip_style": "offhand_hold",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/offhand_torch/offhand_torch.glb",
+  "tint_materials": [
+    "TorchWood",
+    "TorchCage",
+    "TorchFlame",
+    "TorchGrip"
+  ],
+  "material_types": {
+    "TorchWood": "wood_grain",
+    "TorchCage": "metal_steel",
+    "TorchFlame": "visor_glass",
+    "TorchGrip": "leather"
+  },
+  "material_roles": {
+    "TorchWood": "wood",
+    "TorchCage": "metal",
+    "TorchFlame": "accent",
+    "TorchGrip": "leather"
+  },
+  "default_colors": {
+    "TorchWood": [
+      0.48,
+      0.3,
+      0.16,
+      1.0
+    ],
+    "TorchCage": [
+      0.44,
+      0.48,
+      0.54,
+      1.0
+    ],
+    "TorchFlame": [
+      1.0,
+      0.64,
+      0.16,
+      1.0
+    ],
+    "TorchGrip": [
+      0.34,
+      0.2,
+      0.12,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "dungeon",
+    "explorer",
+    "tool",
+    "offhand"
+  ],
+  "visual_tris": 450,
+  "proxy_tris": 0
+}

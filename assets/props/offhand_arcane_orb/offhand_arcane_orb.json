@@ -1,0 +1,65 @@
+{
+  "id": "offhand_arcane_orb",
+  "display_name": "Arcane Focus Orb",
+  "slot": "weapon_offhand",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    -0.016,
+    0.092,
+    -0.018
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    -12.0,
+    40.0
+  ],
+  "grip_style": "offhand_hold",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/offhand_arcane_orb/offhand_arcane_orb.glb",
+  "tint_materials": [
+    "OrbCrystal",
+    "OrbRings",
+    "OrbCradle"
+  ],
+  "material_types": {
+    "OrbCrystal": "visor_glass",
+    "OrbRings": "metal_gold",
+    "OrbCradle": "metal_steel"
+  },
+  "material_roles": {
+    "OrbCrystal": "accent",
+    "OrbRings": "accent",
+    "OrbCradle": "metal"
+  },
+  "default_colors": {
+    "OrbCrystal": [
+      0.38,
+      0.78,
+      0.98,
+      1.0
+    ],
+    "OrbRings": [
+      0.87,
+      0.71,
+      0.3,
+      1.0
+    ],
+    "OrbCradle": [
+      0.58,
+      0.64,
+      0.72,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "arcane",
+    "mage",
+    "focus",
+    "offhand"
+  ],
+  "visual_tris": 478,
+  "proxy_tris": 0
+}

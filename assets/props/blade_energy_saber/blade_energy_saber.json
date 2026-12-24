@@ -1,0 +1,74 @@
+{
+  "id": "blade_energy_saber",
+  "display_name": "Plasma Energy Saber",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    -0.004,
+    0.084,
+    0.018
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    6.0,
+    -35.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/blade_energy_saber/blade_energy_saber.glb",
+  "tint_materials": [
+    "SaberHilt",
+    "SaberBlade",
+    "SaberGrip",
+    "SaberTrim"
+  ],
+  "material_types": {
+    "SaberHilt": "scifi_tech",
+    "SaberBlade": "visor_glass",
+    "SaberGrip": "leather",
+    "SaberTrim": "metal_gold"
+  },
+  "material_roles": {
+    "SaberHilt": "metal",
+    "SaberBlade": "accent",
+    "SaberGrip": "leather",
+    "SaberTrim": "accent"
+  },
+  "default_colors": {
+    "SaberHilt": [
+      0.56,
+      0.61,
+      0.69,
+      1.0
+    ],
+    "SaberBlade": [
+      0.28,
+      0.84,
+      0.98,
+      1.0
+    ],
+    "SaberGrip": [
+      0.22,
+      0.24,
+      0.3,
+      1.0
+    ],
+    "SaberTrim": [
+      0.86,
+      0.7,
+      0.3,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "scifi",
+    "melee",
+    "energy",
+    "weapon",
+    "one_handed"
+  ],
+  "visual_tris": 452,
+  "proxy_tris": 44
+}
