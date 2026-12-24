@@ -22,7 +22,6 @@ const RAIN_MAX_SPREAD_M := 22.0
 ## surface's elevation (meters), isolating stacked elevated aqueducts/basins from Layer 0 rivers.
 const ELEVATION_BAND_M := 1.2
 const DEFAULT_LAYER_TOKEN_RADIUS_M := 0.45
-const RAIN_LAYER_RADIUS_M := 0.18
 const LAYER_FOOTPRINT_MARGIN_M := 0.5
 
 static var _submerged: Dictionary = {}  # instance_id (int) -> Node3D
@@ -58,10 +57,13 @@ static func set_rain_state(
 	_cleared = false
 
 
-## Clears procedural raindrop ripple state (e.g. weather cleared or map unloaded).
+## Clears procedural raindrop ripple state (e.g. weather cleared or map unloaded) and resets the
+## same-frame push guard when rain was active so an immediate teardown flush always reaches the
+## shared water material and elevated layers.
 static func clear_rain_state() -> void:
-	if _rain_intensity > 0.0:
+	if _rain_intensity >= RAIN_MIN_INTENSITY or _rain_intensity > 0.0:
 		_cleared = false
+		_last_push_frame = -1
 	_rain_intensity = 0.0
 	_rain_center = Vector3.ZERO
 	_rain_extent = 0.0
@@ -248,7 +250,10 @@ static func build_disturbance_array_for_layer(layer: Node3D) -> Array[Vector4]:
 					not has_footprint
 					or bool(layer.call(&"contains_xz", Vector2(local_pt.x, local_pt.z), 0.0))
 				):
-					points.append(Vector4(drop.x, drop.y, RAIN_LAYER_RADIUS_M, 1.0))
+					# Negative z encodes normalized raindrop ring life (-life in [-1, 0]) so
+					# painter_water_layer.gdshader draws a delicate expanding ring instead of a
+					# wading-token collar and downstream boat V-wake.
+					points.append(Vector4(drop.x, drop.y, -drop.z, 1.0))
 	while points.size() < MAX_LAYER_DISTURBANCE_POINTS:
 		points.append(Vector4.ZERO)
 	return points
@@ -276,9 +281,10 @@ static func _claimed_by_elevated_layer(pos: Vector3) -> bool:
 
 
 ## Push the current disturbance state onto the shared Layer 0 water material and every registered
-## elevated WaterLayer, at most once per frame and only when it actually changed.
-static func flush_disturbances() -> void:
-	if Engine.get_process_frames() == _last_push_frame:
+## elevated WaterLayer, at most once per frame (unless `force` is true for same-frame teardown)
+## and only when it actually changed.
+static func flush_disturbances(force: bool = false) -> void:
+	if not force and Engine.get_process_frames() == _last_push_frame:
 		return
 	_prune_freed_bodies()
 	_prune_freed_layers()

@@ -13,6 +13,18 @@ const ROOM_RECT := Rect2(-16.0, -16.0, 32.0, 32.0)
 const BASE_PLINTH_SCRIPT := preload("res://utils/mpfb2/mpfb2_base_plinth.gd")
 
 
+class _StubWaterLayer:
+	extends Node3D
+	var level_y: float = 3.0
+	var last_points: Array[Vector4] = []
+
+	func contains_xz(_local_xz: Vector2, _margin: float = 0.0) -> bool:
+		return true
+
+	func set_disturbances(points: Array[Vector4]) -> void:
+		last_points = points.duplicate()
+
+
 func after_each() -> void:
 	Wind.clear_clock_override()
 	WaterRippleRegistry.clear()
@@ -429,3 +441,166 @@ func test_persistent_resting_altitude_stem_and_lazy_badge() -> void:
 	ind.update_resting_elevation(Vector3(0.0, 3.048, 0.0), 1.524, 5.0, "ft", false)
 	assert_false(ind.is_resting_stem_visible(), "hidden flying token hides stem from players")
 	assert_false(badge.visible, "hidden flying token hides badge from players")
+
+
+# ---------------------------------------------------------------------------
+# 5. Rework Round 1 Regressions (Elevated Rain, Teardown Flush, Windows, Shadows, Clipmap)
+# ---------------------------------------------------------------------------
+
+
+func test_elevated_water_layer_encodes_raindrops_with_negative_z() -> void:
+	WaterRippleRegistry.clear()
+	var layer := _StubWaterLayer.new()
+	add_child_autofree(layer)
+	WaterRippleRegistry.register_layer(layer)
+
+	var wading := Node3D.new()
+	wading.position = Vector3(1.0, 3.0, 2.0)
+	add_child_autofree(wading)
+	WaterRippleRegistry.register(wading.get_instance_id(), wading)
+	WaterRippleRegistry.set_rain_state(0.9, Vector3.ZERO, 12.0, 4.5)
+
+	var pts := WaterRippleRegistry.build_disturbance_array_for_layer(layer)
+	assert_eq(pts.size(), WaterRippleRegistry.MAX_LAYER_DISTURBANCE_POINTS)
+	assert_gt(pts[0].z, 0.0, "wading token on elevated layer keeps positive radius in z")
+	assert_almost_eq(pts[0].w, 1.0, 1e-4)
+	var neg_rain := 0
+	for i in range(1, pts.size()):
+		if pts[i].w > 0.5:
+			assert_lt(pts[i].z, -0.001, "elevated raindrop slot %d encodes negative life in z" % i)
+			neg_rain += 1
+	assert_eq(neg_rain, 2, "up to 2 negative-z raindrop slots fill behind wading token")
+
+	var layer_src := FileAccess.get_file_as_string(
+		"res://painter/shaders/painter_water_layer.gdshader"
+	)
+	assert_true(
+		layer_src.contains("if (dp.z < -0.001)"),
+		"painter_water_layer.gdshader branches early on negative-z raindrop slots"
+	)
+	WaterRippleRegistry.unregister_layer(layer)
+
+
+func test_weather_same_frame_clear_and_exit_tree_flush_raindrop_slots_to_zero() -> void:
+	WaterRippleRegistry.clear()
+	var layer := _StubWaterLayer.new()
+	add_child_autofree(layer)
+	WaterRippleRegistry.register_layer(layer)
+
+	# Same-frame clear(): flush active rain, then clear() in the exact same process frame.
+	Wind.set_clock_override(8.0)
+	var wr := WeatherRenderer.new()
+	add_child_autofree(wr)
+	wr.apply_weather({"rain_intensity": 0.9, "snow_intensity": 0.4, "wind_intensity": 0.5})
+	var mat := WaterGlbUtils.water_material()
+	var active_before: Array = mat.get_shader_parameter(&"water_disturbance_points")
+	var count_before := 0
+	for v: Variant in active_before:
+		if (v as Vector4).w > 0.5:
+			count_before += 1
+	assert_gt(count_before, 0, "active rain populates shared water material disturbance slots")
+
+	wr.clear()
+	assert_false(
+		wr.is_processing(), "clear() zeroes surface state before apply_weather and stops _process"
+	)
+	var after_clear: Array = mat.get_shader_parameter(&"water_disturbance_points")
+	for v: Variant in after_clear:
+		assert_almost_eq(
+			(v as Vector4).w, 0.0, 1e-4, "same-frame clear() flushes 0 active Layer 0 slots"
+		)
+	for v: Vector4 in layer.last_points:
+		assert_almost_eq(v.w, 0.0, 1e-4, "same-frame clear() flushes 0 active elevated layer slots")
+
+	# _exit_tree() teardown (map unload while raining in the same frame) also flushes to 0.
+	wr.apply_weather({"rain_intensity": 0.9, "snow_intensity": 0.0, "wind_intensity": 0.5})
+	remove_child(wr)
+	wr.free()
+	var after_exit: Array = mat.get_shader_parameter(&"water_disturbance_points")
+	for v: Variant in after_exit:
+		assert_almost_eq(
+			(v as Vector4).w, 0.0, 1e-4, "_exit_tree() flushes 0 active Layer 0 raindrop slots"
+		)
+	for v: Vector4 in layer.last_points:
+		assert_almost_eq(v.w, 0.0, 1e-4, "_exit_tree() flushes 0 active elevated layer slots")
+	WaterRippleRegistry.unregister_layer(layer)
+
+
+func test_structure_pane_uses_per_window_id_and_coarse_fallback_cells() -> void:
+	var src := FileAccess.get_file_as_string("res://shaders/structure_pane.gdshader")
+	assert_true(
+		src.contains("float win_h = fract(id * 17.31 + 0.13);"),
+		"interior_pane derives occupancy & flicker uniformly from procgen per-window id"
+	)
+	assert_true(
+		src.contains("floor(wp.xz * 0.25"),
+		"unflagged fallback panes use coarse 4 m world cell so single windows never split"
+	)
+	assert_false(
+		src.contains("floor(wp.xz * 1.4"),
+		"legacy 0.71 m grid hash must not remain in structure_pane.gdshader"
+	)
+
+
+func test_pool_token_shadows_skips_outdoor_mode_and_runs_in_enclosed_mode() -> void:
+	var field := LightPoolField.new()
+	field.set_bounds(ROOM_RECT)
+	field.set_light(
+		"doc:1",
+		{"position": Vector2.ZERO, "radius": 6.0, "color": Color(1.0, 0.7, 0.34), "strength": 1.0}
+	)
+	var tokens := PackedVector4Array([Vector4(2.0, 0.0, 0.4, 0.0)])
+	var none := PackedVector4Array()
+
+	field.set_mode(LightPoolField.Mode.OUTDOOR, 1.0, true, 0.0)
+	field.flush()
+	var outdoor_casts := PoolTokenShadows.casts(tokens, none, field)
+	assert_eq(
+		outdoor_casts[0],
+		Vector4.ZERO,
+		"PoolTokenShadows.casts() skips outdoor Mode.OUTDOOR (zero per-frame raycast cost)"
+	)
+
+	field.set_mode(LightPoolField.Mode.ENCLOSED)
+	field.flush()
+	var enclosed_casts := PoolTokenShadows.casts(tokens, none, field)
+	assert_gt(
+		enclosed_casts[0].w, 0.5, "PoolTokenShadows.casts() still computes shadows in Mode.ENCLOSED"
+	)
+
+
+func test_clipmap_version_stays_stable_across_outdoor_light_pool_toggles() -> void:
+	var surfaces := PainterSurfaces.new()
+	var field := LightPoolField.shared()
+	var saved_mode := field.mode()
+	var saved_strength := field.outdoor_strength()
+	var saved_pub := field.published.duplicate(true)
+
+	field.set_mode(LightPoolField.Mode.OFF)
+	var v_off: Array = surfaces._clipmap_version()
+
+	field.set_bounds(ROOM_RECT)
+	field.set_light(
+		"village:l0",
+		{"position": Vector2.ZERO, "radius": 5.5, "color": Color(1.0, 0.68, 0.28), "strength": 0.9}
+	)
+	field.set_mode(LightPoolField.Mode.OUTDOOR, 1.0, true, 0.0)
+	field.flush()
+	var v_outdoor: Array = surfaces._clipmap_version()
+	assert_eq(
+		v_outdoor,
+		v_off,
+		"Mode.OUTDOOR dusk/night pools must not trigger spurious GroundClipmap rebakes"
+	)
+
+	field.set_mode(LightPoolField.Mode.ENCLOSED)
+	field.flush()
+	var v_enclosed: Array = surfaces._clipmap_version()
+	assert_ne(
+		v_enclosed, v_off, "Mode.ENCLOSED with lights still invalidates GroundClipmap version"
+	)
+
+	field.set_lights("village:", {})
+	field.set_mode(saved_mode, saved_strength)
+	field.published = saved_pub
+	surfaces.release()

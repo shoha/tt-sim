@@ -1348,9 +1348,16 @@ func _sync_clipmap(existing: GroundClipmap = null) -> void:
 
 
 func _clipmap_version() -> Array:
+	var field := LightPoolField.shared()
+	var pub := field.published
+	var enclosed_on := (
+		int(pub["mode"]) == LightPoolField.Mode.ENCLOSED
+		if pub.has("mode")
+		else (bool(pub.get("on", false)) and field.is_enclosed())
+	)
 	return [
 		_paint_version,
-		bool(LightPoolField.shared().published.get("on", false)),
+		enclosed_on,
 		RoomView.last_cut,
 		FoliageLight.last_sun,
 	]

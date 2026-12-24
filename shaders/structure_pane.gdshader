@@ -51,9 +51,11 @@ float pane_flicker(float seed) {
 }
 
 vec3 interior_pane(
-	vec3 col, float flag, vec3 deep, vec3 normal, vec3 vtx, vec2 uvc, float night_k, float wh, float fl
+	vec3 col, float flag, vec3 deep, vec3 normal, vec3 vtx, vec2 uvc, float night_k
 ) {
 	float id = clamp((flag - 0.3) / 0.5, 0.0, 1.0);
+	float win_h = fract(id * 17.31 + 0.13);
+	float win_fl = pane_flicker(win_h);
 	vec3 n = normalize(normal);
 	if (dot(n, vtx) > 0.0) {
 		n = -n;
@@ -74,15 +76,15 @@ vec3 interior_pane(
 	vec2 b = uvc + clamp(vec2(dot(gu, delta), dot(gv, delta)), vec2(-1.2), vec2(1.2));
 
 	float base_lit = smoothstep(0.7, 0.9, col.r);
-	float occupied = step(wh, 0.78);
+	float occupied = step(win_h, 0.78);
 	float lit = clamp(mix(base_lit * 0.25, max(base_lit, occupied), night_k), 0.0, 1.0);
 	float edge = min(min(b.x, 1.0 - b.x), min(b.y, 1.0 - b.y));
 	float vig = smoothstep(-0.15, 0.3, edge);
 	// A broad soft lamp pool, wider than the window: a narrower one read as a head and shoulders.
 	float pool = 1.0 - smoothstep(0.0, 1.3, length((b - vec2(0.5, 0.7)) * vec2(0.8, 1.0)));
 	float amount = mix(0.24 + 0.24 * id, 0.58 + 0.42 * pool, lit) * (0.45 + 0.55 * pool);
-	vec3 room = mix(room_dark, room_warm * (0.72 + 0.45 * fract(id * 5.3)) * fl, clamp(amount, 0.0, 1.0));
-	room += lamp_glow * (pool * pool * lit * 0.52 * fl);
+	vec3 room = mix(room_dark, room_warm * (0.72 + 0.45 * fract(id * 5.3)) * win_fl, clamp(amount, 0.0, 1.0));
+	room += lamp_glow * (pool * pool * lit * 0.52 * win_fl);
 	room *= 1.0 - 0.5 * smoothstep(0.5, 0.0, b.y);
 	// A paler band across the back wall at about mantel height, so the room has a horizon.
 	room *= 1.0 + 0.25 * smoothstep(0.08, 0.0, abs(b.y - 0.5));
@@ -116,9 +118,6 @@ vec3 interior_pane(
 void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float night_k = 1.0 - smoothstep(0.0, 0.40, clamp(foliage_sun.w, 0.0, 1.0));
-	vec2 wcell = floor(wp.xz * 1.4 + vec2(floor(wp.y * 0.8) * 13.7));
-	float wh = fract(sin(dot(wcell, vec2(127.1, 311.7))) * 43758.5453);
-	float fl = pane_flicker(wh);
 
 	vec3 col = COLOR.rgb;
 	// 1 for a cool pane (blue at least as strong as red), 0 for amber glow and wooden leaves.
@@ -142,8 +141,12 @@ void fragment() {
 
 	vec3 out_col = day_col;
 	if (COLOR.a < 0.9) {
-		out_col = interior_pane(col, COLOR.a, mix(deep, warm, 1.0 - cool), NORMAL, VERTEX, UV, night_k, wh, fl);
+		out_col = interior_pane(col, COLOR.a, mix(deep, warm, 1.0 - cool), NORMAL, VERTEX, UV, night_k);
 	} else {
+		// Coarse 4 m world cell for unflagged fallback panes so whole facade windows never split in half.
+		vec2 wcell = floor(wp.xz * 0.25 + vec2(floor(wp.y * 0.25) * 13.7));
+		float wh = fract(sin(dot(wcell, vec2(127.1, 311.7))) * 43758.5453);
+		float fl = pane_flicker(wh);
 		float is_window = clamp(max(cool, is_warm_pane), 0.0, 1.0);
 		float occupied = max(is_warm_pane, step(wh, 0.76));
 		vec3 candle = mix(vec3(0.92, 0.50, 0.13), vec3(0.99, 0.78, 0.30), fract(wh * 7.3)) * fl;

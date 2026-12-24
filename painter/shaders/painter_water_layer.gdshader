@@ -156,8 +156,19 @@ void fragment() {
 			continue;
 		}
 		vec2 rel = world_pos.xz - dp.xy;
-		float r = max(dp.z, 0.25);
 		float dist = length(rel);
+		// Procedural raindrop impulses (WaterRippleRegistry, z < -0.001 holds -life in [-1, 0]):
+		// delicate expanding ring with no wading collar, no boat V-wake, and skipped on ice.
+		if (dp.z < -0.001) {
+			if (ice_k < 0.5) {
+				float life = clamp(-dp.z, 0.0, 1.0);
+				float drop_r = mix(0.08, 0.52, life);
+				float drop_ring = 1.0 - smoothstep(0.025, 0.055, abs(dist - drop_r));
+				token_foam = max(token_foam, drop_ring * (1.0 - life) * 0.72);
+			}
+			continue;
+		}
+		float r = max(dp.z, 0.25);
 		// Soft contact collar right around the wading token's silhouette.
 		float collar = (1.0 - smoothstep(r * 0.85, r * 1.35, dist));
 		// Expanding stepped painterly ripple arcs.

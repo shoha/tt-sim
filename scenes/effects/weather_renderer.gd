@@ -104,6 +104,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	WaterRippleRegistry.clear_rain_state()
+	WaterRippleRegistry.flush_disturbances(true)
 	reset_surface_global()
 
 
@@ -716,6 +717,10 @@ func _transition_emitter(
 
 
 func clear() -> void:
+	_surface_wetness = 0.0
+	_surface_snow_dust = 0.0
+	_lightning_active = false
+	_lightning_flash = 0.0
 	apply_weather(
 		{
 			"rain_intensity": 0.0,
@@ -723,10 +728,7 @@ func clear() -> void:
 			"wind_intensity": 0.0,
 		}
 	)
-	_surface_wetness = 0.0
-	_surface_snow_dust = 0.0
-	_lightning_active = false
-	_lightning_flash = 0.0
 	WaterRippleRegistry.clear_rain_state()
-	WaterRippleRegistry.flush_disturbances()
+	WaterRippleRegistry.flush_disturbances(true)
 	reset_surface_global()
+	_refresh_process_state()
