@@ -1,0 +1,75 @@
+{
+  "id": "polearm_halberd",
+  "display_name": "Vanguard Halberd",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.016,
+    0.092,
+    0.03
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    12.0,
+    -64.0
+  ],
+  "grip_style": "staff_polearm",
+  "two_handed": true,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/polearm_halberd/polearm_halberd.glb",
+  "tint_materials": [
+    "HalberdHead",
+    "HalberdTrim",
+    "HalberdShaft",
+    "HalberdGrip"
+  ],
+  "material_types": {
+    "HalberdHead": "metal_steel",
+    "HalberdTrim": "metal_gold",
+    "HalberdShaft": "wood_grain",
+    "HalberdGrip": "leather"
+  },
+  "material_roles": {
+    "HalberdHead": "metal",
+    "HalberdTrim": "accent",
+    "HalberdShaft": "wood",
+    "HalberdGrip": "leather"
+  },
+  "default_colors": {
+    "HalberdHead": [
+      0.63,
+      0.67,
+      0.74,
+      1.0
+    ],
+    "HalberdTrim": [
+      0.85,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "HalberdShaft": [
+      0.48,
+      0.31,
+      0.17,
+      1.0
+    ],
+    "HalberdGrip": [
+      0.33,
+      0.2,
+      0.12,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "polearm",
+    "melee",
+    "weapon",
+    "two_handed"
+  ],
+  "visual_tris": 438,
+  "proxy_tris": 24
+}

@@ -1,0 +1,76 @@
+{
+  "id": "hammer_warhammer",
+  "display_name": "Runed Warhammer",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    -0.004,
+    0.084,
+    0.018
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    6.0,
+    -38.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hammer_warhammer/hammer_warhammer.glb",
+  "tint_materials": [
+    "HammerHead",
+    "HammerTrim",
+    "HammerHaft",
+    "HammerGrip"
+  ],
+  "material_types": {
+    "HammerHead": "metal_steel",
+    "HammerTrim": "metal_gold",
+    "HammerHaft": "wood_grain",
+    "HammerGrip": "leather"
+  },
+  "material_roles": {
+    "HammerHead": "metal",
+    "HammerTrim": "accent",
+    "HammerHaft": "wood",
+    "HammerGrip": "leather"
+  },
+  "default_colors": {
+    "HammerHead": [
+      0.6,
+      0.64,
+      0.72,
+      1.0
+    ],
+    "HammerTrim": [
+      0.86,
+      0.69,
+      0.29,
+      1.0
+    ],
+    "HammerHaft": [
+      0.46,
+      0.29,
+      0.16,
+      1.0
+    ],
+    "HammerGrip": [
+      0.34,
+      0.21,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "dwarf",
+    "paladin",
+    "melee",
+    "weapon",
+    "one_handed"
+  ],
+  "visual_tris": 496,
+  "proxy_tris": 24
+}

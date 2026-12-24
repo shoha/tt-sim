@@ -1,0 +1,65 @@
+{
+  "id": "offhand_lantern",
+  "display_name": "Brass Trail Lantern",
+  "slot": "weapon_offhand",
+  "attach_bone": "hand_l",
+  "anchor_offset": [
+    0.004,
+    0.092,
+    -0.02
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "offhand_hold",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/offhand_lantern/offhand_lantern.glb",
+  "tint_materials": [
+    "LanternFrame",
+    "LanternCap",
+    "LanternGlass"
+  ],
+  "material_types": {
+    "LanternFrame": "metal_steel",
+    "LanternCap": "metal_gold",
+    "LanternGlass": "visor_glass"
+  },
+  "material_roles": {
+    "LanternFrame": "metal",
+    "LanternCap": "accent",
+    "LanternGlass": "accent"
+  },
+  "default_colors": {
+    "LanternFrame": [
+      0.46,
+      0.5,
+      0.56,
+      1.0
+    ],
+    "LanternCap": [
+      0.86,
+      0.69,
+      0.28,
+      1.0
+    ],
+    "LanternGlass": [
+      1.0,
+      0.78,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "explorer",
+    "villager",
+    "tool",
+    "offhand"
+  ],
+  "visual_tris": 248,
+  "proxy_tris": 0
+}

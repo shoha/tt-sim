@@ -1,0 +1,65 @@
+{
+  "id": "dagger_curved",
+  "display_name": "Curved Rogue Dagger",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    -0.004,
+    0.084,
+    0.018
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    6.0,
+    -34.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/dagger_curved/dagger_curved.glb",
+  "tint_materials": [
+    "DaggerBlade",
+    "DaggerGuard",
+    "DaggerGrip"
+  ],
+  "material_types": {
+    "DaggerBlade": "metal_steel",
+    "DaggerGuard": "metal_gold",
+    "DaggerGrip": "leather"
+  },
+  "material_roles": {
+    "DaggerBlade": "metal",
+    "DaggerGuard": "accent",
+    "DaggerGrip": "leather"
+  },
+  "default_colors": {
+    "DaggerBlade": [
+      0.64,
+      0.69,
+      0.76,
+      1.0
+    ],
+    "DaggerGuard": [
+      0.85,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "DaggerGrip": [
+      0.32,
+      0.2,
+      0.13,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "rogue",
+    "melee",
+    "weapon",
+    "one_handed"
+  ],
+  "visual_tris": 230,
+  "proxy_tris": 0
+}
