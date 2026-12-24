@@ -52,6 +52,8 @@ func _setup_context_menu() -> void:
 		_context_menu.duplicate_requested.connect(_on_context_menu_duplicate_requested)
 		_context_menu.rename_requested.connect(_on_context_menu_rename_requested)
 		_context_menu.edit_avatar_requested.connect(_on_context_menu_edit_avatar_requested)
+		_context_menu.sightline_requested.connect(_on_context_menu_sightline_requested)
+		_context_menu.vision_changed.connect(_on_context_menu_vision_changed)
 
 
 ## Open the context menu for a token at the given screen position.
@@ -386,3 +388,20 @@ func _on_context_menu_rename_requested(token: BoardToken, new_name: String) -> v
 		lpc.rename_token(token, trimmed_name)
 	if _context_menu:
 		_context_menu.close_menu()
+
+
+func _on_context_menu_sightline_requested(token: BoardToken) -> void:
+	if not is_instance_valid(token) or _game_map == null:
+		return
+	var los := _game_map.los_preview
+	if los != null:
+		los.activate(token)
+
+
+func _on_context_menu_vision_changed(
+	token: BoardToken, vision_radius_m: float, darkvision_radius_m: float
+) -> void:
+	if not is_instance_valid(token) or not NetworkManager.has_gm_access():
+		return
+	token.set_vision_radius(vision_radius_m)
+	token.set_darkvision_radius(darkvision_radius_m)

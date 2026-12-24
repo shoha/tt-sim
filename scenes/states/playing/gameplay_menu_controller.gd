@@ -39,6 +39,12 @@ var _visual_broadcast := VisualBroadcastThrottle.new()
 var _pictures: TokenPictures
 ## The measure tool whose toggles the Measure pebble follows (the map's, per level).
 var _measure_tool: Node = null
+## The 3D Sightline tool whose toggles the Sightline pebble follows.
+var _los_preview: LosPreviewOverlay = null
+## The VisibilityController whose signals the Fog pane & plates follow.
+var _visibility_controller: VisibilityController = null
+## Built lazily on first click of the Fog pebble.
+var _fow_pane: FowPane = null
 ## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
 var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
@@ -108,7 +114,7 @@ func _build_hud() -> void:
 	move_child(hud, focus_marker.get_index() + 1)
 	hud.plates.focus_marker = focus_marker
 	hud.plates.pictures = _pictures
-	hud.plates.setup(_all_tokens, func() -> bool: return NetworkManager.has_gm_access())
+	hud.plates.setup(_all_tokens, _plates_is_gm)
 	hud.plates.token_chosen.connect(_on_roster_token_chosen)
 	hud.plates.menu_requested.connect(_on_roster_menu_requested)
 	hud.map_name_pressed.connect(_on_name_pressed)
@@ -116,7 +122,9 @@ func _build_hud() -> void:
 	hud.events_pressed.connect(_on_events_pressed)
 	hud.tokens_pressed.connect(_on_tokens_pressed)
 	hud.measure_pressed.connect(_on_measure_pressed)
+	hud.los_pressed.connect(_on_los_pressed)
 	hud.cutaway_pressed.connect(_on_cutaway_pressed)
+	hud.fow_pressed.connect(_on_fow_pressed)
 	hud.settings_pressed.connect(UIManager.open_settings)
 	hud.leave_pressed.connect(EventBus.pause_requested.emit)
 	room_drawer.save_requested.connect(_save_level)
@@ -189,6 +197,8 @@ func _close_other_cards(keep: StringName) -> void:
 		level_edit_panel.conceal()
 	if keep != &"events":
 		hud.events_card.visible = false
+	if keep != &"fow":
+		hud.fow_card.visible = false
 	if keep != &"room" and room_drawer.is_open:
 		room_drawer.close()
 	_sync_picked()
@@ -277,6 +287,108 @@ func _on_measure_pressed() -> void:
 		tool.toggle()
 
 
+func _on_los_pressed() -> void:
+	var los := _game_los_preview()
+	if los != null:
+		los.toggle()
+
+
+func _on_fow_pressed() -> void:
+	var card := hud.fow_card
+	if not card.visible:
+		_close_other_cards(&"fow")
+	if _fow_pane == null:
+		_fow_pane = FowPane.new()
+		hud.fow_body.add_child(_fow_pane)
+		_connect_fow_pane(_fow_pane)
+	_sync_fow_pane()
+	card.visible = not card.visible
+	_sync_picked()
+
+
+func _connect_fow_pane(pane: FowPane) -> void:
+	pane.fow_enabled_toggled.connect(
+		func(on: bool) -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.set_enabled(on)
+	)
+	pane.preview_as_player_toggled.connect(
+		func(previewing: bool) -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.set_preview_as_player(previewing)
+	)
+	pane.default_radius_changed.connect(
+		func(radius_m: float) -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.set_default_vision_radius(radius_m)
+	)
+	pane.brush_mode_selected.connect(
+		func(mode: int) -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.set_brush_mode(mode)
+	)
+	pane.brush_radius_changed.connect(
+		func(radius_m: float) -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.set_brush_radius(radius_m)
+	)
+	pane.reveal_all_requested.connect(
+		func() -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.reveal_all()
+	)
+	pane.reset_explored_requested.connect(
+		func() -> void:
+			var vc := _game_visibility_controller()
+			if vc != null:
+				vc.reset_explored()
+	)
+
+
+func _sync_fow_pane(_arg: Variant = null) -> void:
+	if _fow_pane == null:
+		return
+	if _level_play_controller != null and _level_play_controller.active_level_data != null:
+		var ld := _level_play_controller.active_level_data
+		_fow_pane.configure_scale(ld.grid_cell_size, ld.display_unit, ld.display_unit_per_cell)
+	var vc := _game_visibility_controller()
+	if vc != null:
+		_fow_pane.sync_state(
+			vc.enabled,
+			vc.preview_as_player,
+			vc.default_vision_radius_m,
+			vc.brush_mode,
+			vc.brush_radius_m
+		)
+
+
+func _plates_is_gm() -> bool:
+	if not NetworkManager.has_gm_access():
+		return false
+	var vc := _game_visibility_controller()
+	return vc == null or not vc.preview_as_player
+
+
+func _game_visibility_controller() -> VisibilityController:
+	if not _level_play_controller:
+		return null
+	var game_map := _level_play_controller.get_game_map()
+	return game_map.visibility_controller if game_map else null
+
+
+func _game_los_preview() -> LosPreviewOverlay:
+	if not _level_play_controller:
+		return null
+	var game_map := _level_play_controller.get_game_map()
+	return game_map.los_preview if game_map else null
+
+
 func _on_cutaway_pressed() -> void:
 	if not _level_play_controller:
 		return
@@ -303,11 +415,15 @@ func _sync_picked(_arg: Variant = null) -> void:
 	_sync_sections()
 	_sync_sections.call_deferred()
 	hud.set_picked(hud.events_pebble, hud.events_card.visible)
+	var vc := _game_visibility_controller()
+	hud.set_picked(hud.fow_pebble, hud.fow_card.visible or (vc != null and vc.is_brush_active()))
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
 	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
 	var tool := _game_measure_tool()
 	hud.set_picked(hud.measure_pebble, tool != null and tool.is_active())
+	var los := _game_los_preview()
+	hud.set_picked(hud.los_pebble, los != null and los.is_active())
 	var game_map := _level_play_controller.get_game_map() if _level_play_controller else null
 	hud.set_picked(hud.cutaway_pebble, game_map != null and game_map.cutaway_view)
 
@@ -337,7 +453,57 @@ func _update_hud() -> void:
 		var fresh := tool != null and tool.has_signal(&"toggled")
 		if fresh and not tool.is_connected(&"toggled", _sync_picked):
 			tool.connect(&"toggled", _sync_picked)
+	var los := _game_los_preview()
+	if los != _los_preview:
+		_disconnect_los_signals()
+		_los_preview = los
+		if los != null and not los.toggled.is_connected(_sync_picked):
+			los.toggled.connect(_sync_picked)
+	var vc := _game_visibility_controller()
+	if vc != _visibility_controller:
+		_disconnect_visibility_signals()
+		_visibility_controller = vc
+		if vc != null:
+			if not vc.enabled_changed.is_connected(_sync_fow_pane):
+				vc.enabled_changed.connect(_sync_fow_pane)
+			if not vc.preview_as_player_changed.is_connected(_on_fow_preview_changed):
+				vc.preview_as_player_changed.connect(_on_fow_preview_changed)
+			if not vc.default_vision_radius_changed.is_connected(_sync_fow_pane):
+				vc.default_vision_radius_changed.connect(_sync_fow_pane)
+			if not vc.brush_mode_changed.is_connected(_sync_fow_pane):
+				vc.brush_mode_changed.connect(_sync_fow_pane)
+			if not vc.brush_toggled.is_connected(_sync_picked):
+				vc.brush_toggled.connect(_sync_picked)
+	_sync_fow_pane()
 	_sync_picked()
+
+
+func _disconnect_los_signals() -> void:
+	if is_instance_valid(_los_preview):
+		if _los_preview.toggled.is_connected(_sync_picked):
+			_los_preview.toggled.disconnect(_sync_picked)
+	_los_preview = null
+
+
+func _disconnect_visibility_signals() -> void:
+	if is_instance_valid(_visibility_controller):
+		for pair: Array in [
+			[_visibility_controller.enabled_changed, _sync_fow_pane],
+			[_visibility_controller.preview_as_player_changed, _on_fow_preview_changed],
+			[_visibility_controller.default_vision_radius_changed, _sync_fow_pane],
+			[_visibility_controller.brush_mode_changed, _sync_fow_pane],
+			[_visibility_controller.brush_toggled, _sync_picked],
+		]:
+			var sig := pair[0] as Signal
+			var cb := pair[1] as Callable
+			if sig.is_connected(cb):
+				sig.disconnect(cb)
+	_visibility_controller = null
+
+
+func _on_fow_preview_changed(_previewing: bool) -> void:
+	_sync_fow_pane()
+	_refresh_plates()
 
 
 ## The time pebble's words from the map's sun and weather; a player's says who set it. A map whose
@@ -409,6 +575,8 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_los_signals()
+	_disconnect_visibility_signals()
 	if is_instance_valid(_cutaway_map):
 		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
@@ -531,6 +699,8 @@ func _on_level_cleared() -> void:
 	_update_room_drawer()
 	_update_hud()
 	_sync_picked()
+	if hud != null:
+		hud.fow_card.visible = false
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)

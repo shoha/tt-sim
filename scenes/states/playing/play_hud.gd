@@ -23,7 +23,9 @@ signal map_name_pressed
 signal time_pressed
 signal tokens_pressed
 signal measure_pressed
+signal los_pressed
 signal cutaway_pressed
+signal fow_pressed
 signal settings_pressed
 signal events_pressed
 signal leave_pressed
@@ -39,13 +41,17 @@ const TIME_MIN := 120.0
 const ACTION_MIN := 120.0
 ## The Events card's width (the pane's own room, 318, and the card's pads).
 const EVENTS_W := 334.0
+## The Fog of War card's width (fits strictly <= 480.0 px drawer-width cap with DrawerMarginRoomy).
+const FOW_W := 340.0
 
 var plates: PlayPlates
 var name_pebble: Pebble
 var time_pebble: Pebble
 var tokens_pebble: Pebble
 var measure_pebble: Pebble
+var los_pebble: Pebble
 var cutaway_pebble: Pebble
+var fow_pebble: Pebble
 var settings_pebble: Pebble
 var events_pebble: Pebble
 var leave_pebble: Pebble
@@ -54,6 +60,10 @@ var leave_pebble: Pebble
 var events_card: PanelContainer
 ## The Events card's padded body, where the gameplay menu puts the pane.
 var events_body: MarginContainer
+## The GM's Fog of War controls card rising from the Fog pebble.
+var fow_card: PanelContainer
+## The Fog card's padded body, where the gameplay menu puts FowPane.
+var fow_body: MarginContainer
 ## The keyboard-focused section's word, a chip under its pebble and outside the row's layout, so
 ## Tab never moves the row (a focused pebble that widened would shift the row 80 px).
 var focus_word: PanelContainer
@@ -103,8 +113,12 @@ func _init() -> void:
 	tokens_pebble.hint = PlayWords.say(&"tokens_tip")
 	measure_pebble = _action("MeasurePebble", &"measure", "ruler-measure", measure_pressed)
 	measure_pebble.hint = PlayWords.say(&"measure_tip")
+	los_pebble = _action("LosPebble", &"sightline", "target", los_pressed)
+	los_pebble.hint = PlayWords.say(&"sightline_tip")
 	cutaway_pebble = _action("CutawayPebble", &"cutaway", "contrast", cutaway_pressed)
 	cutaway_pebble.hint = PlayWords.say(&"cutaway_tip")
+	fow_pebble = _action("FowPebble", &"fow", "cloud-fog", fow_pressed)
+	fow_pebble.hint = PlayWords.say(&"fow_tip")
 	settings_pebble = _action("SettingsPebble", &"settings", "settings", settings_pressed)
 	events_pebble = _action("EventsPebble", &"events", "flame", events_pressed)
 	events_pebble.hint = PlayWords.say(&"events_tip")
@@ -124,13 +138,26 @@ func _init() -> void:
 	events_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	events_body.theme_type_variation = &"DrawerMarginRoomy"
 	events_card.add_child(events_body)
-	# The hint bar rests above the bottom row and Leave, steps out under the Events card, and
+	fow_card = PanelContainer.new()
+	fow_card.name = "FowCard"
+	fow_card.theme_type_variation = &"PlayCard"
+	fow_card.custom_minimum_size = Vector2(FOW_W, 0)
+	fow_card.visible = false
+	add_child(fow_card)
+	fow_body = MarginContainer.new()
+	fow_body.name = "FowBody"
+	fow_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fow_body.theme_type_variation = &"DrawerMarginRoomy"
+	fow_card.add_child(fow_body)
+	# The hint bar rests above the bottom row and Leave, steps out under the Events/Fog cards, and
 	# keeps sideways clear of the plates column where it reaches down (InputHints).
-	for floor_control: Control in [_actions, leave_pebble, events_card]:
+	for floor_control: Control in [_actions, leave_pebble, events_card, fow_card]:
 		floor_control.add_to_group(InputHints.FLOORS)
 	plates.add_to_group(InputHints.OBSTACLES)
 	events_card.minimum_size_changed.connect(_layout)
 	events_card.visibility_changed.connect(_layout)
+	fow_card.minimum_size_changed.connect(_layout)
+	fow_card.visibility_changed.connect(_layout)
 	resized.connect(_layout)
 	_actions.resized.connect(_layout)
 	time_pebble.resized.connect(_layout)
@@ -173,12 +200,14 @@ func set_time_shown(shown: bool) -> void:
 	_layout.call_deferred()
 
 
-## The GM's pebbles (Tokens, Events) show only for the GM.
+## The GM's pebbles (Tokens, Fog, Events) show only for the GM.
 func set_gm(is_gm: bool) -> void:
 	tokens_pebble.visible = is_gm
+	fow_pebble.visible = is_gm
 	events_pebble.visible = is_gm
 	if not is_gm:
 		events_card.visible = false
+		fow_card.visible = false
 	_layout.call_deferred()
 
 
@@ -368,6 +397,13 @@ func _layout() -> void:
 		var center := _actions.position.x + events_pebble.position.x + events_pebble.size.x * 0.5
 		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
 		events_card.position = Vector2(x, _actions.position.y - GAP - card.y)
+	if fow_card.visible:
+		var card := fow_card.get_combined_minimum_size()
+		card.y = minf(card.y, canvas.y - EDGE * 2.0 - row.y - GAP)
+		fow_card.size = card
+		var center := _actions.position.x + fow_pebble.position.x + fow_pebble.size.x * 0.5
+		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
+		fow_card.position = Vector2(x, _actions.position.y - GAP - card.y)
 	var top := EDGE + Pebble.HEIGHT + GAP
 	plates.fit_height(maxf(canvas.y - top - (EDGE + Pebble.HEIGHT + GAP * 2.0), Plate.HEAD_H))
 	if is_inside_tree():

@@ -172,7 +172,13 @@ static func refresh_all(tree: SceneTree) -> void:
 
 ## Whether `token` gets no 3D ghost right now.
 static func suppressed(token: BoardToken) -> bool:
-	if low_tier or not token.is_visible_to_players or token.has_meta(TRIMMED_META):
+	if (
+		low_tier
+		or not token.is_visible_to_players
+		or token.is_hidden_by_fow()
+		or (token.rigid_body != null and not token.rigid_body.visible)
+		or token.has_meta(TRIMMED_META)
+	):
 		return true
 	if token.has_meta(UNOCCLUDED_META) and not token.is_highlighted and not _is_dragging(token):
 		return true
@@ -511,6 +517,12 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 			continue
 		var id := token.get_instance_id()
 		by_id[id] = token
+		if token.is_hidden_by_fow() or not token.rigid_body.visible:
+			_occluded_until.erase(id)
+			_deep_occluded_until.erase(id)
+			occluded_map[id] = false
+			deep_map[id] = false
+			continue
 		var chest := token.rigid_body.global_position + Vector3.UP * CHEST_HEIGHT_M
 		if not camera.is_position_in_frustum(chest):
 			_occluded_until.erase(id)
@@ -567,7 +579,13 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 		var want_unocc := not want_3d and not is_deep
 		var want_trim := (want_3d and not keep.has(id)) or (low_tier and is_deep)
 		_trimmed = _trimmed or want_trim
-		if want_trim and is_deep and token.is_visible_to_players:
+		if (
+			want_trim
+			and is_deep
+			and token.is_visible_to_players
+			and not token.is_hidden_by_fow()
+			and token.rigid_body.visible
+		):
 			var vivid := TokenColors.vivid_of_meshes(meshes_of(token.rigid_body), true)
 			_fallbacks[id] = {"color": vivid, "highlighted": token.is_highlighted}
 

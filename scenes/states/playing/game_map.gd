@@ -62,6 +62,11 @@ var cutaway_view: bool = false:
 		_apply_cutaway_to_tree(map_container, enabled)
 		cutaway_view_changed.emit(enabled)
 
+## Live Play Dynamic Fog of War controller (default OFF, created by setup_visibility_tools()).
+var visibility_controller: VisibilityController = null
+## 3D Line-of-Sight & Cover Sightline Preview tool (created by setup_visibility_tools()).
+var los_preview: LosPreviewOverlay = null
+
 var _level_play_controller: LevelPlayController = null
 var _measure_tool: MeasureTool = null
 var _sun_gizmo: SunGizmoTool = null
@@ -177,6 +182,7 @@ func _match_world_render() -> void:
 ## Setup with a reference to the level play controller
 func setup(level_play_controller: LevelPlayController) -> void:
 	_level_play_controller = level_play_controller
+	_setup_visibility_tools()
 	_drag_place.setup(self, Callable(_level_play_controller, "spawn_asset"))
 
 	# Store home camera position for reset (Home key).
@@ -274,6 +280,11 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 
+			if not authoring_mode and event.keycode == KEY_L and los_preview:
+				los_preview.toggle()
+				get_viewport().set_input_as_handled()
+				return
+
 			var is_g_key: bool = event.keycode == KEY_G
 			if is_g_key:
 				_grid_visibility.toggle_explicit()
@@ -351,41 +362,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	# Authoring's brush, exclusive with the two tools below. Keys typed into a text field
-	# (the map name) are not brush shortcuts; mouse buttons over the drawer stay the
-	# drawer's unless a brush drag started on the map.
-	if _brush_tool and _brush_tool.is_active():
-		if event is InputEventKey and _is_text_input_focused():
-			pass
-		elif should_bypass_world_tool(event, _is_mouse_over_gui(), _brush_tool.is_dragging()):
-			pass
-		elif _brush_tool.handle_input(event):
-			get_viewport().set_input_as_handled()
-			return
-
-	# Sun gizmo gets first look at input when active, ahead of the measure tool
-	# (the two are mutually exclusive, so at most one is ever active). Skip
-	# mouse buttons over GUI so the edit drawer's own controls still work.
-	if _sun_gizmo and _sun_gizmo.is_active():
-		if should_bypass_world_tool(event, _is_mouse_over_gui(), _sun_gizmo.is_dragging()):
-			pass
-		elif _sun_gizmo.handle_input(event):
-			get_viewport().set_input_as_handled()
-			return
-
-	# Measure tool gets first look at input when active.
-	# handle_input returns true if the event was consumed (clicks on terrain, etc.).
-	# Mouse motion is never consumed — it always falls through to camera handling.
-	# Skip mouse button events over GUI so UI elements (asset browser, etc.) still work.
-	# The tool has no cross-GUI drag of its own, so it never claims a release.
-	if _measure_tool and _measure_tool.is_active():
-		if event is InputEventKey and _is_text_input_focused():
-			pass
-		elif should_bypass_world_tool(event, _is_mouse_over_gui(), false):
-			pass
-		elif _measure_tool.handle_input(event):
-			get_viewport().set_input_as_handled()
-			return
+	# Active modal map tools (authoring brush, sun gizmo, FoW brush, LOS preview, measure).
+	if _handle_modal_tools_input(event):
+		get_viewport().set_input_as_handled()
+		return
 
 	# Mouse motion: pan handling (MMB or RMB)
 	if event is InputEventMouseMotion:
@@ -453,6 +433,40 @@ func _input(event: InputEvent) -> void:
 		_camera_controller.zoom_in_step()
 	if event.is_action_pressed("camera_zoom_out"):
 		_camera_controller.zoom_out_step()
+
+
+func _handle_modal_tools_input(event: InputEvent) -> bool:
+	var over_gui := _is_mouse_over_gui()
+	var text_focused := event is InputEventKey and _is_text_input_focused()
+	if _brush_tool and _brush_tool.is_active():
+		if (
+			not text_focused
+			and not should_bypass_world_tool(event, over_gui, _brush_tool.is_dragging())
+		):
+			if _brush_tool.handle_input(event):
+				return true
+	if _sun_gizmo and _sun_gizmo.is_active():
+		if not should_bypass_world_tool(event, over_gui, _sun_gizmo.is_dragging()):
+			if _sun_gizmo.handle_input(event):
+				return true
+	if visibility_controller and visibility_controller.is_brush_active():
+		if (
+			not text_focused
+			and not should_bypass_world_tool(
+				event, over_gui, visibility_controller.is_brush_dragging()
+			)
+		):
+			if visibility_controller.handle_input(event):
+				return true
+	if los_preview and los_preview.is_active():
+		if not text_focused and not should_bypass_world_tool(event, over_gui, false):
+			if los_preview.handle_input(event):
+				return true
+	if _measure_tool and _measure_tool.is_active():
+		if not text_focused and not should_bypass_world_tool(event, over_gui, false):
+			if _measure_tool.handle_input(event):
+				return true
+	return false
 
 
 ## Check if a level is currently being loaded
@@ -555,6 +569,10 @@ func _on_sun_gizmo_toggled(active: bool) -> void:
 		_measure_tool.deactivate()
 	if active and _brush_tool and _brush_tool.is_active():
 		_brush_tool.deactivate()
+	if active and visibility_controller and visibility_controller.is_brush_active():
+		visibility_controller.deactivate_brush()
+	if active and los_preview and los_preview.is_active():
+		los_preview.deactivate()
 
 
 ## Create the map brush (see BrushTool): authoring's, or in play the GM's Events pane's
@@ -593,6 +611,50 @@ func _on_brush_tool_toggled(active: bool) -> void:
 		_measure_tool.deactivate()
 	if active and _sun_gizmo and _sun_gizmo.is_active():
 		_sun_gizmo.deactivate()
+	if active and visibility_controller and visibility_controller.is_brush_active():
+		visibility_controller.deactivate_brush()
+	if active and los_preview and los_preview.is_active():
+		los_preview.deactivate()
+
+
+## Create and configure VisibilityController (default OFF) and 3D LosPreviewOverlay.
+func _setup_visibility_tools() -> void:
+	if not visibility_controller:
+		visibility_controller = VisibilityController.new()
+		visibility_controller.name = "VisibilityController"
+		add_child(visibility_controller)
+		visibility_controller.setup(self, camera_node, world_viewport)
+		visibility_controller.brush_toggled.connect(_on_fow_brush_toggled)
+	if not los_preview:
+		los_preview = LosPreviewOverlay.new()
+		los_preview.name = "LosPreviewOverlay"
+		add_child(los_preview)
+		los_preview.setup(camera_node, world_viewport, self, visibility_controller)
+		los_preview.toggled.connect(_on_los_preview_toggled)
+
+
+func _on_fow_brush_toggled(active: bool) -> void:
+	_update_dragging_enabled()
+	if active and _measure_tool and _measure_tool.is_active():
+		_measure_tool.deactivate()
+	if active and _sun_gizmo and _sun_gizmo.is_active():
+		_sun_gizmo.deactivate()
+	if active and _brush_tool and _brush_tool.is_active():
+		_brush_tool.deactivate()
+	if active and los_preview and los_preview.is_active():
+		los_preview.deactivate()
+
+
+func _on_los_preview_toggled(active: bool) -> void:
+	_update_dragging_enabled()
+	if active and _measure_tool and _measure_tool.is_active():
+		_measure_tool.deactivate()
+	if active and _sun_gizmo and _sun_gizmo.is_active():
+		_sun_gizmo.deactivate()
+	if active and _brush_tool and _brush_tool.is_active():
+		_brush_tool.deactivate()
+	if active and visibility_controller and visibility_controller.is_brush_active():
+		visibility_controller.deactivate_brush()
 
 
 ## Get the action history (for undo recording from external code).
@@ -609,6 +671,10 @@ func _on_measure_tool_toggled(active: bool) -> void:
 		_sun_gizmo.deactivate()
 	if active and _brush_tool and _brush_tool.is_active():
 		_brush_tool.deactivate()
+	if active and visibility_controller and visibility_controller.is_brush_active():
+		visibility_controller.deactivate_brush()
+	if active and los_preview and los_preview.is_active():
+		los_preview.deactivate()
 
 
 ## Token dragging is suppressed while either modal map tool is active.
@@ -624,6 +690,8 @@ func _update_dragging_enabled() -> void:
 		(_measure_tool != null and _measure_tool.is_active())
 		or (_sun_gizmo != null and _sun_gizmo.is_active())
 		or (_brush_tool != null and _brush_tool.is_active())
+		or (visibility_controller != null and visibility_controller.is_brush_active())
+		or (los_preview != null and los_preview.is_active())
 	)
 	# Authoring shows the level's tokens and lets them be moved while no brush is out.
 	drag_and_drop_node.dragging_enabled = not tool_active
@@ -896,6 +964,10 @@ static func _apply_cutaway_to_tree(root: Node, enabled: bool) -> void:
 func notify_map_clearing() -> void:
 	cutaway_view = false
 	AmbienceDirector.detach(self)
+	if los_preview != null and los_preview.is_active():
+		los_preview.deactivate()
+	if visibility_controller != null:
+		visibility_controller.on_map_clearing()
 	AvatarShadeCache.clear()
 	_clear_mpfb2_recipe_caches()
 

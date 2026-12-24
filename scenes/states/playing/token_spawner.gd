@@ -179,6 +179,7 @@ func _connect_token_state_signals(token: BoardToken) -> void:
 
 	token.health_changed.connect(prop_handler)
 	token.token_visibility_changed.connect(prop_handler)
+	token.vision_changed.connect(prop_handler)
 	token.status_effect_added.connect(prop_handler)
 	token.status_effect_removed.connect(prop_handler)
 
@@ -207,6 +208,7 @@ func _disconnect_token_state_signals(token: BoardToken) -> void:
 	for sig in [
 		t.health_changed,
 		t.token_visibility_changed,
+		t.vision_changed,
 		t.status_effect_added,
 		t.status_effect_removed,
 	]:

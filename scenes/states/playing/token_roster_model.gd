@@ -27,7 +27,7 @@ static func rows(tokens: Array, is_gm: bool, controls: Callable) -> Array[Dictio
 		if token == null or not is_instance_valid(token) or token.is_queued_for_deletion():
 			continue
 		var hidden := not token.is_visible_to_players
-		if hidden and not is_gm:
+		if (hidden or token.is_hidden_by_fow()) and not is_gm:
 			continue
 		(
 			out
