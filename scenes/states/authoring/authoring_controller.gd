@@ -654,6 +654,11 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	editor.edited.connect(_refresh_tools)
 	editor.edited.connect(_refresh_layers_pane)
 	editor.edited.connect(_sync_cave_view_look)
+	var ambience := AmbienceDirector.of(_game_map)
+	if ambience != null:
+		ambience.set_map_document(document)
+		_sync_ambience_water_field()
+		editor.edited.connect(_sync_ambience_water_field)
 	if not editor.terra.landed.is_connected(_on_terra_landed):
 		editor.terra.landed.connect(_on_terra_landed)
 	if panel != null and panel.terra_layers_pane != null:
@@ -825,6 +830,27 @@ func _on_history_changed() -> void:
 
 func _on_terra_landed(_redo: bool) -> void:
 	_refresh_layers_pane()
+	_sync_ambience_water_field()
+
+
+func _sync_ambience_water_field() -> void:
+	var ambience := AmbienceDirector.of(_game_map)
+	if ambience == null:
+		return
+	var sess: TerraSession = (
+		editor.terra.session() if editor != null and editor.terra != null else null
+	)
+	var view: TerraWaterView = (
+		sess.bridge.water_view() if sess != null and sess.bridge != null else null
+	)
+	var field: Variant = view.get(&"field") if view != null else null
+	if field is WaterField:
+		if ambience.get_water_field() != field:
+			ambience.set_water_field(field as WaterField)
+		else:
+			ambience.mark_water_dirty()
+	else:
+		ambience.mark_water_dirty()
 
 
 func _refresh_layers_pane() -> void:

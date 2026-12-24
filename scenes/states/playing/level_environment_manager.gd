@@ -784,6 +784,21 @@ func current_sun_elevation() -> float:
 	return _sun_settings.elevation_degrees if _sun_settings != null else 45.0
 
 
+## Live environment preset id last applied to this level ("" when unset).
+func current_preset() -> String:
+	return _preset
+
+
+## Live painted look dictionary last applied to this level.
+func current_look() -> Dictionary:
+	return _look.duplicate(true)
+
+
+## Live sun time of day in hours (0..24; defaults to DefaultSun.DEFAULT_TIME_OF_DAY).
+func current_time_of_day() -> float:
+	return _sun_settings.time_of_day if _sun_settings != null else DefaultSun.DEFAULT_TIME_OF_DAY
+
+
 ## The painted look (a PaintedLook), null until the first Painted level.
 func get_painter() -> PaintedLookBase:
 	return _painted

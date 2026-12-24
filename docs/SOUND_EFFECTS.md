@@ -330,9 +330,33 @@ Master
     └── Effect: LowPassFilter  (cutoff 7kHz — warm, muffled-speaker feel)
 ```
 
-Master, SFX and UI each have a volume slider (0–100%, squared taper; see "Bus volumes" above)
-on the Settings menu. The Music row is hidden (`SettingsMenu.SHOW_MUSIC_VOLUME`) until the game
-has music; its bus and saved value are kept.
+Master, Music, SFX and UI each have a volume slider (0–100%, squared taper; see "Bus volumes"
+above) on the Settings menu (`SettingsMenu.SHOW_MUSIC_VOLUME = true`).
+
+---
+
+## Procedural Environmental Soundscapes & Ambient Music (V3)
+
+Environmental beds, spatial river/waterfall loops, distant thunder, EyeView footsteps, token
+combat/emote reactions, and ambient tabletop music are synthesized deterministically in memory at
+22050 Hz (16-bit PCM `AudioStreamWAV`) with zero checked-in binary audio assets:
+
+- **`ProceduralSoundBank`** (`utils/audio/procedural_sound_bank.gd`): lazy-loaded static cache of
+  seamless DC-centered circular-crossfaded environmental loops (`env_wind`, `env_rain`, `env_storm`,
+  `env_river`, `env_waterfall`, `env_forest_day`, `env_night`, `env_cave`, `env_hearth`), one-shot
+  SFX (`sfx_thunder`, `sfx_bird_chirp`, `sfx_cave_drip`, `footstep_grass`, `footstep_stone`,
+  `footstep_wood`, `footstep_water`, `token_damage`, `token_down`, `token_emote`), and stereo modal
+  ambient pads (`music_day`, `music_dusk`, `music_night`, `music_storm` + `music_pluck` accents).
+- **`AmbienceDirector`** (`scenes/audio/ambience_director.gd`): attached under
+  `GameMap.world_viewport` (sharing its 3D audio listener) when a map installs, reading `Wind`,
+  `WeatherSettings`, `WaterField` / `BallisticWaterfall`, painted mood / time-of-day / enclosed
+  state, and the active camera (`OrbitView`, `PerspectiveOrbitView`, `EyeView`) read-only to drive
+  crossfaded beds, up to 4 nearest spatial `AudioStreamPlayer3D` water anchors, surface-aware
+  EyeView footsteps, and `BoardTokenAnimationTree` (`damage01`, `down01`, `emote01`) SFX with full
+  teardown on map clear or exit.
+- **`AudioManager` Music Bus** (`autoloads/audio_manager.gd`): `play_music_mood(mood_key, fade_s)`
+  / `stop_music(fade_s)` routes two crossfading pad voices and a sparse modal harp accent strictly
+  to `BUS_MUSIC`, honoring Settings volume/mute and non-destructive focus-loss ducking.
 
 ### Lo-fi Bus Effects
 
