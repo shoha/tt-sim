@@ -25,6 +25,7 @@ shader_type sky;
 render_mode use_quarter_res_pass;
 
 global uniform vec4 sky_cloud_drift;
+global uniform vec4 weather_surface;
 
 uniform vec3 zenith_color : source_color = vec3(0.62, 0.78, 0.95);
 uniform vec3 horizon_color : source_color = vec3(0.88, 0.93, 0.95);
@@ -632,6 +633,11 @@ void sky() {
 		col = add_celestials(col, dir, sun_dir, moon_dir, q_cloud.r);
 		col = add_cirrus(col, dir, sun_dir, q_cloud.r);
 		col = composite_cumulus(col, dir, sun_dir, q_cloud);
+		float storm_flash = clamp(weather_surface.z, 0.0, 1.0);
+		if (storm_flash > 0.001) {
+			float cloud_lit = smoothstep(0.15, 0.85, q_cloud.r) * smoothstep(0.02, 0.45, dir.y);
+			col += vec3(0.45, 0.56, 0.78) * (storm_flash * (0.14 + 0.42 * cloud_lit));
+		}
 		col = add_ridges(col, dir, sun_dir);
 		out_col = col;
 	}

@@ -319,7 +319,8 @@
 		"res://tests/unit/test_water_scatter.gd",
 		"res://tests/unit/test_water_tool.gd",
 		"res://tests/unit/test_w1_water_flow_caustics_debris.gd",
-		"res://tests/unit/test_sk1_procedural_skybox.gd"
+		"res://tests/unit/test_sk1_procedural_skybox.gd",
+		"res://tests/unit/test_v1_night_lighting_weather_tokens.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

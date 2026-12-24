@@ -83,7 +83,7 @@ void fragment() {
 		if (ALPHA < 0.005) {
 			discard;
 		}
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
 			f_lit = mix(lp_room(lp, base), lp_room(lp, p_foam), foam * 0.85);
 			f_shd = f_lit;
@@ -133,7 +133,7 @@ void fragment() {
 		if (ALPHA < 0.005) {
 			discard;
 		}
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 			vec4 lp = lp_read(world_pos, world_n);
 			f_lit = mix(lp_room(lp, glass), lp_room(lp, p_foam), white * 0.85);
@@ -161,12 +161,16 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			wc = f_lit;
 		} else {
 			float cs = cloud_shadow_factor(world_pos.xz);
 			if (cs > 0.0) {
 				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
+			}
+			if (lp_is_outdoor()) {
+				vec4 olp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+				wc = lp_outdoor_lift(wc, olp, world_pos.xz, max(f_lit, vec3(0.14)), 0.70);
 			}
 			wc = painter_air_apply_perspective(wc, world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		}

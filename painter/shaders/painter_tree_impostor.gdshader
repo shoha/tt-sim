@@ -162,7 +162,7 @@ void vertex() {
 	v_tree_meta = vec4(inst_f, hue_o, value_o, 0.5 * (rx_w + ry_w));
 	v_wp_plane = wp;
 	v_to_cam = to_cam;
-	v_pool = light_pool_on > 0.0 ? lp_plant(foot_w, wp, normalize(wp - center_w + vec3(0.0, 0.01, 0.0))) : vec4(0.0);
+	v_pool = lp_any_active() ? lp_plant(foot_w, wp, normalize(wp - center_w + vec3(0.0, 0.01, 0.0))) : vec4(0.0);
 
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
@@ -292,8 +292,10 @@ void fragment() {
 
 	ALBEDO = palette_at(t + value_o, srow, variant);
 	ALBEDO = haze17(ALBEDO, -VERTEX.z);
-	if (light_pool_on > 0.0) {
+	if (lp_is_enclosed()) {
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, ln.y);
+	} else if (lp_is_outdoor()) {
+		ALBEDO = lp_outdoor_lift(ALBEDO, v_pool, wp_surf.xz, ALBEDO, 0.85);
 	}
 	ALBEDO = painter_air_apply(ALBEDO, wp_surf, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	ROUGHNESS = 1.0;
@@ -306,7 +308,7 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			DIFFUSE_LIGHT += vec3(1.0);
 		} else {
 			float tc = tree_cast(ATTENUATION, v_wp_light);

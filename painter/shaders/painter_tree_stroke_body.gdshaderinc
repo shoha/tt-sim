@@ -1235,20 +1235,20 @@ void vertex() {
 #endif
 			// Round 17: the air between the eye and the mark, once a mark.
 			v_col = haze17(v_col, -(VIEW_MATRIX * vec4(anchor, 1.0)).z);
-			if (light_pool_on > 0.0) {
-				// Under the light pools (light_pool.gdshaderinc) the stroke is the room's paint, once a
-				// stroke: a leaf or bark stroke takes the light by its anchor's distance from the
-				// tree's source (lp_plant, the source found from the tree's foot), turned by the crown's
-				// normal for a leaf stroke (from the centre of the crown's ellipsoid, the tree row's
-				// texels 3 and 4: one lit side per crown, as the block-in) and by the limb's for a bark
-				// stroke, so no stroke reads the floor's rings; a shadow stroke the ground's paint where
-				// it lies.
+			if (lp_any_active()) {
+				// Under enclosed pools (mode 1) the stroke is repainted in the room's palette; under
+				// open-sky dusk/night pools (mode 2) keep the night palette and lift warmly inside pools.
 				vec3 lp_n = fnw;
 				if (foliage) {
 					int lrow = int(INSTANCE_CUSTOM.x + 0.5);
 					lp_n = m3 * form_n(a_p, texelFetch(tree_tex, ivec2(3, lrow), 0).xyz, texelFetch(tree_tex, ivec2(4, lrow), 0).xyz);
 				}
-				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
+				if (lp_is_enclosed()) {
+					v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
+				} else if (lp_is_outdoor()) {
+					vec4 olp = is_shadow ? lp_read(anchor, vec3(0.0, 1.0, 0.0)) : lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n);
+					v_col = lp_outdoor_lift(v_col, olp, anchor.xz, v_col, 0.85);
+				}
 			}
 #ifdef TREE_IMPOSTOR_BAKE
 			{
@@ -1381,7 +1381,7 @@ void fragment() {
 // key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			DIFFUSE_LIGHT += vec3(1.0);
 		} else {
 			float tc = tree_cast(ATTENUATION, v_wp_light);

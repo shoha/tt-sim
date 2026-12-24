@@ -122,6 +122,10 @@ static func reset() -> void:
 	PainterFields.reset()
 	PainterAir.clear_globals()
 	PainterScene.clear_cloud_shadow()
+	WeatherRenderer.reset_surface_global()
+	WaterRippleRegistry.clear_rain_state()
+	LightPoolField.shared().set_lights(VillageLightPools.POOL_PREFIX, {})
+	LightPoolField.shared().set_mode(LightPoolField.Mode.OFF)
 	TokenGhost.reset_budget_state()
 	SunShadowQuality.reset()
 

@@ -26,9 +26,11 @@ extends RefCounted
 ## and publishes it as global shader parameters (light_pool_tex, light_pool_rect, light_pool_on;
 ## project.godot's shader globals). Changes in one frame are gathered into one flush. With no
 ## sources nothing is allocated and light_pool_on is 0, so every painted shader skips the pools on
-## one uniform branch. The pools are read only under an enclosed mood: light_pool_on is 0, and
-## nothing is rastered, while the board is Classic or Painted under an open-sky mood (set_active,
-## _publish), so those boards draw as without pools.
+## one uniform branch. The pools are read in two modes (Mode): enclosed room repaint
+## (Mode.ENCLOSED, light_pool_on = 1) under an enclosed mood, and open-sky dusk/night additive
+## warm-lift (Mode.OUTDOOR, light_pool_on = 2, scaled by light_pool_outdoor.x) when the sun drops
+## low outdoors. Under bright daytime open-sky moods the field is off (Mode.OFF, light_pool_on = 0)
+## and rasters nothing.
 ##
 ## The painted shaders turn the field into the painted step
 ## (painter/shaders/light_pool.gdshaderinc), in the room palette of the enclosed mood's sheet row
@@ -37,6 +39,21 @@ extends RefCounted
 ## MANAGED BY: one shared field per process (shared()): PaintedLook switches it on and off with the
 ## look, PainterOcclusion hands it the map's bounds and occluders at each rebuild, and the sources
 ## come from their owners (FireLights for the fire's clusters; the map document's light records).
+
+## Operating mode of the light-pool field:
+##   OFF (0):      pools skipped, nothing rastered (daytime open-sky or Classic)
+##   ENCLOSED (1): enclosed room palette repaint (light_pool_on = 1.0)
+##   OUTDOOR (2):  open-sky dusk/night additive warm-lift (light_pool_on = 2.0)
+enum Mode { OFF = 0, ENCLOSED = 1, OUTDOOR = 2 }
+
+## Global shader uniform for outdoor dusk/night warm-lift and GPU-side flicker pinning:
+##   x = outdoor strength (0..1), y = flicker amplitude, z = live clock flag (1 live, 0 pinned),
+##   w = pinned phase (seconds).
+const GLOBAL_OUTDOOR := &"light_pool_outdoor"
+## Sun weight below which open-sky pools fade in (1.0 - smoothstep(0.0, OUTDOOR_SUN_FADE_END, w)).
+const OUTDOOR_SUN_FADE_END := 0.35
+## Subtle warm GPU-side flicker amplitude for outdoor pools (zero when pinned or Reduce Motion).
+const OUTDOOR_FLICKER_AMP := 0.065
 
 ## Meters a field texel covers on a map up to MAX_SIDE texels across, coarser on a larger one.
 const TEXEL_M := 0.25
@@ -103,6 +120,10 @@ var _tex: ImageTexture = null
 var _dirty: Array[Rect2] = []
 var _queued := false
 var _active := false
+var _mode: int = Mode.OFF
+var _outdoor_strength := 0.0
+var _flicker_pinned := false
+var _flicker_clock := 0.0
 var _last: Dictionary = {}
 
 
@@ -126,6 +147,7 @@ static func _drop_shared() -> void:
 	_shared._tex = null
 	_shared._source = Callable()
 	RenderingServer.global_shader_parameter_set(&"light_pool_on", 0.0)
+	RenderingServer.global_shader_parameter_set(GLOBAL_OUTDOOR, Vector4.ZERO)
 	_shared = null
 
 
@@ -263,18 +285,80 @@ func mirror_sources(limit: int = MIRROR_MAX) -> Dictionary:
 	return {"src": src, "col": col}
 
 
-## Whether the pools are read: true only while the board is Painted under an enclosed mood
-## (PaintedLook.take). Switched off, the field drops its image and rasters nothing until it is
-## switched on again, when it rasters every source once.
+## Whether the pools are read: switches between Mode.ENCLOSED (true) and Mode.OFF (false).
+## Kept for backward compatibility; open-sky dusk/night uses set_mode(Mode.OUTDOOR, strength).
 func set_active(on: bool) -> void:
-	if on == _active:
+	set_mode(Mode.ENCLOSED if on else Mode.OFF)
+
+
+## Sets the operating mode of the light-pool field (Mode.OFF, Mode.ENCLOSED, or Mode.OUTDOOR).
+## Outdoor dusk/night mode keeps existing rastered pools across continuous sun-elevation scrubs
+## and updates only the lightweight `light_pool_outdoor` shader global (zero CPU re-raster).
+func set_mode(
+	next_mode: int, strength: float = 1.0, pinned: bool = false, pinned_clock: float = 0.0
+) -> void:
+	var resolved_mode := next_mode
+	var clamped_strength := clampf(strength, 0.0, 1.0) if resolved_mode == Mode.OUTDOOR else 0.0
+	if resolved_mode == Mode.OUTDOOR and clamped_strength <= 0.001:
+		resolved_mode = Mode.OFF
+		clamped_strength = 0.0
+	if (
+		resolved_mode == _mode
+		and is_equal_approx(clamped_strength, _outdoor_strength)
+		and pinned == _flicker_pinned
+		and is_equal_approx(pinned_clock, _flicker_clock)
+	):
 		return
-	_active = on
-	_data = PackedByteArray()
-	_tex = null
-	if on:
-		_queue()
+	var was_active := _active
+	var now_active := resolved_mode != Mode.OFF
+	_mode = resolved_mode
+	_active = now_active
+	_outdoor_strength = clamped_strength
+	_flicker_pinned = pinned
+	_flicker_clock = pinned_clock
+	if was_active != now_active:
+		_data = PackedByteArray()
+		_tex = null
+		if now_active:
+			_queue()
 	_publish()
+
+
+## Current operating mode (Mode.OFF, Mode.ENCLOSED, or Mode.OUTDOOR).
+func mode() -> int:
+	return _mode
+
+
+## True while the field is in enclosed room repaint mode (Mode.ENCLOSED).
+func is_enclosed() -> bool:
+	return _mode == Mode.ENCLOSED
+
+
+## True while the field is in open-sky dusk/night additive warm-lift mode (Mode.OUTDOOR).
+func is_outdoor() -> bool:
+	return _mode == Mode.OUTDOOR
+
+
+## Current outdoor warm-lift strength (0..1; 0 outside Mode.OUTDOOR).
+func outdoor_strength() -> float:
+	return _outdoor_strength if _mode == Mode.OUTDOOR else 0.0
+
+
+## Open-sky dusk/night warm-lift weight for published directional sun weight `sun_weight` (0..1):
+## 1.0 at night/horizon, fading smoothly to 0.0 by OUTDOOR_SUN_FADE_END (0.35). Pure.
+static func outdoor_weight_for_sun(sun_weight: float) -> float:
+	return 1.0 - smoothstep(0.0, OUTDOOR_SUN_FADE_END, clampf(sun_weight, 0.0, 1.0))
+
+
+## Builds the `light_pool_outdoor` shader global `(strength, flicker_amp, live_flag, pinned_clock)`.
+## Suppresses flicker whenever the capture clock is pinned or Reduce Motion is enabled. Pure.
+static func outdoor_flicker_vector(
+	strength: float, pinned: bool, reduced: bool, pinned_clock: float = 0.0
+) -> Vector4:
+	var s := clampf(strength, 0.0, 1.0)
+	if pinned or reduced:
+		return Vector4(s, 0.0, 0.0, pinned_clock)
+	return Vector4(s, OUTDOOR_FLICKER_AMP, 1.0, 0.0)
 
 
 ## Publishes the room palette the painted shaders repaint a surface in under pools (sRGB):
@@ -288,7 +372,7 @@ func set_palette(palette: Array[Vector4]) -> void:
 		RenderingServer.global_shader_parameter_set(PALETTE_GLOBALS[k], palette[k])
 
 
-## Whether the pools are read (set_active): FireLights lays its clusters as pools only then.
+## Whether the pools are read (Mode.ENCLOSED or Mode.OUTDOOR).
 func is_active() -> bool:
 	return _active
 
@@ -644,16 +728,33 @@ func _upload() -> void:
 		_tex.update(image)
 
 
-## The one rule for whether a painted surface reads the pools: light_pool_on is 1 only while the
-## field is active (Painted under an enclosed mood) and holds a rastered source. Under an open-sky
-## mood it is 0 whatever sources exist, so every reader skips the pools and the board draws as
-## without them: open-sky fires and lanterns light by their own omni lights and glow.
+## Publishes the pool field globals:
+##   - light_pool_on: 0.0 (off), 1.0 (Mode.ENCLOSED), 2.0 (Mode.OUTDOOR with rastered sources).
+##   - light_pool_outdoor: outdoor strength (0 when off/no sources) plus flicker pinning controls
+##     (populated during Mode.OUTDOOR so village windows/lanterns share the same clock pinning).
 func _publish() -> void:
 	var on := _active and _tex != null and not _lights.is_empty()
+	var active_mode := _mode if on else Mode.OFF
 	var extent := Vector2(size) * texel_m
 	var rect := Vector4(origin.x, origin.y, 1.0 / maxf(extent.x, 1e-3), 1.0 / maxf(extent.y, 1e-3))
-	published = {"on": on, "rect": rect}
+	var pinned := _flicker_pinned or (Wind != null and Wind.is_clock_pinned())
+	var reduced := UiMotion.reduced()
+	var clock_s := (
+		_flicker_clock if _flicker_pinned else (Wind.clock() if Wind != null and pinned else 0.0)
+	)
+	var outdoor_vec := Vector4.ZERO
+	if _mode == Mode.OUTDOOR:
+		outdoor_vec = outdoor_flicker_vector(
+			_outdoor_strength if on else 0.0, pinned, reduced, clock_s
+		)
+	published = {
+		"on": on,
+		"mode": active_mode,
+		"outdoor": outdoor_vec,
+		"rect": rect,
+	}
 	if on:
 		RenderingServer.global_shader_parameter_set(&"light_pool_tex", _tex)
 		RenderingServer.global_shader_parameter_set(&"light_pool_rect", rect)
-	RenderingServer.global_shader_parameter_set(&"light_pool_on", 1.0 if on else 0.0)
+	RenderingServer.global_shader_parameter_set(&"light_pool_on", float(active_mode))
+	RenderingServer.global_shader_parameter_set(GLOBAL_OUTDOOR, outdoor_vec)

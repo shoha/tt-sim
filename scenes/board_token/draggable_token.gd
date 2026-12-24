@@ -99,6 +99,7 @@ func _ready() -> void:
 		dragging_started.connect(_on_dragging_started)
 		dragging_stopped.connect(_on_dragging_stopped)
 		dragging_canceled.connect(_on_dragging_canceled)
+		refresh_resting_elevation.call_deferred()
 
 	super()
 
@@ -408,6 +409,7 @@ func _on_settle_complete() -> void:
 	_sync_parent_position()
 	water.update_floating()
 	water.update_cue(false)
+	refresh_resting_elevation()
 
 	# Only spawn effects and emit signals for real drops, not cancel-to-start
 	if not was_cancel:
@@ -637,14 +639,96 @@ func _update_drop_indicator() -> void:
 	if not _drop_indicator or not collision_shape or not collision_shape.shape:
 		return
 
-	# Calculate the bottom center of the token
+	_drop_indicator.update(_token_bottom_world_pos())
+
+
+## World position of the bottom center of this token's collision bounds.
+func _token_bottom_world_pos() -> Vector3:
+	if not rigid_body or not collision_shape or not collision_shape.shape:
+		return rigid_body.global_position if rigid_body else Vector3.ZERO
 	var aabb: AABB = collision_shape.shape.get_debug_mesh().get_aabb()
 	var scaled_aabb_position = aabb.position * rigid_body.scale
 	var scaled_collision_position = collision_shape.position * rigid_body.scale
 	var bottom_y = scaled_collision_position.y + scaled_aabb_position.y
+	return rigid_body.global_position + Vector3(0.0, bottom_y, 0.0)
 
-	var start_pos = rigid_body.global_position + Vector3(0, bottom_y, 0)
-	_drop_indicator.update(start_pos)
+
+## Refreshes the persistent resting altitude stem + height badge for flying/elevated tokens.
+func refresh_resting_elevation() -> float:
+	if not is_instance_valid(_drop_indicator) or not is_instance_valid(rigid_body):
+		return 0.0
+	if _is_currently_dragging or _is_settling or _network_interpolating:
+		return 0.0
+	if not rigid_body.is_inside_tree():
+		_drop_indicator.clear_resting_elevation()
+		return 0.0
+	var scale_cfg := _resolve_level_scale()
+	return _drop_indicator.update_resting_elevation(
+		_token_bottom_world_pos(),
+		float(scale_cfg["grid_cell_size"]),
+		float(scale_cfg["display_unit_per_cell"]),
+		String(scale_cfg["display_unit"]),
+		rigid_body.visible
+	)
+
+
+## Sets this token's resting elevation above the terrain directly beneath it and refreshes its
+## persistent altitude stem.
+func set_resting_elevation(elevation_m: float) -> void:
+	if not is_instance_valid(rigid_body):
+		return
+	var target_h := maxf(elevation_m, 0.0)
+	var landing: Variant = water.landing_position()
+	if landing != null:
+		var base_pos := landing as Vector3
+		rigid_body.global_position = Vector3(base_pos.x, base_pos.y + target_h, base_pos.z)
+	else:
+		rigid_body.global_position.y = target_h
+	_sync_parent_position()
+	water.update_floating()
+	water.update_cue(false)
+	refresh_resting_elevation()
+
+
+## Current resting altitude in meters above terrain (0.0 when grounded or dragging).
+func get_resting_altitude() -> float:
+	return _drop_indicator.resting_altitude_m() if is_instance_valid(_drop_indicator) else 0.0
+
+
+## True while the persistent resting altitude stem is visible.
+func is_resting_stem_visible() -> bool:
+	return (
+		_drop_indicator.is_resting_stem_visible() if is_instance_valid(_drop_indicator) else false
+	)
+
+
+## Returns the DropIndicatorRenderer owned by this draggable token.
+func get_drop_indicator() -> DropIndicatorRenderer:
+	return _drop_indicator
+
+
+func _resolve_level_scale() -> Dictionary:
+	var cell_size := LevelData.DEFAULT_GRID_CELL_SIZE
+	var unit_per_cell := LevelData.DEFAULT_DISPLAY_UNIT_PER_CELL
+	var unit_label := LevelData.DEFAULT_DISPLAY_UNIT
+	var node: Node = get_parent()
+	while node != null:
+		if node.has_method(&"get_level_play_controller"):
+			var lpc: Variant = node.call(&"get_level_play_controller")
+			if lpc != null and is_instance_valid(lpc):
+				var ld: Variant = lpc.get(&"active_level_data")
+				if ld is LevelData:
+					var data := ld as LevelData
+					cell_size = data.grid_cell_size
+					unit_per_cell = data.display_unit_per_cell
+					unit_label = data.display_unit
+			break
+		node = node.get_parent()
+	return {
+		"grid_cell_size": cell_size,
+		"display_unit_per_cell": unit_per_cell,
+		"display_unit": unit_label,
+	}
 
 
 # -------------------------------------------------------------------------
@@ -824,6 +908,7 @@ func _stop_network_interpolation() -> void:
 	_reset_lean()
 	water.update_floating()
 	water.update_cue(false)
+	refresh_resting_elevation()
 
 
 ## Directly set transform without interpolation (for initial placement)
@@ -853,6 +938,7 @@ func set_transform_immediate(p_position: Vector3, p_rotation: Vector3, p_scale: 
 	_network_target_scale = p_scale
 	water.update_floating()
 	water.update_cue(false)
+	refresh_resting_elevation()
 
 
 ## Cancel an in-progress drag because the host denied our lock claim.

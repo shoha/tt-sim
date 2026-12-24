@@ -381,7 +381,7 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 		// Under the light pools the lobes turn the form a quarter as far (BUSH_POOL_TILT): the pool's
 		// steps cross every lobe dome's turn, and a lit bush read as leopard spots, not a lit cap, a
 		// middle body and a shaded underside.
-		float tilt = BUSH_TILT * (light_pool_on > 0.0 ? BUSH_POOL_TILT : 1.0);
+		float tilt = BUSH_TILT * (lp_is_enclosed() ? BUSH_POOL_TILT : 1.0);
 		n = normalize(n0 + tilt * lobe.xyz);
 		variant = mix(variant, lobe.w, 0.5);
 		mul = mix(0.9, 1.0, smoothstep(0.0, 0.3, h));
@@ -610,28 +610,33 @@ void light() {
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
 #ifdef PAINTER_PLANT_BACKLIGHT
-		if (kind != 2 && light_pool_on <= 0.0) {
+		if (kind != 2 && !lp_is_enclosed()) {
 			float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
 			float sun_k = key_lit * clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - cast * 0.75) * smoothstep(0.02, 0.18, lw.y);
 			key_c *= vec3(1.0) + vec3(0.16, 0.14, 0.06) * (back * sun_k);
 		}
 #endif
-		// The light pools (light_pool.gdshaderinc). A rock's planes turn to the pool (lp_rock); a
-		// bush or a leaf mass lights as a tree's crown (lp_plant: the pool read at its foot, turned by
-		// its crown's normal, from its form centre f_lpo.w over the foot, so the whole bush has one
-		// lit side; a wall's leaves by their face), lit toward the source and falling away from it;
-		// ground cover takes the room's palette by the value the key's steps gave.
+		// Mode 1 (enclosed): full room repaint; Mode 2 (open-sky dusk/night): additive warm lift.
 #ifdef SELECTOR_SOLID
-		vec3 out_col = light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
+		vec3 out_col = key_c;
+		if (lp_is_enclosed()) {
+			out_col = lp_rock(f_lpw, plane, selector_pal(0.9, f_variant));
+		} else if (lp_is_outdoor()) {
+			out_col = lp_outdoor_lift(key_c, lp_read_turned(f_lpw, plane), f_lpw.xz, selector_pal(0.9, f_variant), 0.9);
+		}
 		DIFFUSE_LIGHT += painter_air_apply(out_col, f_lpw, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 #else
 		vec3 out_col;
-		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
+		if (lp_is_enclosed() && kind != 1 && kind != 3) {
 			vec3 fn = normalize(f_n);
 			vec3 crown = f_lpw - f_lpo.xyz - vec3(0.0, f_lpo.w, 0.0) + vec3(0.0, 0.0001, 0.0);
 			out_col = lp_plant_paint(lp_plant(f_lpo.xyz, f_lpw, kind == 5 ? fn : crown), selector_pal(0.9, f_variant), fn.y) * mul;
+		} else if (lp_is_outdoor() && kind != 1 && kind != 3) {
+			vec3 fn = normalize(f_n);
+			vec3 crown = f_lpw - f_lpo.xyz - vec3(0.0, f_lpo.w, 0.0) + vec3(0.0, 0.0001, 0.0);
+			out_col = lp_outdoor_lift(key_c, lp_plant(f_lpo.xyz, f_lpw, kind == 5 ? fn : crown), f_lpw.xz, key_c, 0.85);
 		} else {
-			out_col = lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
+			out_col = lp_paint_at(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c, f_lpw.xz);
 		}
 		DIFFUSE_LIGHT += painter_air_apply(out_col, f_lpw, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 #endif

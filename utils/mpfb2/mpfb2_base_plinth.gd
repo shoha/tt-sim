@@ -15,11 +15,13 @@ const BASE_RADIUS_TOP_M := 0.47
 const BASE_SHOULDER_Y_M := 0.018
 const BASE_HEIGHT_M := 0.060
 const BASE_SEGMENTS := 32
+const CONTACT_SHADOW_SHADER_PATH := "res://shaders/mpfb2_contact_shadow.gdshader"
+const DEFAULT_CONTACT_SHADOW_RGB := Color(0.08, 0.09, 0.18, 0.34)
 
 static var _base_mesh: ArrayMesh = null
 static var _base_materials: Dictionary = {}
 static var _contact_shadow_mesh: QuadMesh = null
-static var _contact_shadow_mat: StandardMaterial3D = null
+static var _contact_shadow_mat: ShaderMaterial = null
 
 
 ## Releases all cached plinth & contact-shadow GPU resources.
@@ -54,31 +56,37 @@ static func contact_shadow_mesh() -> QuadMesh:
 	return _contact_shadow_mesh
 
 
-## Shared cached unshaded alpha StandardMaterial3D with vertex-color alpha modulation
-## so MultiMesh.set_instance_color() controls per-token GM-Hidden / lift opacity cleanly
-## while single MeshInstance3D previews (white default vertex color) render identically.
-static func contact_shadow_material() -> StandardMaterial3D:
+## Shared cached analytic mood-tinted ShaderMaterial with vertex-color alpha modulation so
+## MultiMesh.set_instance_color() controls per-token GM-Hidden / lift opacity cleanly while
+## tinting subtly toward the live Painted mood's shade hue (painted_token_shade / tone).
+static func contact_shadow_material() -> ShaderMaterial:
 	if _contact_shadow_mat == null:
-		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var dx := (float(x) + 0.5) / 32.0 - 1.0
-				var dy := (float(y) + 0.5) / 32.0 - 1.0
-				var r := sqrt(dx * dx + dy * dy)
-				var a := clampf(1.0 - smoothstep(0.18, 0.96, r), 0.0, 1.0)
-				img.set_pixel(x, y, Color(0.10, 0.11, 0.22, a * a * 0.34))
-		var tex := ImageTexture.create_from_image(img)
-		_contact_shadow_mat = StandardMaterial3D.new()
+		_contact_shadow_mat = ShaderMaterial.new()
 		_contact_shadow_mat.resource_name = "Mpfb2ContactShadowMat"
-		_contact_shadow_mat.albedo_texture = tex
-		_contact_shadow_mat.vertex_color_use_as_albedo = true
-		_contact_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_contact_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_contact_shadow_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		_contact_shadow_mat.no_depth_test = false
-		_contact_shadow_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		_contact_shadow_mat.shader = load(CONTACT_SHADOW_SHADER_PATH) as Shader
 		_contact_shadow_mat.render_priority = -1
 	return _contact_shadow_mat
+
+
+## Computes the mood-tinted linear contact shadow color + peak alpha matching
+## shaders/mpfb2_contact_shadow.gdshader for unit tests and inspection. Pure.
+static func mood_shadow_color(shade_uniform: Vector4, tone_uniform: Vector4) -> Color:
+	var mood_on := clampf(tone_uniform.w, 0.0, 1.0)
+	var shd := Vector3(
+		maxf(shade_uniform.x, 0.02), maxf(shade_uniform.y, 0.02), maxf(shade_uniform.z, 0.02)
+	)
+	var shd_lum := maxf(0.2126 * shd.x + 0.7152 * shd.y + 0.0722 * shd.z, 1e-4)
+	var mood_rgb := Vector3(
+		clampf(shd.x / shd_lum * 0.11, 0.02, 0.24),
+		clampf(shd.y / shd_lum * 0.11, 0.02, 0.24),
+		clampf(shd.z / shd_lum * 0.11, 0.02, 0.24)
+	)
+	var base := Vector3(
+		DEFAULT_CONTACT_SHADOW_RGB.r, DEFAULT_CONTACT_SHADOW_RGB.g, DEFAULT_CONTACT_SHADOW_RGB.b
+	)
+	var rgb := base.lerp(mood_rgb, mood_on * 0.65)
+	var key_scale := lerpf(1.0, lerpf(0.68, 1.0, clampf(tone_uniform.y, 0.0, 1.0)), mood_on)
+	return Color(rgb.x, rgb.y, rgb.z, DEFAULT_CONTACT_SHADOW_RGB.a * key_scale)
 
 
 ## Builds a new ContactShadowBlob MeshInstance3D sharing the cached quad + soft shadow texture.

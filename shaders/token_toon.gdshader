@@ -30,6 +30,12 @@ shader_type spatial;
 render_mode cull_disabled;
 #endif
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
+
+// Published by PainterScene.take() from the active mood at the live sun elevation.
+global uniform vec4 painted_token_shade;
+global uniform vec4 painted_token_lit;
+global uniform vec4 painted_token_tone;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
@@ -145,7 +151,7 @@ void fragment() {
 	}
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
 	float pale = clamp(kneed, 0.0, 1.0);
-	float rim_keep = light_pool_on > 0.0 ? POOL_RIM_KEEP : 1.0;
+	float rim_keep = lp_is_enclosed() ? POOL_RIM_KEEP : 1.0;
 	EMISSION = emit * emission_energy + mix(rim_color, col * 1.6, 0.45) * rim * rim_strength * mix(1.0, 0.45, pale) * rim_keep;
 #ifdef MODE_SCISSOR
 	ALPHA = c.a;
@@ -157,13 +163,9 @@ void fragment() {
 }
 
 void light() {
-	if (LIGHT_IS_DIRECTIONAL && light_pool_on > 0.0) {
-		// Under the light pools (light_pool.gdshaderinc) the key gives nothing, and the pool where
-		// the token stands lights it by form. Every face takes the dim key (POOL_DIM, a little indigo,
-		// lighter on top); a face turned toward the nearest source (lp_source_dir, against the world
-		// normal) crosses one soft terminator into the lit step, the token's own colour lifted and
-		// warmed a little, with a thin warm rim on its silhouette; a face turned away sinks toward
-		// the room's indigo. The side is chosen per fragment, so a round body shows its terminator.
+	if (LIGHT_IS_DIRECTIONAL && lp_is_enclosed()) {
+		// Under enclosed light pools (mode 1) the key gives nothing, and the pool where the token
+		// stands lights it by form.
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
 		vec3 pool = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0));
@@ -181,8 +183,54 @@ void light() {
 		SPECULAR_LIGHT += indigo * POOL_FAR_SINK * (1.0 - toward) * reach;
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), POOL_RIM_POWER);
 		SPECULAR_LIGHT += lp_lin(lp_lit_of(lp.rgb)) * POOL_RIM * rim * smoothstep(0.0, 0.4, facing) * reach;
+	} else if (LIGHT_IS_DIRECTIONAL) {
+		// The three soft bands of the directional key, coupled to live painted_token_* globals
+		// when PainterScene is active so pack tokens unify with seasonal/dusk/night Painted terrain.
+		float mood_on = clamp(painted_token_tone.w, 0.0, 1.0);
+		float cast_atten = mix(1.0, ATTENUATION, mix(1.0, clamp(painted_token_tone.z, 0.0, 1.0), mood_on));
+		float t = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0) * cast_atten;
+		t *= mix(1.0, clamp(painted_token_tone.y, 0.0, 1.0), mood_on);
+		vec3 light_energy = LIGHT_COLOR / PI;
+		float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
+		float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
+		float w_shade = 1.0 - b1;
+		float w_mid = b1 * (1.0 - b2);
+		float shd_gain = mix(shade_gain, clamp(painted_token_tone.x, 0.30, 0.78) * 0.72, mood_on);
+		vec3 lit_tint = mix(vec3(1.0), painted_token_lit.rgb, mood_on * 0.55);
+		vec3 diff_term = light_energy * (shd_gain * w_shade + mid_gain * w_mid + lit_gain * b2 * lit_tint);
+
+		// Shade tint from albedo blended smoothly with live mood shade hue when Painted is active.
+		vec3 a = ALBEDO;
+		float mx = max(a.r, max(a.g, a.b));
+		float sat = (mx - min(a.r, min(a.g, a.b))) / max(mx, 1e-3);
+		float warm = clamp((a.r - a.b) / max(mx, 0.05), -1.0, 1.0);
+		vec3 base_hue = mix(cool_shade, warm_shade, smoothstep(-0.25, 0.35, warm));
+		vec3 hue = mix(base_hue, painted_token_shade.rgb * 1.15, mood_on * clamp(painted_token_shade.a, 0.0, 0.85));
+		float lum = dot(a, LUMA);
+		vec3 tint = hue * lum * tint_strength * mix(0.25, 1.0, sat);
+		vec3 spec_term = light_energy * tint * (w_shade + mid_tint * w_mid);
+
+		vec3 shaded = a * diff_term + spec_term;
+		vec3 out_c = shaded;
+		if (lp_is_outdoor()) {
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			vec4 olp = lp_read_turned(f_lpw, wn);
+			out_c = lp_outdoor_lift(out_c, olp, f_lpw.xz, max(a, vec3(0.08)), 0.90);
+			float reach = smoothstep(POOL_REACH.x, POOL_REACH.y, olp.a) * clamp(light_pool_outdoor.x, 0.0, 1.0);
+			if (reach > 0.001) {
+				vec2 dir = lp_source_dir(f_lpw.xz);
+				float facing = dot(wn, normalize(vec3(dir.x, POOL_SRC_UP, dir.y)));
+				float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), POOL_RIM_POWER);
+				out_c += lp_lin(olp.rgb) * (0.45 * rim * smoothstep(0.0, 0.45, facing) * reach);
+			}
+		}
+		if (mood_on > 0.5) {
+			out_c = painter_air_apply(out_c, f_lpw, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		}
+		DIFFUSE_LIGHT += diff_term;
+		SPECULAR_LIGHT += spec_term + (out_c - shaded);
 	} else {
-		// The three soft bands of a key light (see the header).
+		// Non-directional lights (Classic fallback).
 		float t = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0) * ATTENUATION;
 		vec3 light_energy = LIGHT_COLOR / PI;
 		float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
@@ -190,9 +238,6 @@ void light() {
 		float w_shade = 1.0 - b1;
 		float w_mid = b1 * (1.0 - b2);
 		DIFFUSE_LIGHT += light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
-
-		// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
-		// strong as the albedo is saturated (a floor keeps a near-white one from going gray).
 		vec3 a = ALBEDO;
 		float mx = max(a.r, max(a.g, a.b));
 		float sat = (mx - min(a.r, min(a.g, a.b))) / max(mx, 1e-3);

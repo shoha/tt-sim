@@ -28,11 +28,24 @@ func take(
 	env: Environment, sun: DirectionalLight3D, sheet_id: String, mood: String, elevation: float
 ) -> bool:
 	var taken := scene.take(env, sun, sheet_id, mood, elevation)
-	var reads := pools_read(scene.is_active(), sheet_id, mood)
-	if reads:
-		var field := LightPoolField.shared()
+	var field := LightPoolField.shared()
+	if pools_read(scene.is_active(), sheet_id, mood):
 		field.set_palette(palette_of(PainterSheet.load_sheet(sheet_id), mood))
-	LightPoolField.shared().set_active(reads)
+		field.set_mode(LightPoolField.Mode.ENCLOSED)
+	else:
+		var out_strength := outdoor_pool_strength(scene.is_active(), sheet_id, mood, elevation)
+		if out_strength > 0.001:
+			var pinned := (
+				PainterLife.clock_override >= 0.0 or (Wind != null and Wind.is_clock_pinned())
+			)
+			var pinned_t := (
+				PainterLife.clock_override
+				if PainterLife.clock_override >= 0.0
+				else (Wind.clock() if Wind != null and pinned else 0.0)
+			)
+			field.set_mode(LightPoolField.Mode.OUTDOOR, out_strength, pinned, pinned_t)
+		else:
+			field.set_mode(LightPoolField.Mode.OFF)
 	return taken
 
 
@@ -51,14 +64,30 @@ static func palette_of(compiled: Dictionary, mood: String) -> Array[Vector4]:
 	return out
 
 
-## Whether a painted board reads the light pools: only under an enclosed mood. Pure.
+## Whether a painted board reads enclosed room-repaint light pools (Mode.ENCLOSED). Pure.
 static func pools_read(painted: bool, sheet_id: String, mood: String) -> bool:
 	return painted and PainterSheet.is_enclosed(PainterSheet.load_sheet(sheet_id), mood)
 
 
+## Open-sky dusk/night additive warm-lift pool strength (0..1) for `mood` of `sheet_id` at sun
+## `elevation` degrees: 0 for Classic, enclosed/held moods, and bright daytime; smoothly rises
+## through dusk to 1.0 at night via LightPoolField.outdoor_weight_for_sun(). Pure.
+static func outdoor_pool_strength(
+	painted: bool, sheet_id: String, mood: String, elevation: float
+) -> float:
+	if not painted:
+		return 0.0
+	var sheet := PainterSheet.load_sheet(sheet_id)
+	if sheet.is_empty() or not sheet.has(mood) or PainterSheet.is_still(sheet, mood):
+		return 0.0
+	var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
+	var energy := clampf(float(PainterSheet.number(sheet, mood, "sun-energy", elevation)), 0.0, 1.0)
+	return LightPoolField.outdoor_weight_for_sun(energy * high)
+
+
 func release() -> void:
 	scene.release()
-	LightPoolField.shared().set_active(false)
+	LightPoolField.shared().set_mode(LightPoolField.Mode.OFF)
 
 
 func release_env() -> void:

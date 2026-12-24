@@ -33,6 +33,14 @@ const PULSE_AMOUNT: float = 0.15
 ## the last update() call -- avoids rebuilding the ImmediateMesh every frame.
 const REBUILD_EPSILON: float = 0.001
 
+## Persistent altitude stem settings for flying / elevated tokens at rest.
+const RESTING_ALTITUDE_MIN_M: float = 0.25
+const RESTING_STEM_THICKNESS: float = 0.016
+const RESTING_CIRCLE_SCALE: float = 0.65
+const RESTING_STEM_COLOR := Color(0.94, 0.89, 0.76, 1.0)
+const RESTING_STEM_EMISSION := Color(0.76, 0.68, 0.48, 1.0)
+const RESTING_BADGE_OFFSET_X: float = 0.22
+
 ## The RigidBody3D to exclude from raycasts (the token being dragged)
 var exclude_body: RigidBody3D
 
@@ -40,6 +48,15 @@ var _line_mesh_instance: MeshInstance3D
 var _line_immediate_mesh: ImmediateMesh
 var _circle_mesh_instance: MeshInstance3D
 var _circle_immediate_mesh: ImmediateMesh
+var _drag_line_material: StandardMaterial3D
+var _drag_circle_material: StandardMaterial3D
+var _resting_material: StandardMaterial3D = null
+## Lazily created ONLY while the token rests above RESTING_ALTITUDE_MIN_M so grounded tokens add
+## zero extra nodes (preserves perf_budget avatar_nodes / pack_nodes counters).
+var _height_badge: Label3D = null
+var _resting_showing: bool = false
+var _resting_altitude_m: float = 0.0
+var _resting_badge_text: String = ""
 
 ## Dynamic circle radius (set from token collision footprint)
 var _circle_radius: float = CIRCLE_RADIUS
@@ -68,7 +85,8 @@ func _ready() -> void:
 
 
 func _create_meshes() -> void:
-	var material = _create_indicator_material()
+	_drag_line_material = _create_indicator_material()
+	_drag_circle_material = _drag_line_material.duplicate()
 
 	# Line mesh: rebuilt in world space whenever the drag start or raycast hit moves.
 	# top_level = true so its transform is independent of the token and geometry can
@@ -76,7 +94,7 @@ func _create_meshes() -> void:
 	_line_immediate_mesh = ImmediateMesh.new()
 	_line_mesh_instance = MeshInstance3D.new()
 	_line_mesh_instance.mesh = _line_immediate_mesh
-	_line_mesh_instance.material_override = material
+	_line_mesh_instance.material_override = _drag_line_material
 	_line_mesh_instance.top_level = true
 	add_child(_line_mesh_instance)
 
@@ -85,7 +103,7 @@ func _create_meshes() -> void:
 	_circle_immediate_mesh = ImmediateMesh.new()
 	_circle_mesh_instance = MeshInstance3D.new()
 	_circle_mesh_instance.mesh = _circle_immediate_mesh
-	_circle_mesh_instance.material_override = material.duplicate()
+	_circle_mesh_instance.material_override = _drag_circle_material
 	_circle_mesh_instance.top_level = true
 	add_child(_circle_mesh_instance)
 	_build_circle_mesh()
@@ -115,9 +133,20 @@ func set_token_footprint(collision_shape: CollisionShape3D) -> void:
 
 
 func show_indicator() -> void:
+	_resting_showing = false
+	_resting_altitude_m = 0.0
+	_resting_badge_text = ""
+	if _height_badge != null and is_instance_valid(_height_badge):
+		_height_badge.hide()
 	_pulse_time = 0.0
 	_showing = true
+	_last_start = Vector3.INF
+	_last_hit = {}
+	_clear_line_mesh()
+	_line_mesh_instance.material_override = _drag_line_material
+	_circle_mesh_instance.material_override = _drag_circle_material
 	_line_mesh_instance.show()
+	_circle_mesh_instance.hide()
 	# The circle is intentionally left hidden here -- it has no valid pose yet, and
 	# showing it now would flash it at the origin (first drag) or at whatever pose
 	# a previous drag last left it at. _pose_circle() shows it once update() has
@@ -131,8 +160,152 @@ func hide_indicator() -> void:
 	_last_start = Vector3.INF
 	_last_hit = {}
 	_showing = false
+	_resting_showing = false
+	_resting_altitude_m = 0.0
+	_resting_badge_text = ""
+	if _height_badge != null and is_instance_valid(_height_badge):
+		_height_badge.hide()
 	_line_mesh_instance.hide()
 	_circle_mesh_instance.hide()
+
+
+## Formats an elevated token's altitude badge string (e.g. "+10 ft", "+3 m"). Pure.
+static func format_altitude_badge(
+	altitude_m: float,
+	grid_cell_size: float = LevelData.DEFAULT_GRID_CELL_SIZE,
+	display_unit_per_cell: float = LevelData.DEFAULT_DISPLAY_UNIT_PER_CELL,
+	unit_label: String = LevelData.DEFAULT_DISPLAY_UNIT
+) -> String:
+	return (
+		"+"
+		+ ScaleUtils.format_distance(
+			maxf(altitude_m, 0.0), grid_cell_size, display_unit_per_cell, unit_label
+		)
+	)
+
+
+## Updates the persistent resting altitude stem + height badge for flying/elevated tokens at rest.
+## Draws a slim parchment-gold vertical stem, calm ground anchor disc, and lazily-created billboard
+## Label3D when `start_position` sits at least RESTING_ALTITUDE_MIN_M above walkable terrain.
+## Returns the measured altitude in meters (0.0 when grounded, hidden, or dragging).
+func update_resting_elevation(
+	start_position: Vector3,
+	grid_cell_size: float = LevelData.DEFAULT_GRID_CELL_SIZE,
+	display_unit_per_cell: float = LevelData.DEFAULT_DISPLAY_UNIT_PER_CELL,
+	unit_label: String = LevelData.DEFAULT_DISPLAY_UNIT,
+	visible_to_viewer: bool = true
+) -> float:
+	if _showing:
+		return 0.0
+	if not visible_to_viewer or not is_inside_tree() or not is_instance_valid(_line_mesh_instance):
+		clear_resting_elevation()
+		return 0.0
+	var hit := _raycast_down(start_position)
+	if hit.is_empty():
+		clear_resting_elevation()
+		return 0.0
+	var ground_pos: Vector3 = hit.position
+	var altitude := start_position.y - ground_pos.y
+	if altitude < RESTING_ALTITUDE_MIN_M:
+		clear_resting_elevation()
+		return 0.0
+
+	var mat := _get_resting_material()
+	_line_mesh_instance.material_override = mat
+	_circle_mesh_instance.material_override = mat
+	_clear_line_mesh()
+	_draw_resting_stem(start_position, ground_pos)
+	_line_mesh_instance.show()
+
+	_resting_showing = true
+	_resting_altitude_m = altitude
+	_resting_badge_text = format_altitude_badge(
+		altitude, grid_cell_size, display_unit_per_cell, unit_label
+	)
+	_pose_circle(ground_pos, hit.normal, _circle_radius * RESTING_CIRCLE_SCALE)
+	_circle_mesh_instance.show()
+
+	var badge := _ensure_height_badge()
+	badge.text = _resting_badge_text
+	badge.global_position = (
+		ground_pos.lerp(start_position, 0.5) + Vector3(RESTING_BADGE_OFFSET_X, 0.0, 0.0)
+	)
+	badge.show()
+	return altitude
+
+
+## Hides the persistent resting altitude stem and height badge (leaving active drags untouched).
+func clear_resting_elevation() -> void:
+	_resting_showing = false
+	_resting_altitude_m = 0.0
+	_resting_badge_text = ""
+	if _height_badge != null and is_instance_valid(_height_badge):
+		_height_badge.hide()
+	if not _showing and is_instance_valid(_line_mesh_instance):
+		_clear_line_mesh()
+		_line_mesh_instance.hide()
+		_circle_mesh_instance.hide()
+
+
+## True while the persistent resting altitude stem is visible for a flying/elevated token.
+func is_resting_stem_visible() -> bool:
+	return _resting_showing
+
+
+## Measured resting altitude in meters above terrain (0.0 while grounded or hidden).
+func resting_altitude_m() -> float:
+	return _resting_altitude_m
+
+
+## Formatted altitude badge text (e.g. "+10 ft"), or "" while grounded or hidden.
+func resting_badge_text() -> String:
+	return _resting_badge_text
+
+
+func _get_resting_material() -> StandardMaterial3D:
+	if _resting_material == null:
+		_resting_material = StandardMaterial3D.new()
+		_resting_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_resting_material.albedo_color = RESTING_STEM_COLOR
+		_resting_material.emission_enabled = true
+		_resting_material.emission = RESTING_STEM_EMISSION
+		_resting_material.emission_energy_multiplier = 0.85
+		_resting_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	return _resting_material
+
+
+func _ensure_height_badge() -> Label3D:
+	if _height_badge == null or not is_instance_valid(_height_badge):
+		_height_badge = Label3D.new()
+		_height_badge.name = "AltitudeBadge"
+		_height_badge.top_level = true
+		_height_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_height_badge.no_depth_test = false
+		_height_badge.pixel_size = 0.0045
+		_height_badge.font_size = 34
+		_height_badge.outline_size = 10
+		_height_badge.modulate = Color(0.98, 0.95, 0.86, 1.0)
+		_height_badge.outline_modulate = Color(0.11, 0.09, 0.14, 0.95)
+		_height_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		add_child(_height_badge)
+	return _height_badge
+
+
+func _draw_resting_stem(from: Vector3, to: Vector3) -> void:
+	var direction := (to - from).normalized()
+	if from.distance_to(to) < 0.01:
+		return
+	var perp1 := direction.cross(Vector3.UP).normalized()
+	if perp1.length_squared() < 0.001:
+		perp1 = direction.cross(Vector3.RIGHT).normalized()
+	var perp2 := direction.cross(perp1).normalized()
+	var half_t := RESTING_STEM_THICKNESS * 0.5
+	_line_immediate_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_segment_face(from, to, perp1 * half_t, perp2 * half_t)
+	_add_segment_face(from, to, perp2 * half_t, -perp1 * half_t)
+	_add_segment_face(from, to, -perp1 * half_t, -perp2 * half_t)
+	_add_segment_face(from, to, -perp2 * half_t, perp1 * half_t)
+	_line_immediate_mesh.surface_end()
 
 
 func _clear_line_mesh() -> void:

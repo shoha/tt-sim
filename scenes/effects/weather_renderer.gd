@@ -27,10 +27,28 @@ const WIND_ALPHA := 0.4  # wind streak color alpha in a lull; brightens with gus
 ## (_sync_rain_collision); a drop takes about 0.6 s to reach the ground.
 const COLLISION_DELAY_FRAMES := 2
 
+## Global shader uniform for weather surface response:
+##   vec4(rain_wetness, snow_dust, lightning_flash, 0.0)
+const GLOBAL_WEATHER_SURFACE := &"weather_surface"
+const WETNESS_RISE_S := 5.0
+const WETNESS_DRY_S := 9.0
+const SNOW_DUST_RISE_S := 7.0
+const SNOW_DUST_MELT_S := 11.0
+## Storm lightning thresholds (heavy rain + high wind) and soft double-pulse envelope timing.
+const LIGHTNING_MIN_RAIN := 0.65
+const LIGHTNING_MIN_WIND := 0.60
+const LIGHTNING_INTERVAL_MIN_S := 14.0
+const LIGHTNING_INTERVAL_MAX_S := 28.0
+const LIGHTNING_DURATION_S := 0.42
+const LIGHTNING_PEAK := 0.58
+
 # Baseline (local-space) visibility_aabb half-extents, matching the AABB each
 # emitter is created with. _grow_visibility_aabb() never shrinks below these.
 const BASE_VISIBILITY_HALF_EXTENT := 30.0
 const BASE_VISIBILITY_HALF_HEIGHT := 15.0
+
+## Mirrors the last `weather_surface` global pushed to RenderingServer (readable in headless tests).
+static var published_surface := Vector4.ZERO
 
 ## Number of times the wind was written to the materials (tests and the perf probe read it).
 var wind_apply_count := 0
@@ -39,6 +57,16 @@ var wind_apply_count := 0
 var _rain_intensity := 0.0
 var _snow_intensity := 0.0
 var _wind_intensity := 0.0
+
+# Live weather surface response (eased into weather_surface global uniform).
+var _surface_wetness := 0.0
+var _surface_snow_dust := 0.0
+var _lightning_flash := 0.0
+var _lightning_active := false
+var _lightning_elapsed := 0.0
+var _lightning_cooldown := LIGHTNING_INTERVAL_MIN_S
+var _lightning_seed := 1337
+var _last_half_extent := 20.0
 
 # Global wind (docs/systems/wind.md phase b): the particles follow Wind, sampled at the view
 # center and written to the process materials at most WindParticles.UPDATE_INTERVAL apart, only
@@ -74,6 +102,11 @@ func _ready() -> void:
 	set_process(false)
 
 
+func _exit_tree() -> void:
+	WaterRippleRegistry.clear_rain_state()
+	reset_surface_global()
+
+
 func setup(camera: Camera3D, environment_manager: LevelEnvironmentManager) -> void:
 	_camera = camera
 	_environment_manager = environment_manager
@@ -89,14 +122,16 @@ func set_ground_height_fn(fn: Callable) -> void:
 
 func _process(delta: float) -> void:
 	_add_rain_collision_when_due()
-	if not _camera or not is_instance_valid(_camera):
-		return
-	_update_emitter_positions()
+	if _camera and is_instance_valid(_camera):
+		_update_emitter_positions()
 	if wind_due(delta):
 		var state: WindState = Wind.state
 		var motion: float = Wind.motion_scale()
 		var gust := WindModel.gust_at(state, _view_center, Wind.clock())
 		step_wind(Wind.wind_at(_view_center) * motion, state.gust_amp * gust * motion)
+	_step_surface_response(delta)
+	_step_rain_ripples()
+	_refresh_process_state()
 
 
 ## Accumulates [param delta] and says whether the wind should be sampled now: at once when the
@@ -137,6 +172,11 @@ func _refresh_process_state() -> void:
 		(_rain_emitter and _rain_emitter.emitting)
 		or (_snow_emitter and _snow_emitter.emitting)
 		or (_wind_emitter and _wind_emitter.emitting)
+		or _surface_wetness > 0.001
+		or _surface_snow_dust > 0.001
+		or _lightning_flash > 0.001
+		or _rain_intensity > 0.001
+		or _snow_intensity > 0.001
 	)
 	set_process(any_active)
 	_sync_rain_collision()
@@ -395,6 +435,7 @@ func _update_emitter_positions() -> void:
 
 	var viewport_size := Vector2i(WorldView.canvas_size(_camera.get_viewport()))
 	var half_extent := emission_half_extent(at_eye, _camera.size, viewport_size)
+	_last_half_extent = half_extent
 	_update_emission_extents(_rain_emitter, Vector3(half_extent, 0.5, half_extent))
 	_update_emission_extents(_snow_emitter, Vector3(half_extent, 0.5, half_extent))
 	_update_emission_extents(_wind_emitter, Vector3(half_extent, 3.0, half_extent))
@@ -481,9 +522,131 @@ func apply_weather(overrides: Dictionary) -> void:
 		WindParticles.streak_ratio(wind)
 	)
 
-	_rain_intensity = rain
-	_snow_intensity = snow
-	_wind_intensity = wind
+	_rain_intensity = clampf(rain, 0.0, 1.0)
+	_snow_intensity = clampf(snow, 0.0, 1.0)
+	_wind_intensity = clampf(wind, 0.0, 1.0)
+	if Wind != null and Wind.is_clock_pinned():
+		snap_surface_response()
+	else:
+		_refresh_process_state()
+
+
+## Immediately snaps `weather_surface` to target wetness/snow dust with zero lightning (used for
+## pinned deterministic captures and tests).
+func snap_surface_response() -> void:
+	_surface_wetness = target_wetness(_rain_intensity)
+	_surface_snow_dust = target_snow_dust(_snow_intensity)
+	_lightning_active = false
+	_lightning_flash = 0.0
+	_publish_surface()
+	_step_rain_ripples()
+
+
+## Resets the global `weather_surface` uniform back to zero (map unload / test reset).
+static func reset_surface_global() -> void:
+	published_surface = Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(GLOBAL_WEATHER_SURFACE, Vector4.ZERO)
+
+
+## Target rain wetness (0..1) for `rain_intensity` (0..1). Pure.
+static func target_wetness(rain_intensity: float) -> float:
+	return clampf(rain_intensity, 0.0, 1.0)
+
+
+## Target dynamic snow dusting (0..1) for `snow_intensity` (0..1). Pure.
+static func target_snow_dust(snow_intensity: float) -> float:
+	return clampf(snow_intensity, 0.0, 1.0)
+
+
+## True only when atmospheric storm lightning is allowed: heavy rain + high wind, with both
+## Reduce Motion and capture clock pinning inactive. Pure.
+static func lightning_allowed(
+	rain_intensity: float, wind_intensity: float, reduced_motion: bool, clock_pinned: bool
+) -> bool:
+	return (
+		not reduced_motion
+		and not clock_pinned
+		and rain_intensity >= LIGHTNING_MIN_RAIN
+		and wind_intensity >= LIGHTNING_MIN_WIND
+	)
+
+
+## Soft atmospheric double-pulse sheet-lightning envelope (0..LIGHTNING_PEAK) over
+## `elapsed_s in [0, LIGHTNING_DURATION_S]`: gentle silver-blue storm flash, never a harsh strobe.
+## Pure.
+static func lightning_envelope(elapsed_s: float) -> float:
+	if elapsed_s < 0.0 or elapsed_s >= LIGHTNING_DURATION_S:
+		return 0.0
+	var u := elapsed_s / LIGHTNING_DURATION_S
+	var pulse1 := sin(clampf(u / 0.35, 0.0, 1.0) * PI)
+	var pulse2 := sin(clampf((u - 0.32) / 0.68, 0.0, 1.0) * PI) * 0.66
+	return clampf(maxf(pulse1, pulse2) * LIGHTNING_PEAK, 0.0, LIGHTNING_PEAK)
+
+
+## Clamped `weather_surface` shader uniform vector. Pure.
+static func surface_vector(wetness: float, snow_dust: float, lightning_flash: float) -> Vector4:
+	return Vector4(
+		clampf(wetness, 0.0, 1.0),
+		clampf(snow_dust, 0.0, 1.0),
+		clampf(lightning_flash, 0.0, LIGHTNING_PEAK),
+		0.0
+	)
+
+
+func _step_surface_response(delta: float) -> void:
+	var dt := maxf(delta, 0.0)
+	var want_wet := target_wetness(_rain_intensity)
+	var wet_tau := WETNESS_RISE_S if want_wet >= _surface_wetness else WETNESS_DRY_S
+	_surface_wetness = move_toward(_surface_wetness, want_wet, dt / maxf(wet_tau, 0.05))
+	var want_snow := target_snow_dust(_snow_intensity)
+	var snow_tau := SNOW_DUST_RISE_S if want_snow >= _surface_snow_dust else SNOW_DUST_MELT_S
+	_surface_snow_dust = move_toward(_surface_snow_dust, want_snow, dt / maxf(snow_tau, 0.05))
+
+	var pinned := Wind != null and Wind.is_clock_pinned()
+	var reduced := UiMotion.reduced()
+	if not lightning_allowed(_rain_intensity, _wind_intensity, reduced, pinned):
+		_lightning_active = false
+		_lightning_flash = 0.0
+	else:
+		if _lightning_active:
+			_lightning_elapsed += dt
+			_lightning_flash = lightning_envelope(_lightning_elapsed)
+			if _lightning_elapsed >= LIGHTNING_DURATION_S:
+				_lightning_active = false
+				_lightning_flash = 0.0
+				_lightning_cooldown = _next_lightning_interval()
+		else:
+			_lightning_flash = 0.0
+			_lightning_cooldown -= dt
+			if _lightning_cooldown <= 0.0:
+				_lightning_active = true
+				_lightning_elapsed = 0.0
+				_lightning_flash = lightning_envelope(0.0)
+	_publish_surface()
+
+
+func _next_lightning_interval() -> float:
+	_lightning_seed = (_lightning_seed * 1664525 + 1013904223) & 0x7FFFFFFF
+	var u := float(_lightning_seed & 0xFFFF) / 65535.0
+	return lerpf(LIGHTNING_INTERVAL_MIN_S, LIGHTNING_INTERVAL_MAX_S, u)
+
+
+func _publish_surface() -> void:
+	var next := surface_vector(_surface_wetness, _surface_snow_dust, _lightning_flash)
+	if (next - published_surface).length_squared() <= 1e-6:
+		return
+	published_surface = next
+	RenderingServer.global_shader_parameter_set(GLOBAL_WEATHER_SURFACE, next)
+
+
+func _step_rain_ripples() -> void:
+	if _rain_intensity < WaterRippleRegistry.RAIN_MIN_INTENSITY or UiMotion.reduced():
+		WaterRippleRegistry.clear_rain_state()
+		WaterRippleRegistry.flush_disturbances()
+		return
+	var clock_s := Wind.clock() if Wind != null else 0.0
+	WaterRippleRegistry.set_rain_state(_rain_intensity, _view_center, _last_half_extent, clock_s)
+	WaterRippleRegistry.flush_disturbances()
 
 
 ## Writes the (smoothed, motion-scaled) wind to the three process materials: rain leans and
@@ -560,3 +723,10 @@ func clear() -> void:
 			"wind_intensity": 0.0,
 		}
 	)
+	_surface_wetness = 0.0
+	_surface_snow_dust = 0.0
+	_lightning_active = false
+	_lightning_flash = 0.0
+	WaterRippleRegistry.clear_rain_state()
+	WaterRippleRegistry.flush_disturbances()
+	reset_surface_global()

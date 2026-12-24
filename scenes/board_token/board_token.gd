@@ -239,6 +239,8 @@ func _update_visibility_visuals() -> void:
 			# Player: completely hidden (also disable ray picking so invisible tokens can't be hovered)
 			rigid_body.visible = false
 			rigid_body.input_ray_pickable = false
+	if _dragging_object:
+		_dragging_object.refresh_resting_elevation()
 
 
 # Highlight/selection management
@@ -359,6 +361,18 @@ func get_rigid_body() -> RigidBody3D:
 
 func get_selection_glow() -> SelectionGlowRenderer:
 	return _selection_glow
+
+
+## Sets this token's resting flying/elevation altitude (meters above terrain) and refreshes its
+## persistent altitude stem + height badge.
+func set_elevation(elevation_m: float) -> void:
+	if _dragging_object:
+		_dragging_object.set_resting_elevation(elevation_m)
+
+
+## Current resting altitude above terrain in meters (0.0 when grounded).
+func get_resting_altitude() -> float:
+	return _dragging_object.get_resting_altitude() if _dragging_object else 0.0
 
 
 ## Enable or disable token interaction (dragging, rotating, scaling).

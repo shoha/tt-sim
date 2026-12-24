@@ -74,9 +74,14 @@ vec3 ttsim_effective_ambient() {
 	return max(mix(figure_ambient, ambient_override.rgb, w), vec3(1e-4));
 }
 
-// True when board light pools apply to this instance (suppressed in isolated preview stages).
+// True when enclosed room light pools apply to this instance (mode 1, suppressed in previews).
 bool ttsim_use_light_pool() {
-	return light_pool_on > 0.0 && !ttsim_is_preview_stage();
+	return lp_is_enclosed() && !ttsim_is_preview_stage();
+}
+
+// True when open-sky dusk/night additive light pools apply (mode 2, suppressed in previews).
+bool ttsim_use_outdoor_light_pool() {
+	return lp_is_outdoor() && !ttsim_is_preview_stage();
 }
 
 // Active Season/Mood shade tint (rgb = linear target hue, a = pull strength).
@@ -190,7 +195,11 @@ vec3 ttsim_gouache_eval_directional(
 
 	if (ttsim_use_light_pool()) {
 		vec3 n_ws = normalize((inv_view * vec4(n_vs, 0.0)).xyz);
-		col = lp_paint(col, lp_read(world_pos, n_ws), col);
+		col = lp_room(lp_read(world_pos, n_ws), col);
+	} else if (ttsim_use_outdoor_light_pool()) {
+		vec3 n_ws = normalize((inv_view * vec4(n_vs, 0.0)).xyz);
+		vec4 olp = lp_read_turned(world_pos, n_ws);
+		col = lp_outdoor_lift(col, olp, world_pos.xz, max(mid, vec3(0.08)), 0.90);
 	}
 	if (!ttsim_is_preview_stage()) {
 		col = painter_air_apply(col, world_pos, inv_view, proj);
