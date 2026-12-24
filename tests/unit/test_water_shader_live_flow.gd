@@ -115,9 +115,9 @@ func test_painter_water_metal_varyings_and_hot_path_guards() -> void:
 		)
 	)
 	assert_false(src.contains("v_f0"), "dead v_f0 varying is deleted")
-	var lp_at := src.find("if (light_pool_on > 0.0)")
+	var lp_at := src.find("if (lp_is_enclosed())")
 	var stroke_at := src.find("stroke_layer(p,")
-	assert_gt(lp_at, -1, "light_pool_on branch exists")
+	assert_gt(lp_at, -1, "lp_is_enclosed branch exists")
 	assert_gt(stroke_at, lp_at, "room water branches before outdoor stroke_layer pass")
 	assert_true(
 		src.contains("if (sd > RW_WET.y)"),
