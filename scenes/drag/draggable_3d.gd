@@ -25,6 +25,9 @@ signal dragging_canceled
 
 ## The CollisionObject3D that is picked and moved.
 var body: CollisionObject3D
+## True while DragController is carrying this object as a non-leader follower in a multi-token
+## group drag (only the drag leader updates shared HUD hints, cursor, and pickup/drop SFX).
+var is_group_follower: bool = false
 
 
 func _ready() -> void:

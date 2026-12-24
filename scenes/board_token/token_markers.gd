@@ -115,12 +115,20 @@ var eye_arrows: bool = true
 ## Set by the owner: Callable() -> bool, true while the pointer is over interface (not the
 ## world), when pins take neither hover nor clicks.
 var gui_blocked: Callable = Callable()
+## Optional Callable() -> bool overriding GM-view perspective (so "Preview as Player" hides
+## GM-hidden tokens and enforces qualitative enemy HP on markers too).
+var is_gm_view: Callable = Callable()
+## Active initiative turn's token network_id (drawn with an accent ring on TokenStatusOverlay).
+var active_turn_token_id: String = ""
+## Whether Players see quantized qualitative HP bars on non-controlled visible enemies.
+var show_enemy_hp_bars: bool = true
 
 var _camera: Camera3D = null
 var _viewport: SubViewport = null
 var _instances: MultiMeshInstance3D = null
 var _fallback_rings: MultiMeshInstance3D = null
 var _arrows: TokenEdgeArrows = null
+var _status_overlay: TokenStatusOverlay = null
 var _portraits: TokenPortraits = null
 var _since_refresh: float = REFRESH_PERIOD_S
 ## This frame's pin head size in pixels and opacity factor (head_px_for, alpha_scale_for).
@@ -176,6 +184,8 @@ func _ready() -> void:
 	)
 	_instances.visible = false
 	add_child(_instances)
+	_status_overlay = TokenStatusOverlay.new()
+	add_child(_status_overlay)
 
 
 # --- pure rules ---
@@ -424,6 +434,12 @@ func _process(delta: float) -> void:
 		if _fallback_rings != null and _fallback_rings.visible:
 			_fallback_rings.visible = false
 			_fallback_rings.multimesh.visible_instance_count = 0
+		_update_status_overlay(
+			[] as Array[Array],
+			get_tree().get_nodes_in_group(BoardToken.GROUP_NAME),
+			_effective_gm_view(),
+			false
+		)
 		return
 	_since_refresh += delta
 	var refresh := _since_refresh >= REFRESH_PERIOD_S
@@ -439,7 +455,7 @@ func _draw(strength: float, refresh: bool, has_fallbacks: bool = false) -> void:
 		(_instances.multimesh.mesh.material as ShaderMaterial).set_shader_parameter(
 			"atlas", _portraits.atlas
 		)
-	var gm_access := NetworkManager.has_gm_access()
+	var gm_access := _effective_gm_view()
 	var multi := _instances.multimesh
 	var tokens := get_tree().get_nodes_in_group(BoardToken.GROUP_NAME)
 	if multi.instance_count < tokens.size():
@@ -520,6 +536,7 @@ func _draw(strength: float, refresh: bool, has_fallbacks: bool = false) -> void:
 	multi.visible_instance_count = pins.size()
 	_instances.visible = not pins.is_empty()
 	_draw_fallback_rings(ring_entries)
+	_update_status_overlay(pins, tokens, gm_access, true)
 
 
 func _head_at_px(tip: Vector3, px: float) -> float:
@@ -623,6 +640,139 @@ func _head_at(tip: Vector3) -> float:
 ## The edge arrows node (TokenEdgeArrows): made on first need in the eye view, null before.
 func arrows_node() -> TokenEdgeArrows:
 	return _arrows
+
+
+## The painted HP arc / status badge overlay child (TokenStatusOverlay).
+func status_overlay() -> TokenStatusOverlay:
+	return _status_overlay
+
+
+## Refreshes the HP arc / status badge overlay immediately (useful in deterministic tests).
+func refresh_status_overlay() -> void:
+	if _camera == null or not is_instance_valid(_camera) or not is_inside_tree():
+		return
+	_update_status_overlay(
+		[] as Array[Array],
+		get_tree().get_nodes_in_group(BoardToken.GROUP_NAME),
+		_effective_gm_view(),
+		false
+	)
+
+
+func _effective_gm_view() -> bool:
+	if is_gm_view.is_valid():
+		return bool(is_gm_view.call())
+	return NetworkManager.has_gm_access()
+
+
+func _local_controls_token(token: BoardToken, gm_access: bool) -> bool:
+	if gm_access or not NetworkManager.is_networked():
+		return true
+	var my_peer_id := NetPeers.local_id(multiplayer)
+	if my_peer_id <= 0:
+		return false
+	return GameState.has_token_permission(
+		token.network_id, my_peer_id, TokenPermissions.Permission.CONTROL
+	)
+
+
+func _update_status_overlay(
+	pins: Array[Array], tokens: Array, gm_access: bool, has_pins: bool
+) -> void:
+	if _status_overlay == null or _camera == null or not is_instance_valid(_camera):
+		return
+	var pin_by_id := {}
+	if has_pins:
+		for pin in pins:
+			pin_by_id[int(pin[PIN_ID])] = pin
+
+	var entries: Array[Dictionary] = []
+	for node in tokens:
+		var token := node as BoardToken
+		if token == null or token.rigid_body == null or not token.rigid_body.is_inside_tree():
+			continue
+		var has_control := _local_controls_token(token, gm_access)
+		var info := TokenStatus.visible_overlay_info(
+			token.current_health,
+			token.max_health,
+			token.is_alive,
+			token.status_effects,
+			token.is_visible_to_players,
+			token.is_hidden_by_fow(),
+			gm_access,
+			has_control,
+			show_enemy_hp_bars
+		)
+		if not bool(info["visible"]):
+			continue
+		var is_turn := (
+			not active_turn_token_id.is_empty() and token.network_id == active_turn_token_id
+		)
+		var badges: Array = info["badges"]
+		if (
+			not bool(info["show_bar"])
+			and String(info["cue_text"]).is_empty()
+			and badges.is_empty()
+			and not is_turn
+		):
+			continue
+
+		var id := token.get_instance_id()
+		var center := Vector2.ZERO
+		var head_r := 18.0
+		var drew_pin := false
+		var alpha := 1.0
+		if pin_by_id.has(id):
+			var pin: Array = pin_by_id[id]
+			var tip_px: Variant = CameraRig.screen_of(_camera, pin[1] as Vector3)
+			if tip_px == null:
+				continue
+			var hover := _hovered != 0 and id == _hovered
+			var is_fb := bool(pin[PIN_IS_FALLBACK])
+			var pin_head := hit_head_px_for(_head_px, is_fb) * (HOVER_SCALE if hover else 1.0)
+			center = pin_head_center(tip_px as Vector2, pin_head)
+			head_r = pin_head * 0.5
+			drew_pin = true
+			alpha = float(pin[PIN_FULL_ALPHA]) if (hover or is_fb) else (pin[2] as Color).a
+		else:
+			if not token.rigid_body.visible:
+				continue
+			var look: Dictionary = _look.get(
+				id, {"offset": Vector3.UP * 0.5, "radius": 0.4, "half_height": 0.5}
+			)
+			var top_w := (
+				token.rigid_body.global_position
+				+ (look["offset"] as Vector3)
+				+ Vector3.UP * float(look["half_height"])
+			)
+			var screen_pt: Variant = CameraRig.screen_of(_camera, top_w)
+			if screen_pt == null:
+				continue
+			center = screen_pt as Vector2
+			alpha = 1.0 if token.is_visible_to_players else (GM_HIDDEN_ALPHA if gm_access else 0.0)
+			if alpha <= 0.0:
+				continue
+
+		(
+			entries
+			. append(
+				{
+					"token_id": token.network_id,
+					"center": center,
+					"head_radius": head_r,
+					"has_pin": drew_pin,
+					"alpha": alpha,
+					"active_turn": is_turn,
+					"show_bar": bool(info["show_bar"]),
+					"show_exact": bool(info["show_exact"]),
+					"ratio": float(info["ratio"]),
+					"band": info["band"],
+					"cue_text": String(info["cue_text"]),
+					"badges": badges,
+				}
+			)
+		)
+	_status_overlay.set_entries(entries)
 
 
 ## Makes, shows or hides the edge arrows (see `arrows_wanted`) and hands them the pointer.

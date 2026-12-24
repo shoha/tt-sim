@@ -153,8 +153,11 @@ func apply_to_token(token: Node3D, use_interpolation: bool = true) -> void:
 		token.darkvision_radius_m = darkvision_radius_m
 		token.vision_changed.emit()
 
-	# Status effects
-	token.status_effects = status_effects.duplicate()
+	# Status effects (use setter when available so local overlays & signals refresh)
+	if token.has_method(&"set_status_effects"):
+		token.call(&"set_status_effects", status_effects)
+	else:
+		token.status_effects = status_effects.duplicate()
 
 
 ## Convert to a dictionary for network transmission. "avatar_recipe" is sent only for an
@@ -212,11 +215,27 @@ static func from_dict(data: Dictionary) -> TokenState:
 	state.is_hidden_from_gm = data.get("is_hidden_from_gm", false)
 	state.vision_radius_m = float(data.get("vision_radius_m", -1.0))
 	state.darkvision_radius_m = float(data.get("darkvision_radius_m", 0.0))
-	# Handle typed array conversion for status_effects
-	var effects_data = data.get("status_effects", [])
+	# Handle typed array conversion for status_effects with strict untrusted bounds
+	# (kept inline rather than naming TokenStatus so TokenState adds zero boot-graph scripts).
+	var effects_data: Variant = data.get("status_effects", [])
 	state.status_effects.clear()
-	for effect in effects_data:
-		state.status_effects.append(str(effect))
+	if effects_data is Array:
+		var seen_effects := {}
+		for effect in effects_data as Array:
+			if state.status_effects.size() >= 12:
+				break
+			if not effect is String:
+				continue
+			var clean := (effect as String).strip_edges()
+			if clean.length() > 28:
+				clean = clean.substr(0, 28).strip_edges()
+			if clean.is_empty():
+				continue
+			var key := clean.to_lower()
+			if seen_effects.has(key):
+				continue
+			seen_effects[key] = true
+			state.status_effects.append(clean)
 
 	return state
 

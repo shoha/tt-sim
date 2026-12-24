@@ -22,6 +22,8 @@ extends Control
 signal map_name_pressed
 signal time_pressed
 signal tokens_pressed
+signal initiative_pressed
+signal dice_pressed
 signal measure_pressed
 signal los_pressed
 signal cutaway_pressed
@@ -37,17 +39,21 @@ const NAME_MAX := 320.0
 const TIME_MAX := 300.0
 ## The narrowest the time pebble gets when the top row is short of room (its words cut first).
 const TIME_MIN := 120.0
-## The bottom row's pebbles share one width, the widest word's.
-const ACTION_MIN := 120.0
+## The bottom row's pebbles share a compact minimum width so all play tools fit cleanly on 720p.
+const ACTION_MIN := 88.0
 ## The Events card's width (the pane's own room, 318, and the card's pads).
 const EVENTS_W := 334.0
 ## The Fog of War card's width (fits strictly <= 480.0 px drawer-width cap with DrawerMarginRoomy).
 const FOW_W := 340.0
+## The Dice Roller card's width (fits strictly <= 480.0 px drawer-width cap with DrawerMarginRoomy).
+const DICE_W := 360.0
 
 var plates: PlayPlates
 var name_pebble: Pebble
 var time_pebble: Pebble
 var tokens_pebble: Pebble
+var initiative_pebble: Pebble
+var dice_pebble: Pebble
 var measure_pebble: Pebble
 var los_pebble: Pebble
 var cutaway_pebble: Pebble
@@ -64,6 +70,12 @@ var events_body: MarginContainer
 var fow_card: PanelContainer
 ## The Fog card's padded body, where the gameplay menu puts FowPane.
 var fow_body: MarginContainer
+## The Dice Roller & Roll Log card rising from the Dice pebble.
+var dice_card: PanelContainer
+## The Dice card's padded body, where the gameplay menu puts VttDicePane.
+var dice_body: MarginContainer
+## Collapsible top-center Initiative & Turn Tracker ribbon (hidden until started or opened).
+var initiative_bar: VttInitiativeBar
 ## The keyboard-focused section's word, a chip under its pebble and outside the row's layout, so
 ## Tab never moves the row (a focused pebble that widened would shift the row 80 px).
 var focus_word: PanelContainer
@@ -111,6 +123,12 @@ func _init() -> void:
 	add_child(_actions)
 	tokens_pebble = _action("TokensPebble", &"tokens", "chess", tokens_pressed)
 	tokens_pebble.hint = PlayWords.say(&"tokens_tip")
+	initiative_pebble = _action(
+		"InitiativePebble", &"initiative", "player-play", initiative_pressed
+	)
+	initiative_pebble.hint = PlayWords.say(&"initiative_tip")
+	dice_pebble = _action("DicePebble", &"dice", "grid-dots", dice_pressed)
+	dice_pebble.hint = PlayWords.say(&"dice_tip")
 	measure_pebble = _action("MeasurePebble", &"measure", "ruler-measure", measure_pressed)
 	measure_pebble.hint = PlayWords.say(&"measure_tip")
 	los_pebble = _action("LosPebble", &"sightline", "target", los_pressed)
@@ -149,15 +167,32 @@ func _init() -> void:
 	fow_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fow_body.theme_type_variation = &"DrawerMarginRoomy"
 	fow_card.add_child(fow_body)
-	# The hint bar rests above the bottom row and Leave, steps out under the Events/Fog cards, and
-	# keeps sideways clear of the plates column where it reaches down (InputHints).
-	for floor_control: Control in [_actions, leave_pebble, events_card, fow_card]:
+	dice_card = PanelContainer.new()
+	dice_card.name = "DiceCard"
+	dice_card.theme_type_variation = &"PlayCard"
+	dice_card.custom_minimum_size = Vector2(DICE_W, 0)
+	dice_card.visible = false
+	add_child(dice_card)
+	dice_body = MarginContainer.new()
+	dice_body.name = "DiceBody"
+	dice_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dice_body.theme_type_variation = &"DrawerMarginRoomy"
+	dice_card.add_child(dice_body)
+	initiative_bar = VttInitiativeBar.new()
+	add_child(initiative_bar)
+	# The hint bar rests above the bottom row and Leave, steps out under the Events/Fog/Dice cards,
+	# and keeps sideways clear of the plates column where it reaches down (InputHints).
+	for floor_control: Control in [_actions, leave_pebble, events_card, fow_card, dice_card]:
 		floor_control.add_to_group(InputHints.FLOORS)
 	plates.add_to_group(InputHints.OBSTACLES)
 	events_card.minimum_size_changed.connect(_layout)
 	events_card.visibility_changed.connect(_layout)
 	fow_card.minimum_size_changed.connect(_layout)
 	fow_card.visibility_changed.connect(_layout)
+	dice_card.minimum_size_changed.connect(_layout)
+	dice_card.visibility_changed.connect(_layout)
+	initiative_bar.minimum_size_changed.connect(_layout)
+	initiative_bar.visibility_changed.connect(_layout)
 	resized.connect(_layout)
 	_actions.resized.connect(_layout)
 	time_pebble.resized.connect(_layout)
@@ -388,7 +423,10 @@ func _layout() -> void:
 	leave_pebble.position = canvas - Vector2(EDGE, EDGE) - leave_size
 	var row := _actions.get_combined_minimum_size()
 	_actions.size = row
-	_actions.position = Vector2(roundf((canvas.x - row.x) * 0.5), canvas.y - EDGE - row.y)
+	var actions_max_x := maxf(EDGE, leave_pebble.position.x - GAP - row.x)
+	_actions.position = Vector2(
+		clampf(roundf((canvas.x - row.x) * 0.5), EDGE, actions_max_x), canvas.y - EDGE - row.y
+	)
 	if events_card.visible:
 		# Centered over its pebble, kept on the canvas, its foot a gap above the row.
 		var card := events_card.get_combined_minimum_size()
@@ -404,7 +442,23 @@ func _layout() -> void:
 		var center := _actions.position.x + fow_pebble.position.x + fow_pebble.size.x * 0.5
 		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
 		fow_card.position = Vector2(x, _actions.position.y - GAP - card.y)
+	if dice_card.visible:
+		var card := dice_card.get_combined_minimum_size()
+		card.y = minf(card.y, canvas.y - EDGE * 2.0 - row.y - GAP)
+		dice_card.size = card
+		var center := _actions.position.x + dice_pebble.position.x + dice_pebble.size.x * 0.5
+		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
+		dice_card.position = Vector2(x, _actions.position.y - GAP - card.y)
 	var top := EDGE + Pebble.HEIGHT + GAP
+	if initiative_bar.visible:
+		var bar_sz := initiative_bar.get_combined_minimum_size()
+		bar_sz.x = minf(bar_sz.x, canvas.x - EDGE * 2.0)
+		bar_sz.y = minf(bar_sz.y, canvas.y - top - row.y - EDGE - GAP * 2.0)
+		initiative_bar.size = bar_sz
+		var bar_x := clampf(
+			roundf((canvas.x - bar_sz.x) * 0.5), EDGE, maxf(EDGE, canvas.x - EDGE - bar_sz.x)
+		)
+		initiative_bar.position = Vector2(bar_x, top)
 	plates.fit_height(maxf(canvas.y - top - (EDGE + Pebble.HEIGHT + GAP * 2.0), Plate.HEAD_H))
 	if is_inside_tree():
 		get_tree().call_group(CameraCompass.GROUP, &"on_drawers_moved")

@@ -104,6 +104,29 @@ func record_compound_property_change(changes: Array[Dictionary]) -> void:
 	)
 
 
+## Record one or more completed token drag moves as a single atomic undo entry.
+## Skips zero-displacement drops; returns true if an undo entry was pushed.
+func record_token_moves(moves: Array[Dictionary]) -> bool:
+	var changes := TokenGroupDrag.build_undo_changes(moves)
+	if changes.is_empty():
+		return false
+	if changes.size() == 1:
+		var c := changes[0]
+		_push(
+			{
+				"type": ActionType.PROPERTY_CHANGE,
+				"network_id": String(c["network_id"]),
+				"property": "position",
+				"old_value": c["old_value"],
+				"new_value": c["new_value"],
+				"description": String(c["description"]),
+			}
+		)
+	else:
+		record_compound_property_change(changes)
+	return true
+
+
 ## Record a token removal. Call BEFORE freeing the token.
 ## Captures the full TokenState plus asset IDs for re-creation. Returns the entry, which
 ## undo_action() takes back out of turn (the removal toast's Undo).
@@ -291,6 +314,32 @@ func _apply_property_to_live_token(network_id: String, property: String, value: 
 			token.set_max_health(int(value))
 		"is_visible_to_players":
 			token.set_visible_to_players(bool(value))
+		"position":
+			var pos_v := value as Vector3
+			var rigid_body_p: RigidBody3D = token.get_rigid_body()
+			var rot_p: Vector3 = (
+				rigid_body_p.global_rotation if rigid_body_p else token.global_rotation
+			)
+			var scl_p: Vector3 = (
+				token.get_logical_scale()
+				if token.has_method(&"get_logical_scale")
+				else (rigid_body_p.scale if rigid_body_p else Vector3.ONE)
+			)
+			token.set_transform_immediate(pos_v, rot_p, scl_p)
+			var drag_obj: Variant = (
+				token.get_dragging_object() if token.has_method(&"get_dragging_object") else null
+			)
+			if drag_obj != null and drag_obj.has_method(&"_sync_parent_position"):
+				drag_obj.call(&"_sync_parent_position")
+			else:
+				token.global_position = pos_v
+				token.transform_changed.emit()
+		"status_effects":
+			var eff_arr := value as Array
+			if token.has_method(&"set_status_effects"):
+				token.call(&"set_status_effects", eff_arr)
+			else:
+				token.status_effects = eff_arr.duplicate()
 		"rotation":
 			var rigid_body: RigidBody3D = token.get_rigid_body()
 			var position: Vector3 = rigid_body.global_position if rigid_body else Vector3.ZERO
@@ -367,5 +416,9 @@ func _describe_property_change(property: String, old_value: Variant, new_value: 
 			return "renamed “%s” to “%s”" % [old_value, new_value]
 		"avatar_recipe":
 			return "edited avatar"
+		"position":
+			return "moved token"
+		"status_effects":
+			return "updated conditions"
 		_:
 			return "%s changed" % property

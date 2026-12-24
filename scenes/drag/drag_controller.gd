@@ -22,9 +22,19 @@ extends Node3D
 signal dragging_started(subject: Draggable3D)
 signal dragging_stopped(subject: Draggable3D)
 signal dragging_canceled(subject: Draggable3D)
+## Emitted when the multi-token selection changes (Shift+Click, Shift-marquee, or clear).
+signal selection_changed(selected: Array[BoardToken])
+## Emitted once after a completed (non-canceled) drag with one entry per moved token:
+## `{"token": BoardToken, "network_id": String, "token_name": String, "old_position": Vector3,
+## "new_position": Vector3}`. Used by GameMap to record atomic Play drag undo entries.
+signal drag_committed(moves: Array[Dictionary])
 
 ## The group every controller is in, so a draggable can find it without a path.
 const GROUP := &"drag_controller"
+## Selection glow color for multi-selected tokens (ThemeColors token; zero literal Color).
+const MULTI_SELECT_COLOR := ThemeColors.SUNFLOWER
+const MARQUEE_BORDER_WIDTH := 2.0
+const MARQUEE_FILL_ALPHA := 0.16
 
 ## Length of the ground ray from the camera, in meters.
 @export var ray_depth: float = 100.0
@@ -75,6 +85,9 @@ var ground_resolver: Callable = Callable()
 ## (_pick_terrain); an orthographic camera keeps the physics ray either way. GameMap sets it.
 var ground_height: Callable = Callable()
 
+## Optional Callable() -> bool: true while pointer is over UI (blocks empty-ground marquee).
+var gui_blocked: Callable = Callable()
+
 var _state: DragState = DragState.new()
 var _target_drag_position: Vector3 = Vector3.ZERO
 var _has_target_position: bool = false
@@ -89,10 +102,33 @@ var _pointer_dirty: bool = false
 # Height added by the mouse wheel during the current drag.
 var _wheel_offset: float = 0.0
 
+# Multi-token selection & group drag state
+var _selected_tokens: Array[BoardToken] = []
+var _press_shift_held: bool = false
+var _pending_clear_selection: bool = false
+var _leader_start_pos: Vector3 = Vector3.ZERO
+var _group_followers: Array[Draggable3D] = []
+var _follower_starts: Array[Vector3] = []
+var _follower_offsets: Array[Vector3] = []
+var _follower_targets: Array[Vector3] = []
+var _has_follower_targets: bool = false
+
+# Shift-marquee box selection state
+var _marquee_armed: bool = false
+var _marquee_active: bool = false
+var _marquee_start: Vector2 = Vector2.ZERO
+var _marquee_end: Vector2 = Vector2.ZERO
+var _marquee_layer: CanvasLayer = null
+var _marquee_draw: Control = null
+
 
 func _ready() -> void:
 	set_process(false)
 	add_to_group(GROUP)
+
+
+func _exit_tree() -> void:
+	_free_marquee_overlay()
 
 
 ## A draggable was pressed at `press_position` (viewport coordinates): arm a drag on it. The
@@ -100,8 +136,83 @@ func _ready() -> void:
 func press(subject: Draggable3D, press_position: Vector2) -> void:
 	if not dragging_enabled:
 		return
+	_cancel_marquee()
+	_pending_clear_selection = false
+	_press_shift_held = Input.is_key_pressed(KEY_SHIFT)
 	_state.threshold = drag_threshold_px
 	_state.press(subject, press_position)
+
+
+## Returns currently selected valid tokens (pruning freed or non-draggable ones).
+func get_selected_tokens() -> Array[BoardToken]:
+	_prune_selection()
+	return _selected_tokens.duplicate()
+
+
+## True when `token` is currently in the multi-token selection.
+func is_token_selected(token: BoardToken) -> bool:
+	return token != null and _selected_tokens.has(token)
+
+
+## Toggles `token` in the multi-token selection. Returns true if it is now selected.
+func toggle_select_token(token: BoardToken) -> bool:
+	if not _can_select_token(token):
+		return false
+	var idx := _selected_tokens.find(token)
+	if idx >= 0:
+		_selected_tokens.remove_at(idx)
+		token.remove_highlight()
+		selection_changed.emit(get_selected_tokens())
+		return false
+	_selected_tokens.append(token)
+	token.add_highlight(MULTI_SELECT_COLOR)
+	selection_changed.emit(get_selected_tokens())
+	return true
+
+
+## Replaces (or adds to, when `additive` is true) the multi-token selection.
+func select_tokens(tokens: Array[BoardToken], additive: bool = false) -> void:
+	if not additive:
+		_clear_selection_silent()
+	var changed := not additive
+	for token in tokens:
+		if _can_select_token(token) and not _selected_tokens.has(token):
+			_selected_tokens.append(token)
+			token.add_highlight(MULTI_SELECT_COLOR)
+			changed = true
+	if changed:
+		selection_changed.emit(get_selected_tokens())
+
+
+## Clears the multi-token selection and removes selection highlights.
+func clear_selection() -> void:
+	if _selected_tokens.is_empty():
+		return
+	_clear_selection_silent()
+	selection_changed.emit([] as Array[BoardToken])
+
+
+## Selects every visible, draggable BoardToken whose world origin projects inside `rect`.
+func select_tokens_in_screen_rect(rect: Rect2, additive: bool = true) -> Array[BoardToken]:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not is_inside_tree():
+		return [] as Array[BoardToken]
+	var candidates: Array[BoardToken] = []
+	var points := PackedVector2Array()
+	for node in get_tree().get_nodes_in_group(BoardToken.GROUP_NAME):
+		var token := node as BoardToken
+		if not _can_select_token(token):
+			continue
+		var pos := token.rigid_body.global_position
+		if camera.is_position_behind(pos):
+			continue
+		candidates.append(token)
+		points.append(camera.unproject_position(pos))
+	var hits: Array[BoardToken] = []
+	for idx in TokenGroupDrag.points_in_rect(points, rect):
+		hits.append(candidates[idx])
+	select_tokens(hits, additive)
+	return hits
 
 
 ## Begin dragging `subject` at once, with no press and no threshold. A press that crossed the
@@ -138,8 +249,8 @@ func has_target() -> bool:
 	return _has_target_position
 
 
-## Drop the held token. It is placed on the exact target XZ (see DragMath.landing) and
-## dragging_stopped is emitted; the token's own settle takes it from there.
+## Drop the held token (and any multi-selected followers). Each is placed on its exact target XZ
+## (see DragMath.landing) and dragging_stopped is emitted, followed by one atomic drag_committed.
 func stop_drag() -> void:
 	var subject := _subject()
 	if subject == null:
@@ -150,26 +261,53 @@ func stop_drag() -> void:
 		body.global_position = DragMath.landing(
 			body.global_position, _target_drag_position, ground_resolver.is_valid()
 		)
+	var followers := _group_followers.duplicate()
+	var follower_starts := _follower_starts.duplicate()
+	var follower_targets := _follower_targets.duplicate()
+	var had_follower_targets := _has_follower_targets
+	var leader_start := _leader_start_pos
+
+	for i in followers.size():
+		var f: Draggable3D = followers[i]
+		if not is_instance_valid(f):
+			continue
+		if had_follower_targets and i < follower_targets.size() and f.body:
+			f.body.global_position = DragMath.landing(
+				f.body.global_position, follower_targets[i], ground_resolver.is_valid()
+			)
+
 	edge_pan_direction = Vector2.ZERO
 	dragging_stopped.emit(subject)
 	subject.dragging_stopped.emit()
+	for f: Draggable3D in followers:
+		if is_instance_valid(f):
+			f.dragging_stopped.emit()
+			f.is_group_follower = false
+
+	var moves := _collect_committed_moves(subject, leader_start, followers, follower_starts)
 	_reset_drag()
+	if not moves.is_empty():
+		drag_committed.emit(moves)
 
 
-## Cancel the held token's drag; the token returns itself to where the drag began.
+## Cancel the held token's drag (and any multi-selected followers); each returns to start.
 func cancel_drag() -> void:
 	var subject := _subject()
 	if subject == null:
 		_reset_drag()
 		return
+	var followers := _group_followers.duplicate()
 	edge_pan_direction = Vector2.ZERO
 	dragging_canceled.emit(subject)
 	subject.dragging_canceled.emit()
+	for f: Draggable3D in followers:
+		if is_instance_valid(f):
+			f.dragging_canceled.emit()
+			f.is_group_follower = false
 	_reset_drag()
 
 
-## Aim the held token at the ground under `screen_position` (viewport coordinates). Called for
-## every pointer event that moves the target, at most once per frame.
+## Aim the held token (and any multi-selected followers) at the ground under `screen_position`.
 func update_target_position(screen_position: Vector2) -> void:
 	var subject := _subject()
 	if subject == null:
@@ -188,6 +326,7 @@ func update_target_position(screen_position: Vector2) -> void:
 		_target_ground_position, subject.get_height_offset(), _wheel_offset
 	)
 	_has_target_position = true
+	_update_follower_targets()
 
 
 func _input(event: InputEvent) -> void:
@@ -195,6 +334,8 @@ func _input(event: InputEvent) -> void:
 		_input_pending(event)
 	elif _state.is_active():
 		_input_active(event)
+	else:
+		_input_idle(event)
 
 
 # A press is armed and waiting for the pointer to travel the threshold.
@@ -210,9 +351,92 @@ func _input_pending(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			var pending_subject := _state.subject as Draggable3D
+			var was_shift := _press_shift_held
+			_press_shift_held = false
 			_state.abort_pending()  # released before the threshold: a click
+			if pending_subject != null and is_instance_valid(pending_subject):
+				var token := pending_subject.get_parent() as BoardToken
+				if token != null:
+					if was_shift:
+						toggle_select_token(token)
+					elif not is_token_selected(token):
+						clear_selection()
 		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed:
+			_press_shift_held = false
 			_state.abort_pending()
+
+
+# Idle input: Shift-marquee on empty ground, plain click to clear selection, Escape to clear.
+func _input_idle(event: InputEvent) -> void:
+	if not dragging_enabled:
+		if _marquee_armed or _marquee_active:
+			_cancel_marquee()
+		return
+	if _marquee_armed or _marquee_active:
+		if event is InputEventMouseMotion:
+			_marquee_end = (event as InputEventMouseMotion).position
+			if (
+				not _marquee_active
+				and _marquee_start.distance_to(_marquee_end) >= drag_threshold_px
+			):
+				_marquee_active = true
+				_ensure_marquee_overlay()
+			if _marquee_active and _marquee_draw != null:
+				_marquee_draw.queue_redraw()
+			return
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+				var was_active := _marquee_active
+				var rect := TokenGroupDrag.marquee_rect(_marquee_start, mb.position)
+				_cancel_marquee()
+				if was_active:
+					select_tokens_in_screen_rect(rect, true)
+					get_viewport().set_input_as_handled()
+				return
+			if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+				_cancel_marquee()
+				return
+		if event is InputEventKey:
+			var k := event as InputEventKey
+			if k.pressed and k.keycode == KEY_ESCAPE:
+				_cancel_marquee()
+				get_viewport().set_input_as_handled()
+				return
+		return
+
+	if event is InputEventKey:
+		if _is_text_input_or_modal_focused():
+			return
+		var key := event as InputEventKey
+		if (
+			key.pressed
+			and not key.echo
+			and key.keycode == KEY_ESCAPE
+			and not _selected_tokens.is_empty()
+		):
+			clear_selection()
+			_mark_input_handled()
+			return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if AnimatedCanvasLayerPanel.any_open():
+					return
+				if gui_blocked.is_valid() and bool(gui_blocked.call()):
+					return
+				if Input.is_key_pressed(KEY_SHIFT) and not Input.is_key_pressed(KEY_R):
+					_marquee_armed = true
+					_marquee_active = false
+					_marquee_start = mb.position
+					_marquee_end = mb.position
+				elif not _selected_tokens.is_empty():
+					_pending_clear_selection = true
+			elif _pending_clear_selection:
+				_pending_clear_selection = false
+				clear_selection()
 
 
 # A token is held.
@@ -259,6 +483,13 @@ func _process(delta: float) -> void:
 		subject.body.global_position = DragMath.eased(
 			subject.body.global_position, _target_drag_position, drag_speed, delta
 		)
+	if _has_follower_targets:
+		for i in _group_followers.size():
+			var f := _group_followers[i]
+			if is_instance_valid(f) and f.body and i < _follower_targets.size():
+				f.body.global_position = DragMath.eased(
+					f.body.global_position, _follower_targets[i], drag_speed, delta
+				)
 	_update_edge_pan()
 
 
@@ -266,9 +497,18 @@ func _on_begun(subject: Draggable3D) -> void:
 	_wheel_offset = 0.0
 	_pointer_dirty = false
 	_has_target_position = false
+	_press_shift_held = false
+	_cancel_marquee()
+	_leader_start_pos = subject.body.global_position if subject.body else Vector3.ZERO
+	_setup_group_followers(subject)
 	set_process(true)
+	subject.is_group_follower = false
 	dragging_started.emit(subject)
 	subject.dragging_started.emit()
+	for f in _group_followers:
+		if is_instance_valid(f):
+			f.is_group_follower = true
+			f.dragging_started.emit()
 
 
 ## The held draggable, or null (also when it was freed mid-drag).
@@ -279,12 +519,182 @@ func _subject() -> Draggable3D:
 
 
 func _reset_drag() -> void:
+	for f in _group_followers:
+		if is_instance_valid(f):
+			f.is_group_follower = false
 	_state.finish()
 	_has_target_position = false
 	_wheel_offset = 0.0
 	_pointer_dirty = false
+	_press_shift_held = false
+	_group_followers.clear()
+	_follower_starts.clear()
+	_follower_offsets.clear()
+	_follower_targets.clear()
+	_has_follower_targets = false
 	edge_pan_direction = Vector2.ZERO
 	set_process(false)
+
+
+func _is_text_input_or_modal_focused() -> bool:
+	if AnimatedCanvasLayerPanel.any_open():
+		return true
+	var win := get_window()
+	var focused: Control = win.gui_get_focus_owner() if win != null else null
+	if focused == null:
+		var vp := get_viewport()
+		focused = vp.gui_get_focus_owner() if vp != null else null
+	return focused is LineEdit or focused is TextEdit
+
+
+func _mark_input_handled() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		vp.set_input_as_handled()
+	var win := get_window()
+	if win != null and win != vp:
+		win.set_input_as_handled()
+
+
+func _can_select_token(token: BoardToken) -> bool:
+	if token == null or not is_instance_valid(token) or token.is_queued_for_deletion():
+		return false
+	if token.rigid_body == null or not token.rigid_body.visible:
+		return false
+	if token.is_hidden_by_fow() and not NetworkManager.has_gm_access():
+		return false
+	var draggable := token.get_dragging_object()
+	return draggable != null and draggable.dragging_allowed
+
+
+func _prune_selection() -> void:
+	var kept: Array[BoardToken] = []
+	for token in _selected_tokens:
+		if _can_select_token(token):
+			kept.append(token)
+		elif is_instance_valid(token):
+			token.remove_highlight()
+	_selected_tokens = kept
+
+
+func _clear_selection_silent() -> void:
+	for token in _selected_tokens:
+		if is_instance_valid(token):
+			token.remove_highlight()
+	_selected_tokens.clear()
+
+
+func _setup_group_followers(leader: Draggable3D) -> void:
+	_group_followers.clear()
+	_follower_starts.clear()
+	_follower_offsets.clear()
+	_follower_targets.clear()
+	_has_follower_targets = false
+	_prune_selection()
+	var leader_token := leader.get_parent() as BoardToken
+	if leader_token == null or not _selected_tokens.has(leader_token):
+		if not _selected_tokens.is_empty():
+			clear_selection()
+		return
+	for token in _selected_tokens:
+		if token == leader_token:
+			continue
+		var d := token.get_dragging_object()
+		if d == null or not d.dragging_allowed or d.body == null:
+			continue
+		_group_followers.append(d)
+		_follower_starts.append(d.body.global_position)
+	_follower_offsets = TokenGroupDrag.compute_offsets(_leader_start_pos, _follower_starts)
+
+
+func _update_follower_targets() -> void:
+	if _group_followers.is_empty():
+		_has_follower_targets = false
+		return
+	_follower_targets.clear()
+	for i in _group_followers.size():
+		var f := _group_followers[i]
+		if not is_instance_valid(f):
+			_follower_targets.append(Vector3.ZERO)
+			continue
+		var resolver := ground_resolver
+		if resolver.is_valid():
+			resolver = f.drag_resolver(resolver)
+		var f_ground := TokenGroupDrag.resolve_follower_ground(
+			_target_ground_position, _follower_offsets[i], resolver
+		)
+		_follower_targets.append(
+			DragMath.lifted_target(f_ground, f.get_height_offset(), _wheel_offset)
+		)
+	_has_follower_targets = true
+
+
+func _collect_committed_moves(
+	leader: Draggable3D,
+	leader_start: Vector3,
+	followers: Array[Draggable3D],
+	follower_starts: Array[Vector3],
+) -> Array[Dictionary]:
+	var moves: Array[Dictionary] = []
+	var leader_move := _move_entry_for(leader, leader_start)
+	if not leader_move.is_empty():
+		moves.append(leader_move)
+	for i in followers.size():
+		var fm := _move_entry_for(followers[i], follower_starts[i])
+		if not fm.is_empty():
+			moves.append(fm)
+	return moves
+
+
+func _move_entry_for(draggable: Draggable3D, start_pos: Vector3) -> Dictionary:
+	if not is_instance_valid(draggable):
+		return {}
+	var token := draggable.get_parent() as BoardToken
+	if token == null or not is_instance_valid(token) or token.network_id.is_empty():
+		return {}
+	var end_pos := draggable.body.global_position if draggable.body else start_pos
+	if draggable.has_method(&"get_drag_end_position"):
+		end_pos = draggable.call(&"get_drag_end_position") as Vector3
+	return {
+		"token": token,
+		"network_id": token.network_id,
+		"token_name": token.token_name,
+		"old_position": start_pos,
+		"new_position": end_pos,
+	}
+
+
+func _ensure_marquee_overlay() -> void:
+	if is_instance_valid(_marquee_layer):
+		return
+	var created := MapOverlayUtils.create_overlay(self, Constants.LAYER_DRAG_RULER, _draw_marquee)
+	_marquee_layer = created["canvas_layer"] as CanvasLayer
+	_marquee_draw = created["draw_control"] as Control
+
+
+func _cancel_marquee() -> void:
+	_marquee_armed = false
+	_marquee_active = false
+	if is_instance_valid(_marquee_draw):
+		_marquee_draw.queue_redraw()
+
+
+func _free_marquee_overlay() -> void:
+	if is_instance_valid(_marquee_layer):
+		_marquee_layer.queue_free()
+	_marquee_layer = null
+	_marquee_draw = null
+
+
+func _draw_marquee() -> void:
+	if not _marquee_active or not is_instance_valid(_marquee_draw):
+		return
+	var rect := TokenGroupDrag.marquee_rect(_marquee_start, _marquee_end)
+	var fill := ThemeColors.of(_marquee_draw, ThemeColors.ACCENT)
+	fill.a = MARQUEE_FILL_ALPHA
+	var border := ThemeColors.of(_marquee_draw, ThemeColors.TEXT)
+	_marquee_draw.draw_rect(rect, fill, true)
+	_marquee_draw.draw_rect(rect, border, false, MARQUEE_BORDER_WIDTH)
 
 
 func _update_edge_pan() -> void:

@@ -417,6 +417,45 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	hud.fow_card.visible = true
 	await _audit("fow card", hud)
 	hud.fow_card.visible = false
+	if hud.dice_body.get_child_count() == 0:
+		var dp := VttDicePane.new()
+		hud.dice_body.add_child(dp)
+		dp.render_log([DiceRoller.roll("1d20+3", "Wren")])
+	hud.dice_card.visible = true
+	await _audit("dice card", hud)
+	hud.dice_card.visible = false
+	(
+		hud
+		. initiative_bar
+		. render_view(
+			{
+				"started": true,
+				"round_number": 1,
+				"active_index": 0,
+				"entries":
+				[
+					{
+						"token_id": "t1",
+						"label": "Wren",
+						"initiative": 18,
+						"tiebreak": 1,
+						"hidden_from_players": false,
+					},
+					{
+						"token_id": "t2",
+						"label": "Goblin",
+						"initiative": 12,
+						"tiebreak": 1,
+						"hidden_from_players": false,
+					},
+				],
+			},
+			true
+		)
+	)
+	hud.initiative_bar.visible = true
+	await _audit("initiative bar", hud)
+	hud.initiative_bar.visible = false
 	var room_card := menu.get("room_drawer") as RoomDrawer
 	room_card.available = true
 	room_card.update_visibility()

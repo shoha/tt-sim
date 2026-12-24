@@ -45,6 +45,10 @@ var _los_preview: LosPreviewOverlay = null
 var _visibility_controller: VisibilityController = null
 ## Built lazily on first click of the Fog pebble.
 var _fow_pane: FowPane = null
+## Built lazily on first click of the Dice pebble.
+var _dice_pane: VttDicePane = null
+## VttHudController whose signals are bound to this menu.
+var _vtt_hud: VttHudController = null
 ## GameMap whose cutaway_view_changed signal is connected to _sync_picked.
 var _cutaway_map: GameMap = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
@@ -121,7 +125,11 @@ func _build_hud() -> void:
 	hud.time_pressed.connect(_on_time_pressed)
 	hud.events_pressed.connect(_on_events_pressed)
 	hud.tokens_pressed.connect(_on_tokens_pressed)
+	hud.initiative_pressed.connect(_on_initiative_pressed)
+	hud.dice_pressed.connect(_on_dice_pressed)
 	hud.measure_pressed.connect(_on_measure_pressed)
+	hud.initiative_bar.close_requested.connect(_on_initiative_closed)
+	hud.initiative_bar.visibility_changed.connect(_sync_picked)
 	hud.los_pressed.connect(_on_los_pressed)
 	hud.cutaway_pressed.connect(_on_cutaway_pressed)
 	hud.fow_pressed.connect(_on_fow_pressed)
@@ -199,6 +207,8 @@ func _close_other_cards(keep: StringName) -> void:
 		hud.events_card.visible = false
 	if keep != &"fow":
 		hud.fow_card.visible = false
+	if keep != &"dice":
+		hud.dice_card.visible = false
 	if keep != &"room" and room_drawer.is_open:
 		room_drawer.close()
 	_sync_picked()
@@ -279,6 +289,40 @@ func _on_visuals_closed() -> void:
 
 func _on_tokens_pressed() -> void:
 	_browser.set_open(not _browser.visible)
+
+
+func _on_initiative_pressed() -> void:
+	hud.initiative_bar.visible = not hud.initiative_bar.visible
+	var vtt := _game_vtt_hud()
+	if vtt != null:
+		vtt.refresh_ui()
+	_sync_picked()
+
+
+func _on_initiative_closed() -> void:
+	hud.initiative_bar.visible = false
+	_sync_picked()
+
+
+func _on_dice_pressed() -> void:
+	var card := hud.dice_card
+	if not card.visible:
+		_close_other_cards(&"dice")
+	if _dice_pane == null:
+		_dice_pane = VttDicePane.new()
+		hud.dice_body.add_child(_dice_pane)
+		var vtt := _game_vtt_hud()
+		if vtt != null:
+			vtt.attach_dice_pane(_dice_pane)
+	card.visible = not card.visible
+	_sync_picked()
+
+
+func _game_vtt_hud() -> VttHudController:
+	if not _level_play_controller:
+		return null
+	var game_map := _level_play_controller.get_game_map()
+	return game_map.vtt_hud if game_map else null
 
 
 func _on_measure_pressed() -> void:
@@ -417,6 +461,8 @@ func _sync_picked(_arg: Variant = null) -> void:
 	hud.set_picked(hud.events_pebble, hud.events_card.visible)
 	var vc := _game_visibility_controller()
 	hud.set_picked(hud.fow_pebble, hud.fow_card.visible or (vc != null and vc.is_brush_active()))
+	hud.set_picked(hud.initiative_pebble, hud.initiative_bar.visible)
+	hud.set_picked(hud.dice_pebble, hud.dice_card.visible)
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
 	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
@@ -474,8 +520,27 @@ func _update_hud() -> void:
 				vc.brush_mode_changed.connect(_sync_fow_pane)
 			if not vc.brush_toggled.is_connected(_sync_picked):
 				vc.brush_toggled.connect(_sync_picked)
+	var vtt := _game_vtt_hud()
+	if vtt != _vtt_hud:
+		_disconnect_vtt_signals()
+		_vtt_hud = vtt
+		if vtt != null:
+			vtt.attach_initiative_bar(hud.initiative_bar)
+			if _dice_pane != null:
+				vtt.attach_dice_pane(_dice_pane)
+			if not vtt.focus_token_requested.is_connected(_on_roster_token_chosen):
+				vtt.focus_token_requested.connect(_on_roster_token_chosen)
+	elif vtt != null:
+		vtt.refresh_ui()
 	_sync_fow_pane()
 	_sync_picked()
+
+
+func _disconnect_vtt_signals() -> void:
+	if is_instance_valid(_vtt_hud):
+		if _vtt_hud.focus_token_requested.is_connected(_on_roster_token_chosen):
+			_vtt_hud.focus_token_requested.disconnect(_on_roster_token_chosen)
+	_vtt_hud = null
 
 
 func _disconnect_los_signals() -> void:
@@ -577,6 +642,7 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 func _exit_tree() -> void:
 	_disconnect_los_signals()
 	_disconnect_visibility_signals()
+	_disconnect_vtt_signals()
 	if is_instance_valid(_cutaway_map):
 		if _cutaway_map.cutaway_view_changed.is_connected(_sync_picked):
 			_cutaway_map.cutaway_view_changed.disconnect(_sync_picked)
@@ -701,6 +767,8 @@ func _on_level_cleared() -> void:
 	_sync_picked()
 	if hud != null:
 		hud.fow_card.visible = false
+		hud.dice_card.visible = false
+		hud.initiative_bar.visible = false
 	# The browser closes with the map.
 	if _browser.visible:
 		_browser.set_open(false)

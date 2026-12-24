@@ -53,7 +53,8 @@ var _is_settling: bool = false  # True during settle/cancel animation
 var _scroll_caption: String = ""
 ## Whether the drag's keys are in the hint bar now (_add_drag_hints, _remove_drag_hints).
 var _drag_hints_on: bool = false
-var _drag_start_position: Vector3 = Vector3.ZERO  # Position when drag started (for cancel)
+var _drag_start_position: Vector3 = Vector3.ZERO  # Position when drag started (for cancel/undo)
+var _drag_end_position: Vector3 = Vector3.ZERO  # Resolved landing position on drop (for undo)
 var _transform_update_timer: float = 0.0
 var _last_drop_height: float = 0.0  # Stored during settle for token_landed signal
 var _is_cancel_settle: bool = false  # True when settling back to start after cancel (skip effects)
@@ -160,6 +161,16 @@ func get_visual_children() -> Array[Node3D]:
 	return _visual_children
 
 
+## Starting position captured when the most recent drag began (for cancel and undo).
+func get_drag_start_position() -> Vector3:
+	return _drag_start_position
+
+
+## Resolved landing position computed when the most recent drag stopped (for undo).
+func get_drag_end_position() -> Vector3:
+	return _drag_end_position
+
+
 ## Whether this token is currently being interacted with (dragging or settling)
 func is_being_dragged() -> bool:
 	return _is_currently_dragging or _is_settling
@@ -223,8 +234,9 @@ func _on_dragging_started() -> void:
 	set_process(true)
 	water.on_drag_started()
 
-	# Store start position for cancel
+	# Store start position for cancel and drag undo
 	_drag_start_position = rigid_body.global_position
+	_drag_end_position = _drag_start_position
 
 	# Ensure gravity is off (should already be 0 from factory, but be safe)
 	rigid_body.gravity_scale = 0.0
@@ -253,13 +265,14 @@ func _on_dragging_started() -> void:
 	# Scale punch on visual children (subtle pop feel), then hold at drag scale
 	_play_scale_punch_then_hold()
 
-	# Cursor: closed hand while dragging
-	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+	if not is_group_follower:
+		# Cursor: closed hand while dragging
+		Input.set_default_cursor_shape(Input.CURSOR_DRAG)
 
-	# Sound
-	AudioManager.play(&"token_pickup")
+		# Sound
+		AudioManager.play(&"token_pickup")
 
-	_add_drag_hints()
+		_add_drag_hints()
 
 	# Claim drag lock so other clients cannot start dragging this token
 	var board_token := get_parent() as BoardToken
@@ -272,7 +285,8 @@ func _on_dragging_stopped() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	_remove_drag_hints()
+	if not is_group_follower:
+		_remove_drag_hints()
 
 	# Notify articulated views before clearing drag velocity so their springs settle organically
 	# instead of hard-snapping the miniature to Basis.IDENTITY.
@@ -308,7 +322,8 @@ func _on_dragging_canceled() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	_remove_drag_hints()
+	if not is_group_follower:
+		_remove_drag_hints()
 
 	_notify_visuals_drag_ended(_drag_velocity, true)
 	_reset_lean()
@@ -347,9 +362,11 @@ func _settle_to_ground() -> void:
 	var landing_pos = water.landing_position()
 	if landing_pos == null:
 		# No surface below - just finalize in place
+		_drag_end_position = rigid_body.global_position if rigid_body else _drag_start_position
 		_on_settle_complete()
 		return
 
+	_drag_end_position = landing_pos as Vector3
 	_settle_to_position(landing_pos)
 
 
@@ -372,8 +389,8 @@ func _settle_to_position(target_pos: Vector3) -> void:
 	var drop_height := rigid_body.global_position.y - target_pos.y
 	_last_drop_height = maxf(drop_height, 0.0)
 
-	# Only play drop sound on real drops, not on cancel-back-to-start
-	if not _is_cancel_settle:
+	# Only play drop sound on real leader drops, not cancel-back-to-start or group followers
+	if not _is_cancel_settle and not is_group_follower:
 		var height_t := clampf(drop_height / 2.0, 0.0, 1.0)  # Normalize: 2 units = full effect
 		var drop_volume_db := lerpf(-3.0, 2.0, height_t)  # Quiet for tiny drops, louder for big
 		var drop_pitch := lerpf(1.1, 0.85, height_t)  # Higher pitch for small, lower for heavy
@@ -911,9 +928,14 @@ func _stop_network_interpolation() -> void:
 	refresh_resting_elevation()
 
 
-## Directly set transform without interpolation (for initial placement)
+## Directly set transform without interpolation (for initial placement or undo/redo)
 func set_transform_immediate(p_position: Vector3, p_rotation: Vector3, p_scale: Vector3) -> void:
 	_stop_network_interpolation()
+	_kill_pickup_tween()
+	var was_settling := _is_settling
+	_kill_settle_tween()
+	_is_settling = false
+	_is_cancel_settle = false
 	_kill_lean_reset_tween()
 	_target_lean_rotation = Basis.IDENTITY
 
@@ -926,6 +948,12 @@ func set_transform_immediate(p_position: Vector3, p_rotation: Vector3, p_scale: 
 			rigid_body.position = p_position
 			rigid_body.rotation = p_rotation
 		rigid_body.scale = p_scale
+		if was_settling:
+			var board_token := get_parent() as BoardToken
+			if board_token:
+				board_token.set_interactive(board_token._is_interactive)
+			else:
+				rigid_body.input_ray_pickable = true
 
 	# Reset lean on visual children
 	for child in _visual_children:
