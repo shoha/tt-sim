@@ -59,11 +59,16 @@ const CRASH_TAIL_LINES := 40
 const CONFIG_KEYS := [
 	"prefix", "suffix", "pre_run_script", "post_run_script", "log_level", "double_strategy"
 ]
+const NativeSyncGuard := preload("res://tools/native_sync_guard.gd")
 
 
 func _initialize() -> void:
 	# The runner only polls its shards: uncapped, its idle frames would spin a core.
 	Engine.max_fps = POLL_FPS
+	var native_guard := NativeSyncGuard.check_project("gut_shards")
+	if String(native_guard.get("action", "ok")) == "fail":
+		quit(2)
+		return
 	var opts := parse_args(OS.get_cmdline_user_args(), OS.get_processor_count())
 	var base := _read_json(str(opts.config))
 	if base.is_empty():
@@ -88,11 +93,13 @@ func _initialize() -> void:
 		if lock_is_live(held, Time.get_unix_time_from_system()):
 			printerr(
 				(
-					"gut_shards: another sharded run holds %s (%s); two runs overwrite each "
-					+ "other's files in the shared user folder. Wait for it, or delete the file "
-					+ "if no run is alive."
+					(
+						"gut_shards: another sharded run holds %s (%s); two runs overwrite each "
+						+ "other's files in the shared user folder. Wait for it, or delete the file "
+						+ "if no run is alive."
+					)
+					% [ProjectSettings.globalize_path(LOCK_FILE), held.strip_edges()]
 				)
-				% [ProjectSettings.globalize_path(LOCK_FILE), held.strip_edges()]
 			)
 			quit(2)
 			return

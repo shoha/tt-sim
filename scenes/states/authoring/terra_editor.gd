@@ -58,6 +58,11 @@ signal landed(redo: bool)
 const NO_CORE := (
 	"The terrain core's native library is not built: " + "this map's ground cannot be edited"
 )
+## The toast while an older or mismatched native terrain library is loaded.
+const STALE_CORE := (
+	"Terrain core is out of date — run python3 tools/native_sync.py --build"
+	+ " (or uvx --from scons scons -C native)."
+)
 ## Why a ground or water tool cannot work on a map saved without a terrain section: its ground and
 ## water load, draw and play from the document's own arrays, and nothing edits them. The rail's
 ## tooltip of Sculpt, Paint and Water there, and the toast of a press that still reaches the editor
@@ -264,7 +269,12 @@ func refusal() -> String:
 		return ""
 	if e.document.terra == null:
 		return "" if e.document.has_base_map else NO_SECTION
-	return "" if session() != null else NO_CORE
+	if session() != null:
+		return ""
+	var status: Dictionary = TerraCore.native_status()
+	if status.get("status", TerraCore.STATUS_MISSING) == TerraCore.STATUS_MISMATCH:
+		return STALE_CORE
+	return NO_CORE
 
 
 ## Why no ground or water tool can ever work on this map, or "": refusal() on a map saved without

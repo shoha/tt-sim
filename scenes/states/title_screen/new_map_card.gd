@@ -77,18 +77,20 @@ const TOO_SMALL := "%s %d ft is less than a square: a side must be at least %d f
 const SEED_ERROR := "A seed is a whole number. Type one, or clear it for a fresh one."
 ## Why Generate is refused when the terrain core's native library is not built or loaded.
 const NO_CORE := (
-	"New maps need the native terrain library (run scons -C native)."
-	+ " Saved maps still open and play."
+	"New maps need the native terrain library (run python3 tools/native_sync.py --build"
+	+ " or uvx --from scons scons -C native). Saved maps still open and play."
 )
 ## Why Generate is refused when an older or mismatched native terrain library is loaded
 ## (%s: loaded version, %s: expected TerraCore.NATIVE_VERSION).
 const STALE_CORE := (
-	"Native terrain library is out of date (%s, expected %s)." + " Rebuild with scons -C native."
+	"Native terrain library is out of date (%s, expected %s)."
+	+ " Rebuild with python3 tools/native_sync.py --build"
+	+ " (or uvx --from scons scons -C native)."
 )
 ## Concise on-card notices shown directly below Generate when the terrain core is unavailable;
 ## hovering the notice or Generate shows the full refusal (NO_CORE / STALE_CORE).
-const NO_CORE_NOTICE := "Terrain core not built. Run scons -C native."
-const STALE_CORE_NOTICE := "Terrain core out of date. Run scons -C native."
+const NO_CORE_NOTICE := "Terrain core not built. Run python3 tools/native_sync.py --build."
+const STALE_CORE_NOTICE := "Terrain core out of date. Run python3 tools/native_sync.py --build."
 ## The terrain core's script, loaded by path when asked (as NewMapBuild does), so the title's
 ## start-up scripts do not take in the core.
 const TERRA_CORE := "res://utils/terraform/terra_core.gd"
