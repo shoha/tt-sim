@@ -112,6 +112,7 @@ func _busy(copy: Copy) -> bool:
 		or e.scatter.is_growing()
 		or e.props.is_growing()
 		or (water != null and water.is_refreshing())
+		or (e.fire_field != null and e.fire_field.is_working())
 	)
 
 
