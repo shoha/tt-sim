@@ -751,9 +751,11 @@ func broadcast_level_data(level_dict: Dictionary) -> void:
 
 
 ## A copy of `level_dict` carrying the host's map file hashes under
-## MapFileHash.HASHES_KEY (none for a res:// map, which ships with the game).
+## MapFileHash.HASHES_KEY (none for a res:// map, which ships with the game), with any
+## GM-only map pins strictly stripped before network transmission to clients.
 static func with_map_hashes(level_dict: Dictionary) -> Dictionary:
 	var payload := level_dict.duplicate(true)
+	LevelData.strip_gm_only_pins_from_dict(payload)
 	var hashes := MapFileHash.hashes_for_level_dict(payload)
 	if hashes.is_empty():
 		payload.erase(MapFileHash.HASHES_KEY)

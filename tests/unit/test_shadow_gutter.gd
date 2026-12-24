@@ -456,6 +456,33 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	hud.initiative_bar.visible = true
 	await _audit("initiative bar", hud)
 	hud.initiative_bar.visible = false
+	if hud.pins_body.get_child_count() == 0:
+		hud.pins_body.add_child(MapPinsPane.new())
+	hud.pins_card.visible = true
+	await _audit("pins card", hud)
+	hud.pins_card.visible = false
+	var measure_card := MeasureHudCard.new()
+	hud.add_child(measure_card)
+	measure_card.visible = true
+	measure_card.sync_state(
+		MeasureTool.Mode.CONE,
+		53.13,
+		1.524,
+		true,
+		true,
+		2,
+		true,
+		[
+			{
+				"id": "z1",
+				"label": "Web",
+				"tint": "mint",
+				"spec": AoeTemplate.make_spec(AoeTemplate.Shape.CUBE, Vector3.ZERO, 6.0)
+			}
+		]
+	)
+	await _audit("measure hud card", measure_card)
+	measure_card.queue_free()
 	var room_card := menu.get("room_drawer") as RoomDrawer
 	room_card.available = true
 	room_card.update_visibility()

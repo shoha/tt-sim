@@ -127,7 +127,8 @@
 		"res://tests/unit/test_sk1_procedural_skybox.gd",
 		"res://tests/unit/test_v3_procedural_audio_soundscape.gd",
 		"res://tests/unit/test_g1_play_visibility_fow_los.gd",
-		"res://tests/unit/test_g2_vtt_hud_initiative_dice_status.gd"
+		"res://tests/unit/test_g2_vtt_hud_initiative_dice_status.gd",
+		"res://tests/unit/test_g3_pings_pins_aoe_templates.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

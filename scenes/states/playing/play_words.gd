@@ -22,6 +22,8 @@ const WORDS := {
 	&"cutaway_tip": "Hide cave and overhang roofs to view interiors",
 	&"fow": "Fog",
 	&"fow_tip": "Dynamic Fog of War, token vision, and GM reveal/hide brush",
+	&"pins": "Pins",
+	&"pins_tip": "Map annotations and numbered room, trap, clue & secret pins (N)",
 	&"settings": "Settings",
 	&"events": "Events",
 	&"events_tip": "Fire and collapse on the table",
