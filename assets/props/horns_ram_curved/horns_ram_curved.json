@@ -1,0 +1,56 @@
+{
+  "id": "horns_ram_curved",
+  "display_name": "Curved Ram Horns",
+  "slot": "head_feature",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/horns_ram_curved/horns_ram_curved.glb",
+  "tint_materials": [
+    "RamHorn",
+    "RamBands"
+  ],
+  "material_types": {
+    "RamHorn": "leather",
+    "RamBands": "metal_gold"
+  },
+  "material_roles": {
+    "RamHorn": "leather",
+    "RamBands": "accent"
+  },
+  "default_colors": {
+    "RamHorn": [
+      0.56,
+      0.44,
+      0.32,
+      1.0
+    ],
+    "RamBands": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "tiefling",
+    "faun",
+    "druid",
+    "head_feature"
+  ],
+  "visual_tris": 408,
+  "proxy_tris": 92
+}

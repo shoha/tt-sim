@@ -1,0 +1,74 @@
+{
+  "id": "satchel_alchemist",
+  "display_name": "Alchemist Satchel",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.105,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/satchel_alchemist/satchel_alchemist.glb",
+  "tint_materials": [
+    "SatchelLeather",
+    "SatchelBrass",
+    "PotionGlass",
+    "SatchelScroll"
+  ],
+  "material_types": {
+    "SatchelLeather": "leather",
+    "SatchelBrass": "metal_gold",
+    "PotionGlass": "visor_glass",
+    "SatchelScroll": "cloth_linen"
+  },
+  "material_roles": {
+    "SatchelLeather": "leather",
+    "SatchelBrass": "metal",
+    "PotionGlass": "accent",
+    "SatchelScroll": "secondary"
+  },
+  "default_colors": {
+    "SatchelLeather": [
+      0.38,
+      0.24,
+      0.16,
+      1.0
+    ],
+    "SatchelBrass": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "PotionGlass": [
+      0.28,
+      0.88,
+      0.72,
+      1.0
+    ],
+    "SatchelScroll": [
+      0.88,
+      0.82,
+      0.68,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "alchemist",
+    "arcane",
+    "steampunk",
+    "back_item"
+  ],
+  "visual_tris": 866,
+  "proxy_tris": 104
+}

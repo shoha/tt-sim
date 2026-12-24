@@ -1,0 +1,56 @@
+{
+  "id": "bandana_face_wrap",
+  "display_name": "Bandana Face Wrap",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/bandana_face_wrap/bandana_face_wrap.glb",
+  "tint_materials": [
+    "BandanaCloth",
+    "BandanaPattern"
+  ],
+  "material_types": {
+    "BandanaCloth": "cloth_linen",
+    "BandanaPattern": "cloth_linen"
+  },
+  "material_roles": {
+    "BandanaCloth": "primary",
+    "BandanaPattern": "accent"
+  },
+  "default_colors": {
+    "BandanaCloth": [
+      0.64,
+      0.22,
+      0.2,
+      1.0
+    ],
+    "BandanaPattern": [
+      0.9,
+      0.84,
+      0.72,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "outlaw",
+    "ranger",
+    "rogue",
+    "face_accessory"
+  ],
+  "visual_tris": 570,
+  "proxy_tris": 0
+}

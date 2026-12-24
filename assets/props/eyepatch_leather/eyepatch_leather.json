@@ -1,0 +1,56 @@
+{
+  "id": "eyepatch_leather",
+  "display_name": "Leather Eyepatch",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "glb_path": "res://assets/props/eyepatch_leather/eyepatch_leather.glb",
+  "tint_materials": [
+    "EyepatchLeather",
+    "EyepatchStud"
+  ],
+  "material_types": {
+    "EyepatchLeather": "leather",
+    "EyepatchStud": "metal_gold"
+  },
+  "material_roles": {
+    "EyepatchLeather": "leather",
+    "EyepatchStud": "accent"
+  },
+  "default_colors": {
+    "EyepatchLeather": [
+      0.28,
+      0.18,
+      0.14,
+      1.0
+    ],
+    "EyepatchStud": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "pirate",
+    "rogue",
+    "veteran",
+    "face_accessory"
+  ],
+  "visual_tris": 296,
+  "proxy_tris": 0
+}

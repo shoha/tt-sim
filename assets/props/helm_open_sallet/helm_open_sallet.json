@@ -1,0 +1,64 @@
+{
+  "id": "helm_open_sallet",
+  "display_name": "Open Sallet Helm",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "hide",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/helm_open_sallet/helm_open_sallet.glb",
+  "tint_materials": [
+    "SalletSteel",
+    "SalletTrim",
+    "SalletLining"
+  ],
+  "material_types": {
+    "SalletSteel": "metal_steel",
+    "SalletTrim": "metal_gold",
+    "SalletLining": "leather"
+  },
+  "material_roles": {
+    "SalletSteel": "metal",
+    "SalletTrim": "accent",
+    "SalletLining": "leather"
+  },
+  "default_colors": {
+    "SalletSteel": [
+      0.64,
+      0.7,
+      0.78,
+      1.0
+    ],
+    "SalletTrim": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "SalletLining": [
+      0.38,
+      0.24,
+      0.14,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "armor",
+    "headgear"
+  ],
+  "visual_tris": 796,
+  "proxy_tris": 92
+}

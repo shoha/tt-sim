@@ -1,0 +1,66 @@
+{
+  "id": "wings_angelic",
+  "display_name": "Angelic Feathered Wings",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.115,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/wings_angelic/wings_angelic.glb",
+  "tint_materials": [
+    "AngelFeathers",
+    "AngelTips",
+    "AngelMount"
+  ],
+  "material_types": {
+    "AngelFeathers": "cloth_velvet",
+    "AngelTips": "cloth_linen",
+    "AngelMount": "metal_gold"
+  },
+  "material_roles": {
+    "AngelFeathers": "secondary",
+    "AngelTips": "accent",
+    "AngelMount": "metal"
+  },
+  "default_colors": {
+    "AngelFeathers": [
+      0.94,
+      0.91,
+      0.85,
+      1.0
+    ],
+    "AngelTips": [
+      0.9,
+      0.76,
+      0.38,
+      1.0
+    ],
+    "AngelMount": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "celestial",
+    "paladin",
+    "cleric",
+    "wings",
+    "back_item"
+  ],
+  "visual_tris": 548,
+  "proxy_tris": 80
+}

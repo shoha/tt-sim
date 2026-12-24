@@ -1,0 +1,64 @@
+{
+  "id": "hat_wide_brim",
+  "display_name": "Wide-Brim Hat",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "tuck",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hat_wide_brim/hat_wide_brim.glb",
+  "tint_materials": [
+    "WideBrimFelt",
+    "WideBrimBand",
+    "WideBrimBuckle"
+  ],
+  "material_types": {
+    "WideBrimFelt": "cloth_velvet",
+    "WideBrimBand": "leather",
+    "WideBrimBuckle": "metal_gold"
+  },
+  "material_roles": {
+    "WideBrimFelt": "primary",
+    "WideBrimBand": "leather",
+    "WideBrimBuckle": "accent"
+  },
+  "default_colors": {
+    "WideBrimFelt": [
+      0.36,
+      0.28,
+      0.22,
+      1.0
+    ],
+    "WideBrimBand": [
+      0.48,
+      0.26,
+      0.14,
+      1.0
+    ],
+    "WideBrimBuckle": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "ranger",
+    "travel",
+    "headgear"
+  ],
+  "visual_tris": 744,
+  "proxy_tris": 106
+}

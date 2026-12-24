@@ -1,0 +1,56 @@
+{
+  "id": "horns_tiefling_swept",
+  "display_name": "Swept Tiefling Horns",
+  "slot": "head_feature",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/horns_tiefling_swept/horns_tiefling_swept.glb",
+  "tint_materials": [
+    "TieflingHorn",
+    "TieflingHornRings"
+  ],
+  "material_types": {
+    "TieflingHorn": "leather",
+    "TieflingHornRings": "metal_gold"
+  },
+  "material_roles": {
+    "TieflingHorn": "primary",
+    "TieflingHornRings": "accent"
+  },
+  "default_colors": {
+    "TieflingHorn": [
+      0.36,
+      0.16,
+      0.18,
+      1.0
+    ],
+    "TieflingHornRings": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "tiefling",
+    "warlock",
+    "alchemist",
+    "head_feature"
+  ],
+  "visual_tris": 312,
+  "proxy_tris": 84
+}
