@@ -81,6 +81,8 @@ var _decor: Dictionary = {}
 var _swapped: Array = []
 ## Shared wet-bank shader parameters forwarded from PainterSurfaces._bind_wet().
 var _wet_binding: Dictionary = {}
+## True while a deferred village LightPoolField sync is queued.
+var _pools_queued := false
 
 
 ## Paints the village layers of `map` (a LevelMap) in `state` ({"sheet", "mood", "elevation"}), or
@@ -103,11 +105,14 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		_bind_settlements(_map.get_node_or_null(SETTLEMENTS))
 		_bind_structures(_map.get_node_or_null(STRUCTURES))
 	_retone(sheet)
+	_queue_pools()
 	return true
 
 
 ## Puts every surface back as it was before the first paint() and stops following the map.
 func release() -> void:
+	_pools_queued = false
+	VillageLightPools.clear()
 	if is_instance_valid(_map) and _map.child_entered_tree.is_connected(_on_map_child):
 		_map.child_entered_tree.disconnect(_on_map_child)
 	_unbind_settlements()
@@ -209,13 +214,18 @@ func _bind_settlements(layer: Node) -> void:
 	_unbind_settlements()
 	_settlements = layer
 	_settlements.child_entered_tree.connect(_on_cell)
+	_settlements.child_exiting_tree.connect(_on_layer_child_exiting)
 	for child in _settlements.get_children():
 		_dress_cell(child)
+	_queue_pools()
 
 
 func _unbind_settlements() -> void:
-	if is_instance_valid(_settlements) and _settlements.child_entered_tree.is_connected(_on_cell):
-		_settlements.child_entered_tree.disconnect(_on_cell)
+	if is_instance_valid(_settlements):
+		if _settlements.child_entered_tree.is_connected(_on_cell):
+			_settlements.child_entered_tree.disconnect(_on_cell)
+		if _settlements.child_exiting_tree.is_connected(_on_layer_child_exiting):
+			_settlements.child_exiting_tree.disconnect(_on_layer_child_exiting)
 	_settlements = null
 
 
@@ -225,27 +235,52 @@ func _bind_structures(layer: Node) -> void:
 	_unbind_structures()
 	_structures = layer
 	_structures.child_entered_tree.connect(_on_structure)
+	_structures.child_exiting_tree.connect(_on_layer_child_exiting)
 	for child in _structures.get_children():
 		_dress_decor(child)
+	_queue_pools()
 
 
 func _unbind_structures() -> void:
-	if (
-		is_instance_valid(_structures)
-		and _structures.child_entered_tree.is_connected(_on_structure)
-	):
-		_structures.child_entered_tree.disconnect(_on_structure)
+	if is_instance_valid(_structures):
+		if _structures.child_entered_tree.is_connected(_on_structure):
+			_structures.child_entered_tree.disconnect(_on_structure)
+		if _structures.child_exiting_tree.is_connected(_on_layer_child_exiting):
+			_structures.child_exiting_tree.disconnect(_on_layer_child_exiting)
 	_structures = null
 
 
 func _on_cell(node: Node) -> void:
 	_prune()
 	_dress_cell(node)
+	_queue_pools()
 
 
 func _on_structure(node: Node) -> void:
 	_prune()
 	_dress_decor(node)
+	_queue_pools()
+
+
+func _on_layer_child_exiting(_node: Node) -> void:
+	_queue_pools()
+
+
+func _queue_pools() -> void:
+	if applied.is_empty() or _pools_queued:
+		return
+	_pools_queued = true
+	_refresh_pools.call_deferred()
+
+
+func _refresh_pools() -> void:
+	if not _pools_queued:
+		return
+	_pools_queued = false
+	if applied.is_empty() or not is_instance_valid(_map):
+		VillageLightPools.clear()
+		return
+	VillageLightPools.sync(_settlements, _structures, _map)
 
 
 ## Forgets the records of freed meshes (a re-baked cell, a rebuilt structure).

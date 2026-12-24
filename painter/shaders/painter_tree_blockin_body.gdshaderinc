@@ -579,7 +579,7 @@ void vertex() {
 	// from their source, turned by the crown's normal (from the centre of the crown's ellipsoid, the
 	// tree row's texels 3 and 4: one lit side per crown) or a limb's surface normal (a limb stroke's
 	// v_fn below holds limb coordinates), so no leaf reads the floor's rings.
-	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : m3 * form_n(p, t3.xyz, t4.xyz)) : vec4(0.0);
+	v_pool = lp_any_active() ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : m3 * form_n(p, t3.xyz, t4.xyz)) : vec4(0.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
 		v_wp = wood_axis;
@@ -1033,11 +1033,12 @@ void fragment() {
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
-	if (light_pool_on > 0.0 && silhouette < 0.5) {
-		// Under the pools the block-in is the room's paint at the tree's pool (v_pool), on its own
-		// colour, and light() adds nothing over it. A limb's up is its surface normal's (its v_fn holds
-		// limb coordinates).
+	if (lp_is_enclosed() && silhouette < 0.5) {
+		// Under enclosed pools the block-in is the room's paint at the tree's pool (v_pool), on its
+		// own colour, and light() adds nothing over it. A limb's up is its surface normal's.
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
+	} else if (lp_is_outdoor() && silhouette < 0.5) {
+		ALBEDO = lp_outdoor_lift(ALBEDO, v_pool, v_wp.xz, ALBEDO, 0.85);
 	}
 #ifndef TREE_GLASS
 	ALBEDO = painter_air_apply(ALBEDO, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
@@ -1096,7 +1097,7 @@ void fragment() {
 // pools (light_pool.gdshaderinc) the fragment stage has painted it, and the key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			DIFFUSE_LIGHT += vec3(1.0);
 		} else {
 			float tc = tree_cast(ATTENUATION, v_wp);

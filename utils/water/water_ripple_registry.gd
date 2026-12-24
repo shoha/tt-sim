@@ -11,6 +11,13 @@ extends RefCounted
 
 const MAX_DISTURBANCE_POINTS := 8
 const MAX_LAYER_DISTURBANCE_POINTS := 4
+## Maximum procedural raindrop ripple impulses filling unused disturbance slots during heavy rain.
+const MAX_RAIN_RIPPLES := 4
+## Rain intensity threshold above which water surfaces show procedural raindrop ripples.
+const RAIN_MIN_INTENSITY := 0.35
+## Lifetime (seconds) of each raindrop ripple cycle before picking a new hashed impact point.
+const RAIN_CYCLE_S := 1.4
+const RAIN_MAX_SPREAD_M := 22.0
 ## Tokens ripple a water surface only when their vertical height sits within this band of the
 ## surface's elevation (meters), isolating stacked elevated aqueducts/basins from Layer 0 rivers.
 const ELEVATION_BAND_M := 1.2
@@ -24,6 +31,76 @@ static var _refcounts: Dictionary = {}  # instance_id (int) -> int, zones claimi
 static var _layers: Dictionary = {}
 static var _last_push_frame: int = -1  # Engine.get_process_frames() value of the last flush
 static var _cleared: bool = true  # true once the all-inactive array has been pushed since empty
+## Live procedural raindrop ripple state pushed by WeatherRenderer while raining over water.
+static var _rain_intensity: float = 0.0
+static var _rain_center: Vector3 = Vector3.ZERO
+static var _rain_extent: float = 0.0
+static var _rain_clock: float = 0.0
+
+
+## Updates procedural raindrop ripple inputs from WeatherRenderer (0 intensity clears rain ripples).
+static func set_rain_state(
+	intensity: float, center: Vector3, half_extent: float, clock_s: float
+) -> void:
+	var clamped := clampf(intensity, 0.0, 1.0)
+	if clamped < RAIN_MIN_INTENSITY:
+		if _rain_intensity >= RAIN_MIN_INTENSITY:
+			_rain_intensity = 0.0
+			_cleared = false
+		else:
+			_rain_intensity = 0.0
+		return
+	_rain_intensity = clamped
+	_rain_center = center
+	_rain_extent = clampf(half_extent, 2.0, RAIN_MAX_SPREAD_M)
+	_rain_clock = clock_s
+	_cleared = false
+
+
+## Clears procedural raindrop ripple state (e.g. weather cleared or map unloaded) and resets the
+## same-frame push guard when rain was active so an immediate teardown flush always reaches the
+## shared water material and elevated layers.
+static func clear_rain_state() -> void:
+	if _rain_intensity >= RAIN_MIN_INTENSITY or _rain_intensity > 0.0:
+		_cleared = false
+		_last_push_frame = -1
+	_rain_intensity = 0.0
+	_rain_center = Vector3.ZERO
+	_rain_extent = 0.0
+	_rain_clock = 0.0
+
+
+## Pure deterministic raindrop ripple slots: up to `max_slots` entries of
+## Vector4(world_x, world_z, normalized_life_0_1, 1.0) distributed inside `spread_m` around
+## `center_xz`. Returns empty when `intensity < RAIN_MIN_INTENSITY`.
+static func rain_ripples_at(
+	intensity: float, center_xz: Vector2, spread_m: float, clock_s: float, max_slots: int
+) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	if intensity < RAIN_MIN_INTENSITY or max_slots <= 0 or spread_m <= 0.0:
+		return out
+	var t := clampf((intensity - RAIN_MIN_INTENSITY) / (1.0 - RAIN_MIN_INTENSITY), 0.0, 1.0)
+	var count := mini(max_slots, maxi(1, roundi(lerpf(1.0, float(MAX_RAIN_RIPPLES), t))))
+	var radius := clampf(spread_m, 2.0, RAIN_MAX_SPREAD_M)
+	for slot in count:
+		var phase_raw := clock_s / RAIN_CYCLE_S + float(slot) * 0.371
+		var cycle := int(floor(phase_raw))
+		var life := clampf(phase_raw - floor(phase_raw), 0.02, 0.98)
+		var h1 := _hash01(cycle * 73856093 ^ slot * 19349663 ^ 0x51A7)
+		var h2 := _hash01(cycle * 83492791 ^ slot * 2971215073 ^ 0x9E37)
+		var angle := h1 * TAU
+		var dist := sqrt(h2) * radius
+		out.append(
+			Vector4(center_xz.x + cos(angle) * dist, center_xz.y + sin(angle) * dist, life, 1.0)
+		)
+	return out
+
+
+static func _hash01(seed_val: int) -> float:
+	var x := (seed_val ^ (seed_val >> 16)) * 0x45d9f3b
+	x = (x ^ (x >> 16)) * 0x45d9f3b
+	x = x ^ (x >> 16)
+	return float(x & 0xFFFF) / 65535.0
 
 
 ## Registers an elevated water layer (WaterLayer) so flush_disturbances() pushes elevation-filtered
@@ -104,6 +181,21 @@ static func build_disturbance_array(surface_y: float = NAN) -> Array:
 		elif _claimed_by_elevated_layer(pos):
 			continue
 		points.append(Vector4(pos.x, pos.z, 0.0, 1.0))
+	if (
+		not filter_y
+		and _rain_intensity >= RAIN_MIN_INTENSITY
+		and points.size() < MAX_DISTURBANCE_POINTS
+	):
+		var free_slots := mini(MAX_RAIN_RIPPLES, MAX_DISTURBANCE_POINTS - points.size())
+		var drops := rain_ripples_at(
+			_rain_intensity,
+			Vector2(_rain_center.x, _rain_center.z),
+			_rain_extent,
+			_rain_clock,
+			free_slots
+		)
+		for drop: Vector4 in drops:
+			points.append(drop)
 	while points.size() < MAX_DISTURBANCE_POINTS:
 		points.append(Vector4(0.0, 0.0, 0.0, 0.0))
 	return points
@@ -142,6 +234,26 @@ static func build_disturbance_array_for_layer(layer: Node3D) -> Array[Vector4]:
 			):
 				continue
 			points.append(Vector4(pos.x, pos.z, world_radius, 1.0))
+		if _rain_intensity >= RAIN_MIN_INTENSITY and points.size() < MAX_LAYER_DISTURBANCE_POINTS:
+			var free_slots := mini(2, MAX_LAYER_DISTURBANCE_POINTS - points.size())
+			var drops := rain_ripples_at(
+				_rain_intensity,
+				Vector2(_rain_center.x, _rain_center.z),
+				_rain_extent,
+				_rain_clock,
+				free_slots
+			)
+			for drop: Vector4 in drops:
+				var world_pt := Vector3(drop.x, level_y, drop.y)
+				var local_pt := layer.to_local(world_pt) if in_tree else world_pt
+				if (
+					not has_footprint
+					or bool(layer.call(&"contains_xz", Vector2(local_pt.x, local_pt.z), 0.0))
+				):
+					# Negative z encodes normalized raindrop ring life (-life in [-1, 0]) so
+					# painter_water_layer.gdshader draws a delicate expanding ring instead of a
+					# wading-token collar and downstream boat V-wake.
+					points.append(Vector4(drop.x, drop.y, -drop.z, 1.0))
 	while points.size() < MAX_LAYER_DISTURBANCE_POINTS:
 		points.append(Vector4.ZERO)
 	return points
@@ -169,13 +281,15 @@ static func _claimed_by_elevated_layer(pos: Vector3) -> bool:
 
 
 ## Push the current disturbance state onto the shared Layer 0 water material and every registered
-## elevated WaterLayer, at most once per frame and only when it actually changed.
-static func flush_disturbances() -> void:
-	if Engine.get_process_frames() == _last_push_frame:
+## elevated WaterLayer, at most once per frame (unless `force` is true for same-frame teardown)
+## and only when it actually changed.
+static func flush_disturbances(force: bool = false) -> void:
+	if not force and Engine.get_process_frames() == _last_push_frame:
 		return
 	_prune_freed_bodies()
 	_prune_freed_layers()
-	if _submerged.is_empty():
+	var has_rain := _rain_intensity >= RAIN_MIN_INTENSITY
+	if _submerged.is_empty() and not has_rain:
 		if _cleared:
 			return
 		WaterGlbUtils.push_disturbance_points(build_disturbance_array())
@@ -243,3 +357,7 @@ static func clear() -> void:
 	_layers.clear()
 	_last_push_frame = -1
 	_cleared = true
+	_rain_intensity = 0.0
+	_rain_center = Vector3.ZERO
+	_rain_extent = 0.0
+	_rain_clock = 0.0

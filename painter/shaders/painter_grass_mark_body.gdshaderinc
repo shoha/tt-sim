@@ -339,7 +339,7 @@ void light() {
 		col *= mix(mix(mark_value.z, mark_value.w, f_tone), mix(mark_value.x, mark_value.y, f_tone), sun);
 		vec3 c = mix(col, shd, cast * 0.94);
 		c *= vec3(1.0 + mark_warm, 1.0 + mark_warm * 0.25, 1.0 - mark_warm) * f_dark;
-		if (light_pool_on <= 0.0) {
+		if (!lp_is_enclosed()) {
 			float back = pow(max(dot(-VIEW, LIGHT), 0.0), 3.0);
 			float tip_glow = smoothstep(0.25, 1.0, f_tone) * sun * clamp(foliage_sun.w, 0.0, 1.0) * (1.0 - cast * 0.75) * key_lit;
 			c *= vec3(1.0) + vec3(0.18, 0.15, 0.06) * (back * tip_glow);
@@ -348,12 +348,10 @@ void light() {
 			vec3 snow = mix(c_frost_shd, c_frost_lit, sun * (1.0 - cast));
 			c = mix(c, snow, f_frost * smoothstep(0.0, 0.4, frost) * mark_frost);
 		}
-		// The light pools (light_pool.gdshaderinc), read at the mark's root on the ground. The
-		// tuft's tone steps its value after the paint: the lit end of a meadow's palette sits in the
-		// value scale's ceiling, so by its colour alone every tuft took one flat value.
+		// Mode 1 (enclosed): full room repaint; Mode 2 (open-sky dusk/night): additive warm lift.
 		vec4 lp = lp_read(v_gp, vec3(0.0, 1.0, 0.0));
-		float tuft = light_pool_on > 0.0 ? mix(0.78, 1.14, clamp(f_tone, 0.0, 1.0)) : 1.0;
-		c = lp_paint(c, lp, selector_pal(0.9, f_variant) * f_dark) * tuft;
+		float tuft = lp_is_enclosed() ? mix(0.78, 1.14, clamp(f_tone, 0.0, 1.0)) : 1.0;
+		c = lp_paint_at(c, lp, selector_pal(0.9, f_variant) * f_dark, v_gp.xz) * tuft;
 		DIFFUSE_LIGHT += painter_air_apply(c * f_mul, v_gp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

@@ -1,26 +1,27 @@
-// The halo round a lantern (StructureGlow): a camera-facing quad drawn from four vertices that all sit
-// at the pane's center. UV is the corner (-1 or 1 each way), UV2.x the quad's half-size in meters. It
-// is painted in two soft-edged shapes, a small bright core and a wide amber halo, and blended OVER the
-// scene (not added), so it stays a warm gold disc in bright daylight where an additive glow would wash
-// to nothing against a lit meadow; the color runs a little past 1 so the environment's glow lifts the
-// core too. Steady: tt-sim has no day and night. Drawn a little toward the camera so the post and the
-// roof behind the lantern do not cut the disc in half, and never into the depth buffer.
+// The halo round a lantern (StructureGlow): sun-driven dusk/night flickering warm gold disc,
+// clean under TONE_MAPPER_LINEAR without bloom, with PainterAir distance haze.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+
+#include "res://painter/shaders/painter_air.gdshaderinc"
+
+global uniform vec4 foliage_sun;
+global uniform vec4 light_pool_outdoor;
 
 uniform vec3 halo_color : source_color = vec3(1.0, 0.56, 0.16);
 uniform vec3 core_color : source_color = vec3(1.0, 0.82, 0.4);
 // How opaque the wide halo is at its brightest, and how opaque the core is.
-uniform float halo_alpha : hint_range(0.0, 1.0) = 0.75;
-uniform float core_alpha : hint_range(0.0, 1.0) = 0.9;
+uniform float halo_alpha : hint_range(0.0, 1.0) = 0.68;
+uniform float core_alpha : hint_range(0.0, 1.0) = 0.88;
 // Where the core ends (as a share of the quad's half-size) and how hard the halo falls away.
 uniform float core_radius : hint_range(0.05, 0.6) = 0.24;
 uniform float halo_falloff : hint_range(0.5, 4.0) = 1.5;
 // The disc's push toward the camera as a share of its half-size.
 uniform float lift : hint_range(0.0, 1.0) = 0.5;
-uniform float energy : hint_range(0.5, 3.0) = 1.3;
+uniform float energy : hint_range(0.5, 3.0) = 1.0;
 
 varying vec2 corner;
+varying vec3 v_world;
 
 void vertex() {
 	vec3 center = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -33,14 +34,24 @@ void vertex() {
 	vec3 world = center + toward * half_size * lift + (right * UV.x + up * UV.y) * half_size;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 	corner = UV;
+	v_world = center;
 }
 
 void fragment() {
-	float d = length(corner);
+	float night_k = 1.0 - smoothstep(0.0, 0.40, clamp(foliage_sun.w, 0.0, 1.0));
+	float fl = 1.0;
+	if (light_pool_outdoor.y > 0.0001) {
+		float t = light_pool_outdoor.z > 0.5 ? TIME : light_pool_outdoor.w;
+		float phase = dot(v_world.xz, vec2(0.83, 1.37));
+		fl = 1.0 + light_pool_outdoor.y * 1.4 * (0.65 * sin(t * 5.6 + phase) + 0.35 * sin(t * 9.1 - phase * 1.3));
+	}
+	float d = length(corner) / max(fl, 0.85);
 	float halo = pow(1.0 - smoothstep(0.0, 1.0, d), halo_falloff) * halo_alpha;
 	float core = (1.0 - smoothstep(core_radius * 0.55, core_radius, d)) * core_alpha;
-	float a = clamp(halo + core * (1.0 - halo) , 0.0, 1.0);
-	vec3 col = mix(halo_color, core_color, clamp(core / max(a, 0.001), 0.0, 1.0));
-	ALBEDO = col * energy;
+	float vis = mix(0.06, 1.0, night_k);
+	float a = clamp((halo + core * (1.0 - halo)) * vis, 0.0, 1.0);
+	vec3 col = mix(halo_color, core_color, clamp(core / max(halo + core * (1.0 - halo), 0.001), 0.0, 1.0));
+	col = min(col * min(energy, 1.05) * fl, vec3(0.99));
+	ALBEDO = painter_air_apply(col, v_world, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	ALPHA = a;
 }

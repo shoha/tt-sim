@@ -105,7 +105,7 @@ void light() {
 		vec3 deeper = f_shd * occ_k.z * SHADE_DEEP * occ_tint.rgb;
 		col = mix(col, deeper, f_pool * shade);
 		col = mix(col, mix(deep, deeper, shade), f_core * mix(SEAM_LIT, 1.0, shade));
-		vec3 out_col = lp_paint(col, lp_read(v_wp, vec3(0.0, 1.0, 0.0)), f_lit);
+		vec3 out_col = lp_paint_at(col, lp_read(v_wp, vec3(0.0, 1.0, 0.0)), f_lit, v_wp.xz);
 		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

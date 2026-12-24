@@ -882,9 +882,9 @@ void fragment() {
 	// shown depth sinks under the bed; water that stays wet never reaches it.
 	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
 
-	if (light_pool_on > 0.0) {
-		// Under the light pools the water is room water (room_water.gdshaderinc): an early branch
-		// skips the entire outdoor wash/strokes/foam/glints pass.
+	if (lp_is_enclosed()) {
+		// Under enclosed light pools the water is room water (room_water.gdshaderinc): an early
+		// branch skips the entire outdoor wash/strokes/foam/glints pass.
 		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
 		float sd = 0.0;
 		if (!fieldv) {
@@ -1197,6 +1197,17 @@ void fragment() {
 		}
 		vec2 to_point = p - water_disturbance_points[i].xy;
 		float dist = length(to_point);
+		// Raindrop ripple impulses (WaterRippleRegistry, z > 0.001 holds normalized ring life 0..1):
+		// delicate expanding ring with no downstream boat wake and no ice punching.
+		if (water_disturbance_points[i].z > 0.001) {
+			if (p_ice_amt < 0.5) {
+				float life = clamp(water_disturbance_points[i].z, 0.0, 1.0);
+				float drop_r = mix(0.08, 0.52, life);
+				float drop_ring = 1.0 - smoothstep(0.025, 0.055 + world_units_per_pixel, abs(dist - drop_r));
+				ring_cov = max(ring_cov, drop_ring * (1.0 - life) * 0.72);
+			}
+			continue;
+		}
 		float along = 0.0;
 		float across = dot(to_point, across_dir);
 		float sdist = dist;
@@ -1744,14 +1755,18 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		// Under the light pools the fragment has already relit the water by the room (f_lit); the
-		// key's cast shadow takes no part.
-		if (light_pool_on > 0.0) {
+		// Mode 1 (enclosed): fragment already relit the water by the room (f_lit); Mode 2 (open-sky
+		// dusk/night): keep open-sky water & perspective air while adding warm light-pool reflections.
+		if (lp_is_enclosed()) {
 			wc = f_lit;
 		} else {
 			float cs = cloud_shadow_factor(v_world_wob.xz);
 			if (cs > 0.0) {
 				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
+			}
+			if (lp_is_outdoor()) {
+				vec4 olp = lp_read(v_world_wob.xyz, vec3(0.0, 1.0, 0.0));
+				wc = lp_outdoor_lift(wc, olp, v_world_wob.xz, max(f_lit, vec3(0.14)), 0.75);
 			}
 			wc = painter_air_apply_perspective(wc, v_world_wob.xyz, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		}

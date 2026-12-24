@@ -4,9 +4,16 @@
  * avatar_figure.gdshader's header. Each including shader declares its own render_mode.
  */
 
+#include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
+
 // The scene's ambient (LevelEnvironmentManager: ambient_light_color * ambient_light_energy,
 // as stored, i.e. sRGB-encoded values).
 global uniform vec3 figure_ambient;
+// Live PainterScene mood globals so legacy driver-slice figures unify with Painted terrain.
+global uniform vec4 painted_token_shade;
+global uniform vec4 painted_token_lit;
+global uniform vec4 painted_token_tone;
 
 // The figure's palette (AvatarPalette): 8 slot columns, 64 rows, highlight at the top.
 uniform sampler2D palette : source_color, filter_linear, repeat_disable;
@@ -84,6 +91,7 @@ instance uniform vec4 ambient_override = vec4(0.0);
 
 varying float v_light;
 varying float v_shade;
+varying vec3 v_world_pos;
 
 vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -153,6 +161,7 @@ void vertex() {
 	}
 	v_light = COLOR.r;
 	v_shade = shade;
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -196,7 +205,13 @@ void fragment() {
 	// the light() term like the terrain, so a lit side reads brighter than the paint and a
 	// side in shade or turned away takes the sky's or the room's color.
 	ALBEDO = col * l * emission_drop;
-	EMISSION = (col * (1.0 - emission_drop * l) + ALBEDO * ambient_fill) * tint;
+	vec3 base_em = (col * (1.0 - emission_drop * l) + ALBEDO * ambient_fill) * tint;
+	if (ambient_override.a < 0.5 && painted_token_tone.w > 0.5) {
+		// Unify legacy figure emission share with live Painted mood & aerial perspective haze.
+		vec3 mood_shd = mix(base_em, painted_token_shade.rgb * max(dot(base_em, vec3(0.2126, 0.7152, 0.0722)), 0.02) * 1.25, clamp(painted_token_shade.a, 0.0, 0.65) * 0.45);
+		base_em = painter_air_apply(mood_shd, v_world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+	}
+	EMISSION = base_em;
 	AO = scene_ambient;
 	// No reflections: the paint is matte (specular_disabled covers direct light only).
 	SPECULAR = 0.0;
@@ -204,8 +219,46 @@ void fragment() {
 }
 
 void light() {
-	float n_dot_l = dot(NORMAL, LIGHT);
-	float soft = clamp((n_dot_l + light_wrap) / (1.0 + light_wrap), 0.0, 1.0);
-	float gate = LIGHT_IS_DIRECTIONAL ? (1.0 - shadow_strength * v_shade) : ATTENUATION;
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * soft * gate * light_strength;
+	bool preview = ambient_override.a >= 0.5;
+	if (LIGHT_IS_DIRECTIONAL && !preview && lp_is_enclosed()) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec4 lp = lp_read(v_world_pos, vec3(0.0, 1.0, 0.0));
+		vec3 pool = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0));
+		vec3 indigo = lp_lin(light_pool_shade.rgb);
+		vec3 cool = indigo / max(indigo.b, max(indigo.r, max(indigo.g, 1e-4)));
+		float up = smoothstep(-0.3, 0.8, wn.y);
+		vec3 dim = 0.28 * mix(0.80, 1.15, up) * mix(vec3(1.0), cool, 0.34);
+		float reach = smoothstep(0.10, 0.42, lp.a);
+		vec2 dir = lp_source_dir(v_world_pos.xz);
+		float facing = dot(wn, normalize(vec3(dir.x, 0.75, dir.y)));
+		float toward = smoothstep(-0.40, -0.06, facing);
+		vec3 lit_e = 1.05 * mix(vec3(1.0), pool, 0.30);
+		vec3 far_e = dim * mix(vec3(1.0), cool, 0.55);
+		DIFFUSE_LIGHT += mix(mix(dim, far_e, reach), lit_e, toward * reach);
+		SPECULAR_LIGHT += indigo * 0.46 * (1.0 - toward) * reach;
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		SPECULAR_LIGHT += lp_lin(lp_lit_of(lp.rgb)) * 0.90 * rim * smoothstep(0.0, 0.4, facing) * reach;
+	} else {
+		float n_dot_l = dot(NORMAL, LIGHT);
+		float soft = clamp((n_dot_l + light_wrap) / (1.0 + light_wrap), 0.0, 1.0);
+		float gate = LIGHT_IS_DIRECTIONAL ? (1.0 - shadow_strength * v_shade) : ATTENUATION;
+		if (LIGHT_IS_DIRECTIONAL && !preview && painted_token_tone.w > 0.5) {
+			float key_k = clamp(painted_token_tone.y, 0.0, 1.0);
+			float cast_k = mix(1.0, ATTENUATION, clamp(painted_token_tone.z, 0.0, 1.0));
+			float lit_k = soft * gate * cast_k * key_k;
+			vec3 lit_col = (LIGHT_COLOR / PI) * mix(vec3(1.0), painted_token_lit.rgb, 0.50) * (lit_k * light_strength);
+			vec3 shaded = ALBEDO * lit_col;
+			vec3 out_c = shaded;
+			if (lp_is_outdoor()) {
+				vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+				vec4 olp = lp_read_turned(v_world_pos, wn);
+				out_c = lp_outdoor_lift(out_c, olp, v_world_pos.xz, max(ALBEDO, vec3(0.08)), 0.90);
+			}
+			out_c = painter_air_apply(out_c, v_world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+			DIFFUSE_LIGHT += lit_col;
+			SPECULAR_LIGHT += out_c - shaded;
+		} else {
+			DIFFUSE_LIGHT += LIGHT_COLOR / PI * soft * gate * light_strength;
+		}
+	}
 }

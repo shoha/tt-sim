@@ -211,7 +211,7 @@ vec3 wall_albedo(vec3 p, vec3 n, float value, vec2 uv) {
 	float sun = 0.72 + 0.38 * max(dot(n, normalize(vec3(0.4, 0.8, 0.3))), 0.0);
 	vec3 key = tone * value * sun;
 	float course = course_value(uv);
-	if (light_pool_on <= 0.0) {
+	if (!lp_is_enclosed()) {
 		return key * course;
 	}
 	vec3 shade = light_pool_shade.rgb;
@@ -231,7 +231,7 @@ vec3 wall_albedo(vec3 p, vec3 n, float value, vec2 uv) {
 // The end face a whole wall shows where it meets a cut side: its back faces seen through the cut,
 // drawn flat in the face's shade, a step darker.
 vec3 wall_end_face(vec3 fallback) {
-	if (light_pool_on <= 0.0) {
+	if (!lp_is_enclosed()) {
 		return fallback * END_FACE;
 	}
 	return wall_face_shade() * END_FACE;

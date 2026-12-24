@@ -230,7 +230,7 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
 		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
-		vec3 out_col = lp_paint(col, lp_read(v_wp, f_n), col);
+		vec3 out_col = lp_paint_at(col, lp_read(v_wp, f_n), col, v_wp.xz);
 		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

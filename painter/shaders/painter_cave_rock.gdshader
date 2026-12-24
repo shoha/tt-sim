@@ -99,7 +99,7 @@ void fragment() {
 	// Cave interior ambient occlusion cools and deepens inner vault walls under directional light;
 	// under active light pools, keep the faceted rock/floor base tone so torches illuminate walls,
 	// ceilings, and floors naturally through lp_rock / lp_room.
-	if (light_pool_on > 0.0) {
+	if (lp_is_enclosed()) {
 		v_lit = plane_lit;
 		v_shd = plane_shd;
 	} else {
@@ -116,7 +116,7 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 col;
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			vec3 n = normalize(v_world_nrm);
 			vec3 rock_col = lp_rock(v_world_pos, n, v_lit);
 			vec3 floor_col = lp_room(lp_read(v_world_pos, n), v_lit);
@@ -127,6 +127,11 @@ void light() {
 			float lit_shadow = smoothstep(0.44, 0.56, ATTENUATION);
 			float k = min(lit_form, lit_shadow) * (1.0 - v_meta.x * 0.85);
 			col = mix(v_shd, v_lit, k);
+			if (lp_is_outdoor()) {
+				vec3 n = normalize(v_world_nrm);
+				vec4 olp = mix(lp_read_turned(v_world_pos, n), lp_read(v_world_pos, n), v_meta.y);
+				col = lp_outdoor_lift(col, olp, v_world_pos.xz, max(v_lit, vec3(0.18)), 1.15);
+			}
 		}
 		DIFFUSE_LIGHT += painter_air_apply(col, v_world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}

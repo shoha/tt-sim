@@ -1,11 +1,11 @@
 class_name SelectionGlowRenderer
 extends Node3D
 
-## Renders a glow effect behind selected/hovered tokens.
+## Renders a depth-projected, terrain-conforming selection/hover contour ring around tokens.
 ##
-## This is a pure visual component attached to a token's RigidBody3D.
-## The glow is rendered as a flat disc (QuadMesh) positioned at the token's base,
-## using a custom shader (selection_glow.gdshader) for a soft radial falloff effect.
+## Uses a compact BoxMesh decal volume with selection_glow.gdshader (hint_depth_texture world
+## reconstruction) so hover/selection rings wrap cleanly over slopes, hills, ramps, and stairs
+## without clipping flat quads. Still uses 1 MeshInstance3D (0 extra nodes).
 ##
 ## LIFECYCLE:
 ## Created by BoardTokenFactory and attached to each token's RigidBody3D.
@@ -37,6 +37,10 @@ const DEFAULT_GLOW_COLOR = Color(1.0, 0.8, 0.2, 0.6)
 ## Duration of the fade in/out animation
 const FADE_DURATION: float = 0.12
 
+## Vertical half-extent bounds (meters) of the terrain-conforming depth decal box.
+const DECAL_HALF_HEIGHT_MIN: float = 0.75
+const DECAL_HALF_HEIGHT_MAX: float = 1.6
+
 ## Size multiplier for the glow relative to the token
 @export var size_multiplier: float = 1.2
 
@@ -67,14 +71,14 @@ func _create_glow_mesh() -> void:
 	_glow_material.set_shader_parameter("pulse_speed", 1.5)
 	_glow_material.set_shader_parameter("pulse_amount", 0.15)
 
-	# Create a flat quad mesh oriented horizontally (XZ plane)
-	var quad = QuadMesh.new()
-	quad.size = Vector2(2.0, 2.0)  # Will be scaled based on token size
-	quad.orientation = PlaneMesh.FACE_Y  # Face upward
+	# Compact 2x2x2 decal volume: scaled to (radius, half_height, radius) at the token's base
+	# so selection_glow.gdshader projects onto slopes, ramps, and stairs via hint_depth_texture.
+	var box := BoxMesh.new()
+	box.size = Vector3(2.0, 2.0, 2.0)
 
 	# Create mesh instance
 	_glow_mesh_instance = MeshInstance3D.new()
-	_glow_mesh_instance.mesh = quad
+	_glow_mesh_instance.mesh = box
 	_glow_mesh_instance.material_override = _glow_material
 	_glow_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -92,14 +96,15 @@ func update_size_from_collision(collision_shape: CollisionShape3D) -> void:
 
 	# Use the larger of X or Z extent for the glow radius
 	var max_horizontal_extent = max(aabb.size.x, aabb.size.z)
-	_base_size = clampf(max_horizontal_extent * size_multiplier, 0.0, max_size)
+	_base_size = clampf(max_horizontal_extent * size_multiplier, 0.35, max_size)
+	var half_h := clampf(_base_size * 0.9, DECAL_HALF_HEIGHT_MIN, DECAL_HALF_HEIGHT_MAX)
 
-	# Position at the bottom of the collision shape
+	# Center decal volume at the bottom of the collision shape
 	var bottom_y = aabb.position.y + ground_offset
 	_glow_mesh_instance.position = Vector3(0, bottom_y, 0)
 
-	# Scale the quad to match
-	_glow_mesh_instance.scale = Vector3(_base_size, 1.0, _base_size)
+	# Scale the decal box to match horizontal radius & vertical projection span
+	_glow_mesh_instance.scale = Vector3(_base_size, half_h, _base_size)
 
 
 ## Show the selection glow with a smooth fade-in
@@ -168,5 +173,3 @@ func set_glow_color(color: Color) -> void:
 	if _glow_material:
 		_target_glow_color = color
 		_glow_material.set_shader_parameter("glow_color", color)
-
-

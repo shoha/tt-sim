@@ -50,6 +50,8 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_air.gdshaderinc"
 #include "res://painter/shaders/painter_cloud_shadow.gdshaderinc"
 
+global uniform vec4 weather_surface;
+
 uniform int pattern = 0;
 uniform int pick = 0;
 // How a board or log wall is drawn (no host sets it: the default 0 is the shipped look): 0 one dark
@@ -1373,6 +1375,25 @@ void fragment() {
 	vec3 burn_mid = f_mid;
 	vec3 burn_lit = f_lit;
 	wet_bank_apply(wp, n, burn_shd, burn_mid, burn_lit);
+	// Live weather surface response (0 new varyings, 0 new texture fetches): subtle rain darkening
+	// and dynamic snow dusting on upward-facing roofs/ledges even outside Winter.
+	if (!lp_is_enclosed()) {
+		float w_rain = clamp(weather_surface.x, 0.0, 1.0);
+		if (w_rain > 0.001) {
+			float rk = w_rain * (0.45 + 0.55 * clamp(n.y, 0.0, 1.0)) * 0.22;
+			vec3 wm = mix(vec3(1.0), vec3(0.76, 0.80, 0.88), rk);
+			burn_shd *= wm;
+			burn_mid *= wm;
+			burn_lit *= wm;
+		}
+		float w_snow = clamp(weather_surface.y, 0.0, 1.0);
+		if (w_snow > 0.001 && code != 10) {
+			float dust = w_snow * smoothstep(0.45, 0.82, n.y + (wob - 0.5) * 0.16) * 0.78 * (1.0 - cover);
+			burn_shd = mix(burn_shd, snow_ramp[0], dust);
+			burn_mid = mix(burn_mid, snow_ramp[1], dust);
+			burn_lit = mix(burn_lit, snow_ramp[2], dust);
+		}
+	}
 	EMISSION = building_burn(wp, clamp(v_h, 0.0, 1.0), burn_shd, burn_mid, burn_lit);
 	f_shd = burn_shd;
 	f_mid = burn_mid;
@@ -1417,17 +1438,33 @@ void light() {
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
 		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
-		if (light_pool_on <= 0.0 && key_lit > 0.01) {
+		if (!lp_is_enclosed() && key_lit > 0.01) {
 			float cs = cloud_shadow_factor(v_wp_h.xz);
 			if (cs > 0.0) {
 				col = mix(col, f_shd, cs * (1.0 - cast * 0.8) * key_lit);
 			}
 		}
-		// Under the pools the key's steps give the room's paint its value and the courses its steps
-		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
-		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a
-		// shadow's straight edge would cut the pool's band.
-		vec3 out_col = light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp_h.xyz, f_n, clamp(v_wp_h.w, 0.0, 1.0) * 16.0) : col;
+		// Mode 1 (enclosed): full room repaint arch; Mode 2 (open-sky dusk/night): warm additive lift.
+		float foot_h = clamp(v_wp_h.w, 0.0, 1.0) * 16.0;
+		vec3 out_col = col;
+		if (lp_is_enclosed()) {
+			out_col = lp_wall(open, f_cast.z, v_wp_h.xyz, f_n, foot_h);
+		} else {
+			float w_rain = clamp(weather_surface.x, 0.0, 1.0);
+			if (w_rain > 0.001) {
+				vec3 n_ws = normalize(f_n);
+				vec3 v_ws = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+				float fres = pow(1.0 - clamp(dot(n_ws, v_ws), 0.0, 1.0), 3.0);
+				out_col += vec3(0.14, 0.17, 0.24) * (fres * 0.22 * w_rain * smoothstep(0.30, 0.85, n_ws.y));
+			}
+			if (lp_is_outdoor()) {
+				out_col = lp_wall(out_col, f_cast.z, v_wp_h.xyz, f_n, foot_h);
+			}
+			float w_flash = clamp(weather_surface.z, 0.0, 1.0);
+			if (w_flash > 0.001) {
+				out_col += (f_lit * 0.40 + vec3(0.10, 0.13, 0.20)) * (w_flash * 0.26 * smoothstep(0.0, 0.8, normalize(f_n).y));
+			}
+		}
 		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp_h.xyz, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

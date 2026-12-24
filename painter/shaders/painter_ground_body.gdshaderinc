@@ -659,6 +659,9 @@ const vec3 TOK_SEAT_TONE = vec3(0.68, 0.72, 0.84);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
+// Live weather surface response (WeatherRenderer): x = rain_wetness, y = snow_dust,
+// z = lightning_flash, w = reserved. 0 new Metal varyings and 0 pre-pass NORMAL/ROUGHNESS writes.
+global uniform vec4 weather_surface;
 #include "res://painter/shaders/room_ink.gdshaderinc"
 // How far below the shade color the pool goes, and the seam's weight on sunlit ground (its full
 // weight is in the shade).
@@ -1858,7 +1861,7 @@ void fragment() {
 		clip_b /= clip_w;
 #endif
 		lit = pclip_to_linear(clip_a.rgb) * PCLIP_HDR;
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			pstep = max(pclip_to_linear(clip_b.rgb).r * 4.0, 0.05);
 			shd = lit;
 		} else {
@@ -2422,20 +2425,38 @@ void fragment() {
 		ALBEDO = clamp(lit / PCLIP_HDR, vec3(0.0), vec3(1.0));
 		ALPHA = 1.0;
 	} else {
-		ALBEDO = light_pool_on > 0.0
+		ALBEDO = lp_is_enclosed()
 			? vec3(clamp(pstep * 0.25, 0.0, 1.0))
 			: clamp(shd / PCLIP_HDR, vec3(0.0), vec3(1.0));
 		ALPHA = step(0.5, scree_flag);
 	}
 #else
+	// Live weather surface response applied post-clipmap (never invalidates baked clipmap strips):
+	// subtle rain value-deepening on soil/stone/grass and gentle snow dusting on upward surfaces.
+	if (!skirt && room_cut.z <= 0.0 && !lp_is_enclosed()) {
+		float w_rain = clamp(weather_surface.x, 0.0, 1.0);
+		if (w_rain > 0.001) {
+			float wet_deep = w_rain * mix(0.24, 0.16, rock_val);
+			vec3 wet_mul = mix(vec3(1.0), vec3(0.76, 0.80, 0.88), wet_deep);
+			lit *= wet_mul;
+			shd *= mix(vec3(1.0), vec3(0.74, 0.78, 0.88), wet_deep * 1.05);
+		}
+		float w_snow = clamp(weather_surface.y, 0.0, 1.0);
+		if (w_snow > 0.001) {
+			float dust_n = (p_noise(p * 0.55 + vec3(37.0, 11.0, 19.0)) - 0.5) * 0.18;
+			float dust_up = smoothstep(0.56, 0.88, normalize(f_n).y + dust_n);
+			float dust_k = w_snow * dust_up * 0.72;
+			lit = mix(lit, vec3(0.84, 0.88, 0.94), dust_k);
+			shd = mix(shd, vec3(0.32, 0.38, 0.56), dust_k);
+		}
+	}
 	vec3 glow_em = vec3(0.0);
 	if (fire_present != 0 && !skirt) {
 		glow_em = burn_ground(xz, p, TIME, lit, shd);
 	}
-	// Under the light pools the fire's own pool in the field is its light on the ground: the baked
-	// glow, thresholded on the coarse fire-sim grid, would print that grid's stairs into the pool's
-	// bright heart.
-	EMISSION = light_pool_on > 0.0 ? vec3(0.0) : glow_em;
+	// Suppress baked fire glow_em ONLY in enclosed repaint mode (mode 1), NEVER in open-sky
+	// additive mode (mode 2), so glowing fire coal fissures shine right under warm outdoor pools.
+	EMISSION = lp_is_enclosed() ? vec3(0.0) : glow_em;
 	f_lit = lit;
 	f_shd = shd;
 	f_edge = vec4(p_noise(p * 0.55 + 71.0), pstep, rock_val, lip_val);
@@ -2643,7 +2664,7 @@ void light() {
 			float glow = (1.0 - p1) * low * rk * steep;
 			shd_c = mix(mix(f_shd, f_shd * RELIEF_GLOW, glow), lav, deep);
 		}
-		if (light_pool_on <= 0.0 && key_lit > 0.01 && shade < 0.99 && !skirt) {
+		if (!lp_is_enclosed() && key_lit > 0.01 && shade < 0.99 && !skirt) {
 			float cs = cloud_shadow_factor(v_xz);
 			if (cs > 0.0) {
 				lit_c = mix(lit_c, shd_c, cs * key_lit);
@@ -2656,7 +2677,7 @@ void light() {
 		// beside a trunk stays lit (a pool there read as a second light). The seam at a foot leans
 		// toward the soil, full in the shade and lighter in the sun; a token's feet stand on a deeper
 		// disc still (f_tok).
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			// Under the light pools (light_pool.gdshaderinc) the ground is the room's palette by its
 			// own value, and its contact is a step deeper and a little cooler at every foot, most in
 			// the room's shade. A path pattern's own step (f_edge.y: a stone's value and its joint's
@@ -2786,7 +2807,7 @@ void light() {
 		// A token's seat under a shadowless open sky (tok_seat): a soft ellipse on its collision
 		// box, turned with its body, taking the ground a step darker and cooler in its own hue, so
 		// a small token reads as standing on the ground with no cast shadow to tie it there.
-		if (light_pool_on <= 0.0 && tok_seat > 0.0) {
+		if (!lp_is_enclosed() && tok_seat > 0.0) {
 			float seat = 0.0;
 			if (tok_grid_present) {
 				ivec4 s0 = tok_tile_slots(v_xz, 0);
@@ -2831,7 +2852,7 @@ void light() {
 		// Painterly 2-octave shallow bed caustics where submerged (depth 0.05..1.5 m), fading with
 		// depth & cast shadows and gated off on Low quality (0 new varyings, no screen-texture copy).
 		if (!water_quality_skip_fine_detail && (water_present || grid_wd_on) && !skirt
-				&& light_pool_on <= 0.0 && key_lit > 0.01 && shade < 0.92) {
+				&& !lp_is_enclosed() && key_lit > 0.01 && shade < 0.92) {
 			vec2 wd_s = (v_xz - layer_grid_origin) / layer_grid_step;
 			float depth_b = grid_wd_on
 				? grid_wd_at(wd_s).b * grid_wd_reveal(v_xz)
@@ -2877,6 +2898,29 @@ void light() {
 				float minor_line = (1.0 - smoothstep(fw * 0.45, fw * 1.25, minor_d)) * (1.0 - major_line);
 				float contour_a = clamp(major_line * 0.68 + minor_line * 0.28, 0.0, 0.72) * slope_vis;
 				col = mix(col, vec3(0.06, 0.05, 0.04), contour_a);
+			}
+		}
+		if (!lp_is_enclosed() && !skirt) {
+			// Muted painterly wet sheen on slopes/cobblestones during rain (0 pre-pass writes).
+			float w_rain = clamp(weather_surface.x, 0.0, 1.0);
+			if (w_rain > 0.001) {
+				vec3 n_ws = normalize(f_n);
+				vec3 v_ws = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+				float fres = pow(1.0 - clamp(dot(n_ws, v_ws), 0.0, 1.0), 3.0);
+				float spec = pow(max(dot(n_ws, normalize(v_ws + lw)), 0.0), 12.0) * (1.0 - shade) * key_lit;
+				float sheen_mask = smoothstep(0.30, 0.85, n_ws.y) * (0.55 + 0.45 * f_edge.x);
+				col += vec3(0.14, 0.17, 0.24) * (fres * 0.22 + spec * 0.20) * (w_rain * sheen_mask);
+			}
+			// Open-sky dusk/night additive warm-lift pools (mode 2).
+			if (lp_is_outdoor()) {
+				vec4 olp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
+				col = lp_outdoor_lift(col, olp, v_xz, f_lit, 1.0);
+			}
+			// Rare atmospheric distant storm lightning sheet flash (gated off under Reduce Motion).
+			float w_flash = clamp(weather_surface.z, 0.0, 1.0);
+			if (w_flash > 0.001) {
+				float up_k = smoothstep(0.05, 0.85, normalize(f_n).y);
+				col += (f_lit * 0.45 + vec3(0.10, 0.13, 0.20)) * (w_flash * 0.30 * up_k);
 			}
 		}
 		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);

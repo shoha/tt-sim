@@ -34,6 +34,7 @@ const COVERED_SHADERS := [
 	"res://shaders/grid_overlay.gdshader",
 	"res://shaders/ground_burn.gdshader",
 	"res://shaders/lofi_canvas.gdshader",
+	"res://shaders/mpfb2_contact_shadow.gdshader",
 	"res://shaders/selection_glow.gdshader",
 	"res://shaders/structure_glow.gdshader",
 	"res://shaders/structure_lantern.gdshader",

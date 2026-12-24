@@ -9,8 +9,11 @@ that sets them into the field and stands a mark at each.
 ## Current path
 
 - One list per map, `MapDocument.lights`, saved as `lights.json` in `map.ttmap`. No switch.
-- The pools are read only under an enclosed mood (`PaintedLook.pools_read`). Under an open-sky mood a
-  placed light keeps its record and its mark and lays no pool; the tool says so in the hint row and never
+- The pools are read in two modes: enclosed room repaint under an enclosed mood
+  (`PaintedLook.pools_read`, `LightPoolField.Mode.ENCLOSED`), and open-sky dusk/night additive
+  warm-lift when the sun drops low outdoors (`PaintedLook.outdoor_pool_strength`,
+  `LightPoolField.Mode.OUTDOOR`). In bright daytime outdoors a placed light keeps its record and
+  its mark and lays no pool until dusk or night; the tool says so in the hint row and never
   changes the mood.
 - The marks are stand-ins built in code (`LightMarks`) until the light-source props exist.
 - The Light tool is its own rail entry (key L) in the Make run, after Fire.
@@ -73,9 +76,9 @@ picture tiles (Torch, Lamp, Hearth, Daylight: engine crops of each kind lit in t
 the dark mood, `assets/light_tiles/<kind>.png`, written by the render probe; a missing crop falls back
 to the pool drawn in code) under "Next light", or "This light" while a light is picked, when a tile
 changes that light's kind as one history entry; and "Delete light", a pebble that is the tan off pill
-while nothing is picked. Under an open-sky mood one caption under the tiles reads "Lights only show in
-enclosed places." (nothing an author can set makes a mood enclosed yet). What a press does is told by
-what lies under it:
+while nothing is picked. In bright daytime outdoors one caption under the tiles reads "Lights glow indoors and outdoors at
+dusk or night." (it hides once the map is enclosed or dimmed to dusk/night). What a press does is
+told by what lies under it:
 
 - a light's mark (within 22 px of its light on screen, or 0.6 m of its foot on the ground): a click
   picks it, a drag moves it;

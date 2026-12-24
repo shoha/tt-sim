@@ -53,11 +53,27 @@
 
 global uniform sampler2D light_pool_tex : filter_linear, repeat_disable;
 global uniform vec4 light_pool_rect;
+// 0.0 = off, 1.0 = enclosed room repaint (mode 1), 2.0 = open-sky dusk/night additive warm-lift (mode 2).
 global uniform float light_pool_on;
+// x = outdoor warm-lift strength (0..1), y = GPU flicker amp (0 when pinned/Reduce Motion),
+// z = live clock flag (1 live, 0 pinned), w = pinned phase (seconds).
+global uniform vec4 light_pool_outdoor;
 global uniform vec4 light_pool_shade;
 global uniform vec4 light_pool_mid;
 global uniform vec4 light_pool_lit;
 global uniform vec4 light_pool_core;
+
+bool lp_is_enclosed() {
+	return light_pool_on > 0.5 && light_pool_on < 1.5;
+}
+
+bool lp_is_outdoor() {
+	return light_pool_on > 1.5 && light_pool_outdoor.x > 0.001;
+}
+
+bool lp_any_active() {
+	return lp_is_enclosed() || lp_is_outdoor();
+}
 
 // The strength at which each step is half taken (shade to middle, middle to lit, lit to core) and
 // the half-width of its soft edge. The first two are the bands of the picture the owner approved
@@ -260,7 +276,7 @@ vec4 lp_fetch_smooth(vec2 xz) {
 // channel 1), a its strength and, with `turn`, the face's turn to its
 // source. vec4(0) with no pools or outside every pool.
 vec4 lp_read_form(vec3 wp, vec3 n, bool turn) {
-	if (light_pool_on <= 0.0) {
+	if (!lp_any_active()) {
 		return vec4(0.0);
 	}
 	vec3 nn = normalize(n);
@@ -309,7 +325,7 @@ vec4 lp_read_turned(vec3 wp, vec3 n) {
 vec4 lp_wall_read(vec3 wp, vec3 n, float h) {
 	vec3 nn = normalize(n);
 	float side = length(nn.xz);
-	if (light_pool_on <= 0.0 || side < 0.5) {
+	if (!lp_any_active() || side < 0.5) {
 		return lp_read(wp, n);
 	}
 	vec2 dir = nn.xz / side;
@@ -342,6 +358,42 @@ vec3 lp_bands(float s) {
 // carries each source's colour, not its kind, so a shaft is known by its colour.
 float lp_cool(vec3 t) {
 	return smoothstep(0.0, 0.2, t.b - t.r);
+}
+
+// Subtle GPU-side warm flicker for open-sky dusk/night pools (zero CPU re-raster; freezes cleanly
+// when light_pool_outdoor.y == 0 during pinned steady captures or Reduce Motion).
+float lp_flicker(vec2 xz, vec3 col) {
+	float amp = light_pool_outdoor.y;
+	if (amp <= 0.0001) {
+		return 1.0;
+	}
+	float warm = 1.0 - lp_cool(col);
+	float t = light_pool_outdoor.z > 0.5 ? TIME : light_pool_outdoor.w;
+	float w1 = sin(t * 5.3 + dot(xz, vec2(0.73, 0.41)));
+	float w2 = sin(t * 8.7 - dot(xz, vec2(0.37, 0.89)));
+	return 1.0 + amp * warm * (0.65 * w1 + 0.35 * w2);
+}
+
+// Open-sky dusk/night additive warm-lift (light_pool_mode == 2): keeps the map's dusk/night
+// palette intact outside pools while warmly lifting surfaces inside pools with GPU-side flicker.
+vec3 lp_outdoor_lift(vec3 key_col, vec4 lp, vec2 xz, vec3 own, float gain) {
+	if (!lp_is_outdoor() || lp.a <= 0.002) {
+		return key_col;
+	}
+	float k = clamp(light_pool_outdoor.x, 0.0, 1.0);
+	float s = clamp(lp.a * lp_flicker(xz, lp.rgb), 0.0, 1.0);
+	float wash = smoothstep(0.02, 0.42, s);
+	float body = smoothstep(0.28, 0.72, s);
+	float core = smoothstep(0.68, 0.96, s);
+	float cool = lp_cool(lp.rgb);
+	vec3 pcol = lp_lin(lp.rgb);
+	vec3 warm_core = mix(pcol, vec3(1.0, 0.82, 0.46), 0.45 * (1.0 - cool));
+	float base_l = max(lp_luma(own), 0.06);
+	vec3 surface_val = clamp(mix(vec3(base_l), own, 0.55) / max(base_l, 0.14), vec3(0.35), vec3(1.45));
+	float deblue = wash * k * (1.0 - cool) * 0.35;
+	vec3 col = mix(key_col, vec3(lp_luma(key_col)), deblue);
+	vec3 lift = pcol * (0.20 * wash + 0.38 * body) + warm_core * (0.34 * core);
+	return col + lift * surface_val * (k * gain);
 }
 
 // `c` at luminance 1 (hue and saturation kept).
@@ -426,17 +478,33 @@ vec3 lp_room(vec4 lp, vec3 own) {
 // is read as an arch up the face (lp_wall_read; `h` meters above the wall's foot), its steps'
 // edges LP_WALL_SOFT times the floor's.
 vec3 lp_wall(vec3 key, float course, vec3 wp, vec3 n, float h) {
-	if (light_pool_on <= 0.0) {
-		return key;
+	if (lp_is_enclosed()) {
+		vec4 lp = lp_wall_read(wp, n, h);
+		return lp_room_w(lp, key * LP_WALL_LIFT, LP_WALL_SOFT) * clamp(course, LP_COURSE.x, LP_COURSE.y);
 	}
-	vec4 lp = lp_wall_read(wp, n, h);
-	return lp_room_w(lp, key * LP_WALL_LIFT, LP_WALL_SOFT) * clamp(course, LP_COURSE.x, LP_COURSE.y);
+	if (lp_is_outdoor()) {
+		vec4 lp = lp_wall_read(wp, n, h);
+		return lp_outdoor_lift(key, lp, wp.xz, key * clamp(course, LP_COURSE.x, LP_COURSE.y), 0.95);
+	}
+	return key;
+}
+
+// What a painted surface shows at map `xz`: `key` with no pools, enclosed room repaint in mode 1,
+// or open-sky dusk/night additive warm-lift in mode 2.
+vec3 lp_paint_at(vec3 key, vec4 lp, vec3 own, vec2 xz) {
+	if (lp_is_enclosed()) {
+		return lp_room(lp, own);
+	}
+	if (lp_is_outdoor()) {
+		return lp_outdoor_lift(key, lp, xz, own, 0.95);
+	}
+	return key;
 }
 
 // What a painted surface shows: `key` (its colour from the key light) with no pools, else the
-// room's paint (lp_room) for its own lit tone `own`; the key gives nothing under pools.
+// room's paint (lp_room) in mode 1 or additive warm-lift in mode 2.
 vec3 lp_paint(vec3 key, vec4 lp, vec3 own) {
-	return light_pool_on > 0.0 ? lp_room(lp, own) : key;
+	return lp_paint_at(key, lp, own, vec2(0.0));
 }
 
 // The map direction from `xz` toward the nearest pool's source: up the field's gradient, unit, fading
@@ -460,7 +528,7 @@ vec2 lp_source_dir(vec2 xz) {
 // ground under it does. vec4(0) when none is found.
 vec4 lp_plant_source(vec3 base, out vec3 src) {
 	src = base + vec3(0.0, LP_SRC_Y, 0.0);
-	if (light_pool_on <= 0.0) {
+	if (!lp_any_active()) {
 		return vec4(0.0);
 	}
 	float r = LP_PLANT_REACH;
@@ -569,7 +637,7 @@ vec3 lp_rock(vec3 wp, vec3 plane, vec3 own) {
 	// stronger: read where it stands, a boulder's top at a pool's edge fell into the shade step while
 	// its sides took the middle, and the top read as a hole.
 	float top = smoothstep(0.45, 0.8, plane.y);
-	if (top > 0.0 && light_pool_on > 0.0) {
+	if (top > 0.0 && lp_any_active()) {
 		vec4 f = lp_fetch_smooth(wp.xz + lp_source_dir(wp.xz) * LP_FRONT_M);
 		float st = f.a * LP_FACE.y * top;
 		if (st > lp.a) {

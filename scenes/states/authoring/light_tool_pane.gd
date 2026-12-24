@@ -34,7 +34,7 @@ const TIPS := {
 }
 const NEXT_CAPTION := "Next light"
 const PICKED_CAPTION := "This light"
-const OPEN_SKY := "Lights only show in enclosed places."
+const OPEN_SKY := "Lights glow indoors and outdoors at dusk or night."
 
 var kinds: TileField
 var delete_button: Pebble
@@ -135,5 +135,7 @@ static func drawn(kind: String) -> ImageTexture:
 			var d := Vector2(x + 0.5 - center.x, (y + 0.5 - center.y) * 1.45).length() / reach
 			var w := clampf(1.0 - d, 0.0, 1.0)
 			w = lerpf(w, smoothstep(0.0, 0.12, 1.0 - d), firm) * float(p["strength"])
-			img.set_pixel(x, y, LightMarks.DARK.lightened(0.07).lerp(color, smoothstep(0.0, 0.35, w)))
+			img.set_pixel(
+				x, y, LightMarks.DARK.lightened(0.07).lerp(color, smoothstep(0.0, 0.35, w))
+			)
 	return ImageTexture.create_from_image(RoomToolPane.rounded(img, CORNER_PX))

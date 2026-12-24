@@ -156,8 +156,19 @@ void fragment() {
 			continue;
 		}
 		vec2 rel = world_pos.xz - dp.xy;
-		float r = max(dp.z, 0.25);
 		float dist = length(rel);
+		// Procedural raindrop impulses (WaterRippleRegistry, z < -0.001 holds -life in [-1, 0]):
+		// delicate expanding ring with no wading collar, no boat V-wake, and skipped on ice.
+		if (dp.z < -0.001) {
+			if (ice_k < 0.5) {
+				float life = clamp(-dp.z, 0.0, 1.0);
+				float drop_r = mix(0.08, 0.52, life);
+				float drop_ring = 1.0 - smoothstep(0.025, 0.055, abs(dist - drop_r));
+				token_foam = max(token_foam, drop_ring * (1.0 - life) * 0.72);
+			}
+			continue;
+		}
+		float r = max(dp.z, 0.25);
 		// Soft contact collar right around the wading token's silhouette.
 		float collar = (1.0 - smoothstep(r * 0.85, r * 1.35, dist));
 		// Expanding stepped painterly ripple arcs.
@@ -189,7 +200,7 @@ void fragment() {
 	wash_alpha = mix(wash_alpha, 0.96, ice_k);
 	float alpha = clamp(max(wash_alpha, white * 0.95) * edge_alpha, 0.0, 1.0);
 
-	if (light_pool_on > 0.0) {
+	if (lp_is_enclosed()) {
 		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
 		vec3 room_wash = lp_room(lp, wash);
 		vec3 room_foam = lp_room(lp, p_foam);
@@ -219,12 +230,16 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		if (light_pool_on > 0.0) {
+		if (lp_is_enclosed()) {
 			wc = f_lit;
 		} else {
 			float cs = cloud_shadow_factor(world_pos.xz);
 			if (cs > 0.0) {
 				wc = mix(wc, f_shd, cs * (1.0 - cast * 0.8));
+			}
+			if (lp_is_outdoor()) {
+				vec4 olp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+				wc = lp_outdoor_lift(wc, olp, world_pos.xz, max(f_lit, vec3(0.14)), 0.75);
 			}
 			wc = painter_air_apply_perspective(wc, world_pos, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		}

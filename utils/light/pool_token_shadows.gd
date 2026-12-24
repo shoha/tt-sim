@@ -51,13 +51,14 @@ static func foot_radius(body: Vector4, radius: float) -> float:
 
 ## The cast shadow of each token (`tokens`: xy its map XZ, z its radius in meters, w its feet's
 ## height; `bodies`: body_of each, in the same order, or empty) in `field`: one Vector4 each (see
-## the header). All zero while the field is off. Pure but for reading the field.
+## the header). All zero outside Mode.ENCLOSED (painter_ground_body only reads tok_cast in enclosed
+## mode). Pure but for reading the field.
 static func casts(
 	tokens: PackedVector4Array, bodies: PackedVector4Array, field: LightPoolField
 ) -> PackedVector4Array:
 	var out := PackedVector4Array()
 	out.resize(tokens.size())
-	if field == null or not field.is_active() or field.count() == 0:
+	if field == null or not field.is_enclosed() or field.count() == 0:
 		return out
 	for i in tokens.size():
 		var t := tokens[i]
