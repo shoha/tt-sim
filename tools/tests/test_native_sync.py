@@ -244,11 +244,11 @@ class TestBuildAndLockfile(unittest.TestCase):
     def test_builder_fallback_order(self) -> None:
         with mock.patch.dict(os.environ, {"TT_SCONS_CMD": ""}):
             with mock.patch.object(native_sync.shutil, "which", side_effect=lambda x: "/bin/scons" if x == "scons" else None):
-                self.assertEqual(native_sync.resolve_builder(), ["scons"])
+                self.assertEqual(native_sync.resolve_builder(), ["/bin/scons"])
             with mock.patch.object(native_sync.shutil, "which", side_effect=lambda x: "/bin/uvx" if x == "uvx" else None):
-                self.assertEqual(native_sync.resolve_builder(), ["uvx", "--from", "scons", "scons"])
+                self.assertEqual(native_sync.resolve_builder(), ["/bin/uvx", "--from", "scons", "scons"])
             with mock.patch.object(native_sync.shutil, "which", side_effect=lambda x: "/bin/pipx" if x == "pipx" else None):
-                self.assertEqual(native_sync.resolve_builder(), ["pipx", "run", "scons"])
+                self.assertEqual(native_sync.resolve_builder(), ["/bin/pipx", "run", "scons"])
             with mock.patch.object(native_sync.shutil, "which", return_value=None):
                 self.assertIsNone(native_sync.resolve_builder())
 
@@ -350,6 +350,308 @@ class TestBuildAndLockfile(unittest.TestCase):
                     self.assertEqual(json.load(handle)["token"], lock.token)
 
             self.assertFalse(os.path.exists(lock_path))
+
+
+def _make_fake_mingw_root(root: str, compilers: tuple[str, ...]) -> str:
+    bin_dir = os.path.join(root, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    for name in compilers:
+        with open(os.path.join(bin_dir, name), "wb") as handle:
+            handle.write(b"MZ-fake")
+    return root
+
+
+class TestWindowsShimAndMinGW(unittest.TestCase):
+    def test_windows_resolve_builder_wraps_cmd_and_bat_shims(self) -> None:
+        with mock.patch.object(native_sync.os, "name", "nt"):
+            with mock.patch.dict(os.environ, {"TT_SCONS_CMD": ""}):
+                scons_cmd = r"C:\Users\hshore\scoop\shims\scons.cmd"
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda x: scons_cmd if x == "scons" else None,
+                ):
+                    self.assertEqual(
+                        native_sync.resolve_builder(),
+                        ["cmd.exe", "/c", scons_cmd],
+                    )
+
+                uvx_cmd = r"C:\Users\hshore\scoop\shims\uvx.CMD"
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda x: uvx_cmd if x == "uvx" else None,
+                ):
+                    self.assertEqual(
+                        native_sync.resolve_builder(),
+                        ["cmd.exe", "/c", uvx_cmd, "--from", "scons", "scons"],
+                    )
+
+                pipx_bat = r"C:\tools\pipx.bat"
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda x: pipx_bat if x == "pipx" else None,
+                ):
+                    self.assertEqual(
+                        native_sync.resolve_builder(),
+                        ["cmd.exe", "/c", pipx_bat, "run", "scons"],
+                    )
+
+                scons_exe = r"C:\Python312\Scripts\scons.exe"
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda x: scons_exe if x == "scons" else None,
+                ):
+                    self.assertEqual(native_sync.resolve_builder(), [scons_exe])
+
+    def test_windows_tt_scons_cmd_wraps_batch_shim_but_not_exe(self) -> None:
+        with mock.patch.object(native_sync.os, "name", "nt"):
+            shim = r"C:\Users\hshore\scoop\shims\scons.cmd"
+            with mock.patch.dict(os.environ, {"TT_SCONS_CMD": f'"{shim}" --verbose'}):
+                self.assertEqual(
+                    native_sync.resolve_builder(),
+                    ["cmd.exe", "/c", shim, "--verbose"],
+                )
+
+            with mock.patch.dict(os.environ, {"TT_SCONS_CMD": "scons --quiet"}):
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda x: shim if x == "scons" else None,
+                ):
+                    self.assertEqual(
+                        native_sync.resolve_builder(),
+                        ["cmd.exe", "/c", shim, "--quiet"],
+                    )
+
+            with mock.patch.dict(
+                os.environ,
+                {"TT_SCONS_CMD": r'"C:\Python312\python.exe" "C:\tools\fake scons.py"'},
+            ):
+                self.assertEqual(
+                    native_sync.resolve_builder(),
+                    [r"C:\Python312\python.exe", r"C:\tools\fake scons.py"],
+                )
+
+    def test_is_valid_mingw_prefix_rejects_posix_msys_and_classifies_compilers(self) -> None:
+        for bogus in ("", "   ", "/mingw64", "/mingw64/", "/ucrt64", "/clang64", "/usr"):
+            self.assertFalse(native_sync._is_valid_mingw_prefix(bogus), bogus)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_root = os.path.join(tmp, "empty")
+            os.makedirs(os.path.join(empty_root, "bin"), exist_ok=True)
+            self.assertFalse(native_sync._is_valid_mingw_prefix(empty_root))
+
+            llvm_root = _make_fake_mingw_root(
+                os.path.join(tmp, "llvm"),
+                ("x86_64-w64-mingw32-clang++.exe", "x86_64-w64-mingw32-g++.exe"),
+            )
+            self.assertTrue(native_sync._is_valid_mingw_prefix(llvm_root))
+            self.assertEqual(native_sync._inspect_mingw_prefix(llvm_root), (True, True))
+
+            clang_only_root = _make_fake_mingw_root(
+                os.path.join(tmp, "clang_only"),
+                ("clang++.exe",),
+            )
+            self.assertEqual(native_sync._inspect_mingw_prefix(clang_only_root), (True, True))
+
+            gcc_root = _make_fake_mingw_root(
+                os.path.join(tmp, "gcc"),
+                ("x86_64-w64-mingw32-g++.exe",),
+            )
+            self.assertTrue(native_sync._is_valid_mingw_prefix(gcc_root))
+            self.assertEqual(native_sync._inspect_mingw_prefix(gcc_root), (True, False))
+
+    def test_windows_build_scrubs_git_bash_mingw_prefix_when_no_mingw_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _make_fake_native_tree(tmp)
+            captured: dict[str, object] = {}
+            scons_shim = r"C:\Users\hshore\scoop\shims\scons.cmd"
+            orig_run = subprocess.run
+
+            def fake_run(cmd, *args, **kwargs):
+                if cmd and cmd[0] == "cmd.exe":
+                    captured["cmd"] = list(cmd)
+                    captured["env"] = dict(kwargs.get("env") or {})
+                    _write_fake_artifacts(tmp, plat="windows", arch="x86_64")
+                    return subprocess.CompletedProcess(args=cmd, returncode=0)
+                return orig_run(cmd, *args, **kwargs)
+
+            env_patch = {
+                "TT_SCONS_CMD": "",
+                "TT_MINGW_PREFIX": "",
+                "MINGW_PREFIX": "/mingw64",
+                "PATH": r"C:\Windows\System32",
+            }
+            with mock.patch.object(native_sync.os, "name", "nt"):
+                with mock.patch.dict(os.environ, env_patch, clear=False):
+                    with mock.patch.object(
+                        native_sync.shutil,
+                        "which",
+                        side_effect=lambda x: scons_shim if x == "scons" else None,
+                    ):
+                        with mock.patch.object(
+                            native_sync, "_common_windows_mingw_dirs", return_value=[]
+                        ):
+                            with mock.patch.object(native_sync.subprocess, "run", side_effect=fake_run):
+                                with mock.patch.object(native_sync, "is_godot_running", return_value=False):
+                                    res = native_sync.run_build(
+                                        tmp, plat="windows", arch="x86_64", quiet=True
+                                    )
+
+            self.assertEqual(res["exit_code"], 0)
+            cmd = captured["cmd"]
+            assert isinstance(cmd, list)
+            self.assertEqual(cmd[:3], ["cmd.exe", "/c", scons_shim])
+            self.assertNotIn("use_mingw=yes", cmd)
+            self.assertFalse(any(arg.startswith("mingw_prefix=") for arg in cmd), cmd)
+            child_env = captured["env"]
+            assert isinstance(child_env, dict)
+            self.assertNotIn("MINGW_PREFIX", child_env)
+
+    def test_windows_build_tt_mingw_prefix_and_gcc_only_prepend_bin_and_scrub_posix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            _make_fake_native_tree(repo)
+            llvm_root = _make_fake_mingw_root(
+                os.path.join(tmp, "llvm-mingw"),
+                ("x86_64-w64-mingw32-clang++.exe",),
+            )
+            gcc_root = _make_fake_mingw_root(
+                os.path.join(tmp, "gcc-mingw"),
+                ("x86_64-w64-mingw32-g++.exe",),
+            )
+            orig_run = subprocess.run
+
+            for root, expected_llvm in ((llvm_root, "yes"), (gcc_root, "no")):
+                captured: dict[str, object] = {}
+
+                def fake_run(cmd, *args, **kwargs):
+                    if cmd and cmd[0] == "cmd.exe":
+                        captured["cmd"] = list(cmd)
+                        captured["env"] = dict(kwargs.get("env") or {})
+                        _write_fake_artifacts(repo, plat="windows", arch="x86_64")
+                        return subprocess.CompletedProcess(args=cmd, returncode=0)
+                    return orig_run(cmd, *args, **kwargs)
+
+                env_patch = {
+                    "TT_SCONS_CMD": "",
+                    "TT_MINGW_PREFIX": root,
+                    "MINGW_PREFIX": "/mingw64",
+                    "PATH": r"C:\Windows\System32",
+                }
+                with mock.patch.object(native_sync.os, "name", "nt"):
+                    with mock.patch.dict(os.environ, env_patch, clear=False):
+                        with mock.patch.object(
+                            native_sync,
+                            "resolve_builder",
+                            return_value=["cmd.exe", "/c", r"C:\scoop\shims\scons.cmd"],
+                        ):
+                            with mock.patch.object(native_sync.subprocess, "run", side_effect=fake_run):
+                                with mock.patch.object(native_sync, "is_godot_running", return_value=False):
+                                    res = native_sync.run_build(
+                                        repo, plat="windows", arch="x86_64", force=True, quiet=True
+                                    )
+
+                self.assertEqual(res["exit_code"], 0)
+                cmd = captured["cmd"]
+                assert isinstance(cmd, list)
+                self.assertIn("use_mingw=yes", cmd)
+                self.assertIn(f"use_llvm={expected_llvm}", cmd)
+                self.assertIn(f"mingw_prefix={root.replace(chr(92), '/')}", cmd)
+                child_env = captured["env"]
+                assert isinstance(child_env, dict)
+                self.assertNotIn("MINGW_PREFIX", child_env)
+                expected_bin = os.path.join(root, "bin")
+                self.assertTrue(
+                    child_env["PATH"].startswith(expected_bin + ";"),
+                    child_env["PATH"],
+                )
+
+    def test_windows_mingw_discovery_priority_path_and_scoop_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = os.path.join(tmp, "home")
+            scoop_llvm = _make_fake_mingw_root(
+                os.path.join(fake_home, "scoop", "apps", "llvm-mingw", "current"),
+                ("x86_64-w64-mingw32-clang++.exe",),
+            )
+            msvc_llvm = _make_fake_mingw_root(
+                os.path.join(tmp, "ProgramFilesLLVM"),
+                ("clang++.exe",),
+            )
+            scoop_shim_dir = os.path.join(fake_home, "scoop", "shims")
+            os.makedirs(scoop_shim_dir, exist_ok=True)
+            shim_clang = os.path.join(scoop_shim_dir, "clang++.exe")
+            with open(shim_clang, "wb") as handle:
+                handle.write(b"MZ-shim")
+
+            # Standalone MSVC clang++ (no sibling MinGW compilers) and Scoop shim (parent != bin)
+            # are skipped so discovery falls through cleanly to Scoop's llvm-mingw/current!
+            for found_clang in (
+                os.path.join(msvc_llvm, "bin", "clang++.exe"),
+                shim_clang,
+            ):
+                with mock.patch.dict(
+                    os.environ,
+                    {"TT_MINGW_PREFIX": "", "MINGW_PREFIX": "/mingw64", "SCOOP": ""},
+                    clear=False,
+                ):
+                    with mock.patch.object(
+                        native_sync.shutil,
+                        "which",
+                        side_effect=lambda tool: found_clang if tool == "clang++" else None,
+                    ):
+                        with mock.patch.object(
+                            native_sync.os.path,
+                            "expanduser",
+                            side_effect=lambda p: fake_home if p == "~" else p,
+                        ):
+                            resolved = native_sync.resolve_windows_mingw()
+                self.assertEqual(resolved, (scoop_llvm, True))
+
+            # Scoop's mingw-mstorsjo-llvm-msvcrt takes priority over generic llvm-mingw.
+            scoop_msvcrt = _make_fake_mingw_root(
+                os.path.join(fake_home, "scoop", "apps", "mingw-mstorsjo-llvm-msvcrt", "current"),
+                ("x86_64-w64-mingw32-clang++.exe",),
+            )
+            with mock.patch.dict(
+                os.environ,
+                {"TT_MINGW_PREFIX": "", "MINGW_PREFIX": "/mingw64", "SCOOP": ""},
+                clear=False,
+            ):
+                with mock.patch.object(native_sync.shutil, "which", return_value=None):
+                    with mock.patch.object(
+                        native_sync.os.path,
+                        "expanduser",
+                        side_effect=lambda p: fake_home if p == "~" else p,
+                    ):
+                        self.assertEqual(
+                            native_sync.resolve_windows_mingw(),
+                            (scoop_msvcrt, True),
+                        )
+
+            # PATH discovery picks up x86_64-w64-mingw32-clang++ when parent dir is bin.
+            path_mingw = _make_fake_mingw_root(
+                os.path.join(tmp, "path-mingw"),
+                ("x86_64-w64-mingw32-clang++.exe",),
+            )
+            path_clang = os.path.join(path_mingw, "bin", "x86_64-w64-mingw32-clang++.exe")
+            with mock.patch.dict(
+                os.environ,
+                {"TT_MINGW_PREFIX": "", "MINGW_PREFIX": "/mingw64", "SCOOP": ""},
+                clear=False,
+            ):
+                with mock.patch.object(
+                    native_sync.shutil,
+                    "which",
+                    side_effect=lambda tool: path_clang if tool == "x86_64-w64-mingw32-clang++" else None,
+                ):
+                    self.assertEqual(
+                        native_sync.resolve_windows_mingw(),
+                        (path_mingw, True),
+                    )
 
 
 class TestGitHooksInstallAndExecution(unittest.TestCase):

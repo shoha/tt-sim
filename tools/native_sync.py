@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -552,17 +553,195 @@ def parse_command_override(override: str, posix: bool | None = None) -> list[str
     return tokens
 
 
+_MSYS_POSIX_PREFIX_RE = re.compile(
+    r"^/(mingw32|mingw64|ucrt64|clang32|clang64|clangarm64|msys64|usr)(/|$)",
+    re.IGNORECASE,
+)
+_MINGW_LLVM_COMPILERS = ("x86_64-w64-mingw32-clang++.exe", "clang++.exe")
+_MINGW_GCC_COMPILERS = ("x86_64-w64-mingw32-g++.exe",)
+_MINGW_SIBLING_COMPILERS = (
+    "x86_64-w64-mingw32-clang++.exe",
+    "x86_64-w64-mingw32-clang.exe",
+    "x86_64-w64-mingw32-g++.exe",
+    "x86_64-w64-mingw32-gcc.exe",
+)
+
+
+def _wrap_windows_batch_cmd(cmd: list[str]) -> list[str]:
+    """On Windows, wrap .cmd/.bat commands with cmd.exe /c for shell=False execution."""
+    if os.name != "nt" or not cmd:
+        return cmd
+    exe = cmd[0]
+    lower = exe.lower()
+    if not lower.endswith((".cmd", ".bat", ".exe", ".com")):
+        resolved = shutil.which(exe)
+        if resolved and resolved.lower().endswith((".cmd", ".bat")):
+            exe = resolved
+            lower = exe.lower()
+    if lower.endswith((".cmd", ".bat")):
+        return ["cmd.exe", "/c", exe, *cmd[1:]]
+    return cmd
+
+
+def _inspect_mingw_prefix(path: str) -> tuple[bool, bool]:
+    """Validate a Windows MinGW/llvm-mingw root and return (is_valid, use_llvm).
+
+    Rejects MSYS2/Git Bash POSIX prefixes such as /mingw64 and requires an existing
+    <root>/bin directory containing a Windows Clang or MinGW GCC C++ compiler.
+    """
+    raw = path.strip()
+    if not raw:
+        return False, False
+    normalized = raw.replace("\\", "/")
+    if _MSYS_POSIX_PREFIX_RE.match(normalized):
+        return False, False
+    if sys.platform == "win32" and normalized.startswith("/") and not normalized.startswith("//"):
+        return False, False
+    expanded = os.path.expanduser(raw)
+    bin_dir = os.path.join(expanded, "bin")
+    if not os.path.isdir(bin_dir):
+        return False, False
+    for compiler in _MINGW_LLVM_COMPILERS:
+        if os.path.isfile(os.path.join(bin_dir, compiler)):
+            return True, True
+    for compiler in _MINGW_GCC_COMPILERS:
+        if os.path.isfile(os.path.join(bin_dir, compiler)):
+            return True, False
+    return False, False
+
+
+def _is_valid_mingw_prefix(path: str) -> bool:
+    """Return True if path is a real Windows MinGW/llvm-mingw toolchain root."""
+    valid, _ = _inspect_mingw_prefix(path)
+    return valid
+
+
+def _common_windows_mingw_dirs(env: dict[str, str]) -> list[str]:
+    """Candidate Windows llvm-mingw install roots, preferring msvcrt Scoop installs."""
+    candidates: list[str] = []
+    scoop_roots: list[str] = []
+    env_scoop = env.get("SCOOP", "").strip()
+    if env_scoop:
+        scoop_roots.append(os.path.expanduser(env_scoop))
+    home_scoop = os.path.join(os.path.expanduser("~"), "scoop")
+    if home_scoop not in scoop_roots:
+        scoop_roots.append(home_scoop)
+
+    for scoop_root in scoop_roots:
+        for pkg in ("mingw-mstorsjo-llvm-msvcrt", "llvm-mingw"):
+            cand = os.path.join(scoop_root, "apps", pkg, "current")
+            if cand not in candidates:
+                candidates.append(cand)
+        apps_dir = os.path.join(scoop_root, "apps")
+        if os.path.isdir(apps_dir):
+            try:
+                for entry in sorted(os.listdir(apps_dir)):
+                    low = entry.lower()
+                    if "llvm" in low and "mingw" in low:
+                        cand = os.path.join(apps_dir, entry, "current")
+                        if cand not in candidates:
+                            candidates.append(cand)
+            except OSError:
+                pass
+
+    for fixed in ("C:/llvm-mingw", "D:/llvm-mingw"):
+        if fixed not in candidates:
+            candidates.append(fixed)
+    return candidates
+
+
+def resolve_windows_mingw(env: dict[str, str] | None = None) -> tuple[str, bool] | None:
+    """Resolve a validated Windows MinGW/llvm-mingw root and whether to use LLVM.
+
+    Priority order:
+      1. TT_MINGW_PREFIX (if valid)
+      2. MINGW_PREFIX (if valid; rejects MSYS2/Git Bash POSIX values like /mingw64)
+      3. x86_64-w64-mingw32-clang++, clang++ (with sibling MinGW compilers), or
+         x86_64-w64-mingw32-g++ on PATH whose parent directory is `bin`
+      4. Common install roots (Scoop mingw-mstorsjo-llvm-msvcrt / llvm-mingw,
+         C:/llvm-mingw, D:/llvm-mingw)
+    """
+    src_env = os.environ if env is None else env
+
+    for var_name in ("TT_MINGW_PREFIX", "MINGW_PREFIX"):
+        raw = src_env.get(var_name, "").strip()
+        if not raw:
+            continue
+        valid, use_llvm = _inspect_mingw_prefix(raw)
+        if valid:
+            return os.path.expanduser(raw).rstrip("/\\"), use_llvm
+
+    search_path = (src_env.get("PATH") or src_env.get("Path")) if env is not None else None
+    for tool, require_sibling_mingw in (
+        ("x86_64-w64-mingw32-clang++", False),
+        ("clang++", True),
+        ("x86_64-w64-mingw32-g++", False),
+    ):
+        found = shutil.which(tool) if env is None else shutil.which(tool, path=search_path)
+        if not found:
+            continue
+        parent = os.path.dirname(os.path.abspath(found))
+        if os.path.basename(parent).lower() != "bin":
+            continue
+        root = os.path.dirname(parent)
+        if require_sibling_mingw and not any(
+            os.path.isfile(os.path.join(parent, sib)) for sib in _MINGW_SIBLING_COMPILERS
+        ):
+            continue
+        valid, use_llvm = _inspect_mingw_prefix(root)
+        if valid:
+            return root.rstrip("/\\"), use_llvm
+
+    for cand in _common_windows_mingw_dirs(dict(src_env)):
+        valid, use_llvm = _inspect_mingw_prefix(cand)
+        if valid:
+            return cand.rstrip("/\\"), use_llvm
+
+    return None
+
+
+def _prepare_windows_build_env(
+    base_env: dict[str, str],
+    mingw_info: tuple[str, bool] | None,
+) -> dict[str, str]:
+    """Prepare child environment for Windows SCons builds.
+
+    Strips invalid POSIX MINGW_PREFIX (e.g. Git Bash's /mingw64) so godot-cpp's
+    tools/windows.py never consumes it, and prepends <mingw_root>/bin to PATH
+    when a validated MinGW/llvm-mingw root is active.
+    """
+    child_env = dict(base_env)
+    raw_mingw = child_env.get("MINGW_PREFIX", "")
+    if raw_mingw and not _is_valid_mingw_prefix(raw_mingw):
+        child_env.pop("MINGW_PREFIX", None)
+    if mingw_info is not None:
+        mingw_root, _ = mingw_info
+        bin_dir = os.path.join(mingw_root, "bin")
+        path_sep = ";" if os.name == "nt" else os.pathsep
+        path_key = "PATH" if ("PATH" in child_env or "Path" not in child_env) else "Path"
+        existing = child_env.get(path_key, "")
+        parts = [p for p in existing.split(path_sep) if p] if existing else []
+        norm_bin = os.path.normcase(os.path.normpath(bin_dir))
+        if not parts or os.path.normcase(os.path.normpath(parts[0])) != norm_bin:
+            child_env[path_key] = f"{bin_dir}{path_sep}{existing}" if existing else bin_dir
+    return child_env
+
+
 def resolve_builder() -> list[str] | None:
     """Resolve SCons invocation: TT_SCONS_CMD -> scons -> uvx -> pipx."""
     override = os.environ.get("TT_SCONS_CMD", "").strip()
     if override:
-        return parse_command_override(override)
-    if shutil.which("scons"):
-        return ["scons"]
-    if shutil.which("uvx"):
-        return ["uvx", "--from", "scons", "scons"]
-    if shutil.which("pipx"):
-        return ["pipx", "run", "scons"]
+        parsed = parse_command_override(override)
+        return _wrap_windows_batch_cmd(parsed) if parsed else None
+    scons_path = shutil.which("scons")
+    if scons_path:
+        return _wrap_windows_batch_cmd([scons_path])
+    uvx_path = shutil.which("uvx")
+    if uvx_path:
+        return _wrap_windows_batch_cmd([uvx_path, "--from", "scons", "scons"])
+    pipx_path = shutil.which("pipx")
+    if pipx_path:
+        return _wrap_windows_batch_cmd([pipx_path, "run", "scons"])
     return None
 
 
@@ -745,12 +924,20 @@ def _run_build_locked(
         f"arch={arch}",
         f"target={target}",
     ]
+    child_env: dict[str, str] | None = None
     if plat == "windows":
-        mingw_prefix = (
-            os.environ.get("TT_MINGW_PREFIX") or os.environ.get("MINGW_PREFIX") or ""
-        ).strip()
-        if mingw_prefix:
-            cmd.extend(["use_mingw=yes", "use_llvm=yes", f"mingw_prefix={mingw_prefix}"])
+        mingw_info = resolve_windows_mingw()
+        child_env = _prepare_windows_build_env(dict(os.environ), mingw_info)
+        if mingw_info is not None:
+            mingw_root, use_llvm = mingw_info
+            mingw_prefix_arg = mingw_root.replace("\\", "/")
+            cmd.extend(
+                [
+                    "use_mingw=yes",
+                    f"use_llvm={'yes' if use_llvm else 'no'}",
+                    f"mingw_prefix={mingw_prefix_arg}",
+                ]
+            )
 
     if not quiet:
         print(f"native_sync: running {' '.join(cmd)}", file=log_stream)
@@ -761,6 +948,7 @@ def _run_build_locked(
         proc = subprocess.run(
             cmd,
             cwd=repo_root,
+            env=child_env,
             stdout=proc_stdout,
             stderr=proc_stderr,
         )
