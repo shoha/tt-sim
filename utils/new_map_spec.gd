@@ -5,12 +5,15 @@ extends RefCounted
 ## ground accents and NewMap. Kept apart from NewMap so the starting landform generators and
 ## proving ground compile only when a map is actually created.
 
-## Map size choices in feet; one grid cell is 5 ft, so these are 20, 30 and 40 cells, even
-## counts that keep grid lines on the origin.
+## Map size choices for random Any-size draws; one grid cell is 5 ft (20, 30, 40 cells).
 const SIZES_FT: Array[int] = [100, 150, 200]
+## Large map preset for 512 m (336 cells = 1,680 ft, within MAX_SIZE_CELLS = 384).
+const SIZE_512M_FT := 1680
+## Ready-to-pick map size presets shown in NewMapDialog and NewMapCard.
+const PRESET_SIZES_FT: Array[int] = [100, 150, 200, 300, 400, SIZE_512M_FT]
 const DEFAULT_SIZE_FT := 100
 const FEET_PER_CELL := 5.0
-const RECOMMENDED_MAX_FT := 250
+const RECOMMENDED_MAX_FT := SIZE_512M_FT
 const MAX_FT := MapDocument.MAX_SIZE_CELLS * 5
 const MIN_FT := MapDocument.MIN_SIZE_CELLS * 5
 ## Name of a map created in authoring until the author names it.
@@ -68,3 +71,25 @@ static func _even_cells(half_extent_m: float, cell_size_m: float) -> int:
 ## both take a 32-bit int, and MapDocumentIO writes the seed as a JSON number.
 static func random_seed() -> int:
 	return randi() & 0x7fffffff
+
+
+## Display label for a map size preset ("512 m" for SIZE_512M_FT, else "%d ft"). Pure.
+static func size_label(feet: int) -> String:
+	return "512 m" if feet == SIZE_512M_FT else "%d ft" % feet
+
+
+## Parses a typed seed: -1 for none (empty), -2 for anything other than a 31-bit non-negative int.
+## Validates digits and length before calling to_int() so huge numbers never trigger C++ overflow
+## errors and signed forms like "-0" or "+5" are rejected cleanly.
+static func parse_seed(text: String) -> int:
+	var trimmed := text.strip_edges()
+	if trimmed == "":
+		return -1
+	if trimmed.length() > 10:
+		return -2
+	for i in trimmed.length():
+		var code := trimmed.unicode_at(i)
+		if code < 48 or code > 57:
+			return -2
+	var value := trimmed.to_int()
+	return value if value >= 0 and value <= 0x7fffffff else -2

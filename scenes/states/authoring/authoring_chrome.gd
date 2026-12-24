@@ -44,6 +44,8 @@ const ACTION_UNDO := &"undo"
 const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
+const ACTION_TOKENS := &"tokens"
+const ACTION_REMIX := &"remix_seed"
 const ACTION_ATMOSPHERE := &"atmosphere"
 const ACTION_CONTOURS := &"contours"
 const ACTION_CUTAWAY := &"cutaway"
@@ -64,9 +66,21 @@ const ACTION_ITEMS: Array[Dictionary] = [
 		"tooltip": "Leave map building (Esc)"
 	},
 ]
-## Quiet bottom-right utility pebbles while building: Atmosphere (season, sun, weather), Measure
-## (synced with M), and live Settings.
+## Quiet bottom-right utility pebbles while building: Tokens, Remix Seed, Atmosphere, Contours,
+## Cutaway, Measure (synced with M), and live Settings.
 const UTILITY_ITEMS: Array[Dictionary] = [
+	{
+		"id": ACTION_TOKENS,
+		"icon": "users",
+		"word": "Tokens",
+		"tooltip": "Stage encounter tokens: place, hide for ambush, edit HP, duplicate or remove",
+	},
+	{
+		"id": ACTION_REMIX,
+		"icon": "rotate-clockwise",
+		"word": "Remix",
+		"tooltip": "Remix map seed: regenerate scatter while preserving sculpted and built layers",
+	},
 	{
 		"id": ACTION_ATMOSPHERE,
 		"icon": "section-sky",

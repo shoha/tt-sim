@@ -101,6 +101,7 @@ var saving: AuthoringSaving = null
 var _game_map: GameMap = null
 var _designer_config: Dictionary = {}
 var _environment := LevelEnvironmentManager.new()
+var _meta_history: AuthoringMetaHistory = AuthoringMetaHistory.new(self)
 var _ui_layer: CanvasLayer = null
 ## The camera model play uses too: whole-map zoom, pan bounds, near plane, shadow reach.
 var _view_fit := MapViewFit.new()
@@ -202,6 +203,8 @@ func _build_ui() -> void:
 	panel.leave_pressed.connect(request_leave)
 	panel.undo_pressed.connect(undo)
 	panel.redo_pressed.connect(redo)
+	panel.tokens_pressed.connect(_on_tokens_pressed)
+	panel.remix_pressed.connect(remix_seed)
 	panel.atmosphere_pressed.connect(_on_atmosphere_pressed)
 	panel.contours_pressed.connect(_on_contours_pressed)
 	panel.cutaway_pressed.connect(_on_cutaway_pressed)
@@ -209,14 +212,11 @@ func _build_ui() -> void:
 	panel.settings_pressed.connect(_on_settings_pressed)
 	welcome.dismissed.connect(panel.refresh_atmosphere_layout)
 	welcome.visibility_changed.connect(panel.refresh_atmosphere_layout)
-	var atmosphere := panel.atmosphere_card()
-	if atmosphere != null:
-		atmosphere.look_changed.connect(_on_atmosphere_look_changed)
-		atmosphere.environment_changed.connect(_on_atmosphere_environment_changed)
-		atmosphere.atmosphere_changed.connect(_on_atmosphere_changed)
-		atmosphere.sun_changed.connect(_on_atmosphere_sun_changed)
-		atmosphere.weather_changed.connect(_on_atmosphere_weather_changed)
-	panel.name_changed.connect(_on_name_changed)
+	_meta_history.connect_panel(panel)
+	var tok_card := panel.tokens_card()
+	if tok_card != null:
+		tok_card.bind_tokens(tokens)
+		tok_card.token_add_requested.connect(_on_token_add_requested)
 	panel.biome_selected.connect(_on_biome_selected)
 	panel.tool_selected.connect(_on_tool_selected)
 	panel.place_selected.connect(_on_place_selected)
@@ -681,6 +681,12 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 				UIManager.show_toast(BridgeBrush.followed_text(removed), UIManager.TOAST_INFO, 5.0)
 	)
 	_crossings_warmed = false
+	if tokens != null:
+		tokens.bind_level(level)
+	if panel != null:
+		panel.set_remix_available(AuthoringSeedRemix.can_remix(document))
+		if panel.tokens_card() != null:
+			panel.tokens_card().bind_tokens(tokens)
 	# Sculpt, Paint and Water carve the document's own ground, which a dressed Blender map's
 	# is not: their rail items say so (ToolDescriptor.refresh).
 	_refresh_tools()
@@ -745,7 +751,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # The designer has its own undo and no tool shortcuts.
 	if AnimatedCanvasLayerPanel.any_open():
 		return  # A full-screen modal sheet (Settings, Help, confirm) owns keyboard input.
-	var focused := get_viewport().gui_get_focus_owner()
+	var win := get_window()
+	var focused := (
+		win.gui_get_focus_owner() if win != null else get_viewport().gui_get_focus_owner()
+	)
 	if focused is LineEdit or focused is TextEdit:
 		return  # Text input owns keyboard shortcuts while editing a name or field.
 	if event.is_action_pressed("ui_undo"):
@@ -758,6 +767,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		save_async()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey:
+		var brush_active := brush != null and brush.is_active()
+		if tokens != null and tokens.handle_shortcut(event, brush_active):
+			get_viewport().set_input_as_handled()
+			return
 		# A rail tool's bare letter picks it as its rail item would: its pane shows, a hub opens on
 		# its last tab, and the letter pressed again steps to the hub's next tab. The panel's pick
 		# signals the controller back (_on_tool_selected). The key of a tool the map leaves out
@@ -862,11 +875,47 @@ func _on_dirty_changed(dirty: bool) -> void:
 	panel.set_dirty(dirty)
 
 
-func _on_name_changed(_new_name: String) -> void:
-	if is_instance_valid(_game_map) and panel != null:
-		_game_map.active_map_name = panel.get_map_name()
-	if _is_open and panel.get_map_name() != level.level_name:
-		mark_edited()
+func _on_name_changed(new_name: String) -> void:
+	_meta_history.apply_name(new_name)
+
+
+func _on_tokens_pressed() -> void:
+	if _is_open and panel != null and tokens != null:
+		tokens.toggle_card(panel.tokens_card(), brush)
+
+
+func _on_token_add_requested(pack_id: String, asset_id: String, variant_id: String) -> void:
+	if tokens != null:
+		tokens.place_catalog_asset(pack_id, asset_id, variant_id, brush)
+
+
+## Deterministically re-rolls `document.map_seed` via MapRecipeRegen while preserving sculpted and
+## built layers, pushing one undoable snapshot onto `history`. Pass `new_seed >= 0` to pin a seed.
+func remix_seed(new_seed: int = -1) -> Dictionary:
+	_finish_brush_gesture()
+	var result := AuthoringSeedRemix.remix(
+		document,
+		history,
+		scatter,
+		_terrain(),
+		editor.fire_field if editor != null else null,
+		new_seed,
+		panel.palette_root if panel != null else PaletteLibrary.DEFAULT_ROOT,
+		_on_seed_remixed
+	)
+	if bool(result.get("ok", false)):
+		UIManager.show_toast(
+			"Remixed map seed (%d)" % int(result["seed"]), UIManager.TOAST_INFO, 2.4
+		)
+	elif String(result.get("error", "")) != "":
+		UIManager.show_toast(String(result["error"]), UIManager.TOAST_WARNING, 4.0)
+	return result
+
+
+func _on_seed_remixed() -> void:
+	mark_edited()
+	_bounds_stale = true
+	_sync_ambience_water_field()
 
 
 func _on_atmosphere_pressed() -> void:
@@ -881,39 +930,15 @@ func _on_atmosphere_pressed() -> void:
 
 
 func _on_atmosphere_look_changed(look: Dictionary) -> void:
-	if level == null or offer.enclosed:
-		return
-	var clean := RenderStyle.sanitize_look(look)
-	level.look = clean
-	_environment.set_look(clean)
-	_sync_cave_view_look()
-	if is_instance_valid(_game_map):
-		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
-	mark_edited()
+	_meta_history.apply_look(look)
 
 
 func _on_atmosphere_environment_changed(preset: String, overrides: Dictionary) -> void:
-	if level == null:
-		return
-	level.environment_preset = preset
-	level.environment_overrides = overrides.duplicate()
-	_environment.apply_environment_settings(preset, overrides)
-	_sync_cave_view_look()
-	mark_edited()
+	_meta_history.apply_environment(preset, overrides)
 
 
 func _on_atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary) -> void:
-	if level == null or offer.enclosed:
-		return
-	var clean := RenderStyle.sanitize_look(look)
-	level.environment_preset = preset
-	level.environment_overrides = overrides.duplicate()
-	level.look = clean
-	_environment.apply_environment_and_look(preset, overrides, clean)
-	_sync_cave_view_look()
-	if is_instance_valid(_game_map):
-		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
-	mark_edited()
+	_meta_history.apply_atmosphere(preset, overrides, look)
 
 
 func _sync_cave_view_look() -> void:
@@ -924,22 +949,11 @@ func _sync_cave_view_look() -> void:
 
 
 func _on_atmosphere_sun_changed(settings: SunSettings) -> void:
-	if level == null:
-		return
-	level.visual_settings.sun = settings.copy_settings()
-	_environment.apply_sun_settings(settings)
-	_sync_cave_view_look()
-	mark_edited()
+	_meta_history.apply_sun(settings)
 
 
 func _on_atmosphere_weather_changed(overrides: Dictionary) -> void:
-	if level == null:
-		return
-	level.weather = WeatherSettings.from_dict(overrides)
-	_environment.apply_weather_settings(overrides, level.look)
-	if is_instance_valid(_game_map):
-		_game_map.apply_weather_overrides(overrides, level.look)
-	mark_edited()
+	_meta_history.apply_weather(overrides)
 
 
 func _on_measure_pressed() -> void:

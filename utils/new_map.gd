@@ -17,6 +17,8 @@ extends RefCounted
 ## Size, name and edge-feather bounds live on NewMapSpec so start-up code reads them without
 ## compiling NewMap and the landform generators; mirrored here for existing callers and tests.
 const SIZES_FT := NewMapSpec.SIZES_FT
+const SIZE_512M_FT := NewMapSpec.SIZE_512M_FT
+const PRESET_SIZES_FT := NewMapSpec.PRESET_SIZES_FT
 const DEFAULT_SIZE_FT := NewMapSpec.DEFAULT_SIZE_FT
 const FEET_PER_CELL := NewMapSpec.FEET_PER_CELL
 const RECOMMENDED_MAX_FT := NewMapSpec.RECOMMENDED_MAX_FT

@@ -45,7 +45,7 @@ const BARE_TILE := &"bare_ground"
 const DEFAULT_BIOME := "temperate_forest_summer_s1"
 ## Size tiles are words alone at control height: one shared grid icon on all three said
 ## nothing, and the 16 px it took kept the Landform row under the scroll fade at 150%.
-const SIZE_TILE_SIZE := Vector2(96, 40)
+const SIZE_TILE_SIZE := Vector2(96, 36)
 ## A starting place is a wide painted strip across its tile (BiomeThumbnail.strip), shrunk to
 ## fit the narrower tiles of the 960 sheet: a 64 px square in a 180 px tile read small. The
 ## height gives the strip and its label 72 px between the PictureTileFill's pads (4 px at the
@@ -82,7 +82,11 @@ const SIZE_HINTS := {
 	100: "20 x 20 squares: a skirmish",
 	150: "30 x 30 squares: room to maneuver",
 	200: "40 x 40 squares: a whole battlefield",
+	300: "60 x 60 squares: a sprawling region",
+	400: "80 x 80 squares: an epic campaign map",
+	NewMapSpec.SIZE_512M_FT: "336 x 336 squares (512 m): a massive open world",
 }
+const SEED_ERROR := "A seed must be a whole number (0 or greater). Leave blank for random."
 
 var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 ## What the library's New map card decided before Generate ({"size_ft", "depth_ft", "seed"},
@@ -103,6 +107,11 @@ var manage_button: Button
 var ground_caption: Label
 var landform_field: TileField
 var landform_caption: Label
+var seed_box: VBoxContainer
+var seed_row: HBoxContainer
+var seed_edit: LineEdit
+var seed_randomize_button: Button
+var seed_error_label: Label
 var create_button: Button
 var cancel_button: Button
 
@@ -119,11 +128,15 @@ var _closing: bool = false
 ## The scroll region and the fields it holds.
 var _scroll: ScrollContainer
 var _fields: VBoxContainer
-## Holds Size and Season: side-by-side on the 960 wide sheet (3 + 3 = 6 columns matching biomes),
-## stacked vertically on the 600 narrow sheet.
+## Holds Size above Season+Seed: on the 960 wide sheet Size spans 6 columns matching biomes and
+## Season + Seed share one compact row (3 + 3); on the 600 narrow sheet Size is 3 columns and
+## Season/Seed stack vertically.
 var _top_box: VBoxContainer
 var _top_row: HBoxContainer
 var _top_gap: Control
+var _season_inline_label: Label
+var _seed_caption_label: Label
+var _seed_inline_label: Label
 ## Holds the starting-place fields, built again when the collections change.
 var _biome_holder: VBoxContainer
 ## Holds the Landform row and its caption; while an enclosed place hides them it keeps their
@@ -149,24 +162,39 @@ func _on_panel_ready() -> void:
 	_top_box.theme_type_variation = &"BoxContainerSpaced"
 	_fields.add_child(_top_box)
 
-	_top_row = HBoxContainer.new()
-	_top_row.name = "TopRow"
-	_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_row.theme_type_variation = &"BoxContainerFlush"
-	_top_box.add_child(_top_row)
-
 	size_field = TileField.new()
 	size_field.name = "SizeField"
 	size_field.caption = "Size"
 	size_field.tiles.tile_min_size = SIZE_TILE_SIZE
 	size_field.tiles.columns = BIOME_COLUMNS
-	for feet in NewMap.SIZES_FT:
+	for feet in NewMapSpec.PRESET_SIZES_FT:
 		size_field.tiles.add_tile(
-			StringName("size_%d" % feet), "%d ft" % feet, "", SIZE_HINTS.get(feet, "")
+			StringName("size_%d" % feet), NewMapSpec.size_label(feet), "", SIZE_HINTS.get(feet, "")
 		)
 	size_field.tiles.select(StringName("size_%d" % _size_ft))
 	size_field.tiles.selection_changed.connect(_on_size_selected)
-	_top_row.add_child(size_field)
+	_top_box.add_child(size_field)
+
+	_top_row = HBoxContainer.new()
+	_top_row.name = "TopRow"
+	_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_row.theme_type_variation = &"BoxContainerSnug"
+	_top_box.add_child(_top_row)
+
+	_season_inline_label = Label.new()
+	_season_inline_label.name = "SeasonInlineLabel"
+	_season_inline_label.text = "Season"
+	_season_inline_label.theme_type_variation = &"Caption"
+	_season_inline_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_season_inline_label.visible = false
+	_top_row.add_child(_season_inline_label)
+
+	season_field = SeasonPicker.new()
+	season_field.set_compact_horizontal(SIZE_TILE_SIZE)
+	season_field.tiles.columns = BIOME_COLUMNS
+	season_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	season_field.season_selected.connect(_on_season_selected)
+	_top_row.add_child(season_field)
 
 	_top_gap = Control.new()
 	_top_gap.name = "TopRowGap"
@@ -175,16 +203,12 @@ func _on_panel_ready() -> void:
 	_top_gap.visible = false
 	_top_row.add_child(_top_gap)
 
-	season_field = SeasonPicker.new()
-	season_field.set_compact_horizontal(SIZE_TILE_SIZE)
-	season_field.tiles.columns = BIOME_COLUMNS
-	season_field.season_selected.connect(_on_season_selected)
-	_top_box.add_child(season_field)
+	_build_seed_box()
+	_top_box.add_child(seed_box)
 
 	if preset.has("size_ft"):
 		_size_ft = int(preset.size_ft)
 		size_field.visible = false
-		_top_row.visible = false
 		header.setup("New map", preset_caption(preset), true)
 
 	# The starting places live in one holder so they can be built again when a collection is
@@ -398,6 +422,67 @@ func _exit_tree() -> void:
 		EventBus.foliage_library_changed.disconnect(_on_libraries_changed)
 
 
+func _build_seed_box() -> void:
+	seed_box = VBoxContainer.new()
+	seed_box.name = "SeedField"
+	seed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seed_box.theme_type_variation = &"BoxContainerTight"
+	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_seed_caption_label = Label.new()
+	_seed_caption_label.name = "SeedLabel"
+	_seed_caption_label.text = "Seed"
+	_seed_caption_label.theme_type_variation = &"Caption"
+	seed_box.add_child(_seed_caption_label)
+
+	seed_row = HBoxContainer.new()
+	seed_row.name = "SeedRow"
+	seed_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seed_row.theme_type_variation = &"BoxContainerTight"
+	seed_box.add_child(seed_row)
+
+	_seed_inline_label = Label.new()
+	_seed_inline_label.name = "SeedInlineLabel"
+	_seed_inline_label.text = "Seed"
+	_seed_inline_label.theme_type_variation = &"Caption"
+	_seed_inline_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_seed_inline_label.visible = false
+	seed_row.add_child(_seed_inline_label)
+
+	seed_edit = LineEdit.new()
+	seed_edit.name = "SeedEdit"
+	seed_edit.placeholder_text = "Random (leave blank)"
+	seed_edit.max_length = 10
+	seed_edit.clear_button_enabled = true
+	seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_edit.custom_minimum_size = Vector2(1.0, SIZE_TILE_SIZE.y)
+	seed_edit.tooltip_text = "Optional map seed: enter a whole number to reproduce a map"
+	if preset.has("seed"):
+		seed_edit.text = str(int(preset["seed"]))
+	seed_edit.text_changed.connect(_on_seed_changed)
+	seed_row.add_child(seed_edit)
+
+	seed_randomize_button = Button.new()
+	seed_randomize_button.name = "SeedRandomize"
+	seed_randomize_button.text = "Random"
+	seed_randomize_button.icon = IconButton.load_icon("rotate-clockwise")
+	seed_randomize_button.tooltip_text = "Roll a fresh visible random seed"
+	seed_randomize_button.theme_type_variation = &"Framed"
+	seed_randomize_button.focus_mode = Control.FOCUS_NONE
+	seed_randomize_button.custom_minimum_size = Vector2(0.0, SIZE_TILE_SIZE.y)
+	seed_randomize_button.pressed.connect(_on_seed_randomize_pressed)
+	seed_row.add_child(seed_randomize_button)
+
+	seed_error_label = Label.new()
+	seed_error_label.name = "SeedError"
+	seed_error_label.text = SEED_ERROR
+	seed_error_label.theme_type_variation = &"CaptionDanger"
+	seed_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	seed_error_label.custom_minimum_size = Vector2(1.0, 0.0)
+	seed_error_label.visible = false
+	seed_box.add_child(seed_error_label)
+
+
 func _build_scroll() -> void:
 	_fields = VBoxContainer.new()
 	_fields.name = "Fields"
@@ -422,17 +507,22 @@ func _fit_to_canvas() -> void:
 	var margin := _panel.get_theme_constant(&"space_5", &"Space")
 	var wide := canvas.y < WIDE_BELOW_PX and canvas.x >= WIDE_SHEET_WIDTH + 2.0 * margin
 	_panel.custom_minimum_size.x = WIDE_SHEET_WIDTH if wide else SHEET_WIDTH
+	_fields.theme_type_variation = &"BoxContainerTight" if wide else &"BoxContainerSpaced"
+	_top_box.theme_type_variation = &"BoxContainerTight" if wide else &"BoxContainerSpaced"
+	_shape_box.theme_type_variation = &"BoxContainerTight" if wide else &"BoxContainerSpaced"
 	var columns := BIOME_COLUMNS_WIDE if wide else BIOME_COLUMNS
-	var side_by_side := wide and size_field.visible
-	_top_gap.visible = side_by_side
-	var season_parent: Node = _top_row if side_by_side else _top_box
-	if season_field.get_parent() != season_parent:
-		season_field.reparent(season_parent, false)
-	var top_columns := BIOME_COLUMNS if side_by_side else columns
-	if size_field.tiles.columns != top_columns:
-		size_field.tiles.columns = top_columns
-	if season_field.tiles.columns != top_columns:
-		season_field.tiles.columns = top_columns
+	if size_field.tiles.columns != columns:
+		size_field.tiles.columns = columns
+	_top_gap.visible = wide
+	_season_inline_label.visible = wide
+	season_field.caption = "" if wide else "Season"
+	_seed_caption_label.visible = not wide
+	_seed_inline_label.visible = wide
+	var seed_parent: Node = _top_row if wide else _top_box
+	if seed_box != null and seed_box.get_parent() != seed_parent:
+		seed_box.reparent(seed_parent, false)
+	if season_field.tiles.columns != BIOME_COLUMNS:
+		season_field.tiles.columns = BIOME_COLUMNS
 	for field in _biome_fields():
 		if field.tiles.columns != columns:
 			field.tiles.columns = columns
@@ -541,15 +631,17 @@ static func landform_tile(kind: String) -> StringName:
 
 
 ## What the author has chosen so far: {"size_ft", "biome_id", "landform", "season", "seed"}, and
-## "depth_ft" for a preset's custom size (a fresh seed each call unless the preset pins one).
+## "depth_ft" for a preset's custom size (a typed/randomized seed or preset seed, else a fresh one).
 func current_spec() -> Dictionary:
 	var enclosed := is_enclosed_pick()
+	var typed := NewMapSpec.parse_seed(seed_edit.text) if seed_edit != null else -1
+	var seed_value := typed if typed >= 0 else int(preset.get("seed", NewMap.random_seed()))
 	var spec := {
 		"size_ft": _size_ft,
 		"biome_id": _biome_id,
 		"landform": StartingLandform.FLAT if enclosed else _landform,
 		"season": "" if enclosed else _season,
-		"seed": int(preset.get("seed", NewMap.random_seed())),
+		"seed": seed_value,
 	}
 	if preset.has("depth_ft"):
 		spec.depth_ft = int(preset.depth_ft)
@@ -671,8 +763,29 @@ func _refresh_ground_caption() -> void:
 	ground_caption.text = "Ground: %s" % (label if label != "" else surface.replace("_", " "))
 
 
+func _on_seed_changed(_text: String) -> void:
+	_refresh_seed_validation()
+
+
+func _on_seed_randomize_pressed() -> void:
+	if seed_edit != null:
+		seed_edit.text = str(NewMap.random_seed())
+		_refresh_seed_validation()
+
+
+func _refresh_seed_validation() -> void:
+	if seed_edit == null:
+		return
+	var invalid := NewMapSpec.parse_seed(seed_edit.text) < -1
+	seed_edit.theme_type_variation = &"FieldError" if invalid else &""
+	if seed_error_label != null:
+		seed_error_label.visible = invalid
+	if create_button != null:
+		create_button.disabled = invalid
+
+
 func _on_create_pressed() -> void:
-	if _closing:
+	if _closing or (seed_edit != null and NewMapSpec.parse_seed(seed_edit.text) < -1):
 		return
 	_closing = true
 	AudioManager.play(&"confirm")

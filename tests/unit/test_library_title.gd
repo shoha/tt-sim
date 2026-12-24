@@ -573,7 +573,9 @@ func test_new_map_advanced_sizes_and_seeds() -> void:
 	card.width_box.value = 300
 	card.depth_box.value = 120
 	assert_eq(card.spec(), {"seed": 42, "size_ft": 300, "depth_ft": 120})
-	assert_true(card.size_note_row.visible, "a big map is warned")
+	assert_false(card.size_note_row.visible, "300 ft is fast natively with no warning")
+	card.width_box.value = 600
+	assert_true(card.size_note_row.visible, "past WARN_ABOVE_FT shows a quiet note")
 	assert_false(card.generate_button.disabled, "warnings never block")
 	var over_max := NewMap.MAX_FT + 80
 	card.width_box.value = over_max
@@ -593,8 +595,9 @@ func test_new_map_advanced_sizes_and_seeds() -> void:
 
 func test_new_map_size_notes() -> void:
 	assert_eq(NewMapCard.size_note(200, 200), "")
-	assert_eq(NewMapCard.size_note(220, 100), NewMapCard.SLOW_LINE % NewMapCard.WARN_ABOVE_FT)
-	assert_eq(NewMapCard.size_note(260, 100), NewMapCard.BIG_LINE % NewMap.RECOMMENDED_MAX_FT)
+	assert_eq(NewMapCard.size_note(400, 400), "")
+	assert_eq(NewMapCard.size_note(500, 100), NewMapCard.SLOW_LINE % NewMapCard.WARN_ABOVE_FT)
+	assert_eq(NewMapCard.size_note(1700, 100), NewMapCard.BIG_LINE % NewMap.RECOMMENDED_MAX_FT)
 	var too_big := NewMapCard.side_refusal("Width", NewMap.MAX_FT + 5)
 	assert_string_contains(too_big, "Width %d ft" % (NewMap.MAX_FT + 5))
 	assert_string_contains(too_big, "Set %d or less" % NewMap.MAX_FT)

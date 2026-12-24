@@ -57,6 +57,8 @@ signal save_pressed
 signal leave_pressed
 signal undo_pressed
 signal redo_pressed
+signal tokens_pressed
+signal remix_pressed
 signal atmosphere_pressed
 signal contours_pressed
 signal cutaway_pressed
@@ -172,6 +174,9 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 
 var name_edit: LineEdit
 var biome_field: TileField
+var biome_filter: AuthoringPaletteFilter
+var place_filter: AuthoringPaletteFilter
+var paint_filter: AuthoringPaletteFilter
 var sculpt_field: TileField
 var sculpt_ramp_options: VBoxContainer
 var ramp_profile_tabs: SegmentedTabs
@@ -211,12 +216,15 @@ var _stack: PaneStack
 ## map's name top left (AuthoringNamePebble).
 var _actions: AuthoringActions
 var _utilities: HBoxContainer
+var _tokens_pebble: Pebble
+var _remix_pebble: Pebble
 var _atmosphere_pebble: Pebble
 var _contour_pebble: Pebble
 var _cutaway_pebble: Pebble
 var _measure_pebble: Pebble
 var _settings_pebble: Pebble
 var _atmosphere_card: AuthoringAtmosphereCard
+var _tokens_card: AuthoringTokensCard
 var _name_pebble: AuthoringNamePebble
 ## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
 var _hubs: AuthoringHubs = AuthoringHubs.new(self)
@@ -236,6 +244,12 @@ var _leave_pending: bool = false
 var _put_down: PutDownNotice
 ## Why each disabled rail tool cannot be used (its tooltip), by id (set_tool_available).
 var _refusals: Dictionary = {}
+## Searchable text indexes for Biome, Place, and Paint panes (item_id -> searchable string).
+var _biome_search: Dictionary = {}
+var _place_search: Dictionary = {}
+var _paint_search: Dictionary = {}
+## Biomes currently offered by Place (empty = all; populated by offer_place for enclosed maps).
+var _place_allowed_biomes: Dictionary = {}
 
 
 func _on_ready() -> void:
@@ -269,6 +283,7 @@ func _on_ready() -> void:
 	add_child(_actions)
 	_build_utilities()
 	_build_atmosphere_card()
+	_build_tokens_card()
 	_stack = PaneStack.new()
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = false
@@ -366,7 +381,16 @@ func _build_utilities() -> void:
 		var pebble := Pebble.make(String(item["word"]), String(item["icon"]))
 		pebble.hint = String(item["tooltip"])
 		pebble.on_desk = true
-		if id == AuthoringChrome.ACTION_ATMOSPHERE:
+		if id == AuthoringChrome.ACTION_TOKENS:
+			pebble.name = "TokensPebble"
+			_tokens_pebble = pebble
+			pebble.pressed.connect(func() -> void: tokens_pressed.emit())
+		elif id == AuthoringChrome.ACTION_REMIX:
+			pebble.name = "RemixPebble"
+			pebble.visible = false
+			_remix_pebble = pebble
+			pebble.pressed.connect(func() -> void: remix_pressed.emit())
+		elif id == AuthoringChrome.ACTION_ATMOSPHERE:
 			pebble.name = "AtmospherePebble"
 			_atmosphere_pebble = pebble
 			pebble.pressed.connect(func() -> void: atmosphere_pressed.emit())
@@ -393,10 +417,28 @@ func _build_utilities() -> void:
 
 func _build_atmosphere_card() -> void:
 	_atmosphere_card = AuthoringAtmosphereCard.new()
-	_atmosphere_card.set_place_callback(_place_atmosphere_card)
-	_atmosphere_card.opened.connect(func() -> void: set_atmosphere_active(true))
+	_atmosphere_card.set_place_callback(_place_right_card)
+	_atmosphere_card.opened.connect(
+		func() -> void:
+			if _tokens_card != null and _tokens_card.visible:
+				_tokens_card.close()
+			set_atmosphere_active(true)
+	)
 	_atmosphere_card.closed.connect(func() -> void: set_atmosphere_active(false))
 	add_child(_atmosphere_card)
+
+
+func _build_tokens_card() -> void:
+	_tokens_card = AuthoringTokensCard.new()
+	_tokens_card.set_place_callback(_place_right_card)
+	_tokens_card.opened.connect(
+		func() -> void:
+			if _atmosphere_card != null and _atmosphere_card.visible:
+				_atmosphere_card.close()
+			set_tokens_active(true)
+	)
+	_tokens_card.closed.connect(func() -> void: set_tokens_active(false))
+	add_child(_tokens_card)
 
 
 ## The rail's capsule rounded to AuthoringChrome.RAIL_RADIUS (the theme's DrawerRailFloat with its
@@ -708,10 +750,141 @@ func _on_place_tile(id: StringName, source: TileRow) -> void:
 	for row: TileRow in place_rows.values():
 		if row != source:
 			row.select(&"")
-	var parts := String(id).split("|")
+	var item_id := String(id)
+	var parts := item_id.split("|")
 	if parts.size() == 2:
+		if place_filter != null:
+			place_filter.record_recent(item_id)
 		reveal_place(parts[0])
 		place_selected.emit(parts[0], parts[1])
+
+
+## Registers searchable text for a Biome tile (`AuthoringPanes.biome`).
+func register_biome_search(biome_id: String, searchable: String) -> void:
+	_biome_search[biome_id] = searchable
+
+
+## Registers searchable text for a Place tile (`AuthoringPanes.place`).
+func register_place_search(item_id: String, searchable: String) -> void:
+	_place_search[item_id] = searchable
+
+
+## Registers searchable text for a Paint surface tile (`AuthoringPaintTiles.ensure_tiles`).
+func register_paint_search(surface: String, searchable: String) -> void:
+	_paint_search[surface] = searchable
+
+
+## Filters Biome tiles by the active search query and Favorites-only toggle.
+func apply_biome_filter() -> void:
+	if biome_field == null or biome_filter == null:
+		return
+	var matched := 0
+	for biome_id: String in _biome_search:
+		var ok := biome_filter.matches_item(biome_id, String(_biome_search[biome_id]))
+		biome_field.tiles.set_tile_visible(StringName(biome_id), ok)
+		if ok:
+			matched += 1
+	biome_filter.set_match_count(matched)
+	_queue_fit()
+
+
+## Filters Place tiles and biome foldouts by search query, Favorites-only toggle, and map offer.
+func apply_place_filter() -> void:
+	if place_filter == null:
+		return
+	var filtering := place_filter.is_filtering()
+	var others := _place_others as Foldout
+	var any_other := false
+	var total_matched := 0
+	for biome_id: String in _place_foldouts:
+		var allowed := _place_allowed_biomes.is_empty() or _place_allowed_biomes.has(biome_id)
+		var foldout: Foldout = _place_foldouts[biome_id]
+		var row: TileRow = place_rows.get(biome_id)
+		var group_matched := 0
+		if row != null:
+			for child in row.get_children():
+				var tile := child as Button
+				if tile == null:
+					continue
+				var item_id := String(tile.name)
+				var searchable := String(_place_search.get(item_id, item_id))
+				var ok := allowed and place_filter.matches_item(item_id, searchable)
+				tile.visible = ok
+				if ok:
+					group_matched += 1
+		var show_group := allowed and (not filtering or group_matched > 0)
+		foldout.visible = show_group
+		if filtering and group_matched > 0:
+			foldout.expanded = true
+		if show_group and others != null and others.is_ancestor_of(foldout):
+			any_other = true
+		total_matched += group_matched
+	if others != null:
+		others.visible = any_other
+		if filtering and any_other:
+			others.expanded = true
+	place_filter.set_match_count(total_matched)
+	_queue_fit()
+
+
+## Picks a Place item `"<biome_id>|<species_key>"` from the Recent/Favorites strip.
+func pick_place_item(item_id: String) -> void:
+	if not _is_place_item_allowed(item_id):
+		return
+	var parts := item_id.split("|")
+	if parts.size() != 2:
+		return
+	var biome_id := parts[0]
+	var row: TileRow = place_rows.get(biome_id)
+	if row == null:
+		return
+	for other: TileRow in place_rows.values():
+		other.select(StringName(item_id) if other == row else &"")
+	if place_filter != null:
+		place_filter.record_recent(item_id)
+	reveal_place(biome_id)
+	place_selected.emit(biome_id, parts[1])
+
+
+func _is_place_item_allowed(item_id: String) -> bool:
+	if _place_allowed_biomes.is_empty():
+		return true
+	var parts := item_id.split("|")
+	return parts.size() == 2 and _place_allowed_biomes.has(parts[0])
+
+
+## Filters Paint surface tiles by the active search query and Favorites-only toggle.
+func apply_paint_filter() -> void:
+	if paint_filter == null:
+		return
+	var filtering := paint_filter.is_filtering()
+	var total_matched := 0
+	for field: TileField in paint_fields.values():
+		var group_matched := 0
+		for child in field.tiles.get_children():
+			var tile := child as Button
+			if tile == null:
+				continue
+			var surface := paint_tile_surface(StringName(tile.name))
+			var searchable := String(_paint_search.get(surface, surface))
+			var ok := paint_filter.matches_item(surface, searchable)
+			tile.visible = ok
+			if ok:
+				group_matched += 1
+		field.visible = not filtering or group_matched > 0
+		total_matched += group_matched
+	paint_filter.set_match_count(total_matched)
+	_queue_fit()
+
+
+## Picks a Paint surface from the Recent/Favorites strip.
+func pick_paint_surface(surface: String) -> void:
+	if surface == "":
+		return
+	select_paint_surface(surface)
+	if paint_filter != null:
+		paint_filter.record_recent(surface)
+	paint_selected.emit(surface)
 
 
 ## Opens Place group `biome_id`, and the "Other places" (or "Other biomes") foldout that holds it,
@@ -903,10 +1076,11 @@ func _place_utilities() -> void:
 		size.x - AuthoringChrome.EDGE - least.x, size.y - AuthoringChrome.EDGE - least.y
 	)
 	_utilities.visible = is_revealed
-	_place_atmosphere_card(_atmosphere_card)
+	_place_right_card(_atmosphere_card)
+	_place_right_card(_tokens_card)
 
 
-func _place_atmosphere_card(card: AuthoringAtmosphereCard) -> void:
+func _place_right_card(card: Control) -> void:
 	if card == null or not card.visible or size.x <= 0.0 or size.y <= 0.0:
 		return
 	var actions_rect := (
@@ -930,12 +1104,43 @@ func _place_atmosphere_card(card: AuthoringAtmosphereCard) -> void:
 		left_edge = _panel.get_global_rect().end.x
 	elif is_revealed and _rail_panel != null:
 		left_edge = _rail_panel.get_global_rect().end.x
-	card.place_for(size, actions_rect, utilities_rect, compass_rect, welcome_rect, left_edge)
+	card.call(
+		"place_for", size, actions_rect, utilities_rect, compass_rect, welcome_rect, left_edge
+	)
 
 
-## Re-places the open Atmosphere card (e.g. after Welcome dismisses or tool drawer opens/closes).
+## Re-places the open Atmosphere or Tokens card (e.g. after Welcome dismisses or drawer moves).
 func refresh_atmosphere_layout() -> void:
-	_place_atmosphere_card(_atmosphere_card)
+	_place_right_card(_atmosphere_card)
+	_place_right_card(_tokens_card)
+
+
+## The Tokens staging pebble bottom right.
+func tokens_pebble() -> Pebble:
+	return _tokens_pebble
+
+
+## The Tokens staging popover card.
+func tokens_card() -> AuthoringTokensCard:
+	return _tokens_card
+
+
+## Marks the Tokens pebble picked while its card is open, quiet otherwise.
+func set_tokens_active(active: bool) -> void:
+	if _tokens_pebble != null:
+		_tokens_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
+
+
+## The Remix Seed pebble bottom right (shown when the open map has a MapDocument terrain recipe).
+func remix_pebble() -> Pebble:
+	return _remix_pebble
+
+
+## Shows or hides the Remix Seed pebble according to whether the open map has a terrain recipe.
+func set_remix_available(available: bool) -> void:
+	if _remix_pebble != null:
+		_remix_pebble.visible = available
+		_place_utilities()
 
 
 ## The Atmosphere pebble bottom right.
@@ -1052,6 +1257,8 @@ func set_history_state(
 ## leads the Place pane (just above the "Other biomes" caption).
 func select_biome(biome_id: String) -> void:
 	biome_field.tiles.select(StringName(biome_id))
+	if biome_filter != null:
+		biome_filter.set_current_item(biome_id)
 	var chosen: Foldout = _place_foldouts.get(biome_id)
 	if chosen == null:
 		return
@@ -1072,6 +1279,9 @@ func offer_place(lead_id: String, enclosed: bool) -> String:
 	for entry in PaletteLibrary.biomes(palette_root):
 		if PaletteLibrary.ENCLOSED_TAG in (entry.get("tags", []) as Array):
 			tagged[String(entry["id"])] = String(entry.get("name", entry["id"]))
+	_place_allowed_biomes = tagged if enclosed else {}
+	if place_filter != null:
+		place_filter.set_item_allowed(_is_place_item_allowed)
 	var any_other := false
 	for biome_id: String in _place_foldouts:
 		var shown := not enclosed or tagged.has(biome_id)
@@ -1095,9 +1305,12 @@ func offer_place(lead_id: String, enclosed: bool) -> String:
 				StringName(lead_id + "|" + key) if biome_id == lead_id and key != "" else &""
 			)
 			(place_rows[biome_id] as TileRow).select(picked)
+		if place_filter != null and key != "":
+			place_filter.set_current_item(lead_id + "|" + key)
 	if place_note != null:
 		place_note.visible = enclosed
 		place_note.text = PLACE_ENCLOSED_NOTE
+	apply_place_filter()
 	return key
 
 
@@ -1212,6 +1425,8 @@ func begin_session() -> void:
 func end_session() -> void:
 	if _atmosphere_card != null and _atmosphere_card.visible:
 		_atmosphere_card.close()
+	if _tokens_card != null and _tokens_card.visible:
+		_tokens_card.close()
 	UIManager.unregister_overlay(self)
 
 
@@ -1220,6 +1435,9 @@ func end_session() -> void:
 func request_close() -> void:
 	UIManager.register_overlay(self)
 	if _leave_pending:
+		return
+	if _tokens_card != null and _tokens_card.visible:
+		_tokens_card.close()
 		return
 	if _atmosphere_card != null and _atmosphere_card.visible:
 		_atmosphere_card.close()

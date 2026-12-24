@@ -52,11 +52,13 @@ func ensure_tiles() -> void:
 	var root := _panel.palette_root
 	for group in AuthoringPanel.PAINT_GROUPS:
 		var field: TileField = _panel.paint_fields[group.role]
+		var role_caption := String(group.caption)
 		for surface in PaletteLibrary.surfaces_with_role(String(group.role), root):
+			var label := surface_label(surface)
 			var tooltip := paint_tooltip(surface, String(group.role))
 			var tile := field.tiles.add_tile(
 				tile_id(surface),
-				surface_label(surface),
+				label,
 				"",
 				tooltip,
 				SwatchTextures.surface_swatch(surface, AuthoringPanel.PAINT_THUMB_PX, root)
@@ -65,8 +67,14 @@ func ensure_tiles() -> void:
 			SwatchFrame.attach(tile)
 			_tiles[surface] = tile
 			_tooltips[surface] = tooltip
+			if _panel.paint_filter != null:
+				_panel.paint_filter.register_item(surface, label)
+				_panel.register_paint_search(surface, "%s %s %s" % [label, surface, role_caption])
 	select_surface(_surface)
 	_apply_order()
+	if _panel.paint_filter != null:
+		_panel.paint_filter.refresh_strip()
+		_panel.apply_paint_filter()
 
 
 ## Orders the Built tiles for a map with the palette biomes `biome_ids` on it (see the header); a
@@ -138,8 +146,9 @@ static func biome_grounds(biome_ids: PackedStringArray, root: String) -> Array[S
 		var accents: Array = (biome.get("ground_accents", []) as Array).duplicate()
 		accents.sort_custom(
 			func(a: Variant, b: Variant) -> bool:
-				return float((a as Dictionary).get("coverage", 0.0)) > float(
-					(b as Dictionary).get("coverage", 0.0)
+				return (
+					float((a as Dictionary).get("coverage", 0.0))
+					> float((b as Dictionary).get("coverage", 0.0))
 				)
 		)
 		var names: Array[String] = [String(biome.get("ground_surface", ""))]
@@ -208,6 +217,8 @@ func on_tile(id: StringName, source: TileRow) -> void:
 	if surface != "":
 		_surface = surface
 		_picked = true
+		if _panel.paint_filter != null:
+			_panel.paint_filter.record_recent(surface)
 		_panel.paint_selected.emit(surface)
 
 
@@ -217,6 +228,8 @@ func select_surface(surface: String) -> void:
 	for field: TileField in _panel.paint_fields.values():
 		var id := tile_id(surface)
 		field.tiles.select(id if field.tiles.has_tile(id) else &"")
+	if _panel.paint_filter != null:
+		_panel.paint_filter.set_current_item(surface)
 	# A pick made in code (the map's lead ground, a stroke's undo) scrolls into view.
 	if _panel.paint_window != null:
 		_panel.paint_window.reveal_soon()
