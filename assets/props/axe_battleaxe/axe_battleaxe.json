@@ -4,14 +4,14 @@
   "slot": "weapon_main",
   "attach_bone": "hand_r",
   "anchor_offset": [
-    -0.004,
-    0.084,
-    0.018
+    0.03,
+    0.092,
+    0.022
   ],
   "anchor_rot_deg": [
-    0.0,
-    6.0,
-    -38.0
+    16.0,
+    16.0,
+    -34.0
   ],
   "grip_style": "one_hand_sword",
   "two_handed": false,

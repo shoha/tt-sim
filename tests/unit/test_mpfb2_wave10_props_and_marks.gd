@@ -706,3 +706,113 @@ func test_sparse_lru_parity_across_all_six_new_wave10_archetypes() -> void:
 		assert_lt(b_err, 1.0e-4, "%s BaseBody parity < 1e-4 m (got %.7f)" % [aid, b_err])
 		tok.free()
 	Mpfb2AssetCache.release_live_creator_templates()
+
+
+# --- 8. Wave 10 QA Round 1 Regressions (unarmed flowing clamp & visor/face exclusion) ---------
+
+
+func test_unarmed_wave10_flowing_garments_clamp_in_supine_down01_and_register_hem_sway() -> void:
+	for item_spec in [
+		{"slot": "torso", "id": "coat_noble"},
+		{"slot": "legs", "id": "kilt_highland"},
+		{"slot": "outer", "id": "cape_short_shoulder"},
+	]:
+		var rec := CharacterCreatorRecipe.from_archetype("paladin")
+		rec["props"] = {}
+		rec["garments"] = {
+			"hair": "hair_long_flowing",
+			"feet": "boots_leather",
+			String(item_spec["slot"]): String(item_spec["id"]),
+		}
+		rec["base_style"] = "none"
+
+		for ground_y in [0.0, 2.5]:
+			var tok := _spawn_token(rec, "Unarmed_%s_%.1f" % [String(item_spec["id"]), ground_y])
+			tok.position = Vector3(0.0, ground_y, 0.0)
+			var view := AvatarTokenFactory.mpfb2_view_of(tok)
+			var merged: MeshInstance3D = view.assembler._merged_garments_mesh
+			assert_not_null(merged, "%s spawns MergedGarments" % String(item_spec["id"]))
+
+			var flow_meshes: Array = view.inertia_modifier.get("flowing_garment_meshes")
+			var inertia_meshes: Array = view.inertia_modifier.get("inertia_meshes")
+			var clamp_meshes: Array = view.inertia_modifier.get("floor_clamp_meshes")
+			assert_true(
+				flow_meshes.has(merged),
+				"unarmed %s registers MergedGarments in flowing_garment_meshes" % item_spec["id"]
+			)
+			assert_true(
+				inertia_meshes.has(merged),
+				"unarmed %s registers MergedGarments for hem inertia sway" % item_spec["id"]
+			)
+			assert_true(
+				clamp_meshes.has(merged),
+				"unarmed %s registers MergedGarments in floor_clamp_meshes" % item_spec["id"]
+			)
+
+			view.inertia_modifier.set("current_clip_id", "down01")
+			view.inertia_modifier.call("sync_floor_clamp", true)
+			var fc: Vector4 = merged.get_instance_shader_parameter(&"instance_floor_clamp")
+			assert_almost_eq(
+				fc.x,
+				1.0,
+				0.001,
+				"unarmed %s @ y=%.1f activates floor_clamp weight=1.0" % [item_spec["id"], ground_y]
+			)
+			assert_gte(
+				fc.y,
+				ground_y + 0.0039,
+				(
+					"unarmed %s @ y=%.1f clamps floor_y >= ground+0.4cm (got %.4f)"
+					% [item_spec["id"], ground_y, fc.y]
+				)
+			)
+			tok.free()
+
+
+func test_visor_scifi_and_face_accessory_mutual_exclusion_and_200_surprise_rolls() -> void:
+	# Explicit normalized() mutual exclusion: props.face_accessory clears garments.accessory,
+	# and props.head clears garments.head, while preserving standalone visor_scifi.
+	var conflict := CharacterCreatorRecipe.from_archetype("scifi_scout")
+	conflict["garments"]["accessory"] = "visor_scifi"
+	conflict["garments"]["head"] = "hat_wizard"
+	conflict["props"]["face_accessory"] = "glasses_round"
+	conflict["props"]["head"] = "hat_wide_brim"
+	var norm := CharacterCreatorRecipe.normalized(conflict)
+	assert_eq(String(norm["props"]["face_accessory"]), "glasses_round")
+	assert_false(
+		(norm["garments"] as Dictionary).has("accessory"),
+		"props.face_accessory clears garments.accessory (visor_scifi)"
+	)
+	assert_eq(String(norm["props"]["head"]), "hat_wide_brim")
+	assert_false((norm["garments"] as Dictionary).has("head"), "props.head clears garments.head")
+
+	# Standalone visor_scifi stays intact when props.face_accessory is absent.
+	var visor_only := CharacterCreatorRecipe.from_archetype("scifi_scout")
+	visor_only["props"].erase("face_accessory")
+	var norm_v := CharacterCreatorRecipe.normalized(visor_only)
+	assert_eq(
+		String((norm_v["garments"] as Dictionary).get("accessory", "")),
+		"visor_scifi",
+		"standalone visor_scifi preserved when no rigid face_accessory is equipped"
+	)
+
+	# 200 seeded surprise_recipe() rolls must produce 0 visor/face_accessory & 0 head conflicts!
+	var moods_script: Variant = load("res://utils/mpfb2_preview_moods.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261224
+	var face_conflicts := 0
+	var head_conflicts := 0
+	var visor_seen := 0
+	for _i in 200:
+		var r: Dictionary = moods_script.call("surprise_recipe", rng)
+		var g: Dictionary = r.get("garments", {}) as Dictionary
+		var p: Dictionary = r.get("props", {}) as Dictionary
+		if g.has("accessory") and p.has("face_accessory"):
+			face_conflicts += 1
+		if g.has("head") and p.has("head"):
+			head_conflicts += 1
+		if String(g.get("accessory", "")) == "visor_scifi":
+			visor_seen += 1
+	assert_eq(face_conflicts, 0, "0/200 surprise_recipe rolls stack visor_scifi + face_accessory")
+	assert_eq(head_conflicts, 0, "0/200 surprise_recipe rolls stack garments.head + props.head")
+	assert_gt(visor_seen, 0, "scifi_scout still keeps visor_scifi when no rigid face_acc rolls")

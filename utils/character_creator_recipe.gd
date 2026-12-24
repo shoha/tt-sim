@@ -337,6 +337,10 @@ static func normalized(recipe: Dictionary, prop_catalog: RefCounted = null) -> D
 	var main_weapon := String(props.get("weapon_main", ""))
 	if not main_weapon.is_empty() and is_two_handed_prop(main_weapon, prop_catalog):
 		props.erase("weapon_offhand")
+	if props.has("head"):
+		garments.erase("head")
+	if props.has("face_accessory"):
+		garments.erase("accessory")
 
 	var face_mark := String(recipe.get("face_mark", "")).strip_edges()
 	if face_mark_index(face_mark) <= 0:

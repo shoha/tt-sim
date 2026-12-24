@@ -788,7 +788,10 @@ static func _extract_collapse_clearances(
 			)
 			var check_flow := is_merged and uv2.size() == vcount
 			for vi in vcount:
-				if check_flow and uv2[vi].y > 0.001:
+				# Skip flowing hem vertices (UV2.y > 0) and rigid 1-bone props (UV2.y == -1.0);
+				# both are clamped to ground_y + 0.4 cm in down01 by the vertex shader rather than
+				# lifting the character's body off the ground on a weapon tip or cape hem.
+				if check_flow and (uv2[vi].y > 0.001 or uv2[vi].y < -0.5):
 					continue
 				var v := mverts[vi]
 				var vy := v.y

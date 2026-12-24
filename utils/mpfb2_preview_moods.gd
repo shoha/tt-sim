@@ -341,6 +341,7 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 		props["back_item"] = back_ids[rng.randi_range(0, back_ids.size() - 1)]
 	var face_acc_ids: Array[String] = prop_ids_by_slot.get("face_accessory", [])
 	if not face_acc_ids.is_empty() and rng.randf() < 0.25:
+		garments.erase("accessory")
 		props["face_accessory"] = face_acc_ids[rng.randi_range(0, face_acc_ids.size() - 1)]
 	var feat_ids: Array[String] = prop_ids_by_slot.get("head_feature", [])
 	if not feat_ids.is_empty() and rng.randf() < 0.18:

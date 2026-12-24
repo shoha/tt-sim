@@ -31,15 +31,12 @@ const EXPRESSION_CONTROLLER_PATH := "res://scenes/board_token/mpfb2_expression_c
 const TABLETOP_EMOTE_MIN_S := 7.0
 const TABLETOP_EMOTE_MAX_S := 11.0
 const PREVIEW_EMOTE_INTERVAL_S := 4.5
-const FLOWING_GARMENT_IDS: Array[String] = [
-	"cloak_traveler",
-	"robe_archmage",
-	"dress_pleated",
-	"coat_tactical",
-]
+const FLOWING_GARMENT_IDS := Mpfb2MeshOptimizer.FLOWING_GARMENT_IDS
 const FLARED_SKIRT_IDS: Array[String] = [
 	"robe_archmage",
 	"dress_pleated",
+	"kilt_highland",
+	"coat_noble",
 ]
 const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 	"feet",
