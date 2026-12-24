@@ -103,7 +103,7 @@ static func settlement_problem(settlement: Settlement) -> String:
 	for crossing_id in settlement.bridges:
 		if crossing_id < 1 or crossing_id > Crossing.MAX_ID:
 			return "a bridge id outside 1..%d" % Crossing.MAX_ID
-	if settlement.boundary != "" and not VillageBoundary.KINDS.has(settlement.boundary):
+	if settlement.boundary != "" and not Settlement.BOUNDARY_KINDS.has(settlement.boundary):
 		return "an unknown boundary kind"
 	var ground_reason := SettlementGroundIO.problem(settlement.ground)
 	if ground_reason != "":
@@ -112,7 +112,10 @@ static func settlement_problem(settlement: Settlement) -> String:
 		if not _slot_ok(slot):
 			return "a removed slot is not a short text"
 	for slot: Variant in settlement.swapped:
-		if not _slot_ok(slot) or not StructureProcgen.props().NAMES.has(str(settlement.swapped[slot])):
+		if (
+			not _slot_ok(slot)
+			or not StructureProcgen.props().NAMES.has(str(settlement.swapped[slot]))
+		):
 			return "a swapped slot or prop is unknown"
 	for slot: Variant in settlement.pinned:
 		if not _slot_ok(slot) or _pin_problem(settlement.pinned[slot]) != "":
@@ -177,11 +180,18 @@ static func settlement_json(settlement: Settlement) -> Dictionary:
 		var plazas: Array = []
 		for plaza in settlement.plazas:
 			var at: Vector2 = plaza["at"]
-			plazas.append(
-				{
-					"at": [snappedf(at.x, Settlement.PLAZA_STEP_M), snappedf(at.y, Settlement.PLAZA_STEP_M)],
-					"radius": snappedf(float(plaza["radius"]), Settlement.PLAZA_STEP_M),
-				}
+			(
+				plazas
+				. append(
+					{
+						"at":
+						[
+							snappedf(at.x, Settlement.PLAZA_STEP_M),
+							snappedf(at.y, Settlement.PLAZA_STEP_M)
+						],
+						"radius": snappedf(float(plaza["radius"]), Settlement.PLAZA_STEP_M),
+					}
+				)
 			)
 		out["plazas"] = plazas
 	if not settlement.ground.is_empty():
@@ -190,12 +200,19 @@ static func settlement_json(settlement: Settlement) -> Dictionary:
 		var fields: Array = []
 		for field in settlement.fields:
 			var at: Vector2 = field["at"]
-			fields.append(
-				{
-					"at": [snappedf(at.x, Settlement.PLAZA_STEP_M), snappedf(at.y, Settlement.PLAZA_STEP_M)],
-					"radius": snappedf(float(field["radius"]), Settlement.PLAZA_STEP_M),
-					"kind": str(field["kind"]),
-				}
+			(
+				fields
+				. append(
+					{
+						"at":
+						[
+							snappedf(at.x, Settlement.PLAZA_STEP_M),
+							snappedf(at.y, Settlement.PLAZA_STEP_M)
+						],
+						"radius": snappedf(float(field["radius"]), Settlement.PLAZA_STEP_M),
+						"kind": str(field["kind"]),
+					}
+				)
 			)
 		out["fields"] = fields
 	if not settlement.bridges.is_empty():
@@ -301,7 +318,7 @@ static func _settlement_from(value: Variant) -> Variant:
 			return "a bridge id is not usable"
 		settlement.bridges.append(crossing_id)
 	var boundary: Variant = value.get("boundary", "")
-	if not boundary is String or (boundary != "" and not VillageBoundary.KINDS.has(boundary)):
+	if not boundary is String or (boundary != "" and not Settlement.BOUNDARY_KINDS.has(boundary)):
 		return "the boundary is not a known kind"
 	settlement.boundary = boundary
 	var manual: Variant = value.get("boundary_manual", false)
@@ -363,7 +380,9 @@ static func _field_problem(field: Variant) -> String:
 	if not _within(at.x, -reach, reach) or not _within(at.y, -reach, reach):
 		return "position"
 	if not _within(
-		float(field.get("radius", NAN)), Settlement.FIELD_MIN_RADIUS_M, Settlement.FIELD_MAX_RADIUS_M
+		float(field.get("radius", NAN)),
+		Settlement.FIELD_MIN_RADIUS_M,
+		Settlement.FIELD_MAX_RADIUS_M
 	):
 		return "radius"
 	return ""
@@ -378,7 +397,9 @@ static func _plaza_problem(plaza: Variant) -> String:
 	if not _within(at.x, -reach, reach) or not _within(at.y, -reach, reach):
 		return "position"
 	if not _within(
-		float(plaza.get("radius", NAN)), Settlement.PLAZA_MIN_RADIUS_M, Settlement.PLAZA_MAX_RADIUS_M
+		float(plaza.get("radius", NAN)),
+		Settlement.PLAZA_MIN_RADIUS_M,
+		Settlement.PLAZA_MAX_RADIUS_M
 	):
 		return "radius"
 	return ""
@@ -396,7 +417,9 @@ static func _pin_from(value: Variant) -> Variant:
 		"yaw": _number_or_nan(value.get("yaw")),
 		"scale": _number_or_nan(value.get("scale")),
 		"seed":
-		MapDocumentIO._integer(value.get("seed"), 0, int(StructureProcgen.settlement().VARIANTS) - 1),
+		MapDocumentIO._integer(
+			value.get("seed"), 0, int(StructureProcgen.settlement().VARIANTS) - 1
+		),
 	}
 	return pin if _pin_problem(pin) == "" else null
 

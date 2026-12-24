@@ -84,7 +84,6 @@ static var _order: Array[int] = []
 static var _scanned: bool = false
 static var _seen_signature: String = ""
 
-
 # ---- the developer override ----
 
 
@@ -714,7 +713,7 @@ static func _serve(entry: Dictionary, root: String, official_of: Dictionary) -> 
 		# asks the store for them (StructureDecor).
 		AssetStore.register_decor(
 			root,
-			StructureDecor.rows_of(String(entry["id"]), read["catalog"]),
+			LibraryContracts.decor_rows_of(String(entry["id"]), read["catalog"]),
 			folder,
 			entry["official"]
 		)

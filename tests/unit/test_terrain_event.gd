@@ -99,7 +99,9 @@ func _path(n: int = 0, step: float = 1.0) -> PackedVector2Array:
 		for i in n:
 			line.append(Vector2(-10.0 + step * i, 2.0))
 		return line
-	var drawn := PackedVector2Array([Vector2(-10, 2), Vector2(0, 6), Vector2(10, 0), Vector2(18, 3)])
+	var drawn := PackedVector2Array(
+		[Vector2(-10, 2), Vector2(0, 6), Vector2(10, 0), Vector2(18, 3)]
+	)
 	var smooth := StrokePath.smooth_line(drawn)
 	return StrokePath.resample(smooth, StrokePath.MAX_POINTS, StrokePath.MIN_SPACING_M)
 
@@ -203,7 +205,7 @@ func test_events_measure_between_their_lines() -> void:
 
 
 func test_a_client_hears_an_event_and_the_host_ignores_one() -> void:
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	watch_signals(game_sync)
 	var bytes := _sample().encode()
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING

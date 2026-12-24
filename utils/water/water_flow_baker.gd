@@ -17,8 +17,8 @@ extends RefCounted
 ## Bump whenever bake() gives a different flow for the same document: every stored flow then goes
 ## stale and is rebaked at its next load.
 const BAKE_VERSION := 2
-## Hex digits of a stamp.
-const STAMP_LENGTH := 16
+## Hex digits of a stamp (owned by MapWaterIO so map I/O does not name WaterFlowBaker).
+const STAMP_LENGTH := MapWaterIO.FLOW_STAMP_LENGTH
 ## Nominal texel size: about the default sample spacing (a 200 ft map bakes 244 x 244).
 const TEXEL_M := 0.25
 const MIN_TEXELS := 8
@@ -286,8 +286,7 @@ static func ensure(doc: MapDocument) -> bool:
 ## The baked data as an Image for the water material: FORMAT_RGBA8 when 4 bytes/texel, else
 ## FORMAT_RG8 (no mipmaps).
 static func to_image(data: PackedByteArray, size: Vector2i) -> Image:
-	var fmt := Image.FORMAT_RGBA8 if data.size() == size.x * size.y * 4 else Image.FORMAT_RG8
-	return Image.create_from_data(size.x, size.y, false, fmt, data)
+	return MapWaterIO.flow_to_image(data, size)
 
 
 # --- internal bake & GDScript fallback ------------------------------------------------

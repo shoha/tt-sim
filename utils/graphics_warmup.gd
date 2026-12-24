@@ -387,13 +387,15 @@ static func material_for(shader: Shader) -> ShaderMaterial:
 static func sample_sources() -> Array[Callable]:
 	# The owners' scripts are loaded by path: naming them would put the play and authoring code
 	# on the start-up graph, and this runs only on a first launch.
+	var terrain: Variant = load("res://utils/terrain/terrain_mesh_builder.gd")
 	var water: Variant = load("res://scenes/terrain/authored_water.gd")
+	var wind: Variant = load("res://utils/wind/wind_foliage.gd")
 	var structures: Variant = load("res://scenes/terrain/structure_warmup.gd")
 	var toon: Variant = load("res://scenes/board_token/token_toon.gd")
 	return [
-		TerrainMeshBuilder.warmup_samples,
+		terrain.warmup_samples,
 		water.warmup_samples,
-		WindFoliage.warmup_samples,
+		wind.warmup_samples,
 		structures.warmup_samples,
 		toon.warmup_samples,
 	]

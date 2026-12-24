@@ -226,7 +226,7 @@ static func row_params(entries: Array, map_seed: int) -> PackedVector4Array:
 ## (NewMap.edge_feather_m), so no patch sits on the rim where the cover has thinned out.
 static func bind_edge(material: ShaderMaterial, half: Vector2) -> void:
 	material.set_shader_parameter("accent_edge_half", half)
-	material.set_shader_parameter("accent_edge_m", NewMap.edge_feather_m(half))
+	material.set_shader_parameter("accent_edge_m", NewMapSpec.edge_feather_m(half))
 
 
 ## The ground accents of base surface `base` where no painted biome says otherwise: those of

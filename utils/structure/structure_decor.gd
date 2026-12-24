@@ -13,10 +13,10 @@ extends RefCounted
 ## (rows_of builds them from a catalog when a library is served); AuthoredStructures turns the
 ## placements into MultiMeshes. Map and model: docs/systems/structures.md "Decor plants".
 
-const KIND_IVY := "ivy"
-const KIND_PLANTER := "planter"
+const KIND_IVY := LibraryContracts.DECOR_KIND_IVY
+const KIND_PLANTER := LibraryContracts.DECOR_KIND_PLANTER
 ## placement.mount -> the kind of decor, and the anchor kind it goes on.
-const MOUNT_KINDS := {"wall": KIND_IVY, "sill": KIND_PLANTER}
+const MOUNT_KINDS := LibraryContracts.DECOR_MOUNT_KINDS
 ## A patch smaller than the smallest ivy class scales a plant down, but never below this (uniform).
 const MIN_SCALE := 0.75
 ## A planter is scaled by at most this much either way (uniform). A planter is drawn
@@ -69,7 +69,7 @@ const UNDER_SHIFT := 0.3
 const UNDER_DEPTH_MIN := 0.08
 const UNDER_DEPTH_MAX := 0.15
 const UNDER_SHADE := 0.45
-const ID_PREFIX := "decor:"
+const ID_PREFIX := LibraryContracts.DECOR_ID_PREFIX
 ## The mesh_height the baked surfaces' shared wind materials hold. The wind shader weights a sway
 ## by `COLOR.r * mesh_height` (mesh_height is one uniform per asset); a baked surface mixes assets,
 ## so each plant's red weights carry its own mesh_height over this one (baked_colors) and the
@@ -80,49 +80,13 @@ const BAKE_MESH_HEIGHT := 4.0
 
 ## The AssetStore id of a library's decor asset `local`.
 static func decor_id(library_id: String, local: String) -> String:
-	return "%s%s:%s" % [ID_PREFIX, library_id, local]
+	return LibraryContracts.decor_id(library_id, local)
 
 
-## The decor rows of a catalog ({id: entry}): {id (decor_id), library, local, kind, group,
-## size (Vector2 of placement.size_m), wind_category, file, node}, sorted by id. An entry is decor
-## when its placement says `scatter: false`, names a known mount and gives a size and its
-## wind_category is not empty.
+## The decor rows of a catalog ({id: entry}); implementation lives on LibraryContracts so
+## LibraryRegistry does not pull StructureDecor into the start-up graph.
 static func rows_of(library_id: String, catalog: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for local: String in catalog:
-		var entry: Variant = catalog[local]
-		if not entry is Dictionary or LibraryContracts.scatters(entry):
-			continue
-		var placement: Variant = (entry as Dictionary).get("placement", {})
-		if not placement is Dictionary:
-			continue
-		var kind: String = MOUNT_KINDS.get(str((placement as Dictionary).get("mount", "")), "")
-		var size_m: Variant = (placement as Dictionary).get("size_m")
-		if kind == "" or not size_m is Array or (size_m as Array).size() != 2:
-			continue
-		var size := Vector2(float(size_m[0]), float(size_m[1]))
-		if size.x <= 0.0 or size.y <= 0.0:
-			continue
-		(
-			out
-			. append(
-				{
-					"id": decor_id(library_id, local),
-					"library": library_id,
-					"local": local,
-					"kind": kind,
-					"group": str((entry as Dictionary).get("group", "")),
-					"size": size,
-					"wind_category": str((entry as Dictionary).get("wind_category", "")),
-					"file": str((entry as Dictionary).get("file", "")),
-					"node": str((entry as Dictionary).get("node", "")),
-					"sha256": str((entry as Dictionary).get("sha256", "")),
-					"bytes": int((entry as Dictionary).get("bytes", 0)),
-				}
-			)
-		)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.id) < str(b.id))
-	return out
+	return LibraryContracts.decor_rows_of(library_id, catalog)
 
 
 ## True when the palette at `root` serves at least one ivy and one planter asset: only then does a

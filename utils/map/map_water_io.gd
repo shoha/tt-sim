@@ -43,6 +43,8 @@ const SPLINES_ENTRY := "splines.json"
 const PONDS_ENTRY := "ponds.png"
 const FLOW_ENTRY := "water_flow.png"
 const VERSION := 1
+## Hex digits of a baked flow stamp (WaterFlowBaker.STAMP_LENGTH mirrors this).
+const FLOW_STAMP_LENGTH := 16
 const FLOW_FRAME := "map_xz"
 ## A point may sit this far outside the map edge (float32 rounding of an edge point).
 const EXTENT_TOLERANCE_M := 1e-3
@@ -205,10 +207,16 @@ static func serialize_bodies(doc: MapDocument, entries: Dictionary) -> void:
 	entries[SPLINES_ENTRY] = JSON.stringify(data, "", false, true).to_utf8_buffer()
 
 
+## Turns packed flow bytes (RG8 or RGBA8) into an Image of `size`.
+static func flow_to_image(data: PackedByteArray, size: Vector2i) -> Image:
+	var fmt := Image.FORMAT_RGBA8 if data.size() == size.x * size.y * 4 else Image.FORMAT_RG8
+	return Image.create_from_data(size.x, size.y, false, fmt, data)
+
+
 ## The flow map and pond PNGs alone. Reads only packed fields, so it runs on any thread.
 static func serialize_grids(doc: MapDocument, entries: Dictionary) -> void:
 	if not doc.water_flow.is_empty():
-		var image := WaterFlowBaker.to_image(doc.water_flow, doc.water_flow_size)
+		var image := flow_to_image(doc.water_flow, doc.water_flow_size)
 		entries[FLOW_ENTRY] = image.save_png_to_buffer()
 	if not doc.pond_mask.is_empty():
 		var mask := Image.create_from_data(
@@ -844,7 +852,7 @@ static func _parse_flow(
 	# The stamp of the inputs it was baked from (WaterFlowBaker.stamp); a missing or malformed
 	# one reads as "", which no document matches, so the load rebakes it.
 	var stamp: Variant = meta.get("stamp", "")
-	if stamp is String and stamp.length() == WaterFlowBaker.STAMP_LENGTH:
+	if stamp is String and stamp.length() == FLOW_STAMP_LENGTH:
 		if stamp.is_valid_hex_number():
 			doc.water_flow_stamp = stamp
 

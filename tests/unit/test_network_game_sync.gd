@@ -74,9 +74,7 @@ func test_host_self_grant_emits_granted_for_the_host() -> void:
 
 func test_client_claim_emits_granted_for_the_claiming_peer() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	GameState.grant_token_permission(
-		CLIENT_TOKEN, CLIENT_PEER, TokenPermissions.Permission.CONTROL
-	)
+	GameState.grant_token_permission(CLIENT_TOKEN, CLIENT_PEER, TokenPermissions.Permission.CONTROL)
 	watch_signals(NetworkManager.game_sync)
 	var token_sync := NetworkTokenSync.new(null)
 
@@ -125,9 +123,7 @@ func test_host_self_release_emits_released() -> void:
 
 func test_client_release_emits_released() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	GameState.grant_token_permission(
-		CLIENT_TOKEN, CLIENT_PEER, TokenPermissions.Permission.CONTROL
-	)
+	GameState.grant_token_permission(CLIENT_TOKEN, CLIENT_PEER, TokenPermissions.Permission.CONTROL)
 	var token_sync := NetworkTokenSync.new(TokenSpawner.new())
 	token_sync._on_client_drag_lock_claimed(CLIENT_PEER, CLIENT_TOKEN)
 	watch_signals(NetworkManager.game_sync)
@@ -191,7 +187,7 @@ func test_player_left_mid_drag_unlocks_the_host_copy() -> void:
 
 func test_a_client_puts_a_live_edit_back_together_from_its_chunks() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	watch_signals(game_sync)
 	var bytes := PackedByteArray()
 	bytes.resize(LiveEditCodec.CHUNK_BYTES + 10)
@@ -207,7 +203,7 @@ func test_a_client_puts_a_live_edit_back_together_from_its_chunks() -> void:
 
 func test_the_host_ignores_live_edits_sent_to_it() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	watch_signals(game_sync)
 	game_sync._rpc_live_edit_log(41, 0)
 	game_sync._rpc_live_edit_chunk(41, 0, 0, 1, PackedByteArray([1]))
@@ -217,7 +213,7 @@ func test_the_host_ignores_live_edits_sent_to_it() -> void:
 
 func test_a_log_request_is_answered_once_an_interval_and_only_for_players() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	watch_signals(game_sync)
 	assert_false(game_sync._take_log_request(CLIENT_PEER), "a peer past no version gate")
 	(NetworkManager.get("_players") as Dictionary)[CLIENT_PEER] = {"name": "client"}
@@ -230,7 +226,7 @@ func test_a_log_request_is_answered_once_an_interval_and_only_for_players() -> v
 
 
 func test_the_full_state_waits_behind_queued_live_edits() -> void:
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	game_sync.reset()
 	var sent: Array = []
 	for k in 2:
@@ -256,9 +252,12 @@ func test_a_client_takes_received_transforms_into_game_state() -> void:
 	var moved := {
 		LEFT_TOKEN:
 		TokenTransformPack.floats_of(Vector3(4.0, 0.5, -2.0), Vector3(0.0, 1.5, 0.0), Vector3.ONE),
-		"gamesync_test_unknown": TokenTransformPack.floats_of(Vector3.ONE, Vector3.ZERO, Vector3.ONE),
+		"gamesync_test_unknown":
+		TokenTransformPack.floats_of(Vector3.ONE, Vector3.ZERO, Vector3.ONE),
 	}
-	NetworkManager.game_sync._rpc_receive_reconcile(TokenTransformPack.encode(moved)[0])
+	(NetworkManager.game_sync as NetworkGameSync)._rpc_receive_reconcile(
+		TokenTransformPack.encode(moved)[0]
+	)
 	var got := GameState.get_token_state(LEFT_TOKEN)
 	assert_eq(got.position, Vector3(4.0, 0.5, -2.0))
 	assert_eq(got.rotation, Vector3(0.0, 1.5, 0.0))

@@ -24,6 +24,9 @@ extends RefCounted
 ## Public because ScatterGlbUtils reads the same key -- it is a wire-format key shared
 ## with terrain-paint's exporter, so it must not be duplicated as a literal.
 const SCENE_EXTRAS_META := "tt_gltf_scene_extras"
+## Loaded on demand during GLB post-processing so ScatterGlbUtils and the scatter generator stay
+## off the start-up graph.
+const SCATTER_GLB_UTILS_PATH := "res://utils/scatter/scatter_glb_utils.gd"
 
 # Standard Godot collision mesh suffixes (order matters - check longer suffixes first).
 # See Godot docs: assets_pipeline/importing_3d_scenes/node_type_customization
@@ -233,7 +236,9 @@ static func load_glb_with_processing(
 	process_animations(scene)
 	process_lights(scene, light_intensity_scale)
 	WaterGlbUtils.process_water_meshes(scene)
-	ScatterGlbUtils.process_scatter_instances(
+	# By name: ScatterGlbUtils loads on demand during GLB processing, off the start-up graph.
+	var scatter_glb: Variant = load(SCATTER_GLB_UTILS_PATH)
+	scatter_glb.process_scatter_instances(
 		scene, foliage_overrides, ScatterChunker.CHUNK_SIZE_WORLD_UNITS, scatter_filter
 	)
 
@@ -265,7 +270,9 @@ static func load_glb_with_processing_async(
 		process_animations(result.scene)
 		process_lights(result.scene, light_intensity_scale)
 		WaterGlbUtils.process_water_meshes(result.scene)
-		ScatterGlbUtils.process_scatter_instances(
+		# By name: ScatterGlbUtils loads on demand during GLB processing, off the start-up graph.
+		var scatter_glb: Variant = load(SCATTER_GLB_UTILS_PATH)
+		scatter_glb.process_scatter_instances(
 			result.scene, foliage_overrides, ScatterChunker.CHUNK_SIZE_WORLD_UNITS, scatter_filter
 		)
 

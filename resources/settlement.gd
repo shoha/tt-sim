@@ -79,6 +79,9 @@ const FIELD_MAX_RADIUS_M := 18.0
 const FIELD_KINDS: Array[String] = ["crops", "orchard", "garden"]
 ## Bridges one Dress lays at most (one per wet run of its street).
 const MAX_BRIDGES := 8
+## Boundary kinds a settlement record may store (VillageBoundary.KINDS mirrors this so
+## MapSettlementIO does not pull the village/wall/structure geometry web into start-up).
+const BOUNDARY_KINDS: Array[String] = ["wall", "low_wall", "hedge"]
 
 var id: int = 0
 var kit: String = KIND_NAMES[0]

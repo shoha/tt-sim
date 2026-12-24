@@ -118,7 +118,7 @@ func test_local_player_info_reports_the_game_version() -> void:
 ## the lambda is visible to the test function afterward.
 func test_rate_limit_drops_rapid_repeat_transform_updates() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	var counts := [0]
 	var counter := func(_sender_id, _network_id, _pos, _rot, _scl): counts[0] += 1
 	game_sync.client_token_transform_received.connect(counter)
@@ -136,7 +136,7 @@ func test_rate_limit_drops_rapid_repeat_transform_updates() -> void:
 
 func test_rate_limit_allows_update_after_interval_elapses() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	var counts := [0]
 	var counter := func(_sender_id, _network_id, _pos, _rot, _scl): counts[0] += 1
 	game_sync.client_token_transform_received.connect(counter)
@@ -153,7 +153,7 @@ func test_rate_limit_allows_update_after_interval_elapses() -> void:
 
 func test_rate_limit_tracks_tokens_independently() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	var counts := [0]
 	var counter := func(_sender_id, _network_id, _pos, _rot, _scl): counts[0] += 1
 	game_sync.client_token_transform_received.connect(counter)
@@ -167,7 +167,7 @@ func test_rate_limit_tracks_tokens_independently() -> void:
 
 func test_transform_rpc_is_ignored_when_not_hosting() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.OFFLINE
-	var game_sync := NetworkManager.game_sync
+	var game_sync := NetworkManager.game_sync as NetworkGameSync
 	var counts := [0]
 	var counter := func(_sender_id, _network_id, _pos, _rot, _scl): counts[0] += 1
 	game_sync.client_token_transform_received.connect(counter)

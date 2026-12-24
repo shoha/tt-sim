@@ -27,6 +27,9 @@ extends RefCounted
 
 ## Cells one regeneration job covers; the whole map is a few hundred cells.
 const JOB_CELLS := 16
+## Loaded on demand when a map actually regenerates scatter (FoliageScatterRegen), keeping
+## ScatterRegen, RockKeep and ScatterMass off the start-up graph.
+const SCATTER_REGEN_PATH := "res://utils/foliage/foliage_scatter_regen.gd"
 
 
 ## Clears the caches and serves the libraries again: {"ok", "error", "content_library"
@@ -101,22 +104,9 @@ static func analyze(doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
 static func regenerate_sync(
 	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Dictionary:
-	var report := {"regenerated": false, "rows": 0, "usec": 0}
-	if doc == null or doc.biome_ids.is_empty() or doc.biome_slots.is_empty():
-		return report
-	var started := Time.get_ticks_usec()
-	var regen := _planned(doc, root)
-	var snapshot := ScatterRegen.snapshot(doc)
-	var out := {}
-	_run_all(regen, snapshot, out)
-	doc.scatter = out["scatter"]
-	doc.mass_anchors = out["mass_anchors"]
-	doc.palette_version = PaletteLibrary.palette_version(root)
-	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
-	report["regenerated"] = true
-	report["rows"] = out["rows"]
-	report["usec"] = Time.get_ticks_usec() - started
-	return report
+	# By name: FoliageScatterRegen loads on demand so scatter regen stays off the start-up graph.
+	var regen: Variant = load(SCATTER_REGEN_PATH)
+	return regen.regenerate_sync(doc, root)
 
 
 ## Regenerates `doc.scatter` and `doc.mass_anchors` asynchronously on a WorkerThreadPool task from
@@ -124,29 +114,9 @@ static func regenerate_sync(
 static func regenerate_async(
 	doc: MapDocument, tree: SceneTree, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Dictionary:
-	var report := {"regenerated": false, "rows": 0, "usec": 0}
-	if doc == null or doc.biome_ids.is_empty() or doc.biome_slots.is_empty():
-		return report
-	var started := Time.get_ticks_usec()
-	var regen := _planned(doc, root)
-	var snapshot := ScatterRegen.snapshot(doc)
-	var out := {}
-	var task := WorkerThreadPool.add_task(
-		func() -> void: _run_all(regen, snapshot, out),
-		false,
-		"FoliageLibrary regenerate recipe scatter"
-	)
-	while not WorkerThreadPool.is_task_completed(task):
-		await tree.process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
-	doc.scatter = out["scatter"]
-	doc.mass_anchors = out["mass_anchors"]
-	doc.palette_version = PaletteLibrary.palette_version(root)
-	doc.scatter_reproducible = not MapDocumentIO.has_fire(doc.fire_mask)
-	report["regenerated"] = true
-	report["rows"] = out["rows"]
-	report["usec"] = Time.get_ticks_usec() - started
-	return report
+	# By name: FoliageScatterRegen loads on demand so scatter regen stays off the start-up graph.
+	var regen: Variant = load(SCATTER_REGEN_PATH)
+	return await regen.regenerate_async(doc, tree, root)
 
 
 ## Regenerates `doc.scatter` (and its mass anchors) from the biome painting under the served
@@ -158,28 +128,9 @@ static func regenerate_async(
 static func adapt_async(
 	doc: MapDocument, tree: SceneTree, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Dictionary:
-	var report := analyze(doc, root)
-	report["regenerated"] = false
-	report["rows"] = 0
-	report["usec"] = 0
-	if (report["missing_ids"] as PackedStringArray).is_empty() or doc.biome_ids.is_empty():
-		return report
-	var started := Time.get_ticks_usec()
-	var regen := _planned(doc, root)
-	var snapshot := ScatterRegen.snapshot(doc)
-	var out := {}
-	var task := WorkerThreadPool.add_task(
-		func() -> void: _run_all(regen, snapshot, out), false, "FoliageLibrary regenerate scatter"
-	)
-	while not WorkerThreadPool.is_task_completed(task):
-		await tree.process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
-	doc.scatter = out["scatter"]
-	doc.mass_anchors = out["mass_anchors"]
-	report["regenerated"] = true
-	report["rows"] = out["rows"]
-	report["usec"] = Time.get_ticks_usec() - started
-	return report
+	# By name: FoliageScatterRegen loads on demand so scatter regen stays off the start-up graph.
+	var regen: Variant = load(SCATTER_REGEN_PATH)
+	return await regen.adapt_async(doc, tree, root)
 
 
 ## One line for the player/log about what adapt_async did, "" when it did nothing.
@@ -196,55 +147,3 @@ static func describe(report: Dictionary) -> String:
 	if report["props_missing"] > 0:
 		text += " %d hand-placed assets are missing and skipped." % report["props_missing"]
 	return text
-
-
-## The scheduler with every painted biome registered and the whole map requested. Wires
-## RockKeep.blockers from `doc.props` into `regen.blocker_reader` so regenerated scatter never
-## grows through placed rock props or crater boulders.
-static func _planned(doc: MapDocument, root: String) -> ScatterRegen:
-	var regen := ScatterRegen.for_document(doc)
-	regen.built_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("built", root))
-	regen.cliff_surfaces = PackedStringArray(PaletteLibrary.surfaces_with_role("cliff", root))
-	if not doc.props.is_empty():
-		var blockers := RockKeep.blockers(doc.props, root)
-		if not blockers.is_empty():
-			regen.blocker_reader = func() -> PackedFloat32Array: return blockers
-	for biome_id in doc.biome_ids:
-		regen.set_biome(biome_id, PaletteLibrary.species(biome_id, root))
-	regen.request_region(regen.bounds)
-	return regen
-
-
-## Worker half of adapt_async(): runs every job, then writes "scatter", "mass_anchors" and
-## "rows" into `out`. Touches only its arguments.
-static func _run_all(regen: ScatterRegen, snapshot: MapDocument, out: Dictionary) -> void:
-	var by_cell := {}
-	var table := ScatterMass.new_compact()
-	while regen.has_pending():
-		var job := regen.take_job(JOB_CELLS)
-		if job.is_empty():
-			break
-		var work: Dictionary = RockKeep.with_blockers(
-			job["work"], job.get("blockers", PackedFloat32Array())
-		)
-		var result := ScatterRegen.run(snapshot, work)
-		var rows_by_cell: Dictionary = result["rows_by_cell"]
-		for cell: Vector2i in rows_by_cell:
-			var held: Dictionary = by_cell.get(cell, {})
-			held.merge(rows_by_cell[cell])
-			by_cell[cell] = held
-		ScatterMass.merge_for_cells(table, result["anchors"], rows_by_cell)
-	var cells: Array = by_cell.keys()
-	cells.sort()
-	var flat: Dictionary[String, PackedFloat32Array] = {}
-	var total := 0
-	for cell: Vector2i in cells:
-		for asset_id: String in by_cell[cell]:
-			var rows: PackedFloat32Array = by_cell[cell][asset_id]
-			var joined: PackedFloat32Array = flat.get(asset_id, PackedFloat32Array())
-			joined.append_array(rows)
-			flat[asset_id] = joined
-			total += rows.size() / MapDocument.ROW_STRIDE
-	out["scatter"] = flat
-	out["mass_anchors"] = ScatterMass.anchors_entry(table, flat)
-	out["rows"] = total

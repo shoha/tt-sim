@@ -279,7 +279,9 @@ static func _read_entry(
 			var variant_file := variant_path(id, k)
 			var variant_text := String(recipes.get(variant_file.get_file(), ""))
 			if variant_text == "" or recipe_problem(variant_text, registry) != "":
-				warnings.append("%s: variant %s is missing or no recipe (left out)" % [where, variant_file])
+				warnings.append(
+					"%s: variant %s is missing or no recipe (left out)" % [where, variant_file]
+				)
 				continue
 			variants.append({"seed": k, "file": variant_file, "digest": variant_text.sha256_text()})
 		made["variants"] = variants
@@ -633,7 +635,7 @@ static func thumbnail_job(
 					"ref": ref_of(library_id, String(item["id"])),
 					"width": float(size[0]),
 					"depth": float(size[1]),
-					"sides": StructurePlacement.sides_of(entry),
+					"sides": ProcgenStructureIndex.sides_of(entry),
 					"seed": TILE_STRUCTURE_SEED,
 				}
 			)

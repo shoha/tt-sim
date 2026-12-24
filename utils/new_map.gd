@@ -14,25 +14,19 @@ extends RefCounted
 ## brush stroke over it adds to a living map instead of an empty one. Everything is derived
 ## from the map seed, so the same seed gives the same map.
 
-## Map size choices in feet; one grid cell is 5 ft, so these are 20, 30 and 40 cells, even
-## counts that keep grid lines on the origin.
-const SIZES_FT: Array[int] = [100, 150, 200]
-const DEFAULT_SIZE_FT := 100
-const FEET_PER_CELL := 5.0
-## A custom map is width x depth in whole 5 ft squares. Up to RECOMMENDED_MAX_FT a side the
-## builder's whole-map view stays near the 200 ft one's cost; past it the New map screen
-## says the map is big (it plays the same at the table, but opens, saves and shows whole
-## more slowly while built); MAX_FT is the document format's limit (MapDocument
-## MAX_SIZE_CELLS squares), where the field stops.
-const RECOMMENDED_MAX_FT := 250
-const MAX_FT := MapDocument.MAX_SIZE_CELLS * 5
-const MIN_FT := MapDocument.MIN_SIZE_CELLS * 5
+## Size, name and edge-feather bounds live on NewMapSpec so start-up code reads them without
+## compiling NewMap and the landform generators; mirrored here for existing callers and tests.
+const SIZES_FT := NewMapSpec.SIZES_FT
+const DEFAULT_SIZE_FT := NewMapSpec.DEFAULT_SIZE_FT
+const FEET_PER_CELL := NewMapSpec.FEET_PER_CELL
+const RECOMMENDED_MAX_FT := NewMapSpec.RECOMMENDED_MAX_FT
+const MAX_FT := NewMapSpec.MAX_FT
+const MIN_FT := NewMapSpec.MIN_FT
 ## Base surface of a map started from bare ground (no starting biome).
 const BARE_SURFACE := "grass"
 ## The id NewMapDialog uses for its "Bare ground" tile.
 const BARE_BIOME := ""
-## Name of a map created in authoring until the author names it.
-const DEFAULT_NAME := "Untitled map"
+const DEFAULT_NAME := NewMapSpec.DEFAULT_NAME
 
 ## Starting cover: painted density at the center and at the edge (0..1), how far noise may
 ## move it either way, the noise feature size in meters (about the size of a copse at the
@@ -67,9 +61,9 @@ const CLEARING_WARP := 0.25
 ## at a tenth (2-6 m) the forest runs almost to the edge and stops on a thin brown rim; the
 ## band is greened (LandformPlacement.paint_sparse) and the ground accents shrink away in it
 ## (the ground shader's accent_edge_m).
-const EDGE_FEATHER_SHARE := 0.25
-const EDGE_FEATHER_MIN_M := 3.0
-const EDGE_FEATHER_MAX_M := 12.0
+const EDGE_FEATHER_SHARE := NewMapSpec.EDGE_FEATHER_SHARE
+const EDGE_FEATHER_MIN_M := NewMapSpec.EDGE_FEATHER_MIN_M
+const EDGE_FEATHER_MAX_M := NewMapSpec.EDGE_FEATHER_MAX_M
 const EDGE_FEATHER_WOBBLE := 0.6
 const EDGE_WOBBLE_OFFSET := Vector2(911.0, -517.0)
 ## A landform's wood (wood_density; the Hilltop's and the Lakeshore's per-seed cover): the
@@ -80,22 +74,15 @@ const WOOD_LEAN_SPAN := 0.6
 
 
 static func cells_for_feet(feet: int) -> int:
-	return roundi(float(feet) / FEET_PER_CELL)
+	return NewMapSpec.cells_for_feet(feet)
 
 
-## The size in cells of a map `width_ft` by `depth_ft` (whole squares, rounded); a depth of 0
-## or less means a square map.
 static func size_cells(width_ft: int, depth_ft: int = 0) -> Vector2i:
-	var depth := depth_ft if depth_ft > 0 else width_ft
-	return Vector2i(cells_for_feet(width_ft), cells_for_feet(depth))
+	return NewMapSpec.size_cells(width_ft, depth_ft)
 
 
-## Why a map `width_ft` by `depth_ft` (0: square) cannot be made, in one sentence, or "" when
-## it can: each side, in whole 5 ft squares, must be MIN_FT to MAX_FT.
 static func size_error(width_ft: int, depth_ft: int = 0) -> String:
-	if MapDocument.size_in_range(size_cells(width_ft, depth_ft)):
-		return ""
-	return "A map side must be %d to %d ft." % [MIN_FT, MAX_FT]
+	return NewMapSpec.size_error(width_ft, depth_ft)
 
 
 ## A new map `size_ft` feet wide (X) and `depth_ft` deep (Z; 0 or less: square). With a
@@ -346,9 +333,8 @@ static func edge_feather(world: Vector2, half: Vector2, width: float, wobble: fl
 	return smoothstep(0.0, width * (1.0 + EDGE_FEATHER_WOBBLE * wobble), inside)
 
 
-## The depth (meters) of the cover's edge feather on a map of half extent `half`.
 static func edge_feather_m(half: Vector2) -> float:
-	return clampf(minf(half.x, half.y) * EDGE_FEATHER_SHARE, EDGE_FEATHER_MIN_M, EDGE_FEATHER_MAX_M)
+	return NewMapSpec.edge_feather_m(half)
 
 
 ## edge_feather at map point `world` with its wobble read from `noise` (cover_noise) as the
@@ -416,26 +402,11 @@ static func create_dressing(
 	return doc
 
 
-## The size in cells of the dressing document over geometry spanning `local_bounds`: centered
-## on the origin, reaching the farthest geometry on each axis, in whole even cells, within
-## MapDocument's size limits. Pure.
 static func dressing_cells(
 	local_bounds: AABB, cell_size_m: float = LevelData.DEFAULT_GRID_CELL_SIZE
 ) -> Vector2i:
-	var reach := Vector2(
-		maxf(absf(local_bounds.position.x), absf(local_bounds.end.x)),
-		maxf(absf(local_bounds.position.z), absf(local_bounds.end.z))
-	)
-	return Vector2i(_even_cells(reach.x, cell_size_m), _even_cells(reach.y, cell_size_m))
+	return NewMapSpec.dressing_cells(local_bounds, cell_size_m)
 
 
-static func _even_cells(half_extent_m: float, cell_size_m: float) -> int:
-	var cells := ceili(2.0 * half_extent_m / cell_size_m)
-	cells += cells % 2
-	return clampi(cells, 2, MapDocument.MAX_SIZE_CELLS)
-
-
-## A fresh map seed. Kept within 31 bits: the ground shader's breakup seed and FastNoiseLite
-## both take a 32-bit int, and MapDocumentIO writes the seed as a JSON number.
 static func random_seed() -> int:
-	return randi() & 0x7fffffff
+	return NewMapSpec.random_seed()

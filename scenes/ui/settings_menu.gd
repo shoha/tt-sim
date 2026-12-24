@@ -12,33 +12,17 @@ extends AnimatedCanvasLayerPanel
 
 signal closed
 
-## Water Quality tiers (Settings > Graphics). A project-defined enum, not a
-## RenderingServer builtin (unlike Shadow Quality) since this is a
-## project-specific feature, not an engine one.
-enum WaterQuality { LOW, MEDIUM, HIGH }
+## Water Quality tiers (Settings > Graphics). Mirrors StartupSettings.WaterQuality.
+enum WaterQuality {
+	LOW = StartupSettings.WaterQuality.LOW,
+	MEDIUM = StartupSettings.WaterQuality.MEDIUM,
+	HIGH = StartupSettings.WaterQuality.HIGH,
+}
 
-## Maps the "Renderer" OptionButton's item ids to the string values Godot's
-## rendering/renderer/rendering_method project setting and --rendering-method
-## command-line argument both accept. Index 0 ("" / Default) means "don't
-## force anything -- respect project.godot's own per-platform choice,"
-## matching the behavior shipped before this setting existed. Item ids in the
-## .tscn are authored to equal these indices exactly (0-2) -- this is the
-## single source of truth both directions must agree with.
-const _RENDERING_METHOD_VALUES: PackedStringArray = [
-	"",
-	"forward_plus",
-	"mobile",
-]
-
-## Appended (after a "--" separator) to every relaunch this file triggers, and
-## checked for on every boot before considering a relaunch at all. Guarantees
-## at most one relaunch hop per real launch even if the requested renderer
-## turns out unsupported and the engine silently falls back to a different
-## one -- without this, a boot that keeps disagreeing with its own saved
-## preference would relaunch forever. OS.get_cmdline_args() only returns
-## engine-consumed arguments and never anything after "--", so this sentinel
-## must be read via OS.get_cmdline_user_args() instead.
-const _RELAUNCH_SENTINEL_ARG := "--renderer-relaunched"
+## Rendering-method constants live on StartupSettings so Root applies them without compiling
+## SettingsMenu at start-up; mirrored here for SettingsValues and unit tests.
+const _RENDERING_METHOD_VALUES := StartupSettings.RENDERING_METHOD_VALUES
+const _RELAUNCH_SENTINEL_ARG := StartupSettings.RELAUNCH_SENTINEL_ARG
 
 ## Shows the Music volume row. Off until the game plays music.
 const SHOW_MUSIC_VOLUME := false
@@ -62,7 +46,7 @@ const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 ## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain
 ## (docs/history/performance_log.md "Shadow quality tiers"). Every tier stays selectable and a
 ## saved choice is always honored.
-const DEFAULT_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_HIGH
+const DEFAULT_SHADOW_QUALITY := StartupSettings.DEFAULT_SHADOW_QUALITY
 
 ## [tab node name, Tabler icon], in the order the strip shows them (the mix's six; SettingsLayout
 ## renames and merges the scene's tabs into these). Node names double as rail ids and labels.
@@ -226,183 +210,43 @@ func _step_section(step: int) -> void:
 	section_rail.select(ids[posmod(at + step, ids.size())])
 
 
-## Apply saved graphics settings (fullscreen, vsync, shadow quality, render scale, water quality)
-## at startup.
-## Call this early (e.g. from Root._ready()) so the window mode is correct
-## before any UI is shown.  Fullscreen is deferred so the window is fully
-## presented first — required on macOS where native fullscreen is async. A
-## fresh install with no settings.cfg returns early and simply keeps whatever
-## project.godot's own boot-time default already applied (see
-## rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality)
-## -- there is nothing saved yet to override it with.
+## Startup graphics/renderer helpers live on StartupSettings; forwarded here for callers/tests.
 static func apply_startup_graphics_settings() -> void:
-	var config = ConfigFile.new()
-	if config.load(Paths.SETTINGS_PATH) != OK:
-		return
-
-	var fullscreen: bool = config.get_value("graphics", "fullscreen", false)
-	var vsync: bool = config.get_value("graphics", "vsync", true)
-
-	# Apply vsync immediately (safe on all platforms)
-	DisplayServer.window_set_vsync_mode(
-		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
-	)
-
-	SunShadowQuality.set_quality(saved_shadow_quality(config))
-	RenderScale.current = RenderScale.stored(config)
-	SettingsGpuOptions.apply_startup(config)
-
-	var water_quality_value: int = config.get_value(
-		"graphics", "water_quality", WaterQuality.MEDIUM
-	)
-	var water_skip_low_detail := water_quality_value == WaterQuality.LOW
-	RenderingServer.global_shader_parameter_set(
-		"water_quality_skip_fine_detail", water_skip_low_detail
-	)
-	Engine.set_meta(&"water_quality_skip_fine_detail", water_skip_low_detail)
-
-	# Defer fullscreen — macOS native fullscreen requires the window to be
-	# fully presented before `toggleFullScreen:` will take effect.
-	_set_window_fullscreen.call_deferred(fullscreen)
+	StartupSettings.apply_startup_graphics_settings()
 
 
-## Check whether the saved rendering-method preference differs from whatever
-## is actually active this boot, and relaunch the process with the correct
-## --rendering-method flag if so. Call this early (e.g. from Root._ready(),
-## alongside apply_startup_graphics_settings()) so a normal launch -- which
-## never knows to pass this flag on its own -- still ends up on the player's
-## saved choice. Godot decides the rendering method when the rendering server
-## boots, before any GDScript runs, so there is no live "just apply it" path
-## the way there is for MSAA/antialiasing; a relaunch is the only lever.
-##
-## No-ops entirely under a headless run (DisplayServer.get_name() ==
-## "headless") -- without this guard, `godot --headless --path . --quit-after 1`
-## (which, unlike GUT's test runner, does boot the real Root main scene) would
-## attempt a relaunch on any machine with a non-default local preference
-## saved, on every syntax check.
-## Guards against relaunching more than once per real launch via a sentinel
-## user argument (see _RELAUNCH_SENTINEL_ARG) -- necessary because a requested
-## renderer that turns out unsupported on the player's GPU would otherwise
-## disagree with its own saved preference forever.
 static func apply_startup_rendering_method() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	if OS.get_cmdline_user_args().has(_RELAUNCH_SENTINEL_ARG):
-		return
-
-	var saved: String = load_migrated_rendering_method(Paths.SETTINGS_PATH)
-	var active: String = _get_active_rendering_method()
-	if not _rendering_method_needs_relaunch(saved, active):
-		return
-
-	var args := _build_relaunch_args(OS.get_cmdline_args(), saved)
-	var pid := OS.create_process(OS.get_executable_path(), args)
-	if pid <= 0:
-		push_warning(
-			"SettingsMenu: failed to relaunch with --rendering-method %s (pid %d)" % [saved, pid]
-		)
-		return
-	Engine.get_main_loop().quit()
+	StartupSettings.apply_startup_rendering_method()
 
 
-## Normalizes a saved rendering_method value to a supported entry in
-## _RENDERING_METHOD_VALUES. Retired or unknown values (including legacy
-## "gl_compatibility") map back to "" (Default).
 static func sanitize_rendering_method(saved: String) -> String:
-	return saved if _RENDERING_METHOD_VALUES.has(saved) else ""
+	return StartupSettings.sanitize_rendering_method(saved)
 
 
-## Silently migrates a retired or unrecognized graphics/rendering_method value
-## (such as legacy "gl_compatibility") in `config` back to "" (Default).
-## Returns true when `config` was modified.
 static func migrate_rendering_method(config: ConfigFile) -> bool:
-	if not config.has_section_key("graphics", "rendering_method"):
-		return false
-	var raw: Variant = config.get_value("graphics", "rendering_method", "")
-	var saved := str(raw)
-	var normalized := sanitize_rendering_method(saved)
-	if raw is String and normalized == saved:
-		return false
-	config.set_value("graphics", "rendering_method", normalized)
-	return true
+	return StartupSettings.migrate_rendering_method(config)
 
 
-## Loads graphics/rendering_method from `path`, writing back the silent
-## migration if a retired/unknown value (such as "gl_compatibility") was stored.
-## Returns "" when `path` does not exist or cannot be loaded.
 static func load_migrated_rendering_method(path: String = Paths.SETTINGS_PATH) -> String:
-	var config := ConfigFile.new()
-	if config.load(path) != OK:
-		return ""
-	if migrate_rendering_method(config):
-		var err := config.save(path)
-		if err != OK:
-			push_warning("SettingsMenu: could not save rendering_method migration: %d" % err)
-	return sanitize_rendering_method(str(config.get_value("graphics", "rendering_method", "")))
+	return StartupSettings.load_migrated_rendering_method(path)
 
 
-## Set the window fullscreen mode, guarding against redundant toggles.
-## Extracted as a static helper so it can be used with call_deferred().
 static func _set_window_fullscreen(enable: bool) -> void:
-	var current_mode := DisplayServer.window_get_mode()
-	var is_currently_fullscreen := (
-		current_mode == DisplayServer.WINDOW_MODE_FULLSCREEN
-		or current_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
-	)
-
-	if enable and not is_currently_fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif not enable and is_currently_fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	StartupSettings.set_window_fullscreen(enable)
 
 
-## Single source of truth for "what rendering method is actually active this
-## boot." Deliberately NOT ProjectSettings.get_setting(
-## "rendering/renderer/rendering_method") -- that always returns
-## project.godot's base value, ignoring both a --rendering-method CLI
-## override and this project's own per-platform feature-tag override
-## (renderer/rendering_method.macos). RenderingServer reflects the true,
-## resolved-and-initialized method, including CLI overrides, platform
-## overrides, and hardware-forced fallbacks.
 static func _get_active_rendering_method() -> String:
-	return RenderingServer.get_current_rendering_method()
+	return StartupSettings.get_active_rendering_method()
 
 
-## Pure comparison: true only when [param saved] names a supported renderer
-## (never for "" / Default, or retired/unknown values such as
-## "gl_compatibility") and it differs from [param active].
 static func _rendering_method_needs_relaunch(saved: String, active: String) -> bool:
-	var normalized := sanitize_rendering_method(saved)
-	return normalized != "" and normalized != active
+	return StartupSettings.rendering_method_needs_relaunch(saved, active)
 
 
-## Build a new command-line argument list from [param current_args] with any
-## existing "--rendering-method <value>" pair removed and a fresh one for
-## [param method] appended, followed by a "--" separator and
-## _RELAUNCH_SENTINEL_ARG (see its own doc comment for why).
-##
-## [param current_args] is OS.get_cmdline_args(), which only contains
-## arguments the *engine* itself did not already consume -- flags a player's
-## original launch used that Godot recognizes (--fullscreen, --max-fps,
-## --path, a Steam launch option) are already gone from this list before this
-## function ever sees it and cannot be recovered here. This is a Godot API
-## limitation, not a bug in this function.
 static func _build_relaunch_args(
 	current_args: PackedStringArray, method: String
 ) -> PackedStringArray:
-	var result: Array[String] = []
-	var i := 0
-	while i < current_args.size():
-		if current_args[i] == "--rendering-method":
-			i += 2  # skip the flag and its value
-			continue
-		result.append(current_args[i])
-		i += 1
-	result.append("--rendering-method")
-	result.append(method)
-	result.append("--")
-	result.append(_RELAUNCH_SENTINEL_ARG)
-	return PackedStringArray(result)
+	return StartupSettings.build_relaunch_args(current_args, method)
 
 
 func _on_panel_ready() -> void:
@@ -752,7 +596,7 @@ func _on_section_selected(id: StringName) -> void:
 ## The player's saved Shadow quality from a loaded settings file, exactly as saved (Hard and
 ## every soft tier down to Very Low are honored), or DEFAULT_SHADOW_QUALITY when none is saved.
 static func saved_shadow_quality(config: ConfigFile) -> int:
-	return config.get_value("graphics", "shadow_quality", DEFAULT_SHADOW_QUALITY)
+	return StartupSettings.saved_shadow_quality(config)
 
 
 func _on_cell_tint_opacity_changed(value: float) -> void:

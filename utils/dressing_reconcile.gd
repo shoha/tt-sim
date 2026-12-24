@@ -29,7 +29,7 @@ const EDGE_TOLERANCE_M := 0.01
 ## spans `footprint` (meters, the map root's frame). Returns {"document": the document to
 ## save, "props_dropped": int, "scatter_dropped": int, "grown": bool}.
 static func keep(doc: MapDocument, footprint: AABB) -> Dictionary:
-	var needed := NewMap.dressing_cells(footprint, doc.cell_size_m)
+	var needed := NewMapSpec.dressing_cells(footprint, doc.cell_size_m)
 	var cells := Vector2i(maxi(doc.size_cells.x, needed.x), maxi(doc.size_cells.y, needed.y))
 	var grown := cells != doc.size_cells
 	var out := regrid(doc, cells) if grown else doc
@@ -169,5 +169,7 @@ static func remap_bytes(
 			if o < 0:
 				continue
 			for c in channels:
-				out[plane * new_plane + i * channels + c] = source[plane * old_plane + o * channels + c]
+				out[plane * new_plane + i * channels + c] = source[
+					plane * old_plane + o * channels + c
+				]
 	return out
