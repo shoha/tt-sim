@@ -1,0 +1,98 @@
+{
+  "id": "jerkin_ranger",
+  "display_name": "Ranger Jerkin",
+  "slot": "torso",
+  "layer": 1,
+  "mask_mode": "conservative",
+  "fit_mode": "fitted",
+  "bind_target": "TorsoClothCage",
+  "glb_path": "res://assets/garments/jerkin_ranger/jerkin_ranger.glb",
+  "mask_path": "res://assets/garments/jerkin_ranger/jerkin_ranger_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "JerkinLeather",
+    "JerkinTrim",
+    "JerkinBuckle"
+  ],
+  "default_colors": {
+    "JerkinLeather": [
+      0.1726,
+      0.076,
+      0.029,
+      1.0
+    ],
+    "JerkinTrim": [
+      0.0608,
+      0.1643,
+      0.0707,
+      1.0
+    ],
+    "JerkinBuckle": [
+      0.6814,
+      0.4281,
+      0.0608,
+      1.0
+    ]
+  },
+  "material_types": {
+    "JerkinLeather": "leather",
+    "JerkinTrim": "cloth_linen",
+    "JerkinBuckle": "metal_gold"
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "adventure",
+    "ranger"
+  ]
+}
