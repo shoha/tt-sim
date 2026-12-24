@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import re
 import stat
 import subprocess
 import sys
@@ -220,6 +221,212 @@ def _is_within(child: str, parent: str) -> bool:
         return False
 
 
+_LEGACY_PRE_COMMIT_TARGET = (
+    r'''(?:"(?:[^"\n;]*[/\\])?tools[/\\]hooks[/\\]pre-commit"'''
+    r"""|'(?:[^'\n;]*[/\\])?tools[/\\]hooks[/\\]pre-commit'"""
+    r"""|(?:[^\s"';|&<>]*[/\\])?tools[/\\]hooks[/\\]pre-commit)"""
+)
+_LEGACY_PYTHON_INTERP = (
+    r'''(?:"(?:[^"\n;]*[/\\])?(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?"'''
+    r"""|'(?:[^'\n;]*[/\\])?(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?'"""
+    r"""|(?:[^\s"';|&<>]*[/\\])?(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?"""
+    r"""|"?\$\{?(?:PY|PYTHON|PYTHON3)\}?"?)"""
+)
+_LEGACY_PRE_COMMIT_INVOCATION_RE = re.compile(
+    rf"^(?:exec\s+)?(?:{_LEGACY_PYTHON_INTERP}\s+(?:-[A-Za-z0-9]+\s+)?)?"
+    rf"{_LEGACY_PRE_COMMIT_TARGET}"
+    rf"""(?:\s+(?:"\$@"|\$@))?"""
+    r"(?:\s*\|\|\s*(?:exit|return)\s+(?:\$\?|1))?"
+    r"(?:\s+#.*)?$"
+)
+_LEGACY_PRE_COMMIT_IF_GUARD_RE = re.compile(
+    rf"^if\s+\[\[?\s+-[efrx]\s+{_LEGACY_PRE_COMMIT_TARGET}\s+\]\]?\s*;\s*then$"
+)
+_PYTHON_SHEBANG_RE = re.compile(r"^#!.*python(?:\d+(?:\.\d+)*)?(?:\s|$)")
+_TOP_LEVEL_DEF_RE = re.compile(r"^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", re.MULTILINE)
+
+
+def _is_legacy_pre_commit_invocation(stripped_line: str) -> bool:
+    if not stripped_line or stripped_line.startswith("#"):
+        return False
+    return bool(_LEGACY_PRE_COMMIT_INVOCATION_RE.match(stripped_line))
+
+
+def _match_legacy_windows_pre_commit_wrapper(lines: list[str], start: int) -> int | None:
+    """Match the historical unmarked 12-line Windows pre-commit wrapper starting at `start`."""
+    if lines[start].strip() not in ('PY=""', "PY=''"):
+        return None
+    collected: list[str] = []
+    idx = start
+    while idx < len(lines) and len(collected) < 12:
+        stripped = lines[idx].strip()
+        if stripped:
+            collected.append(stripped)
+        idx += 1
+    if len(collected) != 12:
+        return None
+    if (
+        collected[1] == "for candidate in python3 python py; do"
+        and collected[2] == 'if "$candidate" --version >/dev/null 2>&1; then'
+        and collected[3] == 'PY="$candidate"'
+        and collected[4] == "break"
+        and collected[5] == "fi"
+        and collected[6] == "done"
+        and collected[7] == 'if [ -z "$PY" ]; then'
+        and collected[8].startswith("echo ")
+        and "no working Python interpreter found on PATH" in collected[8]
+        and "audio normalization" in collected[8]
+        and collected[9] in ("exit 0", "return 0")
+        and collected[10] == "fi"
+        and _is_legacy_pre_commit_invocation(collected[11])
+    ):
+        return idx
+    return None
+
+
+def _is_legacy_python_pre_commit(text: str, hook_source_text: str | None = None) -> bool:
+    """Return True if `text` is an unmarked copy of tools/hooks/pre-commit."""
+    normalized = text.replace("\r\n", "\n").strip()
+    if not normalized:
+        return False
+    if hook_source_text is not None and normalized == hook_source_text.replace("\r\n", "\n").strip():
+        return True
+    first_line = normalized.splitlines()[0].strip()
+    if not _PYTHON_SHEBANG_RE.match(first_line):
+        return False
+    has_markers = (
+        "normalize_audio.py" in normalized
+        and "assets/audio/" in normalized
+        and (
+            "get_staged_audio_files" in normalized
+            or "auto-normalizes staged audio files" in normalized
+        )
+    )
+    if not has_markers:
+        return False
+    defined_funcs = set(_TOP_LEVEL_DEF_RE.findall(normalized))
+    return defined_funcs.issubset({"get_staged_audio_files", "main"})
+
+
+def _remove_all_marked_blocks(lines: list[str], start_marker: str, end_marker: str) -> list[str]:
+    result = list(lines)
+    while True:
+        span = _find_block_span(result, start_marker, end_marker)
+        if span is None:
+            return result
+        start_idx, end_idx = span
+        result = result[:start_idx] + result[end_idx + 1 :]
+
+
+def _strip_legacy_pre_commit_shell_lines(lines: list[str]) -> tuple[list[str], bool]:
+    """Strip legacy unmarked tools/hooks/pre-commit wrapper blocks and invocations."""
+    out: list[str] = []
+    removed_any = False
+    idx = 0
+    total = len(lines)
+    while idx < total:
+        win_end = _match_legacy_windows_pre_commit_wrapper(lines, idx)
+        if win_end is not None:
+            removed_any = True
+            idx = win_end
+            continue
+
+        line = lines[idx]
+        if line == line.lstrip():
+            if (
+                idx + 2 < total
+                and _LEGACY_PRE_COMMIT_IF_GUARD_RE.match(line.strip())
+                and _is_legacy_pre_commit_invocation(lines[idx + 1].strip())
+                and lines[idx + 2].strip() == "fi"
+            ):
+                removed_any = True
+                idx += 3
+                continue
+
+            if _is_legacy_pre_commit_invocation(line.strip()):
+                removed_any = True
+                idx += 1
+                continue
+
+        out.append(line)
+        idx += 1
+    return out, removed_any
+
+
+def _tidy_lines(lines: list[str]) -> list[str]:
+    result: list[str] = []
+    for line in lines:
+        if line.strip() == "":
+            if result and result[-1].strip() != "":
+                result.append("")
+        else:
+            result.append(line)
+    while result and result[-1].strip() == "":
+        result.pop()
+    return result
+
+
+def _has_meaningful_hook_lines(lines: list[str]) -> bool:
+    return any(line.strip() and not line.strip().startswith("#!") for line in lines)
+
+
+def deduplicate_pre_commit(
+    existing: str | None,
+    hook_source_text: str | None = None,
+) -> str | None:
+    """Strip legacy unmarked tools/hooks/pre-commit copies or invocations while preserving custom lines.
+
+    Self-heals files that already contain both a legacy unmarked block/copy and an appended
+    `# >>> tt-sim pre-commit >>>` marked block. Returns None when no non-legacy content remains.
+    """
+    if existing is None or existing == "":
+        return None
+
+    normalized = existing.replace("\r\n", "\n")
+    lines = normalized.splitlines()
+
+    outside_lines = _remove_all_marked_blocks(lines, PRE_COMMIT_START, PRE_COMMIT_END)
+    if _is_legacy_python_pre_commit("\n".join(outside_lines), hook_source_text):
+        return None
+
+    span = _find_block_span(lines, PRE_COMMIT_START, PRE_COMMIT_END)
+    if span is None:
+        cleaned, removed_any = _strip_legacy_pre_commit_shell_lines(lines)
+        if not removed_any:
+            return existing
+        tidied = _tidy_lines(cleaned)
+        if not _has_meaningful_hook_lines(tidied):
+            return None
+        return "\n".join(tidied) + "\n"
+
+    start_idx, end_idx = span
+    before_raw = lines[:start_idx]
+    marked_lines = lines[start_idx : end_idx + 1]
+    after_raw = _remove_all_marked_blocks(lines[end_idx + 1 :], PRE_COMMIT_START, PRE_COMMIT_END)
+    removed_dup_marked = len(after_raw) != len(lines[end_idx + 1 :])
+
+    before_clean, removed_before = _strip_legacy_pre_commit_shell_lines(before_raw)
+    after_clean, removed_after = _strip_legacy_pre_commit_shell_lines(after_raw)
+
+    if not (removed_before or removed_after or removed_dup_marked):
+        return existing
+
+    before_tidied = _tidy_lines(before_clean)
+    after_tidied = _tidy_lines(after_clean)
+    if not _has_meaningful_hook_lines(before_tidied + after_tidied):
+        return None
+
+    rebuilt: list[str] = []
+    if before_tidied:
+        rebuilt.extend(before_tidied)
+        rebuilt.append("")
+    rebuilt.extend(marked_lines)
+    if after_tidied:
+        rebuilt.append("")
+        rebuilt.extend(after_tidied)
+    return "\n".join(rebuilt) + "\n"
+
+
 def _install_pre_commit(repo_root: str, hooks_dir: str) -> str | None:
     hook_source = os.path.join(repo_root, "tools", "hooks", "pre-commit")
     if not os.path.isfile(hook_source):
@@ -245,8 +452,26 @@ def _install_pre_commit(repo_root: str, hooks_dir: str) -> str | None:
 
     # Always write a marked shell wrapper resolving $_tt_root via `git rev-parse --show-toplevel`
     # so installing from a worktree never creates a dangling symlink in <main>/.git/hooks.
+    hook_source_text: str | None = None
+    try:
+        with open(hook_source, "r", encoding="utf-8", errors="replace") as handle:
+            hook_source_text = handle.read()
+    except OSError:
+        pass
+
+    existing: str | None = None
+    if os.path.isfile(dest):
+        with open(dest, "r", encoding="utf-8", errors="replace") as handle:
+            existing = handle.read()
+
+    cleaned = deduplicate_pre_commit(existing, hook_source_text=hook_source_text)
     block = render_pre_commit_block(rel_from_root)
-    return _install_marked_hook(hooks_dir, "pre-commit", block, PRE_COMMIT_START, PRE_COMMIT_END)
+    updated = upsert_marked_block(cleaned, block, PRE_COMMIT_START, PRE_COMMIT_END)
+    if existing != updated:
+        with open(dest, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(updated)
+    _make_executable(dest)
+    return dest
 
 
 def install_hooks(repo_root: str, quiet: bool = False) -> list[str]:

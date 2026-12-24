@@ -238,6 +238,10 @@ jobs:
         if: matrix.part == 2
         run: gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/
 
+      - name: Run native_sync and git hook unit tests
+        if: matrix.part == 2
+        run: python3 -m unittest tools/tests/test_native_sync.py -v
+
   # Beside the tests, not after them: signing is what waits for the tests and parity.
   export:
     name: Export ${{ matrix.preset }}
