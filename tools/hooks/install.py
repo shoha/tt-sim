@@ -211,6 +211,15 @@ def _install_marked_hook(
     return dest
 
 
+def _is_within(child: str, parent: str) -> bool:
+    child_real = os.path.realpath(child)
+    parent_real = os.path.realpath(parent)
+    try:
+        return os.path.commonpath([child_real, parent_real]) == parent_real
+    except ValueError:
+        return False
+
+
 def _install_pre_commit(repo_root: str, hooks_dir: str) -> str | None:
     hook_source = os.path.join(repo_root, "tools", "hooks", "pre-commit")
     if not os.path.isfile(hook_source):
@@ -219,17 +228,14 @@ def _install_pre_commit(repo_root: str, hooks_dir: str) -> str | None:
     dest = os.path.join(hooks_dir, "pre-commit")
     rel_from_root = os.path.relpath(hook_source, repo_root).replace("\\", "/")
 
-    if platform.system() != "Windows":
-        if not os.path.exists(dest) and not os.path.islink(dest):
-            rel_for_symlink = os.path.relpath(hook_source, hooks_dir)
-            os.symlink(rel_for_symlink, dest)
-            _make_executable(dest)
-            return dest
-        if os.path.islink(dest):
-            target = os.path.realpath(dest)
-            if target == os.path.realpath(hook_source):
+    if os.path.islink(dest):
+        if os.path.realpath(dest) == os.path.realpath(hook_source):
+            if _is_within(hooks_dir, repo_root):
                 _make_executable(dest)
                 return dest
+            # Replace a worktree-targeting symlink with a portable top-level resolving wrapper.
+            os.unlink(dest)
+        else:
             # Leave an unrelated user symlink untouched; do not clobber it.
             print(
                 f"Note: leaving existing symlink {dest} -> {os.readlink(dest)} untouched.",
@@ -237,7 +243,8 @@ def _install_pre_commit(repo_root: str, hooks_dir: str) -> str | None:
             )
             return None
 
-    # Regular file (Windows or existing custom Unix pre-commit): chain via marked block.
+    # Always write a marked shell wrapper resolving $_tt_root via `git rev-parse --show-toplevel`
+    # so installing from a worktree never creates a dangling symlink in <main>/.git/hooks.
     block = render_pre_commit_block(rel_from_root)
     return _install_marked_hook(hooks_dir, "pre-commit", block, PRE_COMMIT_START, PRE_COMMIT_END)
 

@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -195,6 +196,40 @@ class TestSourceHashAndCheck(unittest.TestCase):
                 parsed["expected_lib"], "native/bin/libttscatter.linux.template_debug.x86_64.so"
             )
 
+    def test_check_validates_arch_and_lib_name_including_macos_universal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _make_fake_native_tree(tmp)
+            _write_fake_artifacts(tmp, plat="macos", arch="arm64")
+
+            # arm64 stamp matches arm64, but mismatches x86_64 and universal.
+            self.assertEqual(
+                native_sync.check_status(tmp, plat="macos", arch="arm64")["status"], "fresh"
+            )
+            for other_arch in ("x86_64", "universal"):
+                res = native_sync.check_status(tmp, plat="macos", arch=other_arch)
+                self.assertEqual(res["status"], "stale", other_arch)
+                self.assertEqual(res["reason"], "arch_mismatch", other_arch)
+                self.assertEqual(res["exit_code"], native_sync.EXIT_STALE, other_arch)
+
+            # macOS universal stamp satisfies arm64, x86_64, and universal.
+            _write_fake_artifacts(tmp, plat="macos", arch="universal")
+            for req_arch in ("arm64", "x86_64", "universal"):
+                res = native_sync.check_status(tmp, plat="macos", arch=req_arch)
+                self.assertEqual(res["status"], "fresh", req_arch)
+                self.assertEqual(res["exit_code"], native_sync.EXIT_FRESH, req_arch)
+
+            # Stamped lib_name mismatch marks build stale.
+            stamp = native_sync.read_build_stamp(tmp)
+            assert stamp is not None
+            stamp["lib_name"] = "libttscatter.macos.wrong.dylib"
+            stamp["targets"]["template_debug"]["lib_name"] = "libttscatter.macos.wrong.dylib"
+            with open(native_sync.stamp_path_for(tmp), "w", encoding="utf-8") as handle:
+                json.dump(stamp, handle)
+            bad_lib = native_sync.check_status(tmp, plat="macos", arch="arm64")
+            self.assertEqual(bad_lib["status"], "stale")
+            self.assertEqual(bad_lib["reason"], "arch_mismatch")
+            self.assertEqual(bad_lib["exit_code"], native_sync.EXIT_STALE)
+
 
 class TestBuildAndLockfile(unittest.TestCase):
     def test_skip_env_bypasses_build(self) -> None:
@@ -216,6 +251,42 @@ class TestBuildAndLockfile(unittest.TestCase):
                 self.assertEqual(native_sync.resolve_builder(), ["pipx", "run", "scons"])
             with mock.patch.object(native_sync.shutil, "which", return_value=None):
                 self.assertIsNone(native_sync.resolve_builder())
+
+    def test_parse_command_override_windows_backslashes_and_spaces(self) -> None:
+        win_cmd = r'"C:\Program Files\Python 312\python.exe" "C:\Users\My Name\fake scons.py" --flag'
+        self.assertEqual(
+            native_sync.parse_command_override(win_cmd, posix=False),
+            [
+                r"C:\Program Files\Python 312\python.exe",
+                r"C:\Users\My Name\fake scons.py",
+                "--flag",
+            ],
+        )
+        win_unquoted = r"C:\Python312\python.exe C:\work\tools\fake_scons.py"
+        self.assertEqual(
+            native_sync.parse_command_override(win_unquoted, posix=False),
+            [r"C:\Python312\python.exe", r"C:\work\tools\fake_scons.py"],
+        )
+        posix_cmd = '"/opt/my python/bin/python3" "/tmp/my dir/fake_scons.py"'
+        self.assertEqual(
+            native_sync.parse_command_override(posix_cmd, posix=True),
+            ["/opt/my python/bin/python3", "/tmp/my dir/fake_scons.py"],
+        )
+
+    def test_run_build_returns_structured_lock_error_on_timeout_and_oserror(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _make_fake_native_tree(tmp)
+            for exc in (TimeoutError("lock busy"), PermissionError("read-only dir")):
+                with mock.patch.object(native_sync.BuildLock, "acquire", side_effect=exc):
+                    out = io.StringIO()
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = native_sync.main(["--build", "--json", "--repo-root", tmp])
+                self.assertEqual(code, native_sync.EXIT_ERROR)
+                parsed = json.loads(out.getvalue())
+                self.assertEqual(parsed["status"], "error")
+                self.assertEqual(parsed["reason"], "lock_error")
+                self.assertIn(str(exc), parsed["error"])
 
     def test_failed_build_never_corrupts_or_refreshes_stamp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -356,8 +427,27 @@ class TestGitHooksInstallAndExecution(unittest.TestCase):
 
                 resolved = hooks_install.resolve_hooks_dir(wt)
                 self.assertEqual(os.path.realpath(resolved), os.path.realpath(os.path.join(repo, ".git", "hooks")))
+                # Add a pre-commit hook script in the worktree and install from the worktree:
+                # must write a portable wrapper instead of a worktree-pointing symlink.
+                os.makedirs(os.path.join(wt, "tools", "hooks"), exist_ok=True)
+                with open(os.path.join(wt, "tools", "hooks", "pre-commit"), "w", encoding="utf-8") as handle:
+                    handle.write("#!/usr/bin/env python3\n")
                 self.assertEqual(hooks_install.main(["--quiet", "--repo-root", wt]), 0)
                 self.assertEqual(hooks_install.main(["--check", "--quiet", "--repo-root", wt]), 0)
+                pre_commit = os.path.join(repo, ".git", "hooks", "pre-commit")
+                self.assertTrue(os.path.isfile(pre_commit))
+                self.assertFalse(os.path.islink(pre_commit), "must not create a worktree symlink")
+                with open(pre_commit, "r", encoding="utf-8") as handle:
+                    pc_text = handle.read()
+                self.assertIn("git rev-parse --show-toplevel", pc_text)
+                self.assertIn(hooks_install.PRE_COMMIT_START, pc_text)
+                # Removing the worktree leaves <main>/.git/hooks/pre-commit intact and non-dangling.
+                subprocess.run(
+                    ["git", "-C", repo, "worktree", "remove", "--force", wt],
+                    check=True,
+                    env={**os.environ, **env},
+                )
+                self.assertTrue(os.path.isfile(pre_commit))
 
     def test_hook_triggers_auto_rebuild_respects_warn_skip_and_is_nonfatal_on_failure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -410,6 +500,73 @@ class TestGitHooksInstallAndExecution(unittest.TestCase):
                     mock_build.assert_called_once()
                     self.assertIn("non-fatal", err.getvalue())
 
+    def test_post_rewrite_reads_stdin_pairs_for_amend_and_falls_back_only_for_rebase(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            full_env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
+            _init_git_repo(repo, env={"GIT_CONFIG_GLOBAL": os.devnull})
+            _make_fake_native_tree(repo)
+            with open(os.path.join(repo, "README.md"), "w", encoding="utf-8") as handle:
+                handle.write("v1\n")
+            subprocess.run(["git", "-C", repo, "add", "."], check=True, env=full_env)
+            subprocess.run(["git", "-C", repo, "commit", "-qm", "c1"], check=True, env=full_env)
+            c1 = subprocess.run(
+                ["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, env=full_env
+            ).stdout.strip()
+
+            # Commit c2 changes native/.
+            with open(os.path.join(repo, "native", "src", "register_types.cpp"), "a", encoding="utf-8") as handle:
+                handle.write("// c2\n")
+            subprocess.run(["git", "-C", repo, "add", "native"], check=True, env=full_env)
+            subprocess.run(["git", "-C", repo, "commit", "-qm", "c2 native"], check=True, env=full_env)
+            c2 = subprocess.run(
+                ["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, env=full_env
+            ).stdout.strip()
+
+            # Commit c3 changes only README.md.
+            with open(os.path.join(repo, "README.md"), "a", encoding="utf-8") as handle:
+                handle.write("v2\n")
+            subprocess.run(["git", "-C", repo, "add", "README.md"], check=True, env=full_env)
+            subprocess.run(["git", "-C", repo, "commit", "-qm", "c3 docs"], check=True, env=full_env)
+            c3 = subprocess.run(
+                ["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, env=full_env
+            ).stdout.strip()
+
+            # Plant a stale ORIG_HEAD at c1 (so ORIG_HEAD..HEAD includes c2's native/ change).
+            subprocess.run(["git", "-C", repo, "update-ref", "ORIG_HEAD", c1], check=True, env=full_env)
+
+            # Amend touching only README.md (c2 -> c3): stdin pair has no native/ diff -> no rebuild!
+            with mock.patch.dict(os.environ, {"TT_NATIVE_HOOK_MODE": "auto", "TT_SKIP_NATIVE_SYNC": "0"}):
+                with mock.patch.object(sys, "stdin", io.StringIO(f"{c2} {c3}\n")):
+                    with mock.patch.object(native_sync, "run_build") as mock_build:
+                        self.assertEqual(native_sync.run_hook("post-rewrite", ["amend"], repo), 0)
+                        mock_build.assert_not_called()
+
+            # Amend with empty stdin must NOT fall back to stale ORIG_HEAD!
+            with mock.patch.dict(os.environ, {"TT_NATIVE_HOOK_MODE": "auto", "TT_SKIP_NATIVE_SYNC": "0"}):
+                with mock.patch.object(sys, "stdin", io.StringIO("")):
+                    with mock.patch.object(native_sync, "run_build") as mock_build:
+                        self.assertEqual(native_sync.run_hook("post-rewrite", ["amend"], repo), 0)
+                        mock_build.assert_not_called()
+
+            # Amend touching native/ (c1 -> c2 on stdin): triggers rebuild!
+            with mock.patch.dict(os.environ, {"TT_NATIVE_HOOK_MODE": "auto", "TT_SKIP_NATIVE_SYNC": "0"}):
+                with mock.patch.object(sys, "stdin", io.StringIO(f"{c1} {c2}\n")):
+                    with mock.patch.object(native_sync, "run_build", return_value={"exit_code": 0}) as mock_build:
+                        err = io.StringIO()
+                        with contextlib.redirect_stderr(err):
+                            self.assertEqual(native_sync.run_hook("post-rewrite", ["amend"], repo), 0)
+                        mock_build.assert_called_once()
+
+            # Rebase with empty stdin falls back to ORIG_HEAD..HEAD and triggers rebuild!
+            with mock.patch.dict(os.environ, {"TT_NATIVE_HOOK_MODE": "auto", "TT_SKIP_NATIVE_SYNC": "0"}):
+                with mock.patch.object(sys, "stdin", io.StringIO("")):
+                    with mock.patch.object(native_sync, "run_build", return_value={"exit_code": 0}) as mock_build:
+                        err = io.StringIO()
+                        with contextlib.redirect_stderr(err):
+                            self.assertEqual(native_sync.run_hook("post-rewrite", ["rebase"], repo), 0)
+                        mock_build.assert_called_once()
+
     def test_installed_post_checkout_shell_hook_runs_on_real_git_checkout(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = os.path.join(tmp, "repo")
@@ -421,10 +578,15 @@ class TestGitHooksInstallAndExecution(unittest.TestCase):
                     f"with open({marker_log!r}, 'a', encoding='utf-8') as f:\n"
                     "    f.write(' '.join(sys.argv[1:]) + '\\n')\n"
                 )
+            quoted_cmd = (
+                f'"{sys.executable}" "{fake_builder}"'
+                if os.name == "nt"
+                else shlex.join([sys.executable, fake_builder])
+            )
             env = {
                 **os.environ,
                 "GIT_CONFIG_GLOBAL": os.devnull,
-                "TT_SCONS_CMD": f"{sys.executable} {fake_builder}",
+                "TT_SCONS_CMD": quoted_cmd,
                 "TT_NATIVE_HOOK_MODE": "auto",
                 "TT_SKIP_NATIVE_SYNC": "0",
             }

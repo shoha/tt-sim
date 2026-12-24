@@ -370,9 +370,25 @@ def check_status(
                 built_sha = str(entry.get("source_sha256", ""))
                 built_at_utc = str(entry.get("built_at_utc", ""))
                 stamped_plat = str(entry.get("platform", ""))
+                stamped_arch = str(entry.get("arch", ""))
+                stamped_lib = str(entry.get("lib_name", ""))
+                arch_ok = (
+                    not stamped_arch
+                    or stamped_arch == arch
+                    or (
+                        plat == "macos"
+                        and stamped_arch == "universal"
+                        and arch in ("arm64", "x86_64", "universal")
+                    )
+                )
+                lib_ok_stamp = not stamped_lib or stamped_lib == lib_name
                 if stamped_plat and stamped_plat != plat:
                     status = "stale"
                     reason = "platform_mismatch"
+                    exit_code = EXIT_STALE
+                elif not arch_ok or not lib_ok_stamp:
+                    status = "stale"
+                    reason = "arch_mismatch"
                     exit_code = EXIT_STALE
                 elif not built_sha or built_sha != current_sha:
                     status = "stale"
@@ -521,11 +537,26 @@ class BuildLock:
         self.release()
 
 
+def parse_command_override(override: str, posix: bool | None = None) -> list[str]:
+    """Parse a TT_SCONS_CMD override string across POSIX and Windows quoting conventions."""
+    is_posix = (os.name != "nt") if posix is None else posix
+    tokens = shlex.split(override, posix=is_posix)
+    if not is_posix:
+        cleaned: list[str] = []
+        for token in tokens:
+            if len(token) >= 2 and token[0] == '"' and token[-1] == '"':
+                cleaned.append(token[1:-1])
+            else:
+                cleaned.append(token)
+        return cleaned
+    return tokens
+
+
 def resolve_builder() -> list[str] | None:
     """Resolve SCons invocation: TT_SCONS_CMD -> scons -> uvx -> pipx."""
     override = os.environ.get("TT_SCONS_CMD", "").strip()
     if override:
-        return shlex.split(override)
+        return parse_command_override(override)
     if shutil.which("scons"):
         return ["scons"]
     if shutil.which("uvx"):
@@ -622,141 +653,171 @@ def run_build(
         return {**before, "rebuilt": False, "godot_running": False}
 
     try:
-        lock = BuildLock(repo_root)
-    except OSError as exc:
-        print(f"native_sync: failed to prepare build lock: {exc}", file=sys.stderr)
-        return {**before, "status": "error", "reason": "lock_error", "exit_code": EXIT_ERROR}
-
-    with lock:
-        # Re-check after acquiring lock in case a concurrent build just finished.
-        after_lock = check_status(repo_root, plat=plat, arch=arch, target=target)
-        if after_lock["status"] == "fresh" and not force:
-            if not quiet and not json_output:
-                print(
-                    f"native_sync: fresh after waiting on concurrent build "
-                    f"({after_lock['expected_lib']}, sha256={after_lock['current_sha256'][:12]})"
-                )
-            return {**after_lock, "rebuilt": False, "godot_running": False}
-
-        godot_cpp_sconstruct = os.path.join(repo_root, "native", "godot-cpp", "SConstruct")
-        if not os.path.isfile(godot_cpp_sconstruct):
-            msg = (
-                "native_sync: native/godot-cpp is not initialized.\n"
-                "  Run: git submodule update --init native/godot-cpp\n"
-                "  (In a worktree, copy native/godot-cpp from the main checkout and remove "
-                "its .git file — see docs/TESTING.md.)"
+        with BuildLock(repo_root):
+            return _run_build_locked(
+                repo_root=repo_root,
+                plat=plat,
+                arch=arch,
+                target=target,
+                jobs=jobs,
+                force=force,
+                quiet=quiet,
+                json_output=json_output,
+                log_stream=log_stream,
             )
-            print(msg, file=sys.stderr)
-            return {
-                **after_lock,
-                "status": "error",
-                "reason": "missing_godot_cpp",
-                "exit_code": EXIT_ERROR,
-                "rebuilt": False,
-                "godot_running": False,
-            }
+    except (OSError, TimeoutError) as exc:
+        print(f"native_sync: failed to acquire build lock: {exc}", file=sys.stderr)
+        return {
+            **before,
+            "status": "error",
+            "reason": "lock_error",
+            "error": str(exc),
+            "exit_code": EXIT_ERROR,
+            "rebuilt": False,
+            "godot_running": False,
+        }
 
-        builder = resolve_builder()
-        if builder is None:
-            msg = (
-                "native_sync: no SCons builder found (tried: scons, uvx --from scons scons, "
-                "pipx run scons).\n"
-                "  Install uv (`brew install uv`) or SCons (`pip install scons`), then run:\n"
-                f"  {FIX_COMMAND}"
-            )
-            print(msg, file=sys.stderr)
-            return {
-                **after_lock,
-                "status": "error",
-                "reason": "no_builder",
-                "exit_code": EXIT_NO_BUILDER,
-                "rebuilt": False,
-                "godot_running": False,
-            }
 
-        native_dir = os.path.join(repo_root, "native")
-        cmd = [
-            *builder,
-            "-C",
-            native_dir,
-            f"-j{jobs}",
-            f"platform={plat}",
-            f"arch={arch}",
-            f"target={target}",
-        ]
-        if plat == "windows":
-            mingw_prefix = (
-                os.environ.get("TT_MINGW_PREFIX") or os.environ.get("MINGW_PREFIX") or ""
-            ).strip()
-            if mingw_prefix:
-                cmd.extend(["use_mingw=yes", "use_llvm=yes", f"mingw_prefix={mingw_prefix}"])
-
-        if not quiet:
-            print(f"native_sync: running {' '.join(cmd)}", file=log_stream)
-
-        proc_stdout = subprocess.DEVNULL if quiet else (sys.stderr if json_output else None)
-        proc_stderr = subprocess.DEVNULL if quiet else None
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=repo_root,
-                stdout=proc_stdout,
-                stderr=proc_stderr,
-            )
-        except OSError as exc:
-            print(f"native_sync: failed to execute builder ({builder[0]}): {exc}", file=sys.stderr)
-            return {
-                **after_lock,
-                "status": "error",
-                "reason": "builder_exec_failed",
-                "exit_code": EXIT_ERROR,
-                "rebuilt": False,
-                "godot_running": False,
-            }
-
-        if proc.returncode != 0:
-            print(
-                f"native_sync: build failed (exit {proc.returncode}). "
-                "Existing build stamp was not marked fresh.",
-                file=sys.stderr,
-            )
-            return {
-                **after_lock,
-                "status": "error",
-                "reason": "build_failed",
-                "exit_code": proc.returncode,
-                "rebuilt": False,
-                "godot_running": False,
-            }
-
-        verified = check_status(repo_root, plat=plat, arch=arch, target=target)
-        godot_running = is_godot_running()
-        if verified["status"] != "fresh":
-            print(
-                f"native_sync: build finished but verification reported {verified['status']} "
-                f"({verified['reason']}).",
-                file=sys.stderr,
-            )
-            return {
-                **verified,
-                "exit_code": EXIT_ERROR,
-                "rebuilt": True,
-                "godot_running": godot_running,
-            }
-
+def _run_build_locked(
+    repo_root: str,
+    plat: str,
+    arch: str,
+    target: str,
+    jobs: int,
+    force: bool,
+    quiet: bool,
+    json_output: bool,
+    log_stream: Any,
+) -> dict[str, Any]:
+    # Re-check after acquiring lock in case a concurrent build just finished.
+    after_lock = check_status(repo_root, plat=plat, arch=arch, target=target)
+    if after_lock["status"] == "fresh" and not force:
         if not quiet and not json_output:
             print(
-                f"native_sync: rebuilt {verified['expected_lib']} "
-                f"(sha256={verified['current_sha256'][:12]})"
+                f"native_sync: fresh after waiting on concurrent build "
+                f"({after_lock['expected_lib']}, sha256={after_lock['current_sha256'][:12]})"
             )
-        if godot_running and not quiet:
-            print(
-                "native_sync: Note: Godot appears to be running — restart Godot to reload the "
-                "updated native library.",
-                file=sys.stderr,
-            )
+        return {**after_lock, "rebuilt": False, "godot_running": False}
 
-        return {**verified, "rebuilt": True, "godot_running": godot_running}
+    godot_cpp_sconstruct = os.path.join(repo_root, "native", "godot-cpp", "SConstruct")
+    if not os.path.isfile(godot_cpp_sconstruct):
+        msg = (
+            "native_sync: native/godot-cpp is not initialized.\n"
+            "  Run: git submodule update --init native/godot-cpp\n"
+            "  (In a worktree, copy native/godot-cpp from the main checkout and remove "
+            "its .git file — see docs/TESTING.md.)"
+        )
+        print(msg, file=sys.stderr)
+        return {
+            **after_lock,
+            "status": "error",
+            "reason": "missing_godot_cpp",
+            "exit_code": EXIT_ERROR,
+            "rebuilt": False,
+            "godot_running": False,
+        }
+
+    builder = resolve_builder()
+    if builder is None:
+        msg = (
+            "native_sync: no SCons builder found (tried: scons, uvx --from scons scons, "
+            "pipx run scons).\n"
+            "  Install uv (`brew install uv`) or SCons (`pip install scons`), then run:\n"
+            f"  {FIX_COMMAND}"
+        )
+        print(msg, file=sys.stderr)
+        return {
+            **after_lock,
+            "status": "error",
+            "reason": "no_builder",
+            "exit_code": EXIT_NO_BUILDER,
+            "rebuilt": False,
+            "godot_running": False,
+        }
+
+    native_dir = os.path.join(repo_root, "native")
+    cmd = [
+        *builder,
+        "-C",
+        native_dir,
+        f"-j{jobs}",
+        f"platform={plat}",
+        f"arch={arch}",
+        f"target={target}",
+    ]
+    if plat == "windows":
+        mingw_prefix = (
+            os.environ.get("TT_MINGW_PREFIX") or os.environ.get("MINGW_PREFIX") or ""
+        ).strip()
+        if mingw_prefix:
+            cmd.extend(["use_mingw=yes", "use_llvm=yes", f"mingw_prefix={mingw_prefix}"])
+
+    if not quiet:
+        print(f"native_sync: running {' '.join(cmd)}", file=log_stream)
+
+    proc_stdout = subprocess.DEVNULL if quiet else (sys.stderr if json_output else None)
+    proc_stderr = subprocess.DEVNULL if quiet else None
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=repo_root,
+            stdout=proc_stdout,
+            stderr=proc_stderr,
+        )
+    except OSError as exc:
+        print(f"native_sync: failed to execute builder ({builder[0]}): {exc}", file=sys.stderr)
+        return {
+            **after_lock,
+            "status": "error",
+            "reason": "builder_exec_failed",
+            "exit_code": EXIT_ERROR,
+            "rebuilt": False,
+            "godot_running": False,
+        }
+
+    if proc.returncode != 0:
+        print(
+            f"native_sync: build failed (exit {proc.returncode}). "
+            "Existing build stamp was not marked fresh.",
+            file=sys.stderr,
+        )
+        return {
+            **after_lock,
+            "status": "error",
+            "reason": "build_failed",
+            "exit_code": proc.returncode,
+            "rebuilt": False,
+            "godot_running": False,
+        }
+
+    verified = check_status(repo_root, plat=plat, arch=arch, target=target)
+    godot_running = is_godot_running()
+    if verified["status"] != "fresh":
+        print(
+            f"native_sync: build finished but verification reported {verified['status']} "
+            f"({verified['reason']}).",
+            file=sys.stderr,
+        )
+        return {
+            **verified,
+            "exit_code": EXIT_ERROR,
+            "rebuilt": True,
+            "godot_running": godot_running,
+        }
+
+    if not quiet and not json_output:
+        print(
+            f"native_sync: rebuilt {verified['expected_lib']} "
+            f"(sha256={verified['current_sha256'][:12]})"
+        )
+    if godot_running and not quiet:
+        print(
+            "native_sync: Note: Godot appears to be running — restart Godot to reload the "
+            "updated native library.",
+            file=sys.stderr,
+        )
+
+    return {**verified, "rebuilt": True, "godot_running": godot_running}
 
 
 def _git_native_changed(repo_root: str, old_ref: str, new_ref: str) -> bool:
@@ -774,6 +835,25 @@ def _git_native_changed(repo_root: str, old_ref: str, new_ref: str) -> bool:
         return False
 
 
+def _read_rewrite_pairs(stream: Any = None) -> list[tuple[str, str]]:
+    """Read `<old-sha> <new-sha>` lines passed on stdin by git's post-rewrite hook."""
+    src = sys.stdin if stream is None else stream
+    if src is None:
+        return []
+    try:
+        if hasattr(src, "isatty") and src.isatty():
+            return []
+        raw = src.read()
+    except OSError:
+        return []
+    pairs: list[tuple[str, str]] = []
+    for line in raw.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            pairs.append((parts[0], parts[1]))
+    return pairs
+
+
 def run_hook(hook_name: str, hook_args: list[str], repo_root: str) -> int:
     """Entry point invoked by chained git hooks (post-checkout, post-merge, post-rewrite)."""
     if _skip_requested():
@@ -787,8 +867,16 @@ def run_hook(hook_name: str, hook_args: list[str], repo_root: str) -> int:
         if branch_flag == "0":
             return 0
         native_changed = _git_native_changed(repo_root, prev_head, new_head)
-    elif hook_name in ("post-merge", "post-rewrite"):
+    elif hook_name == "post-merge":
         native_changed = _git_native_changed(repo_root, "ORIG_HEAD", "HEAD")
+    elif hook_name == "post-rewrite":
+        pairs = _read_rewrite_pairs()
+        if pairs:
+            native_changed = any(
+                _git_native_changed(repo_root, old_sha, new_sha) for old_sha, new_sha in pairs
+            )
+        elif hook_args[:1] == ["rebase"]:
+            native_changed = _git_native_changed(repo_root, "ORIG_HEAD", "HEAD")
 
     native_bin_dir = os.path.join(repo_root, "native", "bin")
     gdext_file = os.path.join(repo_root, GDEXT_REL_PATH)
