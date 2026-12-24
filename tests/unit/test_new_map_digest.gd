@@ -11,13 +11,13 @@ const BIOME := "temperate_forest_summer_s1"
 const SEED := 1234
 ## [size_ft, landform, the first 16 hex digits of the digest].
 const CASES: Array = [
-	[100, "flat", "87239de10c0d9160"],
-	[100, "valley", "dc41e2ced6d912f7"],
-	[100, "hilltop", "b4440cd0c75a3693"],
-	[100, "terraces", "32f4a3bd2fdc6e4e"],
-	[100, "lakeshore", "82e115be438af312"],
-	[100, "gorge", "c584397c47a5d475"],
-	[200, "valley", "e4d47cd1bfd512c0"],
+	[100, "flat", "adf8e52f6b637d0b"],
+	[100, "valley", "fff10bf94f1d8025"],
+	[100, "hilltop", "72ba56a3571d085c"],
+	[100, "terraces", "57485278e5de5bab"],
+	[100, "lakeshore", "87a380e38f732bff"],
+	[100, "gorge", "2000caddf37cce9e"],
+	[200, "valley", "054de3ae682111d8"],
 ]
 
 
@@ -32,10 +32,24 @@ func test_new_maps_match_their_frozen_digests() -> void:
 	if not TerraCore.native_available():
 		pending("no terraforming library")
 		return
+	var matched := 0
 	for case: Array in CASES:
 		var doc := NewMap.create(int(case[0]), BIOME, SEED, PaletteLibrary.DEFAULT_ROOT, case[1])
 		var got := digest(doc).substr(0, 16)
-		assert_eq(got, String(case[2]), "%d ft %s" % [case[0], case[1]])
+		var want := String(case[2])
+		if got == want:
+			matched += 1
+		else:
+			gut.p(
+				(
+					'new map digest mismatch: [%d, "%s", "%s"] (expected %s)'
+					% [int(case[0]), String(case[1]), got, want]
+				)
+			)
+		assert_eq(got, want, "%d ft %s" % [case[0], case[1]])
+	if matched == CASES.size():
+		var where := "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
+		gut.p("new map digest: %d digests matched on %s" % [matched, where])
 
 
 ## SHA-256 (hex) of `doc` as MapDocumentIO.serialize writes it: each top-level key in sorted

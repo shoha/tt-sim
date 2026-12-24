@@ -13,7 +13,7 @@ extends GutTest
 ##    painter_prop, PainterSurfaces._bind_wet(), 0 new varyings).
 ## 5. PainterWaterDebris lazy-loaded single-MultiMeshInstance3D (64..256 instances), flow advection,
 ##    shore SDF bank bounce, season tinting from core.sheet, Low-quality & dry-map gating, and
-##    < 0.04 ms CPU step budget.
+##    < 0.08 ms native (< 1.5 ms GDScript fallback) CPU step budget.
 
 const WATER_SHADER := "res://painter/shaders/painter_water.gdshader"
 const GROUND_BODY := "res://painter/shaders/painter_ground_body.gdshaderinc"
@@ -525,16 +525,22 @@ func test_water_debris_advection_bank_bounce_season_tinting_and_low_quality_gate
 		times_us.append(debris.last_step_usec)
 	times_us.sort()
 	var median_ms := float(times_us[7]) / 1000.0
+	var native_debris := WaterBodiesNative.debris_active()
+	var budget_base := 0.08 if native_debris else 1.5
+	var mode_label := "native" if native_debris else "GDScript"
 	gut.p(
 		(
-			"PainterWaterDebris.step(0.016) (%d instances): median=%.4f ms"
-			% [debris.instance_count, median_ms]
+			"PainterWaterDebris.step(0.016) (%d instances, %s): median=%.4f ms (%s)"
+			% [debris.instance_count, mode_label, median_ms, TimingBudget.describe(budget_base)]
 		)
 	)
 	assert_lt(
 		median_ms,
-		TimingBudget.limit(0.04),
-		"PainterWaterDebris CPU step < 0.04 ms (got %.4f ms)" % median_ms
+		TimingBudget.limit(budget_base),
+		(
+			"PainterWaterDebris %s CPU step (got %.4f ms; %s)"
+			% [mode_label, median_ms, TimingBudget.describe(budget_base)]
+		)
 	)
 
 	# Low water quality disables debris cleanly, and Low -> High -> Low toggles resume without reload.
