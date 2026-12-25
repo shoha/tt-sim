@@ -24,6 +24,14 @@ const L2_CHILDREN := 12
 ## A bush pad's sphere (block(count, true)).
 const BUSH_SEGS := 16
 const BUSH_RINGS := 9
+## Low-poly shadow-twin sphere tessellation for tree crown masses (4 x 2 octahedron = 8 tris per
+## ellipsoid vs 6 x 3 = 24 tris -> 3.0x fewer crown shadow triangles, inflated to match volume).
+const SHADOW_ELL_SEGS := 4
+const SHADOW_ELL_RINGS := 2
+const SHADOW_ELL_FIT := 1.25
+## Tapered 4-sided unit trunk frustum for PainterTreeImpostor's trunk shadow proxy (8 tris/tree).
+const TRUNK_SHADOW_SIDES := 4
+const TRUNK_SHADOW_TOP_RATIO := 0.55
 const BOUNDS := AABB(Vector3(-20.0, -2.0, -20.0), Vector3(40.0, 45.0, 40.0))
 
 static var _cache: Dictionary = {}
@@ -44,6 +52,58 @@ static func block(count: int = PainterTreePack.ELL_PER_INST, bush: bool = false)
 			1.0 if bush else PainterTreePack.ELL_FIT
 		)
 	return _cache[key]
+
+
+## Low-poly shadow-only sphere block of `count` ellipsoids: 4 x 2 octahedra for trees (8 tris vs
+## 24 -> 3.0x fewer shadow tris while keeping every crown ellipsoid) and 6 x 3 spheres for bushes
+## (24 tris vs 256 -> 10.7x fewer shadow tris while keeping all four bush pads).
+static func block_shadow(
+	count: int = PainterTreePack.ELL_PER_INST, bush: bool = false
+) -> ArrayMesh:
+	var key := "block_sh%d%s" % [count, "b" if bush else ""]
+	if not _cache.has(key):
+		_cache[key] = _sphere_block(
+			PainterTreePack.ELL_SEGS if bush else SHADOW_ELL_SEGS,
+			PainterTreePack.ELL_RINGS if bush else SHADOW_ELL_RINGS,
+			count,
+			PainterTreePack.ELL_FIT if bush else SHADOW_ELL_FIT
+		)
+	return _cache[key]
+
+
+## Shared 8-triangle unit tapered trunk frustum (y in [0, 1], base radius 1.0, top radius
+## TRUNK_SHADOW_TOP_RATIO, outward CW winding and unit vertex normals for shadow_normal_bias).
+static func trunk_shadow_mesh() -> ArrayMesh:
+	if _cache.has("trunk_shadow"):
+		return _cache["trunk_shadow"]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in TRUNK_SHADOW_SIDES:
+		var th := TAU * float(i) / float(TRUNK_SHADOW_SIDES)
+		var c := cos(th)
+		var s := sin(th)
+		verts.append(Vector3(c, 0.0, s))
+		normals.append(Vector3(c, 0.0, s))
+		verts.append(Vector3(c * TRUNK_SHADOW_TOP_RATIO, 1.0, s * TRUNK_SHADOW_TOP_RATIO))
+		normals.append(Vector3(c, 0.0, s))
+	for i in TRUNK_SHADOW_SIDES:
+		var nxt := (i + 1) % TRUNK_SHADOW_SIDES
+		var b0 := i * 2
+		var t0 := b0 + 1
+		var b1 := nxt * 2
+		var t1 := b1 + 1
+		idx.append_array(PackedInt32Array([b0, b1, t0, b1, t1, t0]))
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = verts
+	a[Mesh.ARRAY_NORMAL] = normals
+	a[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.custom_aabb = AABB(Vector3(-1.0, 0.0, -1.0), Vector3(2.0, 1.0, 2.0))
+	_cache["trunk_shadow"] = mesh
+	return mesh
 
 
 ## The block-in's limb ribbon block (cached).

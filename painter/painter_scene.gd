@@ -238,6 +238,7 @@ func take(
 	if sun != null:
 		_apply_sun(sun, tones)
 		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
+		sync_shadow_bounds(map_bounds)
 	PainterFireTint.apply(tones)
 	_apply_token_tones(sheet, mood, elevation, tones)
 	applied = {"sheet": sheet_id, "mood": mood, "elevation": elevation, "tones": tones}
@@ -264,8 +265,10 @@ func release_env() -> void:
 
 ## Puts the sun back as it was before the first take() since the last release.
 func release_sun() -> void:
-	if is_instance_valid(_sun) and not _sun_saved.is_empty():
-		_restore(_sun, _sun_saved)
+	if is_instance_valid(_sun):
+		ShadowCascades.clear_tactical_map(_sun)
+		if not _sun_saved.is_empty():
+			_restore(_sun, _sun_saved)
 	_sun_saved = {}
 	_sun = null
 	key_weight = -1.0
@@ -273,6 +276,16 @@ func release_sun() -> void:
 		applied = {}
 		PainterFireTint.clear()
 		_clear_token_tones()
+
+
+## Updates [member map_bounds] and publishes the world horizontal extent onto the active sun light
+## so ShadowCascades can engage single-cascade orthographic shadows on large maps (>= 250 m).
+func sync_shadow_bounds(bounds: AABB) -> void:
+	if bounds.size.x > 0.0:
+		map_bounds = bounds
+	if is_instance_valid(_sun):
+		var ext := maxf(map_bounds.size.x, map_bounds.size.z)
+		ShadowCascades.mark_tactical_map(_sun, ext)
 
 
 ## Leaves the Painted style: the Environment and the sun as Classic left them.

@@ -24,6 +24,9 @@ const BUSH_FALLBACK_CULL_EXIT_M := BUSH_FALLBACK_CULL_M * (1.0 - BUSH_HYSTERESIS
 const NODE_NAME := "PainterTreeImpostors"
 const BUSH_NODE_NAME := "PainterBushImpostors"
 const SHADOW_PROXY_NODE_NAME := "PainterTreeShadowProxy"
+const TRUNK_SHADOW_NODE_NAME := "PainterTreeTrunkShadow"
+## Minimum trunk shadow radius (meters) so thin saplings still cast a clean contact shadow.
+const TRUNK_SHADOW_MIN_RADIUS_M := 0.14
 ## Frustum-cullable world cell size (meters) for impostor billboard MultiMeshes (512 m -> 8x8).
 const IMPOSTOR_CELL_M := 64.0
 ## At wide overview zoom >= this orthographic size (m), individual limb ribbons are sub-pixel in
@@ -56,6 +59,16 @@ var overview_shadows_gated := false
 var sparse_shadows_thinned := false
 ## Whether full-board overview octahedron crown shadow proxies (>= 260 m) are active.
 var shadow_proxy_active := false
+## Whether large-map (>= 250 m) orthographic tactical shadow diet (low-poly crown/bush shadow
+## meshes + discard-free fast shadow material) is currently active.
+var tactical_shadows_active := false
+## Whether lightweight 8-triangle tapered trunk shadow proxies are currently replacing heavy
+## multi-segment limb ribbon shadow casters for in-leaf trees on large maps.
+var trunk_shadow_active := false
+## Whether bare-winter limb ribbon shadows are dropped past TACTICAL_BARE_LIMB_CUTOFF_M.
+var bare_limbs_dropped := false
+## Tactical small-solid shadow-caster gate (>= 48 m, 6% hysteresis) on large maps.
+var solids_shadow := PainterSolidsShadow.new()
 ## The shared impostor ShaderMaterial (synced with PainterTrees._all_materials()).
 var material: ShaderMaterial = null
 ## Baked archetype metadata by atlas key ("<species>:0" or "<species>:1").
@@ -76,7 +89,13 @@ var _bush_cell_nodes: Dictionary = {}
 var _impostored_bush_cells: Dictionary = {}
 ## 64 m frustum-cullable low-poly octahedron crown shadow proxies keyed by Vector2i cell.
 var _shadow_proxy_nodes: Dictionary = {}
+## 64 m frustum-cullable 8-triangle tapered trunk shadow proxies keyed by Vector2i cell.
+var _trunk_shadow_nodes: Dictionary = {}
 var _bare := false
+var _applied_bare := false
+var _map_extent_m := 0.0
+var _trunk_shadow_dirty := true
+var _cells_shadow_dirty := true
 var _needs_prepare := true
 var _needs_prepare_bushes := true
 
@@ -253,17 +272,48 @@ func bake_species_list(
 	return stats
 
 
+## Horizontal world extent (meters) of `trees_host`'s MapDocument, or 0.0 without one.
+static func map_extent_of(trees_host: PainterTrees) -> float:
+	if trees_host == null:
+		return 0.0
+	var doc: MapDocument = trees_host.get("_doc") as MapDocument
+	if doc == null:
+		return 0.0
+	var ext := doc.extent_m()
+	return maxf(ext.x, ext.y)
+
+
+## Whether `trees_host` belongs to a large map (>= 250 m) eligible for the tactical shadow diet.
+static func is_large_shadow_map(trees_host: PainterTrees) -> bool:
+	return map_extent_of(trees_host) >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M
+
+
 ## Marks the species atlas check dirty after tree installs/removals or bare-season transitions.
 func mark_dirty() -> void:
 	_needs_prepare = true
 	_needs_prepare_bushes = true
+	_trunk_shadow_dirty = true
+	_cells_shadow_dirty = true
 
 
 ## Lazily loads cached atlases (all cache hits at once) or bakes at most one missing species per
 ## frame on real GPU windows once wide zoom wants tree or bush impostors. Strictly inert headless.
+## Also refreshes large-map 64 m trunk shadow proxies once tree batches settle (no GPU bake).
 func prepare_for_camera(
 	trees_host: PainterTrees, host: Node, camera: Camera3D, bare: bool, fade_active: bool
 ) -> bool:
+	_bare = bare
+	_map_extent_m = map_extent_of(trees_host)
+	if (
+		enabled
+		and _map_extent_m >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M
+		and _trunk_shadow_dirty
+		and (trees_host.get("_batches") as Array).is_empty()
+	):
+		var tree_root: Node3D = trees_host.get("_root") as Node3D
+		if tree_root != null and is_instance_valid(tree_root):
+			_rebuild_trunk_shadows(trees_host, tree_root)
+			_trunk_shadow_dirty = false
 	if (
 		not enabled
 		or (not _needs_prepare and not _needs_prepare_bushes)
@@ -373,14 +423,24 @@ func has_any_atlas() -> bool:
 	return _atlas_a != null
 
 
-## Rebuilds the 64 m frustum-cullable tree impostor, bush impostor, and crown shadow proxy
-## MultiMesh cells from `trees_host`'s current trees and bushes.
+## Rebuilds the 64 m frustum-cullable tree impostor, bush impostor, crown shadow proxy, and
+## large-map tapered trunk shadow proxy MultiMesh cells from `trees_host`'s current trees & bushes.
 func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 	_bare = bare
+	_map_extent_m = map_extent_of(trees_host)
 	_impostored_cells.clear()
 	_impostored_bush_cells.clear()
-	if not enabled or _atlas_a == null or root == null or not is_instance_valid(root):
+	if not enabled or root == null or not is_instance_valid(root):
 		_free_nodes()
+		return
+	if _map_extent_m >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M:
+		_rebuild_trunk_shadows(trees_host, root)
+		_trunk_shadow_dirty = false
+	else:
+		_free_map(_trunk_shadow_nodes)
+	if _atlas_a == null:
+		for node_map: Dictionary in [_cell_nodes, _bush_cell_nodes, _shadow_proxy_nodes]:
+			_free_map(node_map)
 		return
 	rebuild_count += 1
 	if material == null and not trees_host.materials().is_empty():
@@ -610,16 +670,112 @@ func _sync_shadow_proxy_nodes(
 		node.visible = shadow_proxy_active
 
 
-## Evaluates camera zoom and toggles impostor vs live cell camera nodes (shadows stay intact;
-## at wide overview zoom >= WIDE_LIMB_SHADOW_CUTOFF_M sub-pixel limb shadows drop while crown
-## shadow twins remain active; at >= BUSH_SWAP_ENTER_M bushes swap to 64 m impostors with 6%
-## hysteresis; at >= PainterTreeFast.OVERVIEW_SHADOW_ENTER_M sub-pixel bush shadows drop, retained
-## crown twins use discard-free fast_material, un-impostored bushes cull cleanly, and solitary
-## 1-tree cells thin out past EXTREME_SHADOW_THIN_M; at >= EXTREME_SHADOW_PROXY_M heavy
-## multi-ellipsoid crown twins swap to 8-triangle octahedron crown shadow proxies).
+func _rebuild_trunk_shadows(trees_host: PainterTrees, root: Node3D) -> void:
+	var held: Dictionary = trees_host.get("_held")
+	var trunk_bufs: Dictionary = {}
+	var trunk_boxes: Dictionary = {}
+	for cell: Vector2i in trees_host.cells:
+		var keys: Dictionary = trees_host.cells[cell]["keys"]
+		for key: Vector3i in keys:
+			if held.has(key):
+				continue
+			var t: Dictionary = trees_host.trees[key]
+			var d: Dictionary = t["d"]
+			var foot: Vector3 = d.get("foot", Vector3.ZERO)
+			if foot.z <= 0.0 and int(d.get("n_seg", 0)) <= 0:
+				continue
+			var tree_aabb: AABB = d["aabb"]
+			var crown_c: Vector3 = d.get("crown_c", tree_aabb.get_center())
+			var h := clampf(crown_c.y, tree_aabb.size.y * 0.35, tree_aabb.size.y * 0.72)
+			if h < 0.3:
+				continue
+			var r := maxf(foot.z, TRUNK_SHADOW_MIN_RADIUS_M)
+			var basis: Basis = t.get("basis", Basis.IDENTITY)
+			var origin: Vector3 = (t["pos"] as Vector3) + basis * Vector3(foot.x, 0.0, foot.y)
+			var sb := basis * Basis.from_scale(Vector3(r, h, r))
+			var icell := Vector2i(
+				floori(origin.x / IMPOSTOR_CELL_M), floori(origin.z / IMPOSTOR_CELL_M)
+			)
+			var buf: PackedFloat32Array = trunk_bufs.get(icell, PackedFloat32Array())
+			(
+				buf
+				. append_array(
+					PackedFloat32Array(
+						[
+							sb.x.x,
+							sb.y.x,
+							sb.z.x,
+							origin.x,
+							sb.x.y,
+							sb.y.y,
+							sb.z.y,
+							origin.y,
+							sb.x.z,
+							sb.y.z,
+							sb.z.z,
+							origin.z,
+						]
+					)
+				)
+			)
+			trunk_bufs[icell] = buf
+			var inst_scale := basis.x.length()
+			var rw := r * inst_scale
+			var hw := h * inst_scale
+			var b := AABB(origin - Vector3(rw, 0.0, rw), Vector3(rw * 2.0, hw, rw * 2.0))
+			if trunk_boxes.has(icell):
+				trunk_boxes[icell] = (trunk_boxes[icell] as AABB).merge(b)
+			else:
+				trunk_boxes[icell] = b
+	for old_cell: Vector2i in _trunk_shadow_nodes.keys():
+		if not trunk_bufs.has(old_cell):
+			_free_node_from(_trunk_shadow_nodes, old_cell)
+	for icell: Vector2i in trunk_bufs:
+		var tbuf: PackedFloat32Array = trunk_bufs[icell]
+		var node: MultiMeshInstance3D = _trunk_shadow_nodes.get(icell)
+		if node == null or not is_instance_valid(node):
+			node = MultiMeshInstance3D.new()
+			node.name = "%s_%d_%d" % [TRUNK_SHADOW_NODE_NAME, icell.x, icell.y]
+			node.set_meta(PainterTrees.META, true)
+			root.add_child(node)
+			_trunk_shadow_nodes[icell] = node
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = false
+		mm.mesh = PainterTreeMeshes.trunk_shadow_mesh()
+		mm.instance_count = tbuf.size() / 12
+		MultiMeshCpu.set_buffer(mm, tbuf)
+		node.multimesh = mm
+		node.material_override = _shadow_proxy_material()
+		node.custom_aabb = (trunk_boxes[icell] as AABB).grow(PainterTrees.BOUND_GROW)
+		node.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			if trunk_shadow_active
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		node.visible = trunk_shadow_active
+
+
+## Evaluates camera zoom and toggles impostor vs live cell camera nodes, overview gating, and
+## large-map (>= 250 m) orthographic tactical shadow diet (low-poly crown/bush shadow meshes with
+## discard-free fast_material, 8-triangle tapered trunk shadow proxies replacing in-leaf limb
+## ribbon shadows, and >= 48 m tactical small-solid shadow gating).
 func update_zoom(
 	trees_host: PainterTrees, camera: Camera3D, lod: float, fade_active: bool = false
 ) -> void:
+	_bare = bool(trees_host.get("_bare"))
+	_map_extent_m = map_extent_of(trees_host)
+	var large_map := _map_extent_m >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M
+	if (
+		enabled
+		and large_map
+		and _trunk_shadow_dirty
+		and (trees_host.get("_batches") as Array).is_empty()
+	):
+		var tree_root: Node3D = trees_host.get("_root") as Node3D
+		if tree_root != null and is_instance_valid(tree_root):
+			_rebuild_trunk_shadows(trees_host, tree_root)
+			_trunk_shadow_dirty = false
 	var want := should_activate(camera, fade_active)
 	var want_bushes := should_activate_bushes(camera, fade_active)
 	var cull_bushes := should_fallback_cull_bushes(camera, fade_active)
@@ -632,12 +788,8 @@ func update_zoom(
 	for node: Variant in _bush_cell_nodes.values():
 		if is_instance_valid(node):
 			(node as Node3D).visible = want_bushes
-	var drop_limb_shadows := (
-		want
-		and camera != null
-		and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
-		and camera.size >= WIDE_LIMB_SHADOW_CUTOFF_M
-	)
+	var is_ortho := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var drop_limb_shadows := want and is_ortho and camera.size >= WIDE_LIMB_SHADOW_CUTOFF_M
 	var gate_overview := (
 		not fade_active
 		and PainterTreeFast.should_gate_overview_shadows(camera, overview_shadows_gated)
@@ -651,9 +803,23 @@ func update_zoom(
 		and not _shadow_proxy_nodes.is_empty()
 		and PainterTreeFast.should_use_shadow_proxy(camera, shadow_proxy_active)
 	)
+	var use_tactical := enabled and large_map and is_ortho and not fade_active
+	var use_trunk_proxy := (
+		use_tactical and not _bare and not gate_overview and not _trunk_shadow_nodes.is_empty()
+	)
+	var drop_bare_limbs := (
+		use_tactical
+		and _bare
+		and PainterTreeFast.should_drop_bare_limb_shadows(camera, bare_limbs_dropped)
+	)
 	overview_shadows_gated = gate_overview
 	sparse_shadows_thinned = thin_sparse
 	shadow_proxy_active = use_proxy
+	tactical_shadows_active = use_tactical
+	trunk_shadow_active = use_trunk_proxy
+	bare_limbs_dropped = drop_bare_limbs
+	_applied_bare = _bare
+	_cells_shadow_dirty = false
 	for node: Variant in _shadow_proxy_nodes.values():
 		if is_instance_valid(node):
 			var gi := node as GeometryInstance3D
@@ -663,10 +829,20 @@ func update_zoom(
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			)
 			gi.visible = use_proxy
+	for node: Variant in _trunk_shadow_nodes.values():
+		if is_instance_valid(node):
+			var tgi := node as GeometryInstance3D
+			tgi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				if use_trunk_proxy
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			tgi.visible = use_trunk_proxy
 	var full_mat: ShaderMaterial = (
 		trees_host.materials()[0] if not trees_host.materials().is_empty() else null
 	)
 	var fast_mat: ShaderMaterial = trees_host.fast_material
+	var use_fast_twin := gate_overview or use_tactical
 	for cell: Vector2i in trees_host.cells:
 		var c: Dictionary = trees_host.cells[cell]
 		var nodes: Array = c["nodes"]
@@ -677,15 +853,20 @@ func update_zoom(
 			(nodes[0] as Node3D).visible = not swapped
 		if nodes[1] != null and is_instance_valid(nodes[1]):
 			var limb := nodes[1] as GeometryInstance3D
+			var drop_limb := use_trunk_proxy or drop_bare_limbs
 			if swapped:
-				if drop_limb_shadows:
+				if drop_limb_shadows or drop_limb:
 					limb.visible = false
 					limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				else:
 					limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 					limb.visible = true
 			else:
-				limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				limb.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					if drop_limb
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				)
 				limb.visible = true
 		for k in range(2, 5):
 			if nodes[k] != null and is_instance_valid(nodes[k]):
@@ -697,7 +878,8 @@ func update_zoom(
 			not (use_proxy and _impostored_cells.has(cell))
 			and (not thin_sparse or tree_count >= PainterTreeFast.EXTREME_MIN_TREES_PER_CELL)
 		)
-		PainterTreeFast.set_shadow_twin_state(nodes, cast_crown, gate_overview, fast_mat, full_mat)
+		PainterTreeFast.set_shadow_twin_mesh_lod(nodes, false, use_tactical)
+		PainterTreeFast.set_shadow_twin_state(nodes, cast_crown, use_fast_twin, fast_mat, full_mat)
 	for bcell: Vector2i in trees_host.bush_cells:
 		var bnodes: Array = trees_host.bush_cells[bcell]["nodes"]
 		var bswapped := want_bushes and _impostored_bush_cells.has(bcell)
@@ -709,9 +891,12 @@ func update_zoom(
 				(bnodes[k] as Node3D).visible = (
 					false if bhidden else PainterTrees.level_shown(lod, k - 2)
 				)
+		PainterTreeFast.set_shadow_twin_mesh_lod(bnodes, true, use_tactical)
 		PainterTreeFast.set_shadow_twin_state(
-			bnodes, not gate_overview, gate_overview, fast_mat, full_mat
+			bnodes, not gate_overview, use_fast_twin, fast_mat, full_mat
 		)
+	var tree := Engine.get_main_loop() as SceneTree
+	solids_shadow.update(tree, _map_extent_m, camera, fade_active or not enabled)
 
 
 ## Whether impostors should be active for `camera` (hysteresis, `fade_active`, `force_mode`).
@@ -785,7 +970,28 @@ func needs_zoom_update(camera: Camera3D, fade_active: bool = false) -> bool:
 		and not _shadow_proxy_nodes.is_empty()
 		and PainterTreeFast.should_use_shadow_proxy(camera, shadow_proxy_active)
 	)
-	return want_proxy != shadow_proxy_active
+	if want_proxy != shadow_proxy_active:
+		return true
+	var large_map := _map_extent_m >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M
+	var is_ortho := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var want_tactical := enabled and large_map and is_ortho and not fade_active
+	if want_tactical != tactical_shadows_active:
+		return true
+	if want_tactical and _cells_shadow_dirty:
+		return true
+	var want_trunk := (
+		want_tactical and not _bare and not want_gate and not _trunk_shadow_nodes.is_empty()
+	)
+	if want_trunk != trunk_shadow_active or _bare != _applied_bare:
+		return true
+	var want_bare_drop := (
+		want_tactical
+		and _bare
+		and PainterTreeFast.should_drop_bare_limb_shadows(camera, bare_limbs_dropped)
+	)
+	if want_bare_drop != bare_limbs_dropped:
+		return true
+	return solids_shadow.needs_update(_map_extent_m, camera, fade_active or not enabled)
 
 
 ## Number of impostored trees currently packed across all 64 m impostor cells.
@@ -817,6 +1023,15 @@ func shadow_proxy_instance_count() -> int:
 	return _sum_instances(_shadow_proxy_nodes)
 
 
+## Number of active 64 m tapered trunk shadow proxy MultiMesh cells and instances.
+func trunk_shadow_cell_count() -> int:
+	return _trunk_shadow_nodes.size()
+
+
+func trunk_shadow_instance_count() -> int:
+	return _sum_instances(_trunk_shadow_nodes)
+
+
 ## The 64 m impostor cell nodes keyed by Vector2i (tests).
 func cell_nodes() -> Dictionary:
 	return _cell_nodes
@@ -830,6 +1045,11 @@ func bush_cell_nodes() -> Dictionary:
 ## The 64 m crown shadow proxy cell nodes keyed by Vector2i (tests).
 func shadow_proxy_nodes() -> Dictionary:
 	return _shadow_proxy_nodes
+
+
+## The 64 m tapered trunk shadow proxy cell nodes keyed by Vector2i (tests).
+func trunk_shadow_nodes() -> Dictionary:
+	return _trunk_shadow_nodes
 
 
 static func _sum_instances(node_map: Dictionary) -> int:
@@ -855,10 +1075,18 @@ func release_nodes() -> void:
 	overview_shadows_gated = false
 	sparse_shadows_thinned = false
 	shadow_proxy_active = false
+	tactical_shadows_active = false
+	trunk_shadow_active = false
+	bare_limbs_dropped = false
+	_applied_bare = false
+	_map_extent_m = 0.0
+	_trunk_shadow_dirty = true
+	_cells_shadow_dirty = true
 	_impostored_cells.clear()
 	_impostored_bush_cells.clear()
 	_needs_prepare = true
 	_needs_prepare_bushes = true
+	solids_shadow.release(Engine.get_main_loop() as SceneTree)
 	_free_nodes()
 
 
@@ -872,10 +1100,16 @@ func _free_node_from(node_map: Dictionary, icell: Vector2i) -> void:
 		n.free()
 
 
+func _free_map(node_map: Dictionary) -> void:
+	for icell: Vector2i in node_map.keys():
+		_free_node_from(node_map, icell)
+
+
 func _free_nodes() -> void:
-	for node_map: Dictionary in [_cell_nodes, _bush_cell_nodes, _shadow_proxy_nodes]:
-		for icell: Vector2i in node_map.keys():
-			_free_node_from(node_map, icell)
+	for node_map: Dictionary in [
+		_cell_nodes, _bush_cell_nodes, _shadow_proxy_nodes, _trunk_shadow_nodes
+	]:
+		_free_map(node_map)
 
 
 func _obtain_atlas(host: Node, species: String, bare: bool, use_cache: bool) -> Dictionary:

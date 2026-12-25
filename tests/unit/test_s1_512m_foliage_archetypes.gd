@@ -461,12 +461,34 @@ func test_impostor_64m_cells_single_settled_rebuild_and_wide_shadow_cull() -> vo
 		)
 	cam.size = 26.0
 	trees.impostor.update_zoom(trees, cam, PainterTrees.lod_for(cam.size), false)
+	assert_true(
+		trees.impostor.trunk_shadow_active,
+		"512 m in-leaf impostor zoom casts trunk shadows through 64 m tapered trunk proxies"
+	)
+	assert_eq(trees.impostor.trunk_shadow_instance_count(), pts.size())
+	for tn: Variant in trees.impostor.trunk_shadow_nodes().values():
+		assert_eq(
+			(tn as GeometryInstance3D).cast_shadow,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"trunk shadow proxy cells stay SHADOWS_ONLY at standard impostor zoom"
+		)
+	for c: Dictionary in trees.cells.values():
+		var ns: Array = c["nodes"]
+		assert_eq(
+			(ns[1] as GeometryInstance3D).cast_shadow,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"heavy limb ribbons stay shadow-off while in-leaf trunk proxies cover them"
+		)
+	# In bare winter (no leaf crown), standard impostor zoom restores full limb ribbon shadows.
+	trees.set("_bare", true)
+	trees.impostor.update_zoom(trees, cam, PainterTrees.lod_for(cam.size), false)
+	assert_false(trees.impostor.trunk_shadow_active)
 	for c: Dictionary in trees.cells.values():
 		var ns: Array = c["nodes"]
 		assert_eq(
 			(ns[1] as GeometryInstance3D).cast_shadow,
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
-			"standard impostor zoom restores bit-identical limb shadows"
+			"bare-winter standard impostor zoom restores bit-identical limb shadows"
 		)
 	trees.release()
 

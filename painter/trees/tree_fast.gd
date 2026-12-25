@@ -34,6 +34,11 @@ const EXTREME_MIN_TREES_PER_CELL := 2
 ## directional canopy shadows intact across the entire board.
 const EXTREME_SHADOW_PROXY_M := 260.0
 const EXTREME_SHADOW_PROXY_EXIT_M := EXTREME_SHADOW_PROXY_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
+## Tactical span (meters) on large maps where bare-winter limb shadows drop (6% hysteresis).
+const TACTICAL_BARE_LIMB_CUTOFF_M := 48.0
+const TACTICAL_BARE_LIMB_EXIT_M := TACTICAL_BARE_LIMB_CUTOFF_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
+const _META_FULL_SHADOW_MM := &"tactical_full_shadow_mm"
+const _META_LOW_SHADOW_MM := &"tactical_low_shadow_mm"
 
 
 ## The shader the camera masses draw with: the discard-free variant, or (`fading`, a canopy fade is
@@ -115,6 +120,63 @@ static func should_use_shadow_proxy(camera: Camera3D, was_proxied: bool) -> bool
 	if was_proxied:
 		return camera.size > EXTREME_SHADOW_PROXY_EXIT_M
 	return camera.size >= EXTREME_SHADOW_PROXY_M
+
+
+## Whether bare-winter limb shadows should drop at tactical zoom on large maps (6% hysteresis).
+## Pure.
+static func should_drop_bare_limb_shadows(camera: Camera3D, was_dropped: bool) -> bool:
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if was_dropped:
+		return camera.size > TACTICAL_BARE_LIMB_EXIT_M
+	return camera.size >= TACTICAL_BARE_LIMB_CUTOFF_M
+
+
+## Swaps a cell's shadow twin MultiMesh between its full camera MultiMesh (`low_poly = false`)
+## and a cached low-poly shadow MultiMesh (`PainterTreeMeshes.block_shadow`, 3x fewer tris for
+## trees and 10.7x fewer for bushes while keeping all crown ellipsoids/bush pads). Zero GPU
+## readbacks because MultiMeshCpu retains the CPU instance buffer.
+static func set_shadow_twin_mesh_lod(nodes: Array, bush: bool, low_poly: bool) -> void:
+	if nodes.size() <= SHADOW_NODE:
+		return
+	var camera_node := nodes[0] as MultiMeshInstance3D
+	var twin := nodes[SHADOW_NODE] as MultiMeshInstance3D
+	if (
+		camera_node == null
+		or twin == null
+		or not is_instance_valid(camera_node)
+		or not is_instance_valid(twin)
+	):
+		return
+	var full_mm := camera_node.multimesh
+	if full_mm == null:
+		return
+	if not low_poly:
+		if twin.multimesh != full_mm:
+			twin.multimesh = full_mm
+		return
+	var cached_full: Variant = (
+		twin.get_meta(_META_FULL_SHADOW_MM) if twin.has_meta(_META_FULL_SHADOW_MM) else null
+	)
+	var low_mm: MultiMesh = (
+		twin.get_meta(_META_LOW_SHADOW_MM) as MultiMesh
+		if twin.has_meta(_META_LOW_SHADOW_MM)
+		else null
+	)
+	if low_mm == null or cached_full != full_mm or low_mm.instance_count != full_mm.instance_count:
+		var per_ell := PainterTrees.BUSH_ELL_PER_INST if bush else PainterTreePack.ELL_PER_INST
+		low_mm = MultiMesh.new()
+		low_mm.transform_format = MultiMesh.TRANSFORM_3D
+		low_mm.use_custom_data = true
+		low_mm.mesh = PainterTreeMeshes.block_shadow(per_ell, bush)
+		low_mm.instance_count = full_mm.instance_count
+		var buf := full_mm.buffer
+		if not buf.is_empty():
+			MultiMeshCpu.set_buffer(low_mm, buf)
+		twin.set_meta(_META_FULL_SHADOW_MM, full_mm)
+		twin.set_meta(_META_LOW_SHADOW_MM, low_mm)
+	if twin.multimesh != low_mm:
+		twin.multimesh = low_mm
 
 
 ## Updates a cell's crown shadow twin (`nodes[SHADOW_NODE]`): selects `fast` (discard-free) vs
