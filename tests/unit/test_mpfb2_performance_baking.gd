@@ -14,7 +14,7 @@ extends GutTest
 
 const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
 const MATERIALS_DIR := "res://assets/materials"
-const UNSTRIPPED_BASE_TRIS := 25094
+const UNSTRIPPED_BASE_TRIS := 25018
 const ARCHETYPES: Array[String] = [
 	"paladin",
 	"archmage",

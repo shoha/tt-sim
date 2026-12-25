@@ -664,7 +664,7 @@ func test_clamped_silhouette_proxy_preserves_robe_tris_and_has_zero_duplicate_su
 	rec4["garments"]["shoulders"] = "pauldrons_heroic"
 	rec4["garments"]["torso"] = "robe_archmage"
 
-	# Board-pack path: robe_archmage keeps all 342 silhouette tris (2,924 total) & 0 5-part keys.
+	# Board-pack path: robe_archmage keeps all 342 silhouette tris (2,918 total) & 0 5-part keys.
 	Mpfb2AssetCache.clear_caches()
 	var pack_tok := AvatarTokenFactory.create(rec4, "FourSilPack")
 	var pack_px: Mesh = AvatarTokenFactory.mpfb2_view_of(pack_tok).shadow_proxy().mesh
@@ -672,8 +672,8 @@ func test_clamped_silhouette_proxy_preserves_robe_tris_and_has_zero_duplicate_su
 	pack_tok.free()
 	assert_eq(
 		pack_tris,
-		2924,
-		"board pack preserves all 342 robe_archmage silhouette tris when clamped (2,924 total)"
+		2918,
+		"board pack preserves all 342 robe_archmage silhouette tris when clamped (2,918 total)"
 	)
 	for k in Mpfb2AssetCache._cpu_surface_cache.keys():
 		assert_eq(

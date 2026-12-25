@@ -8,7 +8,21 @@
 |---|---:|---|
 | `assets/materials/face_atlas_2d.png` | `2048×1024` RGBA | Painted eyes, brows, cheek/nose warmth, and mouths on a **transparent** background (skin tone shows through from the player's Skin Color swatch). |
 | `assets/materials/face_atlas_2d_mask.png` | `2048×1024` RGBA | **Opaque-alpha** (`A = 255`, black `#000000` background) per-channel tint mask controlling live Character Creator color swatches (`R`, `G`, `B`). |
-| `tools/artist_guides/face_atlas_uv2_guide.png` | `2048×1024` RGBA | **Locked guide overlay** extracted directly from `assets/base_mesh/base_body.glb`'s `UV2` triangles + 3D eye, brow, nose-tip, and 3D lip-seam landmarks. Hide before exporting! |
+| `tools/artist_guides/face_atlas_uv2_guide.png` | `2048×1024` RGBA | **Locked guide overlay** extracted directly from the H4 Planar Tabletop `assets/base_mesh/base_body.glb`'s `UV2` triangles + 3D eye, brow, nose-tip, and mouth landmarks. Hide before exporting! |
+| `tools/artist_guides/h4_face_uv2_landmarks.json` | JSON | Exact machine-readable H4 `UV2` eye/brow/nose/mouth/chin landmark coordinates emitted by `tools/build_socketless_head.py`. |
+
+### Exact H4 Planar Tabletop Head `UV2` Coordinates (Normalized `[0..1]` per `512×512` Tile)
+
+| Landmark | `U` (Left → Right) | `V` (Top → Bottom) | Pixel in `512×512` Tile |
+|---|---:|---:|---:|
+| **Brow ridge center** (`MASK.G`) | `0.155..0.415` / `0.585..0.845` | `0.2498` (`0.214..0.286`) | `y = 128 px` |
+| **Left / Right eye center** (`MASK.R`) | `0.2831` / `0.7169` | `0.3900` | `(145, 200)` / `(367, 200)` |
+| **3D planar wedge nose tip** | `0.5000` | `0.5786` | `(256, 296)` |
+| **3D nose base** | `0.5000` | `0.6521` | `(256, 334)` |
+| **Mouth plane center** | `0.3800..0.6200` | `0.7970` (`0.772..0.818`) | `y = 408 px` |
+| **Carved chin front** | `0.5000` | `0.9650` | `y = 494 px` |
+
+*(Projection cylinder in Basis space: `z_min = 1.4485 m`, `z_max = 1.5996 m`, `cyl_y = -0.056 m`, `half_angle = 0.90 rad`.)*
 
 Regenerate the default procedural Style B+ atlas or UV2 wireframe guide anytime:
 ```bash
@@ -43,7 +57,7 @@ Paint on a pure black (`#000000`, `alpha = 255`) canvas using pure RGB channels:
 4. **Painted Tabletop Miniature Tips (Style B+):**
    - Keep sclera **muted warm parchment-cream** (`#DED2C0`, never pure `#FFFFFF`) with a soft sepia upper-lid shadow so eyes blend harmoniously on both porcelain and deep brown complexions.
    - Use **warm roasted-sepia** (`#321E17`) for upper lids rather than flat `#000000`, and keep catchlights to at most one subtle matte warm dab.
-   - Align Neutral & Blink mouth lines along the amber **`3D LIP SEAM`** guide (`V = 0.780`, corners `U = 0.385..0.615`) with a very gentle under-lip shadow so painted lips reinforce `BaseBody`'s sculpted 3D lips instead of doubling them.
+   - Align Neutral & Blink mouth lines along the amber **`3D LIP SEAM`** guide (`V = 0.797`, corners `U = 0.380..0.620`) on H4's smooth mouth decal plane with a very gentle under-lip shadow.
 5. **Save & Hot-Reload:** Overwrite `assets/materials/face_atlas_2d.png` (and `face_atlas_2d_mask.png` if edited) as 8-bit RGBA PNG. With the Godot editor open, saving triggers automatic hot-reimport (`mipmaps/generate = true`, BPTC high-quality) and updates live previews on the spot; from CLI, run:
    ```bash
    /Applications/Godot.app/Contents/MacOS/Godot --headless --import --path .

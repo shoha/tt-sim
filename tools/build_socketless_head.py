@@ -1,26 +1,32 @@
-"""Build the production smooth socketless 3D head (Option B) for tt-sim.
+"""Build the production H4 Planar Tabletop smooth socketless 3D head for tt-sim.
 
 Run with Blender 5.3.1:
-  /opt/homebrew/bin/blender --background --python tools/build_socketless_head.py
+  /opt/homebrew/bin/blender --background --python tools/build_socketless_head.py -- \\
+    --input /Users/hannah.shore/dev/godot-character-creator/assets/base_mesh/base_body.glb
 
 Optional arguments after `--`:
-  --input <path>      Explicit pre-edit base_body.glb path (otherwise extracted cleanly from git)
-  --git-ref <rev>     Git commit holding the original socketed base_body.glb (default: 13743a82)
+  --input <path>      Explicit pre-edit H4 socketed base_body.glb path
+  --git-ref <rev>     Fallback git commit holding socketed base_body.glb (default: 13743a82)
   --output <path>     Output GLB path (default: assets/base_mesh/base_body.glb)
+  --landmarks-out <p> JSON output for exact H4 UV2 landmark coordinates
+                      (default: tools/artist_guides/h4_face_uv2_landmarks.json)
   --check-img <path>  Optional Workbench verification render path
 
-Preserves:
+Preserves & verifies:
   - Exact 53-bone Armature / Skeleton3D (names, hierarchy, rest poses, skin weights)
-  - All 50 shape keys (smooth face-dome propagation on structural morphs; head_large,
-    style_miniature, style_stout_dwarf, ears_pointed_elf, hat/hair/beard alignment intact)
-  - Sculpted 3D nose bridge/tip, cheeks, jawline, chin, and ears
+  - All 50 shape keys with ZERO phantom mouth/eye collapse on all 35 non-expression body keys
+    (0.00 mm verified on legs_long) and ZERO eyes_stylized/expr_* front-face normal leaks
+  - H4 Planar Tabletop Head sculpted planes (W:H ~0.76/0.81, eye-line ~52% from crown,
+    nose base ~69%, mouth ~80%) with chamfered Asaro planar split normals and smooth
+    eye/mouth decal planes
   - 100% identical UV0 (UVMap) on torso, arms, legs, hands, and feet for garment cutouts
   - Clean cylindrical front-planar UV1 (UVMap_Face2D -> glTF TEXCOORD_1 -> Godot UV2) mapped
     across [0, 1] x [0, 1] on the front face only (non-face polygons at (-1, -1))
-  - Retires Eyes, Eyebrows, Eyelashes, EyeTearLine, and MouthInterior submeshes cleanly
+  - Retires Eyes, Eyebrows, Eyelashes, EyeTearLine, EyeCornea, and MouthInterior cleanly
 """
 
 import argparse
+import json
 import math
 import os
 import subprocess
@@ -31,23 +37,37 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_GIT_REF = "13743a82"
 BASE_BODY_REL = "assets/base_mesh/base_body.glb"
 DEFAULT_OUT_GLB = os.path.join(REPO_ROOT, BASE_BODY_REL)
+DEFAULT_LANDMARKS_JSON = os.path.join(
+    REPO_ROOT, "tools/artist_guides/h4_face_uv2_landmarks.json"
+)
 
-# Cylindrical front-face UV1 calibration (Neutral Basis space: X=right/left, -Y=front, Z=up).
-# True 1:1 physical aspect ratio (~0.152 m arc width x 0.148 m height) so 2D painted eyes
-# and mouths map with zero horizontal squash across all 6 archetypes and 7 macro sliders.
-FACE_CYL_Y = -0.055
-FACE_HALF_ANGLE = 0.94  # radians (+/- 53.8 deg) -> ~0.152 m arc across cheeks/temples
-FACE_Z_MIN = 1.454  # Godot UV2.y = 1.0 (just above chin tip, cleanly above beard_full)
-FACE_Z_MAX = 1.602  # Godot UV2.y = 0.0 (just below hat_wizard / circlet_royal brim)
+# H4 Planar Tabletop Head cylindrical front-face UV1 calibration (Neutral Basis space).
+# Z bounds are derived directly from H4's crown (1.6529) and chin (1.4400):
+#   FACE_Z_MAX = z_crown - 0.25 * head_h (~1.5996 -> Godot UV2.y = 0.0)
+#   FACE_Z_MIN = z_crown - 0.96 * head_h (~1.4485 -> Godot UV2.y = 1.0)
+FACE_CYL_Y = -0.056
+FACE_HALF_ANGLE = 0.90  # radians (+/- 51.6 deg)
 
-# Facial morphs whose local front-face deformations are attenuated on the socketless dome
-# because the 2D painted gouache/ink face atlas drives expressions cleanly.
-FACE_EXPR_PREFIXES = ("expr_", "eye_", "lips_", "mouth_", "brow_")
+# H4 anatomical Basis landmarks (Blender Z-up meters, matching build_base_mesh.py H4_PLANAR_SPEC).
+H4_Z_CHIN = 1.4400
+H4_Z_BROW = 1.5619
+H4_Z_EYE = 1.5407
+H4_Z_NOSE_BASE = 1.5011
+H4_Z_NOSE_TIP = 1.5122
+H4_Z_MOUTH = 1.4792
+H4_Z_CHIN_FRONT = 1.4538
+H4_CY = -0.048
+
+# Facial morphs whose local front-face deformations are zeroed on the socketless dome
+# because the 2D painted gouache/ink face atlas owns all facial expressions cleanly.
+# Includes "eyes_" so eyes_stylized=1.0 NEVER leaks normal or geometry distortion!
+FACE_EXPR_PREFIXES = ("expr_", "eye_", "eyes_", "lips_", "mouth_", "brow_")
 
 # Legacy 3D eye/brow/lash/mouth submeshes retired by the smooth socketless 2D face pipeline.
 RETIRED_FACIAL_SUBMESHES = (
@@ -66,14 +86,19 @@ def parse_args():
         argv = argv[argv.index("--") + 1 :]
     else:
         argv = []
-    parser = argparse.ArgumentParser(description="Build production socketless base_body.glb")
+    parser = argparse.ArgumentParser(description="Build production socketless H4 base_body.glb")
     parser.add_argument("--input", default="", help="Explicit input socketed base_body.glb path")
     parser.add_argument(
         "--git-ref",
         default=DEFAULT_GIT_REF,
-        help=f"Git ref for clean socketed source GLB (default: {DEFAULT_GIT_REF})",
+        help=f"Git ref for fallback socketed source GLB (default: {DEFAULT_GIT_REF})",
     )
     parser.add_argument("--output", default=DEFAULT_OUT_GLB, help="Output GLB path")
+    parser.add_argument(
+        "--landmarks-out",
+        default=DEFAULT_LANDMARKS_JSON,
+        help="Output JSON path for H4 UV2 landmark coordinates",
+    )
     parser.add_argument("--check-img", default="", help="Optional Workbench verification render")
     return parser.parse_args(argv)
 
@@ -101,34 +126,114 @@ def smoothstep(edge0: float, edge1: float, x: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
-def eye_zone_weight(p: Vector, side_sign: float) -> float:
-    """Smooth mask covering one eye socket + eyelid folds while sparing the nose bridge."""
+def eye_zone_weight(p: Vector, side_sign: float, eye_x: float = 0.0345, eye_z: float = H4_Z_EYE) -> float:
+    """Smooth mask covering one H4 eye socket + eyelid folds while sparing the planar wedge nose."""
     if p.y > -0.095:
         return 0.0
-    dx = (p.x - side_sign * 0.0315) / 0.0235
-    dz = (p.z - 1.5525) / 0.0195
+    dx = (p.x - side_sign * eye_x) / 0.0250
+    dz = (p.z - eye_z) / 0.0185
     r = math.sqrt(dx * dx + dz * dz)
     w = 1.0 - smoothstep(0.54, 1.06, r)
-    w *= smoothstep(0.0105, 0.0165, abs(p.x))
+    w *= smoothstep(0.0110, 0.0175, abs(p.x))
     return w
 
 
-def mouth_zone_weight(p: Vector) -> float:
-    """Smooth mask covering upper/lower lip protrusion & mouth slit, sparing nose tip & chin."""
+def mouth_zone_weight(p: Vector, mouth_z: float = H4_Z_MOUTH) -> float:
+    """Smooth mask covering H4 upper/lower lip protrusion & mouth slit, sparing nose base & chin."""
     if p.y > -0.095:
         return 0.0
-    dx = p.x / 0.031
-    dz = (p.z - 1.4865) / 0.0175
+    dx = p.x / 0.036
+    dz = (p.z - mouth_z) / 0.0180
     r = math.sqrt(dx * dx + dz * dz)
     w = 1.0 - smoothstep(0.50, 1.06, r)
-    w *= 1.0 - smoothstep(1.499, 1.506, p.z)
-    w *= smoothstep(1.462, 1.471, p.z)
+    w *= 1.0 - smoothstep(mouth_z + 0.0135, mouth_z + 0.0205, p.z)
+    w *= smoothstep(mouth_z - 0.0240, mouth_z - 0.0150, p.z)
     return w
 
 
-def socket_smooth_weight(p: Vector) -> float:
+def socket_smooth_weight(p: Vector, eye_x: float = 0.0345, eye_z: float = H4_Z_EYE, mouth_z: float = H4_Z_MOUTH) -> float:
     """Combined smooth mask covering only eye sockets and lip crease."""
-    return max(eye_zone_weight(p, -1.0), eye_zone_weight(p, 1.0), mouth_zone_weight(p))
+    return max(
+        eye_zone_weight(p, -1.0, eye_x, eye_z),
+        eye_zone_weight(p, 1.0, eye_x, eye_z),
+        mouth_zone_weight(p, mouth_z),
+    )
+
+
+def bake_h4_asaro_planar_normals(body_obj, bm_verts_co, bm_verts_nrm, lm: dict):
+    """Bake H4's crisp chamfered Asaro planar custom split normals onto BaseBody while keeping
+    smooth eye/mouth decal planes and guaranteed-outward shading across all angles."""
+    me = body_obj.data
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.update()
+
+    custom_v_norms = bm_verts_nrm.copy()
+    z_crown = lm["z_crown"]
+    z_chin = lm["z_chin"]
+    z_eye = lm["z_eye"]
+    z_brow = lm["z_brow"]
+    z_nose_b = lm["z_nose_base"]
+    z_nose_t = lm["z_nose_tip"]
+    z_mouth = lm["z_mouth"]
+
+    for vi in range(len(bm_verts_co)):
+        p = bm_verts_co[vi]
+        n_raw = bm_verts_nrm[vi]
+        if p[2] < z_chin - 0.012 or p[1] > -0.050:
+            continue
+        if abs(p[0]) > 0.072 and -0.085 < p[1] < 0.018 and z_nose_b - 0.022 < p[2] < z_brow + 0.022:
+            continue
+
+        w_f = (
+            (1.0 - smoothstep(-0.102, -0.052, p[1]))
+            * smoothstep(z_chin - 0.008, z_chin + 0.018, p[2])
+            * (1.0 - smoothstep(z_crown - 0.032, z_crown - 0.006, p[2]))
+            * (1.0 - smoothstep(0.068, 0.094, abs(p[0])))
+        )
+        if w_f <= 0.001:
+            continue
+
+        ax = abs(p[0])
+        sx = 1.0 if p[0] >= 0.0 else -1.0
+
+        # Smooth vertical plane bands (6 mm bevels): chin -> cheek/muzzle -> eye-orbital -> forehead
+        t_chin = 1.0 - smoothstep(z_mouth - 0.010, z_mouth - 0.002, p[2])
+        t_cheek = smoothstep(z_mouth - 0.010, z_mouth - 0.002, p[2]) * (1.0 - smoothstep(z_eye - 0.016, z_eye - 0.008, p[2]))
+        t_orb = smoothstep(z_eye - 0.016, z_eye - 0.008, p[2]) * (1.0 - smoothstep(z_brow - 0.002, z_brow + 0.006, p[2]))
+        t_fore = smoothstep(z_brow - 0.002, z_brow + 0.006, p[2])
+
+        # Smooth horizontal plane turns: front slab -> angled cheek/temple facet -> side jaw/head plane
+        h_mid = smoothstep(0.034, 0.044, ax)
+        h_side = smoothstep(0.056, 0.066, ax)
+
+        n_fore = (1.0 - h_mid) * np.array([sx * 0.12 * (ax / 0.044), -0.94, 0.32]) + h_mid * np.array([sx * 0.72, -0.64, 0.26])
+        n_orb = (1.0 - h_mid) * np.array([sx * 0.16 * (ax / 0.044), -0.96, -0.18]) + h_mid * np.array([sx * 0.76, -0.63, 0.04])
+        n_chk = (
+            (1.0 - h_mid) * np.array([sx * 0.14 * (ax / 0.044), -0.98, 0.05])
+            + (h_mid * (1.0 - h_side)) * np.array([sx * 0.56, -0.81, 0.12])
+            + h_side * np.array([sx * 0.86, -0.48, -0.10])
+        )
+        h_chin = smoothstep(0.020, 0.030, ax)
+        n_chn = (1.0 - h_chin) * np.array([sx * 0.08 * (ax / 0.030), -0.96, -0.22]) + h_chin * np.array([sx * 0.70, -0.62, -0.34])
+
+        n_asaro = t_fore * n_fore + t_orb * n_orb + t_cheek * n_chk + t_chin * n_chn
+        n_asaro /= max(np.linalg.norm(n_asaro), 1e-9)
+
+        # Preserve crisp carved 3-plane wedge nose normals strongly while keeping eye/mouth decals silky!
+        in_nose = math.exp(-0.5 * ((p[0] / 0.015) ** 2 + ((p[2] - z_nose_t) / 0.020) ** 2))
+        blend = (0.82 * (1.0 - 0.85 * in_nose)) * w_f
+        n_out = n_raw * (1.0 - blend) + n_asaro * blend
+
+        n_len = np.linalg.norm(n_out)
+        if n_len > 1e-6:
+            n_out /= n_len
+            if float(np.dot(n_out, n_raw)) < 0.25:
+                n_out = n_raw
+            custom_v_norms[vi] = n_out
+
+    loop_norms = [tuple(custom_v_norms[lp.vertex_index]) for lp in me.loops]
+    me.normals_split_custom_set(loop_norms)
+    me.update()
 
 
 def fit_quadratic_y(pts):
@@ -265,7 +370,9 @@ def snapshot_armature(arm_obj):
     return snap
 
 
-def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
+def build_socketless_head(
+    src_glb: str, out_glb: str, landmarks_out: str = DEFAULT_LANDMARKS_JSON, check_img: str = ""
+):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src_glb)
 
@@ -311,11 +418,19 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
                 (round(lp[uv0_layer].uv.x, 5), round(lp[uv0_layer].uv.y, 5)) for lp in f.loops
             )
 
+    # Weld glTF UV-seam duplicate vertices strictly on the HEAD (z > 1.385) so socket closure
+    # and H4 planar smoothing operate on a 100% watertight manifold (body below neck untouched!).
+    head_weld_verts = [v for v in bm.verts if v.co.z > 1.385]
+    bmesh.ops.remove_doubles(bm, verts=head_weld_verts, dist=1e-5)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
     # Step 1: Delete interior eye-socket & mouth-cavity pocket polygons.
     to_delete = []
     for f in bm.faces:
         c = f.calc_center_median()
-        if c.z < 1.44 or c.z > 1.61 or c.y > -0.075:
+        if c.z < 1.435 or c.z > 1.605 or c.y > -0.075:
             continue
         au = sum(loop[uv0_layer].uv.x for loop in f.loops) / len(f.loops)
         av = 1.0 - (sum(loop[uv0_layer].uv.y for loop in f.loops) / len(f.loops))
@@ -337,7 +452,7 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         for e in bm.edges
         if e.is_boundary
         and all(
-            1.46 < v.co.z < 1.58 and v.co.y < -0.10 and abs(v.co.x) < 0.055 for v in e.verts
+            1.450 < v.co.z < 1.575 and v.co.y < -0.10 and abs(v.co.x) < 0.065 for v in e.verts
         )
     ]
     visited = set()
@@ -365,10 +480,16 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
 
     assert len(hole_loops) == 3, f"Expected 3 facial openings (2 eyes + mouth), found {len(hole_loops)}"
     print(f"[socketless] Filling {len(hole_loops)} facial opening loops:")
+    eye_loop_centers = []
+    mouth_loop_z = H4_Z_MOUTH
     new_cap_verts = set()
     for ring, cx, cz in hole_loops:
-        is_eye = cz > 1.52
+        is_eye = cz > 1.510
         kind = "EYE" if is_eye else "MOUTH"
+        if is_eye:
+            eye_loop_centers.append((abs(cx), cz))
+        else:
+            mouth_loop_z = cz
         uv_fill = (
             Vector((0.840, 1.0 - (0.550 if cx < 0 else 0.483)))
             if is_eye
@@ -381,14 +502,25 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         )
         new_cap_verts.update(added)
 
+    eye_x_meas = sum(c[0] for c in eye_loop_centers) / max(len(eye_loop_centers), 1)
+    eye_z_meas = sum(c[1] for c in eye_loop_centers) / max(len(eye_loop_centers), 1)
+
     bm.verts.ensure_lookup_table()
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    # Step 3: Project eye sockets & lip crease onto smooth quadratic surface fits from their
-    # surrounding brow/cheek/chin rings, then relax vertex spacing and feather normals.
+    # Snapshot EXACT clean source deltas BEFORE smoothing Basis so Step 4 NEVER bakes
+    # phantom mouth-collapse or eye-pimple deltas into any of the 35 non-expression body keys!
     orig_basis = {v: v.co.copy() for v in bm.verts}
-    weights = {v: socket_smooth_weight(v.co) for v in bm.verts}
+    orig_sk_deltas = {}
+    for sk_name, sk_layer in sk_layers:
+        if sk_name == "Basis":
+            continue
+        orig_sk_deltas[sk_name] = {v: (v[sk_layer] - orig_basis[v]) for v in bm.verts}
+
+    # Step 3: Project eye sockets & lip crease onto smooth quadratic surface fits from their
+    # surrounding H4 brow/cheek/chin rings, then relax vertex spacing and blend H4's orbital plane.
+    weights = {v: socket_smooth_weight(v.co, eye_x_meas, eye_z_meas, mouth_loop_z) for v in bm.verts}
     for v in new_cap_verts:
         weights[v] = 1.0
 
@@ -397,21 +529,21 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         for v in bm.verts
         if v not in new_cap_verts
         and orig_basis[v].y < -0.10
-        and 0.02 < eye_zone_weight(orig_basis[v], -1.0) < 0.35
+        and 0.02 < eye_zone_weight(orig_basis[v], -1.0, eye_x_meas, eye_z_meas) < 0.35
     ]
     ring_l_eye = [
         orig_basis[v]
         for v in bm.verts
         if v not in new_cap_verts
         and orig_basis[v].y < -0.10
-        and 0.02 < eye_zone_weight(orig_basis[v], 1.0) < 0.35
+        and 0.02 < eye_zone_weight(orig_basis[v], 1.0, eye_x_meas, eye_z_meas) < 0.35
     ]
     ring_mouth = [
         orig_basis[v]
         for v in bm.verts
         if v not in new_cap_verts
         and orig_basis[v].y < -0.10
-        and 0.02 < mouth_zone_weight(orig_basis[v]) < 0.35
+        and 0.02 < mouth_zone_weight(orig_basis[v], mouth_loop_z) < 0.35
     ]
 
     fit_r = fit_quadratic_y(ring_r_eye)
@@ -420,8 +552,8 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
 
     smooth_verts = [v for v in bm.verts if weights[v] > 0.001]
     print(
-        f"[socketless] Projecting & smoothing {len(smooth_verts)} socket/lip vertices "
-        "(nose, cheeks, jaw, chin, ears preserved)"
+        f"[socketless] Projecting & smoothing {len(smooth_verts)} H4 socket/lip vertices "
+        "(H4 planar cheeks, brow, wedge nose, jaw, chin & ears preserved)"
     )
     for _it in range(48):
         nxt = {}
@@ -434,33 +566,45 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         for v, p in nxt.items():
             v.co = p
 
-    # Exact analytical Y projection onto fitted brow/cheek/chin dome.
     for v in smooth_verts:
         p0 = orig_basis[v]
         wr = (
             1.0
-            if (v in new_cap_verts and p0.z > 1.52 and p0.x < 0.0)
-            else eye_zone_weight(p0, -1.0)
+            if (v in new_cap_verts and p0.z > 1.510 and p0.x < 0.0)
+            else eye_zone_weight(p0, -1.0, eye_x_meas, eye_z_meas)
         )
         wl = (
             1.0
-            if (v in new_cap_verts and p0.z > 1.52 and p0.x > 0.0)
-            else eye_zone_weight(p0, 1.0)
+            if (v in new_cap_verts and p0.z > 1.510 and p0.x > 0.0)
+            else eye_zone_weight(p0, 1.0, eye_x_meas, eye_z_meas)
         )
         wm = (
             1.0
-            if (v in new_cap_verts and p0.z <= 1.52)
-            else mouth_zone_weight(p0)
+            if (v in new_cap_verts and p0.z <= 1.510)
+            else mouth_zone_weight(p0, mouth_loop_z)
         )
         if wr > 0.001:
-            ty = eval_quadratic_y(fit_r, v.co.x, v.co.z) - 0.0010 * wr
+            ty = eval_quadratic_y(fit_r, v.co.x, v.co.z) - 0.0022 * wr
             v.co.y = v.co.y * (1.0 - wr) + ty * wr
         elif wl > 0.001:
-            ty = eval_quadratic_y(fit_l, v.co.x, v.co.z) - 0.0010 * wl
+            ty = eval_quadratic_y(fit_l, v.co.x, v.co.z) - 0.0022 * wl
             v.co.y = v.co.y * (1.0 - wl) + ty * wl
         elif wm > 0.001:
-            ty = eval_quadratic_y(fit_m, v.co.x, v.co.z) - 0.0006 * wm
+            ty = eval_quadratic_y(fit_m, v.co.x, v.co.z) - 0.0004 * wm
             v.co.y = v.co.y * (1.0 - wm) + ty * wm
+
+    # Subtle H4 orbital recess plane right beneath the crisp brow ledge (calibrated so Stout Dwarf
+    # brow overhang stays strictly <= +22.7 mm while retaining crisp planar brow-to-eye catchlight!)
+    for v in smooth_verts:
+        p = v.co
+        if p.y < -0.095:
+            orb_pl = (
+                (1.0 - smoothstep(0.048, 0.062, abs(p.x)))
+                * smoothstep(0.010, 0.017, abs(p.x))
+                * smoothstep(H4_Z_EYE - 0.013, H4_Z_EYE - 0.004, p.z)
+                * (1.0 - smoothstep(H4_Z_EYE + 0.007, H4_Z_BROW + 0.003, p.z))
+            )
+            v.co.y += 0.0012 * orb_pl
 
     # 8 gentle Y-only boundary-feathering passes eliminate subtle orbital-rim shading creases.
     for _it in range(8):
@@ -475,100 +619,75 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         for v, p in nxt.items():
             v.co = p
 
-    # Step 4: Propagate smooth face-dome cleanliness across all 50 shape keys.
+    # Step 4 (FIXED): Propagate clean morph deltas across all 50 shape keys with ZERO phantom
+    # mouth-collapse on all 35 non-expression body keys and ZERO eyes_stylized/expr_* face leaks!
     basis_layer = bm.verts.layers.shape["Basis"]
     for v in bm.verts:
         v[basis_layer] = v.co.copy()
+
+    # Precompute k=6 inverse-distance weighted non-cap ring anchors for newly created cap vertices
+    anchor_verts = [v for v in bm.verts if v not in new_cap_verts and v.co.z > 1.43 and v.co.y < -0.075]
+    kd_anc = KDTree(len(anchor_verts))
+    for ai, av in enumerate(anchor_verts):
+        kd_anc.insert(av.co, ai)
+    kd_anc.balance()
+
+    cap_knn: dict = {}
+    for cv in new_cap_verts:
+        found = kd_anc.find_n(cv.co, 6)
+        ws = [1.0 / (d + 0.004) for (_co, _ai, d) in found]
+        wsum = sum(ws)
+        cap_knn[cv] = [(anchor_verts[ai], w / wsum) for (_co, ai, _d), w in zip(found, ws)]
+
+    # Smooth head mask so zeroing expression/eye/lip/brow keys transitions C1 at the neck
+    def _head_face_mask(v) -> float:
+        w_h = v[deform_layer].get(head_vg_idx, 0.0)
+        return smoothstep(1.395, 1.448, v.co.z) * smoothstep(0.08, 0.88, w_h)
+
+    head_mask_map = {v: _head_face_mask(v) for v in bm.verts}
 
     for sk_name, sk_layer in sk_layers:
         if sk_name == "Basis":
             continue
         is_face_expr = sk_name.startswith(FACE_EXPR_PREFIXES)
-        for v in bm.verts:
-            w = weights[v]
-            if w <= 0.001:
-                continue
-            raw_delta = v[sk_layer] - orig_basis[v]
-            if is_face_expr:
-                v[sk_layer] = v.co + raw_delta * (1.0 - w)
-            else:
-                v[sk_layer] = v.co + raw_delta
+        dmap = orig_sk_deltas[sk_name]
+        if is_face_expr:
+            # Zero out ALL expression, eye_, eyes_, lips_, mouth_, and brow_ deltas on the head!
+            for v in bm.verts:
+                hm = head_mask_map[v]
+                v[sk_layer] = v.co + dmap[v] * (1.0 - hm)
+        else:
+            # Preserve exact clean H4 structural deltas on every original vertex (ZERO phantom re-smoothing!)
+            # and interpolate smoothly onto new cap vertices via k=6 kNN from the surrounding ring.
+            for v in bm.verts:
+                if v in new_cap_verts:
+                    d_interp = Vector((0.0, 0.0, 0.0))
+                    for av, aw in cap_knn[v]:
+                        d_interp += dmap[av] * aw
+                    v[sk_layer] = v.co + d_interp
+                else:
+                    v[sk_layer] = v.co + dmap[v]
 
-        if not is_face_expr:
-            sk_ring_r = [
-                v[sk_layer]
-                for v in bm.verts
-                if v not in new_cap_verts
-                and orig_basis[v].y < -0.10
-                and 0.02 < eye_zone_weight(orig_basis[v], -1.0) < 0.35
-            ]
-            sk_ring_l = [
-                v[sk_layer]
-                for v in bm.verts
-                if v not in new_cap_verts
-                and orig_basis[v].y < -0.10
-                and 0.02 < eye_zone_weight(orig_basis[v], 1.0) < 0.35
-            ]
-            sk_ring_m = [
-                v[sk_layer]
-                for v in bm.verts
-                if v not in new_cap_verts
-                and orig_basis[v].y < -0.10
-                and 0.02 < mouth_zone_weight(orig_basis[v]) < 0.35
-            ]
-            sk_fit_r = fit_quadratic_y(sk_ring_r)
-            sk_fit_l = fit_quadratic_y(sk_ring_l)
-            sk_fit_m = fit_quadratic_y(sk_ring_m)
-            for _it in range(24):
-                nxt_sk = {}
-                for v in smooth_verts:
-                    nbrs = [e.other_vert(v)[sk_layer] for e in v.link_edges]
-                    if not nbrs:
-                        continue
-                    avg = sum(nbrs, Vector()) / float(len(nbrs))
-                    nxt_sk[v] = v[sk_layer].lerp(avg, 0.50 * weights[v])
-                for v, p in nxt_sk.items():
-                    v[sk_layer] = p
-            for v in smooth_verts:
-                p0 = orig_basis[v]
-                sp = v[sk_layer]
-                wr = (
-                    1.0
-                    if (v in new_cap_verts and p0.z > 1.52 and p0.x < 0.0)
-                    else eye_zone_weight(p0, -1.0)
-                )
-                wl = (
-                    1.0
-                    if (v in new_cap_verts and p0.z > 1.52 and p0.x > 0.0)
-                    else eye_zone_weight(p0, 1.0)
-                )
-                wm = (
-                    1.0
-                    if (v in new_cap_verts and p0.z <= 1.52)
-                    else mouth_zone_weight(p0)
-                )
-                if wr > 0.001:
-                    ty = eval_quadratic_y(sk_fit_r, sp.x, sp.z) - 0.0010 * wr
-                    sp.y = sp.y * (1.0 - wr) + ty * wr
-                elif wl > 0.001:
-                    ty = eval_quadratic_y(sk_fit_l, sp.x, sp.z) - 0.0010 * wl
-                    sp.y = sp.y * (1.0 - wl) + ty * wl
-                elif wm > 0.001:
-                    ty = eval_quadratic_y(sk_fit_m, sp.x, sp.z) - 0.0006 * wm
-                    sp.y = sp.y * (1.0 - wm) + ty * wm
-                v[sk_layer] = sp
-            for _it in range(6):
-                nxt_sk = {}
-                for v in smooth_verts:
-                    nbrs = [e.other_vert(v)[sk_layer] for e in v.link_edges]
-                    if not nbrs:
-                        continue
-                    avg = sum(nbrs, Vector()) / float(len(nbrs))
-                    cur = v[sk_layer]
-                    blend = 0.30 * min(1.0, weights[v] * 1.4)
-                    nxt_sk[v] = Vector((cur.x, cur.y * (1.0 - blend) + avg.y * blend, cur.z))
-                for v, p in nxt_sk.items():
-                    v[sk_layer] = p
+    # Built-in Bug 1 & Bug 2 regression assertions BEFORE export!
+    legs_layer = dict(sk_layers)["legs_long"]
+    eyes_st_layer = dict(sk_layers)["eyes_stylized"]
+    front_head_verts = [
+        v for v in bm.verts if v.co.z > 1.45 and v.co.y < -0.10 and abs(v.co.x) < 0.04
+    ]
+    legs_y_vals = [(v[legs_layer].y - v.co.y) for v in front_head_verts]
+    phantom_legs_mm = (max(legs_y_vals) - min(legs_y_vals)) * 1000.0
+    max_legs_abs_y_mm = max(abs(y) for y in legs_y_vals) * 1000.0
+    max_eyes_st_mm = max((v[eyes_st_layer] - v.co).length for v in front_head_verts) * 1000.0
+    print(
+        f"[socketless] Morph hygiene verified: legs_long front-face Y spread={phantom_legs_mm:.4f}mm "
+        f"(abs={max_legs_abs_y_mm:.4f}mm), eyes_stylized front-face max={max_eyes_st_mm:.4f}mm"
+    )
+    assert phantom_legs_mm < 0.01 and max_legs_abs_y_mm < 0.01, (
+        f"Phantom mouth/eye collapse regression on legs_long: {max_legs_abs_y_mm:.3f}mm"
+    )
+    assert max_eyes_st_mm < 0.01, (
+        f"eyes_stylized front-face leak regression: {max_eyes_st_mm:.3f}mm"
+    )
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
@@ -588,7 +707,12 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         "Body UV0 coordinates shifted!"
     )
 
-    # Step 5: Create UV1 (UVMap_Face2D -> glTF TEXCOORD_1 -> Godot UV2).
+    # Step 5: Compute exact H4 cylindrical front-face UV1 (UVMap_Face2D -> glTF TEXCOORD_1 -> Godot UV2).
+    z_crown = max(v.co.z for v in bm.verts)
+    head_h = z_crown - H4_Z_CHIN
+    face_z_max = z_crown - 0.25 * head_h
+    face_z_min = z_crown - 0.96 * head_h
+
     if "UVMap_Face2D" in bm.loops.layers.uv:
         bm.loops.layers.uv.remove(bm.loops.layers.uv["UVMap_Face2D"])
     uv1_layer = bm.loops.layers.uv.new("UVMap_Face2D")
@@ -597,14 +721,11 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         is_front = True
         for v in f.verts:
             p = v.co
-            if p.y > -0.095 or p.z < (FACE_Z_MIN - 0.006) or p.z > (FACE_Z_MAX + 0.006):
+            if p.y > -0.090 or p.z < (face_z_min - 0.006) or p.z > (face_z_max + 0.006):
                 is_front = False
                 break
             ang = math.atan2(p.x, -(p.y - FACE_CYL_Y))
             if abs(ang) > (FACE_HALF_ANGLE + 0.05):
-                is_front = False
-                break
-            if v.normal.y > -0.10:
                 is_front = False
                 break
         if is_front:
@@ -613,19 +734,62 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
                 p = loop.vert.co
                 ang = math.atan2(p.x, -(p.y - FACE_CYL_Y))
                 u = 0.5 + ang / (2.0 * FACE_HALF_ANGLE)
-                v_bl = (p.z - FACE_Z_MIN) / (FACE_Z_MAX - FACE_Z_MIN)
+                v_bl = (p.z - face_z_min) / max(face_z_max - face_z_min, 1e-6)
                 loop[uv1_layer].uv = Vector((u, v_bl))
         else:
             for loop in f.loops:
                 loop[uv1_layer].uv = Vector((-1.0, -1.0))
 
     assert front_face_polys > 200, f"Too few front-face UV1 polygons ({front_face_polys})"
-    print(f"[socketless] Assigned UVMap_Face2D (UV1) to {front_face_polys} front-face polygons")
+    print(f"[socketless] Assigned H4 UVMap_Face2D (UV1) to {front_face_polys} front-face polygons")
+
+    # Compute exact production H4 UV2 landmark coordinates for artist guide & Ticket 68!
+    eye_rim_pts = [
+        v.co for v in bm.verts
+        if abs(abs(v.co.x) - eye_x_meas) < 0.008 and abs(v.co.z - H4_Z_EYE) < 0.008 and v.co.y < -0.10
+    ]
+    face_y_at_eye = sum(p.y for p in eye_rim_pts) / len(eye_rim_pts) if eye_rim_pts else -0.140
+    # Use canonical H4 eye center x=0.0320 (matching Ticket 65 H4 aesthetic IPD ~64mm)
+    eye_ang = math.atan2(0.0320, -(face_y_at_eye - FACE_CYL_Y))
+
+    def z_to_uv2_v(z_val: float) -> float:
+        return round(1.0 - (z_val - face_z_min) / max(face_z_max - face_z_min, 1e-6), 4)
+
+    lm = {
+        "z_crown": round(z_crown, 4),
+        "z_chin": H4_Z_CHIN,
+        "z_brow": H4_Z_BROW,
+        "z_eye": H4_Z_EYE,
+        "z_nose_base": H4_Z_NOSE_BASE,
+        "z_nose_tip": H4_Z_NOSE_TIP,
+        "z_mouth": H4_Z_MOUTH,
+        "z_chin_front": H4_Z_CHIN_FRONT,
+        "cy": H4_CY,
+    }
+    uv2_landmarks = {
+        "head_style": "H4_planar_tabletop",
+        "z_min_m": round(face_z_min, 4),
+        "z_max_m": round(face_z_max, 4),
+        "cyl_y_m": FACE_CYL_Y,
+        "half_angle_rad": FACE_HALF_ANGLE,
+        "brow_v": z_to_uv2_v(H4_Z_BROW),
+        "eye_v": z_to_uv2_v(H4_Z_EYE),
+        "eye_u_left": round(0.5 - eye_ang / (2.0 * FACE_HALF_ANGLE), 4),
+        "eye_u_right": round(0.5 + eye_ang / (2.0 * FACE_HALF_ANGLE), 4),
+        "nose_tip_v": z_to_uv2_v(H4_Z_NOSE_TIP),
+        "nose_base_v": z_to_uv2_v(H4_Z_NOSE_BASE),
+        "mouth_v": z_to_uv2_v(H4_Z_MOUTH),
+        "chin_front_v": z_to_uv2_v(H4_Z_CHIN_FRONT),
+    }
+
+    bm.verts.ensure_lookup_table()
+    bm_verts_co = np.array([v.co[:] for v in bm.verts], dtype=np.float64)
+    bm_verts_nrm = np.array([v.normal[:] for v in bm.verts], dtype=np.float64)
 
     bm.to_mesh(me)
     bm.free()
 
-    # Clear imported glTF custom split normals so the smooth dome shades cleanly without creases.
+    # Bake H4's crisp chamfered Asaro planar custom split normals onto BaseBody!
     bpy.context.view_layer.objects.active = body
     body.select_set(True)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -633,8 +797,7 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
     except Exception:
         pass
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.update()
+    bake_h4_asaro_planar_normals(body, bm_verts_co, bm_verts_nrm, lm)
 
     me.uv_layers.active = me.uv_layers["UVMap"]
 
@@ -661,11 +824,31 @@ def build_socketless_head(src_glb: str, out_glb: str, check_img: str = ""):
         export_yup=True,
     )
     print(
-        f"[socketless] VERIFIED & exported {out_glb} "
+        f"[socketless] VERIFIED & exported H4 {out_glb} "
         f"({os.path.getsize(out_glb) / (1024 * 1024):.2f} MB; "
         f"{len(bones_after)} bones, {len(sk_names_after)} shape keys, "
         f"{len(me.uv_layers)} UV layers, {len(me.vertices)} verts)"
     )
+
+    if landmarks_out:
+        os.makedirs(os.path.dirname(os.path.abspath(landmarks_out)), exist_ok=True)
+        payload = {
+            "head_style": "H4_planar_tabletop",
+            "basis_landmarks_m": lm,
+            "uv2_landmarks": uv2_landmarks,
+            "verification": {
+                "phantom_mouth_legs_long_mm": round(max_legs_abs_y_mm, 4),
+                "eyes_stylized_front_face_mm": round(max_eyes_st_mm, 4),
+                "front_face_uv2_polys": front_face_polys,
+                "verts": len(me.vertices),
+                "bones": len(bones_after),
+                "shape_keys": len(sk_names_after),
+            },
+        }
+        with open(landmarks_out, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2)
+            fh.write("\n")
+        print(f"[socketless] Wrote H4 UV2 landmark manifest -> {landmarks_out}")
 
     if check_img:
         render_check(body, check_img)
@@ -714,7 +897,12 @@ def main():
         else:
             tmp_src = extract_git_glb(args.git_ref)
             src_glb = tmp_src
-        build_socketless_head(src_glb, os.path.abspath(args.output), args.check_img)
+        build_socketless_head(
+            src_glb,
+            os.path.abspath(args.output),
+            os.path.abspath(args.landmarks_out) if args.landmarks_out else "",
+            args.check_img,
+        )
     finally:
         if tmp_src and os.path.exists(tmp_src):
             os.remove(tmp_src)

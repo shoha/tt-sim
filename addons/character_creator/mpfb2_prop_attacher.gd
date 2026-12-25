@@ -69,7 +69,7 @@ static func compute_prop_anchor_transform(
 	var has_cloak := outer_id == "cloak_traveler" or outer_id.begins_with("cape_")
 	var has_coat := not outer_id.is_empty() and not has_cloak
 
-	var u_scale := 1.0
+	var scale_vec := Vector3.ONE
 	if bone == "spine_03" and slot == "back_item":
 		var base_z := minf(offset.z, -0.078)
 		var pad_z := 0.024 * bulk
@@ -83,11 +83,15 @@ static func compute_prop_anchor_transform(
 	elif bone == "lowerarm_l" and slot == "weapon_offhand":
 		offset = Vector3(offset.x - 0.014 * bulk, offset.y, offset.z)
 	elif bone == "head":
-		u_scale = 1.0 + 0.09 * stout + 0.03 * maxf(build, 0.0)
+		# Matches H4 head morph scaling (X: +7.2% stout, Y: -1.5% stout, Z: +4.0% stout) so rigid
+		# hats, eyewear, masks, earrings, and horns stay locked within ~1 mm across all archetypes.
+		scale_vec = Vector3(
+			1.0 + 0.072 * stout + 0.005 * maxf(build, 0.0),
+			1.0 - 0.015 * stout,
+			1.0 + 0.040 * stout + 0.004 * maxf(build, 0.0)
+		)
 
-	var basis := (
-		Basis.from_euler(rot_rad, EULER_ORDER_YXZ) * Basis.from_scale(Vector3.ONE * u_scale)
-	)
+	var basis := Basis.from_euler(rot_rad, EULER_ORDER_YXZ) * Basis.from_scale(scale_vec)
 	return Transform3D(basis, offset)
 
 
