@@ -1394,8 +1394,7 @@ func _on_frame() -> void:
 	if impostor.enabled and impostor.prepare_for_camera(self, _map, cam, _bare, fade_active):
 		sync_impostor()
 	var lod := _lod_now()
-	var want_imp := impostor.should_activate(cam, fade_active)
-	if is_equal_approx(lod, _lod) and want_imp == impostor.active:
+	if is_equal_approx(lod, _lod) and not impostor.needs_zoom_update(cam, fade_active):
 		return
 	_lod = lod
 	for m in _materials:

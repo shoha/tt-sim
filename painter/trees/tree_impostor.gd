@@ -452,6 +452,23 @@ func should_activate(camera: Camera3D, fade_active: bool = false) -> bool:
 	return camera.size >= SWAP_ENTER_SIZE
 
 
+## True when camera zoom or `fade_active` changes impostor activation or overview shadow-caster
+## gating state so PainterTrees._on_frame() never skips fade suspension on a steady zoom.
+func needs_zoom_update(camera: Camera3D, fade_active: bool = false) -> bool:
+	if should_activate(camera, fade_active) != active:
+		return true
+	var want_gate := (
+		not fade_active
+		and PainterTreeFast.should_gate_overview_shadows(camera, overview_shadows_gated)
+	)
+	if want_gate != overview_shadows_gated:
+		return true
+	var want_thin := (
+		want_gate and PainterTreeFast.should_thin_sparse_shadows(camera, sparse_shadows_thinned)
+	)
+	return want_thin != sparse_shadows_thinned
+
+
 ## Number of impostored trees currently packed across all 64 m impostor cells.
 func instance_count() -> int:
 	var total := 0

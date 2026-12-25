@@ -448,9 +448,9 @@ func test_weather_renderer_anchors_to_ground_elevation_and_clamps_wide_emission_
 	assert_not_null(weather.rain_collision(), "collision heightfield created")
 	assert_almost_eq(
 		weather.rain_collision().size.x,
-		WeatherRenderer.MAX_HALF_EXTENT * 2.0,
+		WeatherRenderer.collision_box_extent(WeatherRenderer.MAX_HALF_EXTENT),
 		1e-3,
-		"collision heightfield X stays bounded at wide zoom"
+		"collision heightfield X stays bounded (with snap padding) at wide zoom"
 	)
 	assert_almost_eq(
 		weather.rain_collision().global_position.y,

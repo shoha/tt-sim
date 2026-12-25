@@ -10,6 +10,7 @@ extends GutTest
 ##   3. PainterTreeFast & PainterTreeImpostor overview shadow-caster gating (>= 140 m discard-free
 ##      crown twins + bush drop; >= 220 m solitary-cell thinning; visible=false leak guard).
 
+const GAME_MAP_SCENE := preload("res://scenes/states/playing/game_map.tscn")
 const OAK := "temperate_forest_summer_s1/Tree_Oak_v0"
 const BUSH := "temperate_forest_summer_s1/Bush_Bush_v0_temperate_forest"
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
@@ -17,18 +18,54 @@ const MAP_512 := AABB(Vector3(-256.0, -3.0, -256.0), Vector3(512.0, 22.0, 512.0)
 const MAP_200 := AABB(Vector3(-100.0, 0.0, -100.0), Vector3(200.0, 12.0, 200.0))
 
 var _saved_cascades: int = ShadowCascades.DEFAULT
+var _saved_fade_brush := Vector4.ZERO
+var _saved_fade_cut := Vector4.ZERO
+var _play: LevelPlayController = null
+var _game_map: GameMap = null
+
+
+func before_all() -> void:
+	_play = LevelPlayController.new()
+	add_child(_play)
+	_game_map = GAME_MAP_SCENE.instantiate()
+	var stand_in := Node.new()
+	get_tree().root.add_child(stand_in)
+	get_tree().current_scene = stand_in
+	add_child(_game_map)
+	get_tree().current_scene = null
+	stand_in.free()
+	_play.setup(_game_map)
+	_game_map.setup(_play)
+	_game_map.world_viewport.size = Vector2i(1920, 1080)
+
+
+func after_all() -> void:
+	if is_instance_valid(_game_map):
+		_game_map.free()
+		_game_map = null
+	if is_instance_valid(_play):
+		_play.free()
+		_play = null
+	FoliageLight.last_sun = PainterStateReset.LAST_SUN_FRESH
+	FoliageDensityController.fraction = 1.0
 
 
 func before_each() -> void:
 	_saved_cascades = ShadowCascades.current
 	ShadowCascades.current = ShadowCascades.BLENDED
+	_saved_fade_brush = CanopyFade._last_brush
+	_saved_fade_cut = CanopyFade._last_cut
+	CanopyFade.reset_windows()
 	PainterSheet.clear_cache()
 	PainterTreeImpostor.clear_cache()
 
 
 func after_each() -> void:
 	ShadowCascades.current = _saved_cascades
+	CanopyFade._last_brush = _saved_fade_brush
+	CanopyFade._last_cut = _saved_fade_cut
 	WeatherRenderer.reset_surface_global()
+	PainterAir.clear_globals()
 	FoliageLight.last_sun = PainterStateReset.LAST_SUN_FRESH
 
 
@@ -166,12 +203,92 @@ func test_weather_collision_box_extent_pads_normal_zoom_and_caps_wide_zoom() -> 
 		1e-4,
 		"normal zoom pads heightfield by snap step so rain stays covered across pan window"
 	)
+	var expected_max := (
+		(WeatherRenderer.MAX_HALF_EXTENT + WeatherRenderer.COLLISION_SNAP_STEP_M) * 2.0
+	)
 	assert_almost_eq(
 		WeatherRenderer.collision_box_extent(WeatherRenderer.MAX_HALF_EXTENT),
-		WeatherRenderer.MAX_HALF_EXTENT * 2.0,
+		expected_max,
 		1e-4,
-		"wide zoom caps heightfield at MAX_HALF_EXTENT * 2.0"
+		"wide zoom retains 12 m snap padding around MAX_HALF_EXTENT (114 m)"
 	)
+	assert_almost_eq(
+		WeatherRenderer.collision_box_extent(200.0),
+		expected_max,
+		1e-4,
+		"excessive half_extent caps cleanly at (MAX_HALF_EXTENT + COLLISION_SNAP_STEP_M) * 2"
+	)
+
+
+func test_weather_map_edit_signals_and_clear_mark_collision_dirty_and_disconnect() -> void:
+	var made := _make_weather(40.0)
+	var vp: Node3D = made[0].get_parent()
+	var weather: WeatherRenderer = made[2]
+	var map_container := Node3D.new()
+	map_container.name = "MapContainer"
+	vp.add_child(map_container)
+	var map_root := Node3D.new()
+	map_root.name = "LevelMap"
+	map_container.add_child(map_root)
+
+	# Pre-existing terrain under map_root before bind_map_container().
+	var terrain := AuthoredTerrain.new()
+	map_root.add_child(terrain)
+	weather.bind_map_container(map_container)
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, 1, "initial snap")
+
+	# 1. Terrain sculpt (ground_edited) marks dirty and triggers one recapture.
+	terrain.ground_edited.emit(Rect2i(0, 0, 4, 4))
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, 2, "AuthoredTerrain.ground_edited recaptures")
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, 2, "subsequent frame stays clean")
+
+	# 2. Late-added AuthoredStructures.built marks dirty and triggers one recapture.
+	var structures := AuthoredStructures.new()
+	map_root.add_child(structures)
+	weather._update_emitter_positions()
+	var snaps_after_add := weather.collision_snap_count
+	assert_gt(snaps_after_add, 2, "adding AuthoredStructures invalidates heightfield")
+	structures.built.emit(1)
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, snaps_after_add + 1, "AuthoredStructures.built")
+
+	# 3. Late-added BuildingManager.buildings_changed and cutaway_floor_changed mark dirty.
+	var bmgr := BuildingManager.new()
+	map_root.add_child(bmgr)
+	weather._update_emitter_positions()
+	var snaps_bm := weather.collision_snap_count
+	bmgr.buildings_changed.emit()
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, snaps_bm + 1, "BuildingManager.buildings_changed")
+	bmgr.cutaway_floor_changed.emit(1)
+	weather._update_emitter_positions()
+	assert_eq(weather.collision_snap_count, snaps_bm + 2, "BuildingManager.cutaway_floor_changed")
+
+	# 4. clear() marks collision dirty.
+	weather.clear()
+	assert_true(weather._collision_dirty, "clear() marks collision dirty")
+
+	# 5. Rebinding or exiting tree disconnects all signals cleanly (zero leaked connections).
+	assert_true(terrain.ground_edited.is_connected(weather._on_map_geometry_edited_arg))
+	assert_true(structures.built.is_connected(weather._on_map_geometry_edited_arg))
+	assert_true(bmgr.buildings_changed.is_connected(weather._on_map_geometry_edited))
+	assert_true(bmgr.cutaway_floor_changed.is_connected(weather._on_map_geometry_edited_arg))
+	weather.unbind_map_container()
+	assert_false(terrain.ground_edited.is_connected(weather._on_map_geometry_edited_arg))
+	assert_false(structures.built.is_connected(weather._on_map_geometry_edited_arg))
+	assert_false(bmgr.buildings_changed.is_connected(weather._on_map_geometry_edited))
+	assert_false(bmgr.cutaway_floor_changed.is_connected(weather._on_map_geometry_edited_arg))
+
+	# Rebind then exit tree -> _exit_tree() also disconnects every link.
+	weather.bind_map_container(map_container)
+	assert_true(terrain.ground_edited.is_connected(weather._on_map_geometry_edited_arg))
+	vp.remove_child(weather)
+	assert_false(terrain.ground_edited.is_connected(weather._on_map_geometry_edited_arg))
+	assert_false(bmgr.cutaway_floor_changed.is_connected(weather._on_map_geometry_edited_arg))
+	weather.free()
 
 
 # =============================================================================
@@ -284,21 +401,32 @@ func test_environment_manager_steps_cascades_caps_distance_and_resets_for_eye() 
 		"100 m overview tightens wasted +25% shadow tail"
 	)
 
-	# 3. Full overview (320 m) on 512 m map -> single orthogonal, distance capped <= 880 m.
+	# 3. Full overview (320 m) on bounded 512 m map -> single orthogonal, reaches visible depth;
+	#    unbounded overview (empty map_bounds) caps at OVERVIEW_SHADOW_MAX_DISTANCE (880 m).
 	var cam320 := _make_ortho_camera(320.0)
 	var dist320 := env_mgr.fit_shadow_distance_to_view(cam320, vp_size, MAP_512, -3.0)
 	assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_FAR_SINGLE)
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_ORTHOGONAL)
 	assert_false(sun.directional_shadow_blend_splits)
-	assert_lte(
-		dist320,
-		LevelEnvironmentManager.OVERVIEW_SHADOW_MAX_DISTANCE,
-		"full 512 m overview respects OVERVIEW_SHADOW_MAX_DISTANCE cap"
-	)
 	var far_g320 := LevelEnvironmentManager.far_ground_depth(cam320, vp_size, -3.0)
 	var far_b320 := LevelEnvironmentManager.far_bounds_depth(cam320, MAP_512)
 	var vis_depth320 := far_b320 if far_g320 <= 0.0 else minf(far_g320, far_b320)
-	assert_gte(dist320, minf(vis_depth320, LevelEnvironmentManager.OVERVIEW_SHADOW_MAX_DISTANCE))
+	assert_gte(dist320, vis_depth320, "bounded 512 m overview always reaches farthest ground")
+	assert_almost_eq(
+		LevelEnvironmentManager.shadow_distance_for_overview(
+			1400.0, ShadowCascades.TIER_FAR_SINGLE, false
+		),
+		LevelEnvironmentManager.OVERVIEW_SHADOW_MAX_DISTANCE,
+		1e-4,
+		"unbounded overview caps at OVERVIEW_SHADOW_MAX_DISTANCE"
+	)
+	assert_gte(
+		LevelEnvironmentManager.shadow_distance_for_overview(
+			1206.4, ShadowCascades.TIER_FAR_SINGLE, true
+		),
+		1206.4,
+		"bounded overview never clips below far_depth even past 1200 m"
+	)
 
 	# 4. Small/medium map (200 m) even at zoom 160 m resets cleanly to TIER_TABLE.
 	var cam160 := _make_ortho_camera(160.0)
@@ -307,9 +435,30 @@ func test_environment_manager_steps_cascades_caps_distance_and_resets_for_eye() 
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 	assert_true(sun.directional_shadow_blend_splits)
 
-	# 5. Entering EyeView from overview immediately restores TIER_TABLE and user cascades.
+	# 5. Re-applying a new level onto a reused _sun_light left in overview resets all shadow state.
 	env_mgr.fit_shadow_distance_to_view(cam320, vp_size, MAP_512, -3.0)
-	assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_FAR_SINGLE)
+	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_ORTHOGONAL)
+	env_mgr.apply_level_environment(LevelData.new(), vp)
+	assert_same(env_mgr.get_sun_light(), sun, "reuses existing LevelSunLight")
+	assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_TABLE)
+	assert_eq(
+		sun.directional_shadow_mode,
+		DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
+		"level reload resets reused sun back to player 4-split cascades"
+	)
+	assert_true(sun.directional_shadow_blend_splits, "level reload restores split blending")
+	assert_almost_eq(sun.directional_shadow_split_1, ShadowCascades.DEFAULT_SPLIT_1, 1e-4)
+	assert_almost_eq(
+		sun.directional_shadow_fade_start, LevelEnvironmentManager.SUN_SHADOW_FADE_START, 1e-4
+	)
+	assert_almost_eq(
+		sun.directional_shadow_max_distance, LevelEnvironmentManager.SUN_SHADOW_MAX_DISTANCE, 1e-4
+	)
+
+	# 6. Entering EyeView unconditionally restores cascades and fade_start even if tier was TABLE.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_blend_splits = false
+	sun.directional_shadow_fade_start = LevelEnvironmentManager.OVERVIEW_SHADOW_FADE_START
 	env_mgr.fit_shadow_distance_for_eye(Vector3(0.0, 1.6, 0.0), MAP_512, 1.0)
 	assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_TABLE)
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
@@ -320,6 +469,42 @@ func test_environment_manager_steps_cascades_caps_distance_and_resets_for_eye() 
 
 	env_mgr.clear()
 	assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_TABLE)
+
+
+func test_512m_fit_zoom_top_down_orbit_and_perspective_never_clip_shadows() -> void:
+	var env_mgr := LevelEnvironmentManager.new()
+	env_mgr.setup(_game_map)
+	env_mgr.apply_level_environment(LevelData.new(), _game_map.world_viewport)
+	var controller := _game_map.get_camera_controller()
+	var vp_size := WorldView.canvas_size(_game_map.world_viewport)
+
+	# Test both OrbitView and PerspectiveOrbitView at home pitch and top-down pitch on MAP_512.
+	for mode: Variant in [controller.orbit_view(), controller.perspective_orbit_view()]:
+		controller.set_view_mode(mode)
+		controller.set_map_bounds(MAP_512)
+		for pitch_deg: float in [CameraRig.HOME_PITCH, CameraRig.TOP_DOWN_PITCH]:
+			controller.set_pitch_now(pitch_deg)
+			var fit_zoom: float = (
+				_game_map.fit_zoom_for_extent(Vector2(512.0, 512.0), 19.0, -3.0)
+				* MapViewFit.ZOOM_FIT_MARGIN
+			)
+			controller.set_zoom_limits(MapViewFit.MIN_ZOOM, fit_zoom)
+			mode.frame_ground(Vector2.ZERO, fit_zoom)
+			controller.finish_zoom()
+			var cam := _game_map.camera_node
+			var far_b := LevelEnvironmentManager.far_bounds_depth(cam, MAP_512)
+			var dist := env_mgr.fit_shadow_distance_to_view(cam, vp_size, MAP_512, -3.0)
+			assert_gte(
+				dist,
+				far_b,
+				(
+					"%s pitch=%.0f fit_zoom=%.1f: shadow dist (%.1f) covers far_bounds (%.1f)"
+					% [String(mode.mode_name()), pitch_deg, fit_zoom, dist, far_b]
+				)
+			)
+			assert_eq(env_mgr.overview_shadow_tier(), ShadowCascades.TIER_FAR_SINGLE)
+	controller.set_view_mode(controller.orbit_view())
+	env_mgr.clear()
 
 
 # =============================================================================
@@ -445,6 +630,62 @@ func test_overview_tree_shadow_gating_hysteresis_fast_shader_and_no_visible_leak
 		)
 		assert_eq(btwin.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		assert_true(btwin.visible)
+
+	trees.release()
+	await get_tree().process_frame
+
+
+func test_painter_trees_on_frame_suspends_overview_gating_on_fade_without_impostor_flip() -> void:
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var doc := MapDocument.create_flat(Vector2i(100, 100), "forest_floor", "shadow_fade", 23)
+	var scatter := AuthoredScatter.create()
+	scatter.budget = 1_000_000_000
+	scatter.grow_seconds = 0.0
+	map.add_child(scatter)
+	scatter.build_all(
+		{OAK: _make_tree_rows([Vector2(2.0, 2.0)]), BUSH: _make_tree_rows([Vector2(4.0, 4.0)])}
+	)
+
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 150.0
+	map.add_child(cam)
+	cam.make_current()
+
+	var trees := PainterTrees.new()
+	trees.paint(map, [scatter], doc, STATE)
+	trees.complete()
+	# Deliberately bake NO impostor atlases so impostor.active stays false across every frame.
+	assert_false(trees.impostor.has_any_atlas())
+
+	# Frame 1 at steady 150 m zoom: overview gating activates.
+	CanopyFade._last_brush = Vector4.ZERO
+	trees.call("_on_frame")
+	assert_false(trees.impostor.active, "impostor stays inactive without atlases")
+	assert_true(trees.impostor.overview_shadows_gated, "overview gating active at 150 m")
+	var twin := trees.cells.values()[0]["nodes"][PainterTreeFast.SHADOW_NODE] as GeometryInstance3D
+	assert_eq(twin.material_override, trees.fast_material)
+
+	# Frame 2 at SAME 150 m zoom with live canopy fade: _on_frame() must NOT early-return!
+	CanopyFade._last_brush = Vector4(0.0, 0.0, 0.0, 1.0)
+	trees.call("_on_frame")
+	assert_false(trees.impostor.active, "impostor.active did not flip")
+	assert_false(
+		trees.impostor.overview_shadows_gated,
+		"_on_frame() suspends overview gating when CanopyFade turns on at steady zoom"
+	)
+	assert_eq(twin.material_override, trees.materials()[0], "full eroded shadow shader restored")
+
+	# Frame 3 at SAME 150 m zoom with canopy fade cleared: overview gating resumes cleanly.
+	CanopyFade._last_brush = Vector4.ZERO
+	trees.call("_on_frame")
+	assert_true(
+		trees.impostor.overview_shadows_gated,
+		"_on_frame() restores overview gating once CanopyFade ends at steady zoom"
+	)
+	assert_eq(twin.material_override, trees.fast_material)
 
 	trees.release()
 	await get_tree().process_frame
