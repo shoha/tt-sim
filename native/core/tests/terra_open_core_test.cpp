@@ -290,31 +290,75 @@ static void test_cover_sparse_open_line_mt_parity() {
 }
 
 static void test_hostile_safety() {
+	const int32_t imax = std::numeric_limits<int32_t>::max();
+	const double dnan = std::numeric_limits<double>::quiet_NaN();
+	const double dinf = std::numeric_limits<double>::infinity();
+	const float fnan = std::numeric_limits<float>::quiet_NaN();
+	const float finf = std::numeric_limits<float>::infinity();
+
 	ZoneInputs bad;
-	uint8_t dummy[16] = {};
+	uint8_t dummy[64] = {};
 	check(!zone_region(bad, RectI{ 0, 0, 4, 4 }, dummy, false), "zero grid rejected");
 	check(!zone_region(bad, RectI{ 0, 0, 4, 4 }, nullptr, false), "null out rejected");
 	bad.sx = 4;
 	bad.sz = 4;
 	check(!zone_region(bad, RectI{ -1, 0, 4, 4 }, dummy, false), "negative rect rejected");
 	check(!zone_region(bad, RectI{ 0, 0, 5, 4 }, dummy, false), "oob rect rejected");
+	// Signed int32 overflow in RectI x+w / y+h must be rejected without UB.
+	check(!zone_region(bad, RectI{ imax, 0, 2, 2 }, dummy, false), "INT32_MAX x+w rejected");
+	check(!zone_region(bad, RectI{ 2, 2, imax, 1 }, dummy, false), "INT32_MAX w overflow rejected");
+	check(!char_region(bad, RectI{ 0, imax, 1, 2 }, dummy, false), "INT32_MAX char y+h rejected");
+	check(!biome_region(bad, RectI{ 1, 1, imax, imax }, dummy, false), "INT32_MAX biome rect rejected");
 	check(!char_region(bad, RectI{ 0, 0, 0, 4 }, dummy, false), "empty rect rejected");
 	check(!biome_region(bad, RectI{ 0, 0, 4, 4 }, dummy, false), "null biome buffers rejected");
 	check(!slice_grid_rect(nullptr, 16, 4, 4, 1, RectI{ 0, 0, 2, 2 }, dummy), "null slice rejected");
+	check(!slice_grid_rect(dummy, 64, imax, imax, 4, RectI{ 0, 0, 2, 2 }, dummy), "INT32_MAX slice grid rejected");
+	check(!slice_grid_rect(dummy, 64, 4, 4, 1, RectI{ imax, 0, 2, 2 }, dummy), "INT32_MAX slice rect rejected");
 	check(!slice_surface_weights_rect(dummy, 8, 4, 4, RectI{ 0, 0, 2, 2 }, dummy), "short weights slice rejected");
+	check(!slice_surface_weights_rect(dummy, 64, imax, imax, RectI{ 0, 0, 2, 2 }, dummy),
+			"INT32_MAX weights slice rejected");
 
 	StartingCoverParams cp;
 	check(!paint_starting_cover(cp, dummy, dummy, false), "empty cover rejected");
 	cp.sx = 2;
 	cp.sz = 2;
-	cp.feather = std::numeric_limits<double>::quiet_NaN();
-	check(paint_starting_cover(cp, dummy, dummy + 4, false), "NaN feather handled safely");
+	cp.feather = dnan;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "NaN feather rejected");
+	cp.feather = dinf;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "Inf feather rejected");
+	cp.feather = 1.0;
+	cp.step_x = fnan;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "NaN step_x rejected");
+	cp.step_x = 0.25f;
+	cp.noise_frequency = finf;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "Inf noise_frequency rejected");
+	cp.noise_frequency = 0.1f;
+	const Vec2f bad_line[2] = { { 0.0f, 0.0f }, { fnan, 1.0f } };
+	cp.glade_line = bad_line;
+	cp.glade_line_count = 2;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "NaN glade point rejected");
+	cp.glade_line = nullptr;
+	cp.glade_line_count = 0;
+	const ClearingSpec bad_cl{ 0.0f, 0.0f, dnan };
+	cp.clearings = &bad_cl;
+	cp.clearing_count = 1;
+	check(!paint_starting_cover(cp, dummy, dummy + 4, false), "NaN clearing radius rejected");
 
 	PaintSparseParams sp;
 	sp.sx = 2;
 	sp.sz = 2;
 	sp.slot = 300;
 	check(!paint_sparse(sp, dummy, 4, dummy, 32, false), "oob slot rejected");
+	sp.slot = 0;
+	sp.sparse_frequency = fnan;
+	check(!paint_sparse(sp, dummy, 4, dummy, 32, false), "NaN sparse_frequency rejected");
+	sp.sparse_frequency = 0.1f;
+	sp.feather_width = dinf;
+	check(!paint_sparse(sp, dummy, 4, dummy, 32, false), "Inf feather_width rejected");
+	sp.feather_width = 1.0;
+	sp.sx = imax;
+	sp.sz = imax;
+	check(!paint_sparse(sp, dummy, 4, dummy, 32, false), "INT32_MAX sparse grid rejected");
 
 	PaintOpenParams op;
 	op.sx = 2;
@@ -324,12 +368,43 @@ static void test_hostile_safety() {
 	op.line = nullptr;
 	op.line_count = 2;
 	check(!paint_open(op, dummy, 32, false), "null line rejected");
+	op.is_disc = true;
+	op.radius = dnan;
+	check(!paint_open(op, dummy, 32, false), "NaN radius rejected");
+	op.radius = dinf;
+	check(!paint_open(op, dummy, 32, false), "Inf radius rejected");
+	op.radius = 5.0;
+	op.at_x = fnan;
+	check(!paint_open(op, dummy, 32, false), "NaN disc center rejected");
 
 	PaintLineParams lp;
 	lp.sx = 2;
 	lp.sz = 2;
 	lp.point_count = 1;
-	check(paint_line(lp, dummy, 32, false) == 0, "short polyline rejected");
+	check(paint_line(lp, dummy, 32, false) == -1, "short polyline rejected (-1)");
+	const Vec2f ok_line[2] = { { -0.5f, -0.5f }, { 0.5f, 0.5f } };
+	lp.points = ok_line;
+	lp.point_count = 2;
+	lp.half_width = 0.5;
+	lp.soft = 0.5;
+	lp.half_x = 0.5f;
+	lp.half_z = 0.5f;
+	// Extreme box extents (-1e20f..+1e20f) must clamp safely in double without float->int32 UB!
+	lp.box_pos_x = -1e20f;
+	lp.box_pos_y = -1e20f;
+	lp.box_end_x = 1e20f;
+	lp.box_end_y = 1e20f;
+	std::memset(dummy, 0, sizeof(dummy));
+	check(paint_line(lp, dummy, 32, false) >= 0, "extreme -1e20f/+1e20f paint_line box safe");
+	// Non-finite box / step / points rejected with -1.
+	lp.box_pos_x = fnan;
+	check(paint_line(lp, dummy, 32, false) == -1, "NaN box_pos_x rejected (-1)");
+	lp.box_pos_x = -1.0f;
+	lp.step_x = 0.0f;
+	check(paint_line(lp, dummy, 32, false) == -1, "zero step_x rejected (-1)");
+	lp.step_x = 0.25f;
+	lp.points = bad_line;
+	check(paint_line(lp, dummy, 32, false) == -1, "NaN polyline point rejected (-1)");
 }
 
 static void bench_512m() {

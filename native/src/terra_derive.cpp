@@ -2320,6 +2320,22 @@ PackedFloat32Array TerraDerive::river_course(int64_t kind, const PackedFloat32Ar
 	return out;
 }
 
+static bool open_grid_dims_valid(int64_t sx, int64_t sz) {
+	return sx > 0 && sz > 0 && sx <= terra::MAX_GRID_SIDE && sz <= terra::MAX_GRID_SIDE;
+}
+
+static bool open_rect_valid(int64_t sx, int64_t sz, const Rect2i &r) {
+	if (!open_grid_dims_valid(sx, sz)) {
+		return false;
+	}
+	if (r.size.x <= 0 || r.size.y <= 0 || r.position.x < 0 || r.position.y < 0) {
+		return false;
+	}
+	const int64_t ex = int64_t(r.position.x) + int64_t(r.size.x);
+	const int64_t ey = int64_t(r.position.y) + int64_t(r.size.y);
+	return ex <= sx && ey <= sz;
+}
+
 PackedStringArray TerraDerive::open_core_capabilities() const {
 	PackedStringArray caps;
 	caps.push_back("ground_zones");
@@ -2334,7 +2350,9 @@ PackedByteArray TerraDerive::open_zone_region(const Dictionary &plan, const Rect
 		const PackedByteArray &slots, const PackedByteArray &density, const PackedByteArray &weights,
 		const PackedByteArray &wet, bool local_weights, bool allow_threads) const {
 	PackedByteArray result;
-	if (!out.has_area()) {
+	const int64_t sx = int64_t(plan.get("sx", 0));
+	const int64_t sz = int64_t(plan.get("sz", 0));
+	if (!open_rect_valid(sx, sz, out)) {
 		return result;
 	}
 	const PackedInt32Array biome_channel = plan.get("biome_channel", PackedInt32Array());
@@ -2344,8 +2362,8 @@ PackedByteArray TerraDerive::open_zone_region(const Dictionary &plan, const Rect
 	const Vector4 base = plan.get("base", Vector4());
 
 	ttopen::ZoneInputs in;
-	in.sx = int32_t(int64_t(plan.get("sx", 0)));
-	in.sz = int32_t(int64_t(plan.get("sz", 0)));
+	in.sx = int32_t(sx);
+	in.sz = int32_t(sz);
 	in.base[0] = float(base.x);
 	in.base[1] = float(base.y);
 	in.base[2] = float(base.z);
@@ -2380,13 +2398,15 @@ PackedByteArray TerraDerive::open_zone_region(const Dictionary &plan, const Rect
 PackedByteArray TerraDerive::open_char_region(const Dictionary &plan, const Rect2i &out,
 		const PackedByteArray &weights, bool local_weights, bool allow_threads) const {
 	PackedByteArray result;
-	if (!out.has_area()) {
+	const int64_t sx = int64_t(plan.get("sx", 0));
+	const int64_t sz = int64_t(plan.get("sz", 0));
+	if (!open_rect_valid(sx, sz, out)) {
 		return result;
 	}
 	const PackedByteArray surface_char = plan.get("surface_char", PackedByteArray());
 	ttopen::ZoneInputs in;
-	in.sx = int32_t(int64_t(plan.get("sx", 0)));
-	in.sz = int32_t(int64_t(plan.get("sz", 0)));
+	in.sx = int32_t(sx);
+	in.sz = int32_t(sz);
 	in.surface_char_count = int32_t(surface_char.size());
 	in.surface_char = in.surface_char_count > 0 ? surface_char.ptr() : nullptr;
 	in.has_surfaces = bool(plan.get("has_surfaces", false));
@@ -2405,13 +2425,15 @@ PackedByteArray TerraDerive::open_char_region(const Dictionary &plan, const Rect
 PackedByteArray TerraDerive::open_biome_region(const Dictionary &plan, const Rect2i &out,
 		const PackedByteArray &slots, const PackedByteArray &density, bool allow_threads) const {
 	PackedByteArray result;
-	if (!out.has_area()) {
+	const int64_t sx = int64_t(plan.get("sx", 0));
+	const int64_t sz = int64_t(plan.get("sz", 0));
+	if (!open_rect_valid(sx, sz, out)) {
 		return result;
 	}
 	const PackedInt32Array biome_targets = plan.get("biome_targets", PackedInt32Array());
 	ttopen::ZoneInputs in;
-	in.sx = int32_t(int64_t(plan.get("sx", 0)));
-	in.sz = int32_t(int64_t(plan.get("sz", 0)));
+	in.sx = int32_t(sx);
+	in.sz = int32_t(sz);
 	in.biome_targets_count = int32_t(biome_targets.size());
 	in.biome_targets = in.biome_targets_count > 0 ? biome_targets.ptr() : nullptr;
 	in.dominant = int32_t(int64_t(plan.get("dominant", -1)));
@@ -2432,7 +2454,7 @@ Dictionary TerraDerive::open_slice_zone_inputs(int64_t sx, int64_t sz, const Rec
 		const PackedByteArray &slots, const PackedByteArray &density, const PackedByteArray &weights,
 		const PackedByteArray &wet) const {
 	Dictionary out;
-	if (sx <= 0 || sz <= 0 || !src.has_area()) {
+	if (!open_rect_valid(sx, sz, src)) {
 		return out;
 	}
 	const ttopen::RectI r{ int32_t(src.position.x), int32_t(src.position.y), int32_t(src.size.x), int32_t(src.size.y) };
@@ -2474,11 +2496,13 @@ Dictionary TerraDerive::open_slice_zone_inputs(int64_t sx, int64_t sz, const Rec
 
 Dictionary TerraDerive::open_paint_starting_cover(const Dictionary &params) const {
 	Dictionary out;
-	const int32_t sx = int32_t(int64_t(params.get("sx", 0)));
-	const int32_t sz = int32_t(int64_t(params.get("sz", 0)));
-	if (sx <= 0 || sz <= 0) {
+	const int64_t sx64 = int64_t(params.get("sx", 0));
+	const int64_t sz64 = int64_t(params.get("sz", 0));
+	if (!open_grid_dims_valid(sx64, sz64)) {
 		return out;
 	}
+	const int32_t sx = int32_t(sx64);
+	const int32_t sz = int32_t(sz64);
 	const Vector2 step = params.get("step", Vector2());
 	const Vector2 half = params.get("half", Vector2());
 	const Vector2 center = params.get("center", Vector2());
@@ -2552,11 +2576,16 @@ bool TerraDerive::open_paint_sparse(
 	if (arr == nullptr || arr->is_empty()) {
 		return false;
 	}
+	const int64_t sx64 = int64_t(params.get("sx", 0));
+	const int64_t sz64 = int64_t(params.get("sz", 0));
+	if (!open_grid_dims_valid(sx64, sz64)) {
+		return false;
+	}
 	const Vector2 step = params.get("step", Vector2());
 	const Vector2 half = params.get("half", Vector2());
 	ttopen::PaintSparseParams p;
-	p.sx = int32_t(int64_t(params.get("sx", 0)));
-	p.sz = int32_t(int64_t(params.get("sz", 0)));
+	p.sx = int32_t(sx64);
+	p.sz = int32_t(sz64);
 	p.step_x = float(step.x);
 	p.step_z = float(step.y);
 	p.half_x = float(half.x);
@@ -2580,6 +2609,11 @@ bool TerraDerive::open_paint_open(const Dictionary &params, const Variant &surfa
 	if (arr == nullptr || arr->is_empty()) {
 		return false;
 	}
+	const int64_t sx64 = int64_t(params.get("sx", 0));
+	const int64_t sz64 = int64_t(params.get("sz", 0));
+	if (!open_grid_dims_valid(sx64, sz64)) {
+		return false;
+	}
 	const Vector2 step = params.get("step", Vector2());
 	const Vector2 half = params.get("half", Vector2());
 	const Vector2 at = params.get("at", Vector2());
@@ -2591,8 +2625,8 @@ bool TerraDerive::open_paint_open(const Dictionary &params, const Variant &surfa
 		line_pts.push_back(ttopen::Vec2f{ float(pt.x), float(pt.y) });
 	}
 	ttopen::PaintOpenParams p;
-	p.sx = int32_t(int64_t(params.get("sx", 0)));
-	p.sz = int32_t(int64_t(params.get("sz", 0)));
+	p.sx = int32_t(sx64);
+	p.sz = int32_t(sz64);
 	p.step_x = float(step.x);
 	p.step_z = float(step.y);
 	p.half_x = float(half.x);
@@ -2622,6 +2656,11 @@ int64_t TerraDerive::open_paint_line(const Dictionary &params, const Variant &su
 	if (arr == nullptr || arr->is_empty()) {
 		return -1;
 	}
+	const int64_t sx64 = int64_t(params.get("sx", 0));
+	const int64_t sz64 = int64_t(params.get("sz", 0));
+	if (!open_grid_dims_valid(sx64, sz64)) {
+		return -1;
+	}
 	const Vector2 step = params.get("step", Vector2());
 	const Vector2 half = params.get("half", Vector2());
 	const Rect2 box = params.get("box", Rect2());
@@ -2633,8 +2672,8 @@ int64_t TerraDerive::open_paint_line(const Dictionary &params, const Variant &su
 		pts.push_back(ttopen::Vec2f{ float(pt.x), float(pt.y) });
 	}
 	ttopen::PaintLineParams p;
-	p.sx = int32_t(int64_t(params.get("sx", 0)));
-	p.sz = int32_t(int64_t(params.get("sz", 0)));
+	p.sx = int32_t(sx64);
+	p.sz = int32_t(sz64);
 	p.step_x = float(step.x);
 	p.step_z = float(step.y);
 	p.half_x = float(half.x);

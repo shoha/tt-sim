@@ -131,7 +131,7 @@ static func apply(
 			made.append(Crossing.KIND_NAMES[doc.crossings[-1].kind])
 		else:
 			made.append(line.get_slice(" ", 0).trim_suffix(":") + " refused")
-	var painted_plan := _refresh_water_dressing(doc, derive)
+	var painted_plan := _refresh_water_dressing(doc, derive, biome_id != "")
 	TerraSession.stash_prepared_derive(terra, doc, derive, painted_plan)
 	shaped["made"] = made
 	lines.append("primitives: %d (%s)" % [terra.prims.size(), ", ".join(made)])
@@ -193,12 +193,18 @@ static func _derive_into(
 
 ## Populates `doc.water_dressing` from the derive's native WD stage when wet (avoiding multi-second
 ## pure-GDScript WaterDressing.refresh on 512 m maps), returning the painted plan enabled on
-## `derive` ({} when dry or when set_painted_plan was refused).
-static func _refresh_water_dressing(doc: MapDocument, derive: TerraDeriveFace) -> Dictionary:
+## `derive` ({} when dry or when set_painted_plan was refused). When `has_biome` is true, disables
+## the derive's zone stage (`zone = false`) to match the plan MapSourceLoader requests after
+## NewMap.paint_starting_cover() paints the biome, letting TerraSession.set_painted_async() dedup.
+static func _refresh_water_dressing(
+	doc: MapDocument, derive: TerraDeriveFace, has_biome: bool = false
+) -> Dictionary:
 	if doc.water_bodies.is_empty():
 		doc.water_dressing = PackedByteArray()
 		return {}
 	var plan := TerraCore.painted_plan(doc)
+	if has_biome:
+		plan["zone"] = false
 	if derive != null and derive.set_painted_plan(plan):
 		derive.derive()
 		var wd := derive.painted_bytes("WD", Rect2i())

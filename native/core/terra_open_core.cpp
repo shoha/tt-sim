@@ -167,12 +167,36 @@ inline int32_t choose_thread_count(int32_t rows, int32_t cols, bool allow_thread
 	return std::max<int32_t>(n, 1);
 }
 
+inline bool mul_size_ok(size_t a, size_t b, size_t &out) {
+	if (a != 0 && b > std::numeric_limits<size_t>::max() / a) {
+		return false;
+	}
+	out = a * b;
+	return true;
+}
+
+inline bool grid_bytes_ok(int32_t sx, int32_t sz, size_t bps, size_t &n_out, size_t &bytes_out) {
+	if (sx <= 0 || sz <= 0 || bps == 0) {
+		return false;
+	}
+	if (!mul_size_ok(size_t(sx), size_t(sz), n_out)) {
+		return false;
+	}
+	return mul_size_ok(n_out, bps, bytes_out);
+}
+
+inline bool rect_in_grid(const RectI &r, int32_t sx, int32_t sz) {
+	return sx > 0 && sz > 0 && r.has_area() && r.x >= 0 && r.y >= 0 &&
+			r.end_x64() <= int64_t(sx) && r.end_y64() <= int64_t(sz);
+}
+
 template <typename Fn>
 void run_row_bands(int32_t y0, int32_t y1, int32_t cols, bool allow_threads, Fn &&fn) {
-	const int32_t rows = y1 - y0;
-	if (rows <= 0) {
+	const int64_t rows64 = int64_t(y1) - int64_t(y0);
+	if (rows64 <= 0 || rows64 > std::numeric_limits<int32_t>::max()) {
 		return;
 	}
+	const int32_t rows = int32_t(rows64);
 	const int32_t threads = choose_thread_count(rows, cols, allow_threads);
 	if (threads <= 1) {
 		fn(y0, y1);
@@ -181,27 +205,28 @@ void run_row_bands(int32_t y0, int32_t y1, int32_t cols, bool allow_threads, Fn 
 	std::vector<std::thread> workers;
 	workers.reserve(size_t(threads - 1));
 	for (int32_t b = 1; b < threads; b++) {
-		const int32_t a = y0 + (rows * b) / threads;
-		const int32_t c = y0 + (rows * (b + 1)) / threads;
+		const int32_t a = int32_t(int64_t(y0) + (rows64 * int64_t(b)) / int64_t(threads));
+		const int32_t c = int32_t(int64_t(y0) + (rows64 * int64_t(b + 1)) / int64_t(threads));
 		workers.emplace_back([&, a, c]() { fn(a, c); });
 	}
-	fn(y0, y0 + rows / threads);
+	fn(y0, int32_t(int64_t(y0) + rows64 / int64_t(threads)));
 	for (std::thread &t : workers) {
 		t.join();
 	}
 }
 
-inline RectI clip_rect(RectI r, int32_t sx, int32_t sz) {
-	const int32_t x0 = std::max<int32_t>(r.x, 0);
-	const int32_t y0 = std::max<int32_t>(r.y, 0);
-	const int32_t x1 = std::min<int32_t>(r.x + r.w, sx);
-	const int32_t y1 = std::min<int32_t>(r.y + r.h, sz);
-	return RectI{ x0, y0, std::max<int32_t>(x1 - x0, 0), std::max<int32_t>(y1 - y0, 0) };
-}
-
 inline RectI source_rect(RectI out, int32_t sx, int32_t sz) {
-	return clip_rect(RectI{ out.x - ZONE_BLUR, out.y - ZONE_BLUR, out.w + 2 * ZONE_BLUR, out.h + 2 * ZONE_BLUR }, sx,
-			sz);
+	if (sx <= 0 || sz <= 0 || !out.has_area()) {
+		return RectI{};
+	}
+	const int64_t x0 = std::max<int64_t>(int64_t(out.x) - int64_t(ZONE_BLUR), 0);
+	const int64_t y0 = std::max<int64_t>(int64_t(out.y) - int64_t(ZONE_BLUR), 0);
+	const int64_t x1 = std::min<int64_t>(out.end_x64() + int64_t(ZONE_BLUR), int64_t(sx));
+	const int64_t y1 = std::min<int64_t>(out.end_y64() + int64_t(ZONE_BLUR), int64_t(sz));
+	if (x1 <= x0 || y1 <= y0) {
+		return RectI{};
+	}
+	return RectI{ int32_t(x0), int32_t(y0), int32_t(x1 - x0), int32_t(y1 - y0) };
 }
 
 // FieldBlur.box at radius 1 (3-tap fast path for w, h >= 2; generic clamp fallback for 1-wide strips).
@@ -567,13 +592,19 @@ void biome_region_band(const ZoneInputs &in, const RectI &full_out, const RectI 
 }
 
 bool validate_zone_grid(const ZoneInputs &in, const RectI &out, RectI &full_src) {
-	if (in.sx <= 0 || in.sz <= 0 || !out.has_area()) {
+	if (!rect_in_grid(out, in.sx, in.sz)) {
 		return false;
 	}
-	if (out.x < 0 || out.y < 0 || out.end_x() > in.sx || out.end_y() > in.sz) {
+	size_t n = 0;
+	size_t n4 = 0;
+	if (!grid_bytes_ok(in.sx, in.sz, 4, n, n4)) {
 		return false;
 	}
-	const size_t n = size_t(in.sx) * size_t(in.sz);
+	size_t out_n = 0;
+	size_t out_bytes = 0;
+	if (!grid_bytes_ok(out.w, out.h, 4, out_n, out_bytes)) {
+		return false;
+	}
 	full_src = source_rect(out, in.sx, in.sz);
 	if (!full_src.has_area()) {
 		return false;
@@ -582,21 +613,25 @@ bool validate_zone_grid(const ZoneInputs &in, const RectI &out, RectI &full_src)
 		if (in.slots == nullptr || in.density == nullptr || in.slots_size < n || in.density_size < n) {
 			return false;
 		}
-		if (in.biome_count > 0 && (in.biome_channel == nullptr || in.biome_target == nullptr)) {
+		if (in.biome_count < 0 || (in.biome_count > 0 && (in.biome_channel == nullptr || in.biome_target == nullptr))) {
 			return false;
 		}
 	}
 	if (in.has_surfaces) {
-		const size_t wn = in.local_weights ? (size_t(full_src.w) * size_t(full_src.h)) : n;
-		if (in.weights == nullptr || in.weights_size < wn * 8) {
+		size_t wn = 0;
+		size_t wbytes = 0;
+		const bool ok_w = in.local_weights ? grid_bytes_ok(full_src.w, full_src.h, 8, wn, wbytes)
+										   : grid_bytes_ok(in.sx, in.sz, 8, wn, wbytes);
+		if (!ok_w || in.weights == nullptr || in.weights_size < wbytes) {
 			return false;
 		}
-		if (in.surface_count > 0 && (in.surface_channel == nullptr || in.surface_target == nullptr)) {
+		if (in.surface_count < 0 ||
+				(in.surface_count > 0 && (in.surface_channel == nullptr || in.surface_target == nullptr))) {
 			return false;
 		}
 	}
 	if (in.has_wet) {
-		if (in.wet == nullptr || in.wet_size < n * 4) {
+		if (in.wet == nullptr || in.wet_size < n4) {
 			return false;
 		}
 	}
@@ -621,23 +656,27 @@ bool zone_region(const ZoneInputs &in, const RectI &out, uint8_t *out_bytes, boo
 }
 
 bool char_region(const ZoneInputs &in, const RectI &out, uint8_t *out_bytes, bool allow_threads) {
-	if (out_bytes == nullptr || in.sx <= 0 || in.sz <= 0 || !out.has_area()) {
+	if (out_bytes == nullptr || !rect_in_grid(out, in.sx, in.sz)) {
 		return false;
 	}
-	if (out.x < 0 || out.y < 0 || out.end_x() > in.sx || out.end_y() > in.sz) {
+	size_t n = 0;
+	size_t n1 = 0;
+	if (!grid_bytes_ok(in.sx, in.sz, 1, n, n1)) {
 		return false;
 	}
 	const RectI full_src = source_rect(out, in.sx, in.sz);
 	if (!full_src.has_area()) {
 		return false;
 	}
-	const size_t n = size_t(in.sx) * size_t(in.sz);
 	if (in.has_surfaces) {
-		const size_t wn = in.local_weights ? (size_t(full_src.w) * size_t(full_src.h)) : n;
-		if (in.weights == nullptr || in.weights_size < wn * 8) {
+		size_t wn = 0;
+		size_t wbytes = 0;
+		const bool ok_w = in.local_weights ? grid_bytes_ok(full_src.w, full_src.h, 8, wn, wbytes)
+										   : grid_bytes_ok(in.sx, in.sz, 8, wn, wbytes);
+		if (!ok_w || in.weights == nullptr || in.weights_size < wbytes) {
 			return false;
 		}
-		if (in.surface_char_count > 0 && in.surface_char == nullptr) {
+		if (in.surface_char_count < 0 || (in.surface_char_count > 0 && in.surface_char == nullptr)) {
 			return false;
 		}
 	}
@@ -649,17 +688,18 @@ bool char_region(const ZoneInputs &in, const RectI &out, uint8_t *out_bytes, boo
 }
 
 bool biome_region(const ZoneInputs &in, const RectI &out, uint8_t *out_bytes, bool allow_threads) {
-	if (out_bytes == nullptr || in.sx <= 0 || in.sz <= 0 || !out.has_area()) {
+	if (out_bytes == nullptr || !rect_in_grid(out, in.sx, in.sz)) {
 		return false;
 	}
-	if (out.x < 0 || out.y < 0 || out.end_x() > in.sx || out.end_y() > in.sz) {
+	size_t n = 0;
+	size_t n4 = 0;
+	if (!grid_bytes_ok(in.sx, in.sz, 4, n, n4)) {
 		return false;
 	}
-	const size_t n = size_t(in.sx) * size_t(in.sz);
 	if (in.slots == nullptr || in.density == nullptr || in.slots_size < n || in.density_size < n) {
 		return false;
 	}
-	if (in.biome_targets_count > 0 && in.biome_targets == nullptr) {
+	if (in.biome_targets_count < 0 || (in.biome_targets_count > 0 && in.biome_targets == nullptr)) {
 		return false;
 	}
 	run_row_bands(out.y, out.end_y(), out.w, allow_threads, [&](int32_t ya, int32_t yb) {
@@ -671,15 +711,13 @@ bool biome_region(const ZoneInputs &in, const RectI &out, uint8_t *out_bytes, bo
 
 bool slice_grid_rect(const uint8_t *whole, size_t whole_size, int32_t sx, int32_t sz, int32_t bytes_per_sample,
 		const RectI &src, uint8_t *out_bytes) {
-	if (whole == nullptr || out_bytes == nullptr || sx <= 0 || sz <= 0 || bytes_per_sample <= 0 || !src.has_area()) {
-		return false;
-	}
-	if (src.x < 0 || src.y < 0 || src.end_x() > sx || src.end_y() > sz) {
+	if (whole == nullptr || out_bytes == nullptr || bytes_per_sample <= 0 || !rect_in_grid(src, sx, sz)) {
 		return false;
 	}
 	const size_t bps = size_t(bytes_per_sample);
-	const size_t need = size_t(sx) * size_t(sz) * bps;
-	if (whole_size < need) {
+	size_t n = 0;
+	size_t need = 0;
+	if (!grid_bytes_ok(sx, sz, bps, n, need) || whole_size < need) {
 		return false;
 	}
 	const size_t row_bytes = size_t(src.w) * bps;
@@ -692,16 +730,15 @@ bool slice_grid_rect(const uint8_t *whole, size_t whole_size, int32_t sx, int32_
 
 bool slice_surface_weights_rect(
 		const uint8_t *whole, size_t whole_size, int32_t sx, int32_t sz, const RectI &src, uint8_t *out_bytes) {
-	if (whole == nullptr || out_bytes == nullptr || sx <= 0 || sz <= 0 || !src.has_area()) {
+	if (whole == nullptr || out_bytes == nullptr || !rect_in_grid(src, sx, sz)) {
 		return false;
 	}
-	if (src.x < 0 || src.y < 0 || src.end_x() > sx || src.end_y() > sz) {
+	size_t n = 0;
+	size_t total_bytes = 0;
+	if (!grid_bytes_ok(sx, sz, 8, n, total_bytes) || whole_size < total_bytes) {
 		return false;
 	}
-	const size_t plane_bytes = size_t(sx) * size_t(sz) * 4;
-	if (whole_size < plane_bytes * 2) {
-		return false;
-	}
+	const size_t plane_bytes = n * 4;
 	const size_t out_plane_bytes = size_t(src.w) * size_t(src.h) * 4;
 	const size_t row_bytes = size_t(src.w) * 4;
 	for (int32_t z = 0; z < src.h; z++) {
@@ -715,14 +752,50 @@ bool slice_surface_weights_rect(
 
 bool paint_starting_cover(
 		const StartingCoverParams &p, uint8_t *out_slots, uint8_t *out_density, bool allow_threads) {
-	if (out_slots == nullptr || out_density == nullptr || p.sx <= 0 || p.sz <= 0) {
+	if (out_slots == nullptr || out_density == nullptr || p.glade_line_count < 0 || p.clearing_count < 0) {
+		return false;
+	}
+	size_t n = 0;
+	size_t n1 = 0;
+	if (!grid_bytes_ok(p.sx, p.sz, 1, n, n1)) {
+		return false;
+	}
+	if (!std::isfinite(p.step_x) || !std::isfinite(p.step_z) || !std::isfinite(p.half_x) || !std::isfinite(p.half_z) ||
+			!std::isfinite(p.center_x) || !std::isfinite(p.center_z) || !std::isfinite(p.noise_frequency) ||
+			!std::isfinite(p.feather)) {
 		return false;
 	}
 	if (p.glade_line_count > 0 && p.glade_line == nullptr) {
 		return false;
 	}
-	if (p.clearing_count > 0 && p.clearings == nullptr) {
-		return false;
+	if (p.glade_line_count >= 2) {
+		if (!std::isfinite(p.glade_half_width) || !std::isfinite(p.glade_rise) || !std::isfinite(p.glade_near_x) ||
+				!std::isfinite(p.glade_near_z) || !std::isfinite(p.glade_near_open) ||
+				!std::isfinite(p.glade_near_cap) || !std::isfinite(p.glade_near_edge)) {
+			return false;
+		}
+		for (int32_t k = 0; k < p.glade_line_count; k++) {
+			if (!std::isfinite(p.glade_line[k].x) || !std::isfinite(p.glade_line[k].y)) {
+				return false;
+			}
+		}
+	}
+	if (p.clearing_count > 0) {
+		if (p.clearings == nullptr) {
+			return false;
+		}
+		for (int32_t c = 0; c < p.clearing_count; c++) {
+			if (!std::isfinite(p.clearings[c].x) || !std::isfinite(p.clearings[c].z) ||
+					!std::isfinite(p.clearings[c].radius)) {
+				return false;
+			}
+		}
+	}
+	if (p.has_wood) {
+		if (!std::isfinite(p.wood_density) || !std::isfinite(p.wood_side_x) || !std::isfinite(p.wood_side_z) ||
+				!std::isfinite(p.wood_lean)) {
+			return false;
+		}
 	}
 	fastnoiselite::FastNoiseLite noise;
 	setup_simplex_smooth(noise, p.noise_seed, p.noise_frequency, 3);
@@ -816,12 +889,20 @@ bool paint_starting_cover(
 
 bool paint_sparse(const PaintSparseParams &p, const uint8_t *biome_density, size_t density_size,
 		uint8_t *surface_weights, size_t weights_size, bool allow_threads) {
-	if (biome_density == nullptr || surface_weights == nullptr || p.sx <= 0 || p.sz <= 0 || p.slot < 0 ||
-			p.slot >= 256) {
+	if (biome_density == nullptr || surface_weights == nullptr || p.slot < 0 || p.slot >= 256) {
 		return false;
 	}
-	const size_t count = size_t(p.sx) * size_t(p.sz);
-	if (density_size < count || weights_size < count * 8) {
+	size_t count = 0;
+	size_t need_weights = 0;
+	if (!grid_bytes_ok(p.sx, p.sz, 8, count, need_weights)) {
+		return false;
+	}
+	if (density_size < count || weights_size < need_weights) {
+		return false;
+	}
+	if (!std::isfinite(p.step_x) || !std::isfinite(p.step_z) || !std::isfinite(p.half_x) || !std::isfinite(p.half_z) ||
+			!std::isfinite(p.sparse_frequency) || !std::isfinite(p.cover_frequency) ||
+			!std::isfinite(p.feather_width)) {
 		return false;
 	}
 	fastnoiselite::FastNoiseLite sparse_noise;
@@ -863,14 +944,30 @@ bool paint_sparse(const PaintSparseParams &p, const uint8_t *biome_density, size
 }
 
 bool paint_open(const PaintOpenParams &p, uint8_t *surface_weights, size_t weights_size, bool allow_threads) {
-	if (surface_weights == nullptr || p.sx <= 0 || p.sz <= 0 || p.slot < 0 || p.slot >= 256 || p.radius <= 0.0) {
+	if (surface_weights == nullptr || p.slot < 0 || p.slot >= 256 || !std::isfinite(p.radius) || !(p.radius > 0.0)) {
 		return false;
 	}
-	if (!p.is_disc && (p.line == nullptr || p.line_count <= 0)) {
+	if (!std::isfinite(p.step_x) || !std::isfinite(p.step_z) || !std::isfinite(p.half_x) || !std::isfinite(p.half_z) ||
+			!std::isfinite(p.noise_frequency)) {
 		return false;
 	}
-	const size_t count = size_t(p.sx) * size_t(p.sz);
-	if (weights_size < count * 8) {
+	if (p.is_disc) {
+		if (!std::isfinite(p.at_x) || !std::isfinite(p.at_z)) {
+			return false;
+		}
+	} else {
+		if (p.line == nullptr || p.line_count <= 0) {
+			return false;
+		}
+		for (int32_t k = 0; k < p.line_count; k++) {
+			if (!std::isfinite(p.line[k].x) || !std::isfinite(p.line[k].y)) {
+				return false;
+			}
+		}
+	}
+	size_t count = 0;
+	size_t need_weights = 0;
+	if (!grid_bytes_ok(p.sx, p.sz, 8, count, need_weights) || weights_size < need_weights) {
 		return false;
 	}
 	const int32_t x0 = std::max<int32_t>(p.x0, 0);
@@ -913,20 +1010,35 @@ bool paint_open(const PaintOpenParams &p, uint8_t *surface_weights, size_t weigh
 }
 
 int64_t paint_line(const PaintLineParams &p, uint8_t *surface_weights, size_t weights_size, bool allow_threads) {
-	if (surface_weights == nullptr || p.sx <= 0 || p.sz <= 0 || p.slot < 0 || p.slot >= 256 || p.points == nullptr ||
-			p.point_count < 2) {
-		return 0;
+	if (surface_weights == nullptr || p.slot < 0 || p.slot >= 256 || p.points == nullptr || p.point_count < 2) {
+		return -1;
 	}
-	const size_t count = size_t(p.sx) * size_t(p.sz);
-	if (weights_size < count * 8) {
-		return 0;
+	size_t count = 0;
+	size_t need_weights = 0;
+	if (!grid_bytes_ok(p.sx, p.sz, 8, count, need_weights) || weights_size < need_weights) {
+		return -1;
 	}
-	const double step_x = p.step_x > 0.0f ? double(p.step_x) : 1e-6;
-	const double step_z = p.step_z > 0.0f ? double(p.step_z) : 1e-6;
-	const int32_t x0 = std::max<int32_t>(int32_t(std::floor((double(p.box_pos_x) + double(p.half_x)) / step_x)) - 1, 0);
-	const int32_t x1 = std::min<int32_t>(int32_t(std::ceil((double(p.box_end_x) + double(p.half_x)) / step_x)) + 2, p.sx);
-	const int32_t z0 = std::max<int32_t>(int32_t(std::floor((double(p.box_pos_y) + double(p.half_z)) / step_z)) - 1, 0);
-	const int32_t z1 = std::min<int32_t>(int32_t(std::ceil((double(p.box_end_y) + double(p.half_z)) / step_z)) + 2, p.sz);
+	if (!std::isfinite(p.step_x) || !std::isfinite(p.step_z) || !(p.step_x > 0.0f) || !(p.step_z > 0.0f) ||
+			!std::isfinite(p.half_x) || !std::isfinite(p.half_z) || !std::isfinite(p.box_pos_x) ||
+			!std::isfinite(p.box_pos_y) || !std::isfinite(p.box_end_x) || !std::isfinite(p.box_end_y) ||
+			!std::isfinite(p.half_width) || !std::isfinite(p.soft)) {
+		return -1;
+	}
+	for (int32_t k = 0; k < p.point_count; k++) {
+		if (!std::isfinite(p.points[k].x) || !std::isfinite(p.points[k].y)) {
+			return -1;
+		}
+	}
+	const double step_x = double(p.step_x);
+	const double step_z = double(p.step_z);
+	const double lo_x = std::floor((double(p.box_pos_x) + double(p.half_x)) / step_x) - 1.0;
+	const double hi_x = std::ceil((double(p.box_end_x) + double(p.half_x)) / step_x) + 2.0;
+	const double lo_z = std::floor((double(p.box_pos_y) + double(p.half_z)) / step_z) - 1.0;
+	const double hi_z = std::ceil((double(p.box_end_y) + double(p.half_z)) / step_z) + 2.0;
+	const int32_t x0 = int32_t(gclamp(lo_x, 0.0, double(p.sx)));
+	const int32_t x1 = int32_t(gclamp(hi_x, 0.0, double(p.sx)));
+	const int32_t z0 = int32_t(gclamp(lo_z, 0.0, double(p.sz)));
+	const int32_t z1 = int32_t(gclamp(hi_z, 0.0, double(p.sz)));
 	if (x0 >= x1 || z0 >= z1) {
 		return 0;
 	}

@@ -111,6 +111,8 @@ var _wet_changed := Rect2i()
 ## True once set_painted() turned the derive's Painted stages on, plus the plan last applied.
 var _painted := false
 var _painted_plan: Dictionary = {}
+## Prepared painted plan already computed on an adopted derive before set_painted() was requested.
+var _prepared_painted_plan: Dictionary = {}
 ## True while set_painted_async() runs on the derive's own thread (suppresses settled emission).
 var _painted_async := false
 ## True while apply_held() runs: a free derive is told and derived synchronously, or with `_lag`
@@ -244,15 +246,46 @@ func _adopt_prepared(prepared: Variant) -> bool:
 	_bodies_wl = _changed
 	var pplan: Variant = entry.get("painted_plan")
 	if pplan is Dictionary and not (pplan as Dictionary).is_empty():
-		_painted = true
-		_painted_plan = pplan as Dictionary
-		var doc_grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-		_fields_changed = doc_grid
-		_shade_changed = doc_grid
-		_zone_changed = doc_grid
-		_char_changed = doc_grid
-		_wet_changed = doc_grid
-		_live_wd = doc_grid
+		# Keep _painted false until set_painted() / set_painted_async() is explicitly requested,
+		# then promote without re-deriving when the requested plan matches.
+		_prepared_painted_plan = pplan as Dictionary
+	return true
+
+
+## True when two TerraCore.painted_plan() dictionaries drive identical native Painted outputs:
+## when both disable the derive's zone stage (`zone == false`, maps with biomes where GroundZoneMaps
+## owns zones), ZN/ZC are zeroed and base/channel/target/char are unread by TerraDerive.
+static func _painted_plans_equivalent(a: Dictionary, b: Dictionary) -> bool:
+	if a.is_empty() or b.is_empty():
+		return false
+	if a == b:
+		return true
+	if bool(a.get("zone", true)) or bool(b.get("zone", true)):
+		return false
+	for key in [
+		"step", "extent", "rule_r", "start_cos", "end_cos", "zone", "skirt_fall", "skirt_rings"
+	]:
+		if a.get(key) != b.get(key):
+			return false
+	return true
+
+
+func _try_adopt_prepared_painted(plan: Dictionary) -> bool:
+	if _painted or _prepared_painted_plan.is_empty() or not _derive.has_intermediates():
+		return false
+	if not _painted_plans_equivalent(_prepared_painted_plan, plan):
+		_prepared_painted_plan = {}
+		return false
+	_painted = true
+	_painted_plan = plan
+	_prepared_painted_plan = {}
+	var doc_grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	_fields_changed = doc_grid
+	_shade_changed = doc_grid
+	_zone_changed = doc_grid
+	_char_changed = doc_grid
+	_wet_changed = doc_grid
+	_live_wd = doc_grid
 	return true
 
 
@@ -534,12 +567,15 @@ func set_painted() -> bool:
 	if not is_ready():
 		return false
 	var plan := TerraCore.painted_plan(doc)
-	if _painted and _painted_plan == plan and _derive.has_intermediates():
+	if _try_adopt_prepared_painted(plan):
+		return true
+	if _painted and _painted_plans_equivalent(_painted_plan, plan) and _derive.has_intermediates():
 		return true
 	if not _derive.set_painted_plan(plan):
 		return false
 	_painted = true
 	_painted_plan = plan
+	_prepared_painted_plan = {}
 	_note(_derive.derive())
 	return true
 
@@ -551,12 +587,15 @@ func set_painted_async() -> bool:
 	if not is_ready():
 		return false
 	var plan := TerraCore.painted_plan(doc)
-	if _painted and _painted_plan == plan and _derive.has_intermediates():
+	if _try_adopt_prepared_painted(plan):
+		return true
+	if _painted and _painted_plans_equivalent(_painted_plan, plan) and _derive.has_intermediates():
 		return true
 	if not _derive.set_painted_plan(plan):
 		return false
 	_painted = true
 	_painted_plan = plan
+	_prepared_painted_plan = {}
 	_painted_async = true
 	_start()
 	return true
@@ -701,6 +740,7 @@ func _poll() -> void:
 			return
 		set_process(false)
 		if silent_painted:
+			_next_stage()
 			return
 	if _derive != null and not _queued.is_empty():
 		for change in _queued:

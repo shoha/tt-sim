@@ -165,6 +165,11 @@ static func open_core_capabilities() -> PackedStringArray:
 static func _open_core() -> Object:
 	if native_missing_for_tests or open_core_fallback_for_tests:
 		return null
+	if (
+		native_version_override_for_tests != null
+		and String(native_version_override_for_tests) != NATIVE_VERSION
+	):
+		return null
 	_open_core_mutex.lock()
 	if _open_core_checked:
 		var cached := _open_core_inst

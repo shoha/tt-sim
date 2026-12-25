@@ -23,11 +23,17 @@ struct RectI {
 	bool has_area() const {
 		return w > 0 && h > 0;
 	}
+	int64_t end_x64() const {
+		return int64_t(x) + int64_t(w);
+	}
+	int64_t end_y64() const {
+		return int64_t(y) + int64_t(h);
+	}
 	int32_t end_x() const {
-		return x + w;
+		return int32_t(end_x64());
 	}
 	int32_t end_y() const {
-		return y + h;
+		return int32_t(end_y64());
 	}
 };
 
@@ -231,7 +237,8 @@ bool paint_sparse(const PaintSparseParams &p, const uint8_t *biome_density, size
 bool paint_open(
 		const PaintOpenParams &p, uint8_t *surface_weights, size_t weights_size, bool allow_threads = true);
 
-/// StartingLandform.paint_line: raises `slot` in `surface_weights` in place; returns painted sample count.
+/// StartingLandform.paint_line: raises `slot` in `surface_weights` in place; returns painted sample count,
+/// or -1 on invalid/non-finite inputs.
 int64_t paint_line(
 		const PaintLineParams &p, uint8_t *surface_weights, size_t weights_size, bool allow_threads = true);
 

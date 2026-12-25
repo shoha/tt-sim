@@ -66,6 +66,7 @@ static var switches: Array = [
 	[ScatterNative, "force_gdscript_wfield"],
 	[TerraCore, "native_missing_for_tests"],
 	[TerraCore, "native_version_override_for_tests"],
+	[TerraCore, "open_core_fallback_for_tests"],
 	[TerraBridge, "handover_cap_usec"],
 	[PainterWaterPack, "verify"],
 	[PainterTreeTablesNative, "force_gdscript"],

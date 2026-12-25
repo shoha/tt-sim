@@ -13,6 +13,7 @@ const SURFACES_MIX := ["dirt_road_packed", "cliff_rock", "sand_beach", "ash"]
 func after_each() -> void:
 	TerraCore.open_core_fallback_for_tests = false
 	TerraCore.native_missing_for_tests = false
+	TerraCore.native_version_override_for_tests = null
 
 
 static func _doc_digest(doc: MapDocument) -> String:
@@ -85,6 +86,15 @@ func test_open_core_capabilities_advertised_when_native_available() -> void:
 	TerraCore.open_core_fallback_for_tests = true
 	assert_false(TerraCore.open_core_available(), "fallback switch disables native open core")
 	TerraCore.open_core_fallback_for_tests = false
+	TerraCore.native_version_override_for_tests = "terra 52 stale"
+	assert_false(
+		TerraCore.open_core_available(), "stale version override disables open_core_available"
+	)
+	assert_true(
+		TerraCore.open_core_capabilities().is_empty(),
+		"stale version override disables _open_core() / open_core_capabilities()"
+	)
+	TerraCore.native_version_override_for_tests = null
 	assert_true(TerraCore.open_core_available(), "restored")
 
 
@@ -217,6 +227,23 @@ func test_ground_zone_maps_native_vs_gdscript_parity_and_compact_cow_snapshot() 
 			assert_eq(cn, cg, "char_region parity rect=%s" % r)
 			assert_eq(bn, bg, "biome_region parity rect=%s" % r)
 
+			# Explicit local_weights=true (`block` parameter, SurfaceStroke.read_block layout).
+			var src_rect := r.grow(GroundZoneMaps.ZONE_BLUR).intersection(
+				Rect2i(0, 0, doc_sx, doc_sz)
+			)
+			var block := SurfaceStroke.read_block(doc, doc.surface_weights, src_rect)
+			TerraCore.open_core_fallback_for_tests = false
+			var zn_blk := GroundZoneMaps.zone_region(doc, p, r, block)
+			var cn_blk := GroundZoneMaps.char_region(doc, p, r, block)
+			TerraCore.open_core_fallback_for_tests = true
+			var zg_blk := GroundZoneMaps.zone_region(doc, p, r, block)
+			var cg_blk := GroundZoneMaps.char_region(doc, p, r, block)
+			TerraCore.open_core_fallback_for_tests = false
+			assert_eq(zn_blk, zg_blk, "zone_region block (local_weights=true) parity rect=%s" % r)
+			assert_eq(zn_blk, zg, "zone_region block matches whole-array weights rect=%s" % r)
+			assert_eq(cn_blk, cg_blk, "char_region block (local_weights=true) parity rect=%s" % r)
+			assert_eq(cn_blk, cg, "char_region block matches whole-array weights rect=%s" % r)
+
 	# Verify compact COW-free incremental update_async snapshot on a larger grid (160x160 cells ->
 	# ~978x978 samples? Use 64x64 cells = 391x391 samples -> full ~2.14 MB vs small rect ~160 KB).
 	var big := _zone_doc(Vector2i(64, 64), 77, false)
@@ -331,6 +358,85 @@ func test_single_derive_handoff_eliminates_redundant_derives_and_guards_mutation
 		s2.digests(),
 		TerraCache.digests_of(TerraCache.derive_for(terra2, doc2)),
 		"re-derived digests match mutated terra"
+	)
+
+
+func test_wet_new_map_adopt_keeps_painted_off_until_requested_and_dedups_plan() -> void:
+	if not TerraCore.native_available():
+		pending("no terraforming library")
+		return
+	# Seed 1 Valley is wet with a starting biome: LandformPrims sets zone=false for WD so
+	# TerraSession adopts the derive with painted_on()==false, then set_painted_async() promotes
+	# synchronously in 0 extra derives with bit-exact WD/SHD/RF.
+	var doc := NewMap.create(150, BIOME, 1, PaletteLibrary.DEFAULT_ROOT, StartingLandform.VALLEY)
+	assert_false(doc.water_bodies.is_empty(), "valley seed 1 is wet")
+	var s := TerraSession.new()
+	add_child_autofree(s)
+	assert_true(s.attach(doc), "attaches via prepared handoff")
+	assert_false(s.attaching(), "adopted immediately")
+	assert_false(s.painted_on(), "painted_on() stays false until set_painted() is requested")
+	assert_true(s.set_painted_async(), "set_painted_async() accepts matching prepared plan")
+	assert_true(s.painted_on(), "painted_on() promoted on explicit request")
+	assert_true(
+		s.is_ready(),
+		"matching wet NewMap prepared plan hits dedup immediately without spawning a re-derive"
+	)
+	var d := s.settled_derive()
+	var fresh := TerraCache.derive_for(doc.terra as TerraDoc, doc)
+	assert_true(TerraCore.set_painted(fresh, doc))
+	fresh.derive()
+	assert_eq(
+		d.painted_bytes("WD", Rect2i()),
+		fresh.painted_bytes("WD", Rect2i()),
+		"deduped WD matches fresh set_painted()"
+	)
+	assert_eq(
+		d.painted_bytes("SHD", Rect2i()),
+		fresh.painted_bytes("SHD", Rect2i()),
+		"deduped SHD matches fresh set_painted()"
+	)
+	assert_eq(
+		d.painted_bytes("RF", Rect2i()),
+		fresh.painted_bytes("RF", Rect2i()),
+		"deduped RF matches fresh set_painted()"
+	)
+
+
+func test_set_painted_async_advances_queued_cut_stages_and_emits_settled() -> void:
+	if not TerraCore.native_available():
+		pending("no terraforming library")
+		return
+	# Dry NewMap has no prepared painted plan, so set_painted_async() starts an async Painted pass;
+	# a cut() + apply() queued while that pass runs must NOT strand in _stages.
+	var doc := NewMap.create(150, BIOME, 1234, PaletteLibrary.DEFAULT_ROOT, StartingLandform.VALLEY)
+	assert_true(doc.water_bodies.is_empty(), "valley seed 1234 is dry")
+	var s := TerraSession.new()
+	add_child_autofree(s)
+	assert_true(s.attach(doc), "attaches via prepared handoff")
+	assert_true(s.is_ready(), "ready before set_painted_async")
+	var settled_count := [0]
+	s.settled.connect(func() -> void: settled_count[0] += 1)
+	assert_true(s.set_painted_async(), "starts async Painted derive")
+	assert_false(s.is_ready(), "async Painted derive in flight")
+	s.cut()
+	var hill_id := s.apply(
+		{
+			"op": "add",
+			"kind": TerraCore.HILL,
+			"data": PackedFloat32Array([4.0, -3.0, 2.0, 5.0, 2.0])
+		}
+	)
+	assert_gt(hill_id, 0, "edit queued into cut stage while set_painted_async runs")
+	for _f in 300:
+		if s.is_ready() and settled_count[0] > 0:
+			break
+		await get_tree().process_frame
+	assert_true(s.is_ready(), "cut stage after set_painted_async completed")
+	assert_eq(settled_count[0], 1, "cut stage emitted settled once")
+	assert_eq(
+		s.digests(),
+		TerraCache.digests_of(TerraCache.derive_for(doc.terra as TerraDoc, doc)),
+		"cut stage after set_painted_async matches fresh derive"
 	)
 
 
