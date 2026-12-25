@@ -153,6 +153,10 @@ var _path_presence := PainterPathPresence.new()
 var _paint_version := 0
 ## Compact RF waterline height texture shared with structures & props for 0.35 m wet-bank darkening.
 var _water_level_tex: ImageTexture = null
+## Monotonic water revision and cached bind keys so scrubs/non-water rebuilds skip _bind_wet().
+var _wet_rev := 0
+var _wet_key: Array = []
+var _wet_bind_key: Array = []
 ## PainterWaterField currently connected for live TerraSession water_level_map refreshes.
 var _water_field_bound: PainterWaterField = null
 ## Authoring-only live contour & slope overlay state (0 off; reset on release, always 0 in Play).
@@ -174,7 +178,8 @@ func attach(manager: Object, map_container: Node3D) -> void:
 ## is already painted; a different map than the last is released first. False, touching
 ## nothing, when the sheet or the mood is missing.
 func paint(map: Node3D, state: Dictionary) -> bool:
-	if map != _map:
+	var same_map := map != null and map == _map
+	if not same_map:
 		release()
 	var sheet := PainterSheet.load_sheet(str(state.get("sheet", "")))
 	if map == null or not sheet.has(str(state.get("mood", ""))):
@@ -188,30 +193,37 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		_map = map
 		_bind()
 		_zone_whole = true
-		_rebuild_zone()
+		_rebuild_zone(false)
 	# The map's own sheet: on a stated floor its loose stones take the floor's stone
 	# (PainterSheet.floor_id), for every painter this one hands `applied` to.
 	if is_instance_valid(_terrain) and _terrain.document != null:
 		applied["sheet"] = PainterSheet.floor_id(applied["sheet"], _terrain.document.base_surface)
-	_paint_species()
+	var species_count := _species_count()
+	if not same_map or species_count != _species_seen:
+		_paint_species()
+		_species_seen = species_count
 	_retone()
-	_paint_trees()
+	if same_map and _trees != null and _trees.is_active():
+		_trees.retone(
+			PainterSheet.load_sheet(applied["sheet"]), applied["mood"], applied["elevation"]
+		)
+	else:
+		_paint_trees()
 	_marks.sync(self)
-	if _glb == null:
-		_glb = PainterGlbMap.new()
-	_glb.paint(_map, applied, self)
-	if _buildings == null:
-		_buildings = PainterBuildings.new()
+	if not same_map or _glb == null:
+		_glb = _glb if _glb != null else PainterGlbMap.new()
+		_glb.paint(_map, applied, self)
+	else:
+		_glb.applied = applied
+	_buildings = _buildings if _buildings != null else PainterBuildings.new()
 	_buildings.paint(_map, applied)
-	if _village == null:
-		_village = PainterVillage.new()
+	_village = _village if _village != null else PainterVillage.new()
 	_village.paint(_map, applied)
-	_ground_occlusion()
-	if _water == null:
-		_water = PainterWater.new()
+	_ground_occlusion(not same_map)
+	_water = _water if _water != null else PainterWater.new()
 	_water.paint(_map, applied)
 	_water.set_storm_darkness(_storm_darkness)
-	_connect_water_field()
+	_set_water_field(_water.field())
 	# Propagate wet-bank bindings after buildings, village props, and water field are active.
 	_bind_wet()
 	# An enclosed place ends at the board's edge, in the void: no ground runs on past it, so the
@@ -251,19 +263,10 @@ func release() -> void:
 		var cm := GroundClipmap.of(_terrain)
 		if cm != null and cm.has_override_target():
 			cm.set_target(null)
-	if _occlusion != null:
-		_occlusion.release()
-	if _trees != null:
-		_trees.release()
-	if _buildings != null:
-		_buildings.release()
-	if _village != null:
-		_village.release()
-	if _water != null:
-		_water.release()
-	_disconnect_water_field()
-	if _glb != null:
-		_glb.release()
+	for host: Object in [_occlusion, _trees, _buildings, _village, _water, _glb]:
+		if host != null:
+			host.call(&"release")
+	_set_water_field(null)
 	_clear_wet_bindings()
 	set_contour_overlay(0, 1.5)
 	_glb_ground.clear()
@@ -274,9 +277,8 @@ func release() -> void:
 	_path_presence.slot_map.cancel()
 	_unbind()
 	if _ground != null:
-		FireLook.unmirror_glow(_ground)
-		FireLook.unmirror_glow(_dab)
-		FireLook.unmirror_glow(_ground_fast)
+		for m: ShaderMaterial in [_ground, _dab, _ground_fast]:
+			FireLook.unmirror_glow(m)
 	for id: int in _overrides:
 		var pair: Array = _overrides[id]
 		if is_instance_valid(pair[0]):
@@ -423,12 +425,13 @@ func _unbind() -> void:
 	if is_instance_valid(_map) and _map.child_entered_tree.is_connected(_on_map_child):
 		_map.child_entered_tree.disconnect(_on_map_child)
 	if is_instance_valid(_terrain):
-		if _terrain.child_entered_tree.is_connected(_on_terrain_child):
-			_terrain.child_entered_tree.disconnect(_on_terrain_child)
-		if _terrain.ground_edited.is_connected(_on_ground_edited):
-			_terrain.ground_edited.disconnect(_on_ground_edited)
-		if _terrain.held_surfaces_written.is_connected(_on_held_surfaces_written):
-			_terrain.held_surfaces_written.disconnect(_on_held_surfaces_written)
+		for p: Array in [
+			[_terrain.child_entered_tree, _on_terrain_child],
+			[_terrain.ground_edited, _on_ground_edited],
+			[_terrain.held_surfaces_written, _on_held_surfaces_written],
+		]:
+			if (p[0] as Signal).is_connected(p[1]):
+				(p[0] as Signal).disconnect(p[1])
 	for scatter in _scatters:
 		if not is_instance_valid(scatter):
 			continue
@@ -511,10 +514,12 @@ func _on_species_added(_materials: Array[ShaderMaterial]) -> void:
 
 ## Starts (or re-tones) the contact occlusion host (PainterOcclusion) and follows what changes its
 ## footprints: the painted trees' installs, the structures coming and going.
-func _ground_occlusion() -> void:
+func _ground_occlusion(bind_now: bool = true) -> void:
 	if _occlusion == null:
 		_occlusion = PainterOcclusion.new()
-	_occlusion.bind(self, _map)
+		bind_now = true
+	if bind_now:
+		_occlusion.bind(self, _map)
 	var sheet := PainterSheet.load_sheet(applied["sheet"])
 	_occlusion.retone(sheet, applied["mood"], applied["elevation"])
 	if _trees != null and not _trees.changed.is_connected(_queue_occlusion):
@@ -789,7 +794,7 @@ func _on_zone_wait() -> void:
 ## a shore, and the char and biome zone maps; whole after a first paint or a terrain build, else
 ## the edited rectangle alone), the path slot map (only when the painted surfaces changed: a sculpt
 ## step leaves it) and the cliff surface.
-func _rebuild_zone() -> void:
+func _rebuild_zone(bind_wet: bool = true) -> void:
 	_zone_queued = false
 	if not is_instance_valid(_terrain) or _terrain.document == null:
 		_queue_occlusion()
@@ -826,6 +831,7 @@ func _rebuild_zone() -> void:
 		_zone_dirty = Rect2i()
 		_path_whole = true
 		_paint_version += 1
+		_wet_rev += 1
 	elif _zone_skirt:
 		# The skirt again on the document the maps show (a water swap's river exits): the whole build
 		# still runs, as a terrain build's would, but on a worker, so the swap frame never waits for it
@@ -836,6 +842,7 @@ func _rebuild_zone() -> void:
 		_zone_skirt = false
 		_zone_dirty = Rect2i()
 		_path_whole = true
+		_wet_rev += 1
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
 	elif _zone_dirty.has_area() and _terrain.held_surfaces.is_valid():
@@ -899,7 +906,8 @@ func _rebuild_zone() -> void:
 	if changed and not applied.is_empty():
 		var sheet := PainterSheet.load_sheet(applied["sheet"])
 		_tone_ground(sheet, applied["mood"], applied["elevation"])
-	_bind_wet()
+	if bind_wet:
+		_bind_wet()
 	last_zone_usec = Time.get_ticks_usec() - started
 
 
@@ -912,76 +920,79 @@ func _bind_wet() -> void:
 		_clear_wet_bindings()
 		return
 	var wet := _terrain.get_water_texture()
-	if _ground != null:
-		for material: ShaderMaterial in _authored_grounds():
-			material.set_shader_parameter(&"water_weights", wet)
-			material.set_shader_parameter(&"water_present", wet != null)
-	for material: ShaderMaterial in _glb_ground:
+	var doc := _terrain.document
+	var wf: WaterField = _water.field().field if _water != null and _water.field() != null else null
+	var id_of := func(o: Object) -> int: return o.get_instance_id() if o != null else 0
+	var bldg_id: int = id_of.call(_buildings)
+	var vill_id: int = id_of.call(_village)
+	var wet_id: int = id_of.call(wet)
+	var key: Array = [doc.get_instance_id(), wet_id, id_of.call(wf), doc.water_bodies.size()]
+	key.append_array([_wet_rev, bldg_id, vill_id, _glb_ground.size()])
+	if key == _wet_key:
+		return
+	_wet_key = key
+	for material: ShaderMaterial in ground_materials() if _ground != null else _glb_ground:
 		material.set_shader_parameter(&"water_weights", wet)
 		material.set_shader_parameter(&"water_present", wet != null)
-	var doc := _terrain.document
 	var extent := doc.extent_m()
+	var step := doc.sample_step()
 	var wl_tex := _build_water_level_texture(doc, wet != null)
 	var has_wet := wet != null and wl_tex != null
-	var wet_params: Dictionary = {
-		&"water_weights": wet if has_wet else null,
-		&"water_present": has_wet,
-		&"water_level_map": wl_tex if has_wet else null,
-		&"water_level_map_present": has_wet,
-		&"layer_grid_origin": -extent * 0.5,
-		&"layer_grid_step": doc.sample_step(),
-	}
-	if _buildings != null:
-		_buildings.set_wet_binding(wet_params)
-	if _village != null:
-		_village.set_wet_binding(wet_params)
+	var bind_key: Array = [wet_id if has_wet else 0, id_of.call(wl_tex) if has_wet else 0, has_wet]
+	bind_key.append_array([bldg_id, vill_id, extent, step])
+	if bind_key == _wet_bind_key:
+		return
+	_wet_bind_key = bind_key
+	_set_wet_targets(wet if has_wet else null, wl_tex if has_wet else null, -extent * 0.5, step)
 
 
 ## Explicitly clears all wet-bank and live-water grid uniforms across ground, structures, and props
 ## so switching from a wet map to a dry authored or dry GLB map never leaks stale wet textures.
 func _clear_wet_bindings() -> void:
 	_water_level_tex = null
-	if _ground != null:
-		for material: ShaderMaterial in _authored_grounds():
-			material.set_shader_parameter(&"water_weights", null)
-			material.set_shader_parameter(&"water_present", false)
-			material.set_shader_parameter(&"grid_wd", null)
-			material.set_shader_parameter(&"grid_wd_on", false)
-	for material: ShaderMaterial in _glb_ground:
+	_wet_key = []
+	_wet_bind_key = []
+	_wet_rev += 1
+	for material: ShaderMaterial in ground_materials() if _ground != null else _glb_ground:
 		material.set_shader_parameter(&"water_weights", null)
 		material.set_shader_parameter(&"water_present", false)
 		material.set_shader_parameter(&"grid_wd", null)
 		material.set_shader_parameter(&"grid_wd_on", false)
-	var dry_params: Dictionary = {
-		&"water_weights": null,
-		&"water_present": false,
-		&"water_level_map": null,
-		&"water_level_map_present": false,
+	_set_wet_targets(null, null, Vector2.ZERO, Vector2.ONE)
+
+
+func _set_wet_targets(
+	wet: ImageTexture, wl_tex: ImageTexture, origin: Vector2, step: Vector2
+) -> void:
+	var on := wet != null and wl_tex != null
+	var params: Dictionary = {
+		&"water_weights": wet,
+		&"water_present": on,
+		&"water_level_map": wl_tex,
+		&"water_level_map_present": on,
 	}
+	if on:
+		params[&"layer_grid_origin"] = origin
+		params[&"layer_grid_step"] = step
 	if _buildings != null:
-		_buildings.set_wet_binding(dry_params)
+		_buildings.set_wet_binding(params)
 	if _village != null:
-		_village.set_wet_binding(dry_params)
+		_village.set_wet_binding(params)
 
 
-func _connect_water_field() -> void:
-	var wf: PainterWaterField = _water.field() if _water != null else null
+func _set_water_field(wf: PainterWaterField) -> void:
 	if wf == _water_field_bound:
 		return
-	_disconnect_water_field()
-	if wf != null and not wf.field_updated.is_connected(_on_water_field_updated):
-		wf.field_updated.connect(_on_water_field_updated)
-		_water_field_bound = wf
-
-
-func _disconnect_water_field() -> void:
 	if _water_field_bound != null and is_instance_valid(_water_field_bound):
 		if _water_field_bound.field_updated.is_connected(_on_water_field_updated):
 			_water_field_bound.field_updated.disconnect(_on_water_field_updated)
-	_water_field_bound = null
+	_water_field_bound = wf
+	if wf != null and not wf.field_updated.is_connected(_on_water_field_updated):
+		wf.field_updated.connect(_on_water_field_updated)
 
 
 func _on_water_field_updated() -> void:
+	_wet_rev += 1
 	if not applied.is_empty():
 		_bind_wet()
 
@@ -990,57 +1001,45 @@ func _on_water_field_updated() -> void:
 ## (dilated over the bank apron so piers/walls beside water read exact waterline height; -1000 dry).
 @warning_ignore("integer_division")
 func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture:
-	if not has_wet:
-		_water_level_tex = null
-		return null
 	var sx := doc.samples_x()
 	var sz := doc.samples_z()
-	if sx < 2 or sz < 2:
+	var n := sx * sz
+	if not has_wet or sx < 2 or sz < 2:
 		_water_level_tex = null
 		return null
 	var levels := PackedFloat32Array()
 	var wf_w := PackedFloat32Array()
 	if _water != null and _water.field() != null and _water.field().field != null:
 		var wf: WaterField = _water.field().field
-		if wf.ew.size() == sx * sz and wf.w.size() == sx * sz:
+		if wf.ew.size() == n and wf.w.size() == n:
 			levels = wf.ew
 			wf_w = wf.w
-	if levels.size() != sx * sz and is_instance_valid(_map):
+	if levels.size() != n and is_instance_valid(_map):
 		var aw := _map.get_node_or_null(NodePath(AuthoredWater.NODE_NAME)) as AuthoredWater
-		if aw != null and aw.levels.size() == sx * sz:
+		if aw != null and aw.levels.size() == n:
 			levels = aw.levels
-	if levels.size() != sx * sz:
-		if doc.water_bodies.is_empty():
-			_water_level_tex = null
-			return null
+	if levels.size() != n and not doc.water_bodies.is_empty():
 		levels = WaterGeometry.levels(doc)
-	if levels.size() != sx * sz:
+	if levels.size() != n:
 		_water_level_tex = null
 		return null
 	var stride := maxi(1, ceili(float(maxi(sx, sz)) / 256.0))
 	var nx := maxi(2, ceili(float(sx) / float(stride)))
 	var nz := maxi(2, ceili(float(sz) / float(stride)))
-	var dry_val := -1000.0
 	var grid := PackedFloat32Array()
 	grid.resize(nx * nz)
-	grid.fill(dry_val)
+	grid.fill(-1000.0)
 	var heights := doc.heights
-	var has_h := heights.size() == sx * sz
-	var has_wf_w := wf_w.size() == sx * sz
+	var has_h := heights.size() == n
+	var has_wf_w := wf_w.size() == n
+	var dry_cut := WaterGeometry.DRY * 0.5
 	var any := false
 	for j in nz:
-		var src_z := mini(j * stride, sz - 1)
-		var src_row := src_z * sx
+		var src_row := mini(j * stride, sz - 1) * sx
 		var dst_row := j * nx
 		for i in nx:
-			var src_x := mini(i * stride, sx - 1)
-			var at := src_row + src_x
-			var wet_here := (
-				wf_w[at] > WaterGeometry.DRY * 0.5
-				if has_wf_w
-				else levels[at] > WaterGeometry.DRY * 0.5
-			)
-			if wet_here:
+			var at := src_row + mini(i * stride, sx - 1)
+			if (wf_w[at] if has_wf_w else levels[at]) > dry_cut:
 				var lv := levels[at]
 				if not has_h or lv > heights[at] - 0.05:
 					grid[dst_row + i] = lv
@@ -1051,8 +1050,7 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 	# Dilate waterline height across the full 1.5 m bank apron so nearest-filtered samples on any
 	# structure/prop texel with water_weights.a > 0.15 always read a valid waterline Y.
 	var step := doc.sample_step()
-	var texel_m := maxf(minf(step.x, step.y) * float(stride), 0.25)
-	var dilate_passes := maxi(4, ceili(1.5 / texel_m))
+	var dilate_passes := maxi(4, ceili(1.5 / maxf(minf(step.x, step.y) * float(stride), 0.25)))
 	var tmp := grid.duplicate()
 	for _pass in dilate_passes:
 		for j in nz:
@@ -1060,23 +1058,25 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 			for i in nx:
 				var best := grid[row + i]
 				if best <= -900.0:
-					if i > 0 and grid[row + i - 1] > best:
-						best = grid[row + i - 1]
-					if i + 1 < nx and grid[row + i + 1] > best:
-						best = grid[row + i + 1]
+					var nb := maxf(grid[row + maxi(i - 1, 0)], grid[row + mini(i + 1, nx - 1)])
+					best = maxf(best, nb)
 				tmp[row + i] = best
 		for j in nz:
 			var row := j * nx
 			for i in nx:
 				var best := tmp[row + i]
 				if best <= -900.0:
-					if j > 0 and tmp[(j - 1) * nx + i] > best:
-						best = tmp[(j - 1) * nx + i]
-					if j + 1 < nz and tmp[(j + 1) * nx + i] > best:
-						best = tmp[(j + 1) * nx + i]
+					var ua := tmp[maxi(j - 1, 0) * nx + i]
+					var ub := tmp[mini(j + 1, nz - 1) * nx + i]
+					best = maxf(best, maxf(ua, ub))
 				grid[row + i] = best
 	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, grid.to_byte_array())
-	_water_level_tex = ImageTexture.create_from_image(img)
+	var t := _water_level_tex
+	var reuse := t != null and t.get_width() == nx and t.get_height() == nz
+	if reuse and t.get_format() == Image.FORMAT_RF and DisplayServer.get_name() != "headless":
+		t.update(img)
+	else:
+		_water_level_tex = ImageTexture.create_from_image(img)
 	return _water_level_tex
 
 
@@ -1243,7 +1243,6 @@ func _retone() -> void:
 	var mood: String = applied["mood"]
 	var elevation: float = applied["elevation"]
 	_tone_ground(sheet, mood, elevation)
-	_bind_wet()
 	for swap: Array in _swapped:
 		PainterPlantTone.tone(swap[3], swap[4], sheet, mood, elevation)
 	if _glb != null:
@@ -1326,15 +1325,15 @@ func set_contour_overlay(mode: int, step_m: float = 1.5) -> void:
 		material.set_shader_parameter(&"contour_step_m", _contour_step_m)
 
 
-## Attaches (when enabled and unsuppressed) and retargets the terrain's single GroundClipmap onto
-## Painted ground so Painted bakes its static layers without running Classic underneath.
+## Attaches (when enabled) and retargets the terrain's single GroundClipmap onto Painted ground in
+## both Play and Authoring so Painted bakes its static layers and patches live edits via clip_hole.
 func _sync_clipmap(existing: GroundClipmap = null) -> void:
 	if not is_instance_valid(_terrain) or _ground == null:
 		return
 	var cm: GroundClipmap = existing if existing != null else GroundClipmap.of(_terrain)
-	if cm == null and GroundClipmap.flag_on() and not GroundClipmap.suppressed_for(_terrain):
+	if cm == null and GroundClipmap.flag_on():
 		cm = GroundClipmap.attach(_terrain)
-	if cm == null:
+	if cm == null or (cm.has_override_target() and cm._target_material() == _ground):
 		return
 	cm.set_target(
 		_ground,

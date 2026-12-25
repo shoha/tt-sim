@@ -2,11 +2,11 @@ class_name GroundClipmapStrips
 extends RefCounted
 
 ## The ground clipmap's strip viewports (GroundClipmap's bake): a column and a
-## row viewport per bake pass, each TILE_PX by GroundClipmapPlan.PART_TILES tiles, holding a copy
-## of every chunk mesh on a copy of the map's painted ground material with the bake shader
-## (painter_ground_bake.gdshader; pass 0 lit albedo + AO, pass 1 shade + AO). A strip's part is
-## drawn by pointing both passes' cameras at it and rendering once; GroundClipmap then copies the
-## drawn texels into its windows.
+## row viewport per bake pass, each TILE_PX by GroundClipmapPlan.PART_TILES tiles, sharing one
+## World3D per pass and pooling only the terrain chunk/tile meshes whose XZ bounds intersect the
+## active strip part (painter_ground_bake.gdshader; pass 0 lit albedo + AO, pass 1 shade + AO).
+## A strip's part is drawn by pointing both passes' cameras at it and rendering once; GroundClipmap
+## then copies the drawn texels into its windows.
 ##
 ## A 3D viewport costs its render target plus the renderer's buffers (a strip-sized one measured
 ## 12 MB at 256 x 2048 and 6 MB at 256 x 1024, 2 MB of it the target; clipmap4), so the viewports
@@ -19,15 +19,27 @@ extends RefCounted
 const PAINTED_BAKE_SHADER_PATH := "res://painter/shaders/painter_ground_bake.gdshader"
 ## The edge of the warm-up's strip viewport, in pixels.
 const WARM_PX := 64
+## World-meter padding when culling source terrain tiles into a strip part's camera rect.
+const TILE_PAD_M := 0.02
 
 ## [kind][pass] -> SubViewport, empty while not made.
 var viewports: Array = []
 var materials: Array[ShaderMaterial] = []
+## Pooled MeshInstance3D nodes across both bake passes (lazily grown only to visible strip tiles).
 var copies: Array[MeshInstance3D] = []
-## Microseconds the last make() took on the CPU (materials, viewports, chunk copies).
+## Microseconds the last make() took on the CPU (materials, viewports, source tile index).
 var last_make_usec: int = 0
 ## Times make() ran.
 var makes: int = 0
+
+var _worlds: Array[World3D] = []
+var _holders: Array[Node3D] = []
+var _pools: Array = []
+var _active_counts := PackedInt32Array([0, 0])
+var _src_nodes: Array[MeshInstance3D] = []
+var _src_rects: Array[Rect2] = []
+var _hold_all: bool = false
+var _kind_rects: Array[Rect2] = [Rect2(), Rect2()]
 
 
 ## True while the viewports exist.
@@ -35,9 +47,14 @@ func is_made() -> bool:
 	return not viewports.is_empty()
 
 
-## Makes the four viewports as children of `owner` from `terrain`'s chunks and the current state
-## of `source_material` (or `terrain`'s own material when null), shaded by `bake_shader` (or the
-## Classic bake shader when null); with `measure`, GPU timing is on for them.
+## Number of pooled MeshInstance3D nodes currently visible across both bake passes.
+func active_copy_count() -> int:
+	return _active_counts[0] + _active_counts[1]
+
+
+## Makes the four viewports (sharing one World3D per pass) as children of `owner` and indexes
+## `terrain`'s ground tiles without cloning all tile nodes up front; with `measure`, GPU timing is
+## on for them.
 func make(
 	owner: Node,
 	terrain: AuthoredTerrain,
@@ -57,12 +74,15 @@ func make(
 		shader = load(PAINTED_BAKE_SHADER_PATH) as Shader
 	if shader == null:
 		return
+	_index_sources(terrain)
 	for p in 2:
 		var mat := source.duplicate() as ShaderMaterial
 		mat.shader = shader
 		mat.render_priority = 0
 		mat.set_shader_parameter("bake_pass", p)
 		materials.append(mat)
+		_worlds.append(World3D.new())
+		_pools.append([])
 	var px := GroundClipmapPlan.TILE_PX
 	var long_px := GroundClipmapPlan.TILE_PX * GroundClipmapPlan.PART_TILES
 	for kind in 2:
@@ -71,21 +91,12 @@ func make(
 			size = Vector2i(px, long_px)
 		var pair: Array = []
 		for p in 2:
-			var vp := _viewport("ClipStrip%d%d" % [kind, p], size)
-			# The chunks, or the displaced grid's tiles on a map with a session (the bake's copy of
-			# the material holds the grid's uniforms, so its vertex() displaces them the same way).
-			var nodes := GroundGrid.ground_nodes(terrain)
-			for cell: Vector2i in nodes:
-				var src: MeshInstance3D = nodes[cell]
-				if src == null or src.mesh == null:
-					continue
-				var mi := MeshInstance3D.new()
-				mi.mesh = src.mesh
-				mi.material_override = materials[p]
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				vp.add_child(mi)
-				mi.set_meta("cell", cell)
-				copies.append(mi)
+			var vp := _viewport("ClipStrip%d%d" % [kind, p], size, _worlds[p])
+			if kind == 0:
+				var holder := Node3D.new()
+				holder.name = "StripPoolP%d" % p
+				vp.add_child(holder)
+				_holders.append(holder)
 			owner.add_child(vp)
 			(vp.get_child(0) as Camera3D).current = true
 			pair.append(vp)
@@ -103,11 +114,18 @@ func free_all() -> void:
 	viewports.clear()
 	materials.clear()
 	copies.clear()
+	_worlds.clear()
+	_holders.clear()
+	_pools.clear()
+	_active_counts = PackedInt32Array([0, 0])
+	_src_nodes.clear()
+	_src_rects.clear()
+	_hold_all = false
+	_kind_rects = [Rect2(), Rect2()]
 
 
-## Brings the copies up to the live ground: the uniforms of `source_material` (or `terrain`'s
-## material when null: its textures are shared, but arrays and scalars were copied) and the chunks'
-## current meshes (a rebuilt chunk is a new mesh).
+## Brings the bake materials and source tile index up to the live ground: the uniforms of
+## `source_material` (or `terrain`'s material when null) and the chunks'/tiles' current meshes.
 func sync_inputs(terrain: AuthoredTerrain, source_material: ShaderMaterial = null) -> void:
 	var source: ShaderMaterial = (
 		source_material if source_material != null else terrain.get_material()
@@ -121,16 +139,15 @@ func sync_inputs(terrain: AuthoredTerrain, source_material: ShaderMaterial = nul
 		var value: Variant = source.get_shader_parameter(uniform_name)
 		for mat in materials:
 			mat.set_shader_parameter(uniform_name, value)
-	var nodes := GroundGrid.ground_nodes(terrain)
-	for mi: MeshInstance3D in copies:
-		var src: MeshInstance3D = nodes.get(mi.get_meta("cell"), null)
-		if src != null and src.mesh != null and mi.mesh != src.mesh:
-			mi.mesh = src.mesh
+	_index_sources(terrain)
 
 
 ## Points both passes' cameras of `kind` at `rect` (map-frame meters, a part's PART_TILES tiles)
-## from height `cam_y`, and with `draw` renders them once in this frame's draw.
+## from height `cam_y`, populates pooled strip nodes intersecting `rect`, and with `draw` renders
+## once in this frame's draw.
 func frame(kind: int, rect: Rect2, cam_y: float, draw: bool) -> void:
+	_kind_rects[kind] = rect
+	_sync_pool(rect)
 	var center := rect.get_center()
 	for vp: SubViewport in viewports[kind]:
 		var cam := vp.get_child(0) as Camera3D
@@ -140,6 +157,88 @@ func frame(kind: int, rect: Rect2, cam_y: float, draw: bool) -> void:
 			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Conservative O(1) lower bound on tile steepness from GroundGrid's 3x3 tile height spans:
+## if the entire 3x3 neighborhood spans <= 0.5 * min_step, every sample normal has ny >= 0.816.
+static func tile_flat_bound(grid: GroundGrid, tile_id: int, min_step: float) -> bool:
+	var c := grid.tile_counts()
+	if c.x <= 0 or c.y <= 0 or tile_id < 0:
+		return false
+	var tiles := grid.tiles()
+	var cx := tile_id % c.x
+	var cz := tile_id / c.x
+	var lo := INF
+	var hi := -INF
+	for dz in range(maxi(cz - 1, 0), mini(cz + 2, c.y)):
+		for dx in range(maxi(cx - 1, 0), mini(cx + 2, c.x)):
+			var nt := dz * c.x + dx
+			if tiles.has(nt):
+				var span := grid.tile_span(nt)
+				lo = minf(lo, span.x)
+				hi = maxf(hi, span.y)
+	return hi >= lo and hi - lo <= min_step * 0.5
+
+
+## Resolves flat GroundGrid tiles in O(1) into `chunk_steep` and returns indices still needing
+## exact normal-Y evaluation.
+static func collect_steep_pending(
+	terrain: AuthoredTerrain,
+	node_keys: Array,
+	node_tile_ids: PackedInt32Array,
+	chunk_steep: Dictionary
+) -> Array[int]:
+	var pending: Array[int] = []
+	if terrain == null or terrain.document == null:
+		return pending
+	var step := terrain.document.sample_step()
+	var min_step := minf(step.x, step.y)
+	var grid := terrain.ground_grid
+	for i in node_keys.size():
+		var key: Variant = node_keys[i]
+		if chunk_steep.has(key):
+			continue
+		if (
+			grid != null
+			and node_tile_ids[i] >= 0
+			and tile_flat_bound(grid, node_tile_ids[i], min_step)
+		):
+			chunk_steep[key] = 1.0
+		else:
+			pending.append(i)
+	return pending
+
+
+## Returns a detached height-buffer snapshot safe for WorkerThreadPool reads even if native
+## TerraDerive.write_doc() mutates doc.heights in place on the main thread.
+static func snapshot_heights(doc: MapDocument) -> PackedFloat32Array:
+	return TerrainMeshBuilder.collision_heights(doc).duplicate()
+
+
+## Dispatches a background WorkerThreadPool steepness task for `indices` of `terrain`'s document.
+static func start_steep_task(
+	terrain: AuthoredTerrain,
+	node_keys: Array,
+	node_rects: Array[Rect2],
+	indices: Array[int],
+	gen: int
+) -> Dictionary:
+	if terrain == null or terrain.document == null or indices.is_empty():
+		return {}
+	var doc := terrain.document
+	var keys: Array = []
+	var rects: Array[Rect2] = []
+	for idx: int in indices:
+		keys.append(node_keys[idx])
+		rects.append(node_rects[idx])
+	var cfg := {
+		"dims": Vector2i(doc.samples_x(), doc.samples_z()),
+		"step": doc.sample_step(),
+		"half": doc.extent_m() * 0.5,
+		"span": TerrainMeshBuilder.NORMAL_SPAN,
+		"eps": TerrainMeshBuilder.EDGE_EPSILON_SAMPLES,
+	}
+	return GroundClipmapPlan.start_steep_task(snapshot_heights(doc), cfg, keys, rects, gen)
+
+
 ## Pass `p` of the `kind` strip, as the windows' sprites read it.
 func texture(kind: int, p: int) -> Texture2D:
 	return (viewports[kind][p] as SubViewport).get_texture()
@@ -147,9 +246,81 @@ func texture(kind: int, p: int) -> Texture2D:
 
 ## Every viewport's update mode (measurement holds them drawing).
 func set_update(mode: SubViewport.UpdateMode) -> void:
+	_hold_all = mode == SubViewport.UPDATE_ALWAYS
 	for pair: Array in viewports:
 		for vp: SubViewport in pair:
 			vp.render_target_update_mode = mode
+
+
+func _index_sources(terrain: AuthoredTerrain) -> void:
+	_src_nodes.clear()
+	_src_rects.clear()
+	if terrain == null or not is_instance_valid(terrain):
+		return
+	if terrain.ground_grid != null:
+		for mi: MeshInstance3D in terrain.ground_grid.tiles().values():
+			if mi != null and mi.mesh != null:
+				var aabb := mi.get_aabb()
+				_src_nodes.append(mi)
+				_src_rects.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
+		return
+	for cell: Vector2i in terrain.chunk_cells():
+		var mi := terrain.get_chunk(cell)
+		if mi != null and mi.mesh != null:
+			var aabb := mi.get_aabb()
+			_src_nodes.append(mi)
+			_src_rects.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
+
+
+func _sync_pool(rect: Rect2) -> void:
+	if _holders.size() < 2:
+		return
+	var visible_idx := PackedInt32Array()
+	if _hold_all:
+		var r0 := _kind_rects[0].grow(TILE_PAD_M) if _kind_rects[0].has_area() else Rect2()
+		var r1 := _kind_rects[1].grow(TILE_PAD_M) if _kind_rects[1].has_area() else Rect2()
+		for i in _src_rects.size():
+			var sr: Rect2 = _src_rects[i]
+			if (
+				(r0.has_area() and sr.intersects(r0, true))
+				or (r1.has_area() and sr.intersects(r1, true))
+			):
+				visible_idx.append(i)
+	else:
+		var padded := rect.grow(TILE_PAD_M)
+		for i in _src_rects.size():
+			if _src_rects[i].intersects(padded, true):
+				visible_idx.append(i)
+	var needed := visible_idx.size()
+	for p in 2:
+		var pool: Array = _pools[p]
+		var holder: Node3D = _holders[p]
+		var mat: ShaderMaterial = materials[p]
+		var out_k := 0
+		for j in needed:
+			var src: MeshInstance3D = _src_nodes[visible_idx[j]]
+			if not is_instance_valid(src) or src.mesh == null:
+				continue
+			var mi: MeshInstance3D
+			if out_k < pool.size():
+				mi = pool[out_k]
+			else:
+				mi = MeshInstance3D.new()
+				mi.material_override = mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(mi)
+				pool.append(mi)
+				copies.append(mi)
+			if mi.mesh != src.mesh:
+				mi.mesh = src.mesh
+			if mi.transform != src.transform:
+				mi.transform = src.transform
+			if not mi.visible:
+				mi.visible = true
+			out_k += 1
+		for k in range(out_k, _active_counts[p]):
+			(pool[k] as MeshInstance3D).visible = false
+		_active_counts[p] = out_k
 
 
 ## GPU timing on or off for every viewport.
@@ -237,10 +408,13 @@ static func _warm_arrays() -> Array:
 	return arrays
 
 
-static func _viewport(vp_name: String, size: Vector2i) -> SubViewport:
+static func _viewport(vp_name: String, size: Vector2i, shared_world: World3D = null) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.name = vp_name
-	vp.own_world_3d = true
+	if shared_world != null:
+		vp.world_3d = shared_world
+	else:
+		vp.own_world_3d = true
 	vp.size = size
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_DISABLED
