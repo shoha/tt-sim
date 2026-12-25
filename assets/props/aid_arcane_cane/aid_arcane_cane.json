@@ -1,0 +1,64 @@
+{
+  "id": "aid_arcane_cane",
+  "display_name": "Arcane Walking Cane",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.02,
+    0.088,
+    0.012
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "staff_polearm",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_arcane_cane/aid_arcane_cane.glb",
+  "tint_materials": [
+    "ArcaneCaneWood",
+    "ArcaneCaneBrass",
+    "ArcaneCaneCrystal"
+  ],
+  "material_types": {
+    "ArcaneCaneWood": "wood_grain",
+    "ArcaneCaneBrass": "metal_gold",
+    "ArcaneCaneCrystal": "visor_glass"
+  },
+  "material_roles": {
+    "ArcaneCaneWood": "wood",
+    "ArcaneCaneBrass": "metal",
+    "ArcaneCaneCrystal": "accent"
+  },
+  "default_colors": {
+    "ArcaneCaneWood": [
+      0.42,
+      0.25,
+      0.14,
+      1.0
+    ],
+    "ArcaneCaneBrass": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ],
+    "ArcaneCaneCrystal": [
+      0.96,
+      0.74,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "fantasy",
+    "arcane"
+  ],
+  "visual_tris": 504,
+  "proxy_tris": 92
+}

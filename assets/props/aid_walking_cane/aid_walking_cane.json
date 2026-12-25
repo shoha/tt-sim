@@ -1,0 +1,63 @@
+{
+  "id": "aid_walking_cane",
+  "display_name": "Carved Walking Cane",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.015,
+    0.088,
+    0.024
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_walking_cane/aid_walking_cane.glb",
+  "tint_materials": [
+    "WalkingCaneWood",
+    "WalkingCaneBrass",
+    "WalkingCaneTip"
+  ],
+  "material_types": {
+    "WalkingCaneWood": "wood_grain",
+    "WalkingCaneBrass": "metal_gold",
+    "WalkingCaneTip": "leather"
+  },
+  "material_roles": {
+    "WalkingCaneWood": "wood",
+    "WalkingCaneBrass": "accent"
+  },
+  "default_colors": {
+    "WalkingCaneWood": [
+      0.5,
+      0.3,
+      0.16,
+      1.0
+    ],
+    "WalkingCaneBrass": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ],
+    "WalkingCaneTip": [
+      0.18,
+      0.18,
+      0.2,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "everyday",
+    "fantasy"
+  ],
+  "visual_tris": 308,
+  "proxy_tris": 96
+}

@@ -1,0 +1,63 @@
+{
+  "id": "glasses_sunglasses",
+  "display_name": "Shaded Sunglasses",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": false,
+  "glb_path": "res://assets/props/glasses_sunglasses/glasses_sunglasses.glb",
+  "tint_materials": [
+    "SunglassesFrame",
+    "SunglassesLens",
+    "SunglassesTrim"
+  ],
+  "material_types": {
+    "SunglassesFrame": "scifi_tech",
+    "SunglassesLens": "visor_glass",
+    "SunglassesTrim": "metal_gold"
+  },
+  "material_roles": {
+    "SunglassesFrame": "primary",
+    "SunglassesTrim": "accent"
+  },
+  "default_colors": {
+    "SunglassesFrame": [
+      0.16,
+      0.16,
+      0.2,
+      1.0
+    ],
+    "SunglassesLens": [
+      0.09,
+      0.11,
+      0.15,
+      1.0
+    ],
+    "SunglassesTrim": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "eyewear",
+    "everyday",
+    "face_accessory"
+  ],
+  "visual_tris": 546,
+  "proxy_tris": 0
+}

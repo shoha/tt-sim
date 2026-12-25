@@ -1,0 +1,74 @@
+{
+  "id": "pack_baby_carrier",
+  "display_name": "Woven Baby Carrier",
+  "slot": "back_item",
+  "attach_bone": "spine_03",
+  "anchor_offset": [
+    0.0,
+    0.105,
+    -0.082
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": false,
+  "glb_path": "res://assets/props/pack_baby_carrier/pack_baby_carrier.glb",
+  "tint_materials": [
+    "CarrierWoven",
+    "CarrierTrim",
+    "CarrierStraps",
+    "CarrierBabySkin"
+  ],
+  "material_types": {
+    "CarrierWoven": "cloth_linen",
+    "CarrierTrim": "cloth_velvet",
+    "CarrierStraps": "leather",
+    "CarrierBabySkin": "cloth_linen"
+  },
+  "material_roles": {
+    "CarrierWoven": "primary",
+    "CarrierTrim": "accent",
+    "CarrierStraps": "leather",
+    "CarrierBabySkin": "skin"
+  },
+  "default_colors": {
+    "CarrierWoven": [
+      0.58,
+      0.36,
+      0.26,
+      1.0
+    ],
+    "CarrierTrim": [
+      0.86,
+      0.66,
+      0.3,
+      1.0
+    ],
+    "CarrierStraps": [
+      0.36,
+      0.22,
+      0.14,
+      1.0
+    ],
+    "CarrierBabySkin": [
+      0.88,
+      0.68,
+      0.53,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "family",
+    "everyday",
+    "fantasy",
+    "back_item"
+  ],
+  "visual_tris": 740,
+  "proxy_tris": 108
+}

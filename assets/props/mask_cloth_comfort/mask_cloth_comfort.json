@@ -1,0 +1,63 @@
+{
+  "id": "mask_cloth_comfort",
+  "display_name": "Cloth Face Mask",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": false,
+  "glb_path": "res://assets/props/mask_cloth_comfort/mask_cloth_comfort.glb",
+  "tint_materials": [
+    "ComfortMaskCloth",
+    "ComfortMaskTrim",
+    "ComfortMaskStraps"
+  ],
+  "material_types": {
+    "ComfortMaskCloth": "cloth_linen",
+    "ComfortMaskTrim": "cloth_linen",
+    "ComfortMaskStraps": "cloth_velvet"
+  },
+  "material_roles": {
+    "ComfortMaskCloth": "primary",
+    "ComfortMaskTrim": "accent"
+  },
+  "default_colors": {
+    "ComfortMaskCloth": [
+      0.34,
+      0.56,
+      0.74,
+      1.0
+    ],
+    "ComfortMaskTrim": [
+      0.9,
+      0.86,
+      0.78,
+      1.0
+    ],
+    "ComfortMaskStraps": [
+      0.86,
+      0.84,
+      0.8,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "everyday",
+    "medical",
+    "face_accessory"
+  ],
+  "visual_tris": 480,
+  "proxy_tris": 0
+}
