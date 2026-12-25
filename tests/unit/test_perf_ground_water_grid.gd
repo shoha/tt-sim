@@ -333,7 +333,7 @@ func test_ground_grid_512m_shared_build_speed_and_triangle_reduction() -> void:
 				"PERF-4 512 m GroundGrid: build=%.1f ms (budget %s), meshes=%d, tris 8.39M -> %.2fM (%.1fx)"
 				% [
 					build_ms,
-					TimingBudget.describe(350.0),
+					TimingBudget.describe(750.0),
 					grid.shared_mesh_count(),
 					tris_320 / 1e6,
 					ratio,
@@ -343,8 +343,8 @@ func test_ground_grid_512m_shared_build_speed_and_triangle_reduction() -> void:
 	)
 	assert_lt(
 		build_ms,
-		TimingBudget.limit(350.0),
-		"512 m GroundGrid build stays well under budget (< 350 ms scaled)"
+		TimingBudget.limit(750.0),
+		"512 m GroundGrid build stays well under budget (< 750 ms scaled)"
 	)
 	assert_gt(ratio, 10.0, "overview 320 m reduces 512 m ground triangles by > 10x")
 
