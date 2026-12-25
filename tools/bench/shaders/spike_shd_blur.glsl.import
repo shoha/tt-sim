@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://v14520vigxlg"
+path="res://.godot/imported/spike_shd_blur.glsl-13e254bf2417de903f5ed10f147e2f5d.res"
+
+[deps]
+
+source_file="res://tools/bench/shaders/spike_shd_blur.glsl"
+dest_files=["res://.godot/imported/spike_shd_blur.glsl-13e254bf2417de903f5ed10f147e2f5d.res"]
+
+[params]
+

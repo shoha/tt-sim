@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cmkm7g4j0d27x"
+path="res://.godot/imported/spike_occ_raster.glsl-6f9d6d24a0af461f413b29e76111ea88.res"
+
+[deps]
+
+source_file="res://tools/bench/shaders/spike_occ_raster.glsl"
+dest_files=["res://.godot/imported/spike_occ_raster.glsl-6f9d6d24a0af461f413b29e76111ea88.res"]
+
+[params]
+

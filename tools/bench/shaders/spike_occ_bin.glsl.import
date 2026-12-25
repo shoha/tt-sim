@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://4c3n4g7n227e"
+path="res://.godot/imported/spike_occ_bin.glsl-c9ac519d28e55447982d229300348eac.res"
+
+[deps]
+
+source_file="res://tools/bench/shaders/spike_occ_bin.glsl"
+dest_files=["res://.godot/imported/spike_occ_bin.glsl-c9ac519d28e55447982d229300348eac.res"]
+
+[params]
+
