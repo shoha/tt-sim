@@ -496,6 +496,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# them (a refused plan, or no session) the chunks build.
 	if use_grid:
 		GroundGrid.attach(terrain, session.settled_derive())
+		session.take_grid_changed()
 		session.take_fields_changed()
 		session.take_shade_changed()
 		session.take_zone_changed()
@@ -614,15 +615,18 @@ func _build_authored_scatter_async(
 			return false
 	scatter.begin_build()
 	scatter.mass_anchors = anchors if not anchors.is_empty() else ScatterMass.new_compact()
-	# Group 10 m cells by enclosing render cell so each 20-30 m macro chunk is built once.
+	# Group 10 m cells by enclosing macro super-cell (solid_render_cell_factor is an exact
+	# multiple of render_cell_factor) so every 20-30 m foliage chunk and 40-60 m solid chunk
+	# builds exactly once during load.
 	var batches: Array[Dictionary] = []
-	if scatter.render_cell_factor <= 1:
+	var group_factor := maxi(scatter.render_cell_factor, scatter.solid_render_cell_factor)
+	if group_factor <= 1:
 		for cell: Vector2i in rows_by_cell:
 			batches.append({cell: rows_by_cell[cell]})
 	else:
 		var grouped: Dictionary = {}
 		for cell: Vector2i in rows_by_cell:
-			var rcell := scatter.render_cell_for(cell)
+			var rcell := ScatterChunker.render_cell_for(cell, group_factor)
 			if not grouped.has(rcell):
 				grouped[rcell] = {}
 			grouped[rcell][cell] = rows_by_cell[cell]

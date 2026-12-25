@@ -343,7 +343,9 @@ func pending_count() -> int:
 ## with whole_leads every dirty species, "whole": true, and the cell taken off pending. With
 ## whole_leads a cell the brush is still on gets no other job, so this can return {} while cells
 ## are pending.
-func take_job(max_cells: int = DEFAULT_CELLS_PER_JOB, now_msec: int = -1) -> Dictionary:
+func take_job(
+	max_cells: int = DEFAULT_CELLS_PER_JOB, now_msec: int = -1, group_factor: int = 1
+) -> Dictionary:
 	if _pending.is_empty():
 		return {}
 	var now := _now(now_msec)
@@ -354,13 +356,36 @@ func take_job(max_cells: int = DEFAULT_CELLS_PER_JOB, now_msec: int = -1) -> Dic
 			if whole_leads:
 				_pending.erase(cell)
 			return _job(one, true)
+	var cap := maxi(max_cells, 1)
 	var cells: Array[Vector2i] = []
-	for cell in _pending:
-		if cells.size() >= maxi(max_cells, 1):
+	if group_factor > 1 and cap > 1:
+		var seed_cell := Vector2i.ZERO
+		var found := false
+		for cell in _pending:
+			if whole_leads and _held(cell, now):
+				continue
+			seed_cell = cell
+			found = true
 			break
-		if whole_leads and _held(cell, now):
-			continue
-		cells.append(cell)
+		if not found:
+			return {}
+		var rcell := ScatterChunker.render_cell_for(seed_cell, group_factor)
+		var base_x := rcell.x * group_factor
+		var base_z := rcell.y * group_factor
+		for dz in group_factor:
+			for dx in group_factor:
+				if cells.size() >= cap:
+					break
+				var c := Vector2i(base_x + dx, base_z + dz)
+				if _pending.has(c) and not (whole_leads and _held(c, now)):
+					cells.append(c)
+	else:
+		for cell in _pending:
+			if cells.size() >= cap:
+				break
+			if whole_leads and _held(cell, now):
+				continue
+			cells.append(cell)
 	if cells.is_empty():
 		return {}
 	for cell in cells:
@@ -664,9 +689,7 @@ static func _crop_rect(doc: MapDocument, window: Rect2) -> Rect2i:
 	return cr
 
 
-static func _crop_f32(
-	src: PackedFloat32Array, sx: int, sz: int, cr: Rect2i
-) -> PackedFloat32Array:
+static func _crop_f32(src: PackedFloat32Array, sx: int, sz: int, cr: Rect2i) -> PackedFloat32Array:
 	if src.size() != sx * sz:
 		return PackedFloat32Array()
 	var out := PackedFloat32Array()

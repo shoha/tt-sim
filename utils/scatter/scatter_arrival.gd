@@ -174,7 +174,7 @@ static func reseat(
 ) -> int:
 	if from_rows.is_empty() or not scatter.is_inside_tree():
 		return 0
-	var rcell := scatter.render_cell_for(cell)
+	var rcell := scatter.render_cell_for(cell, asset_id)
 	var nodes: Dictionary = scatter._nodes
 	var node: MultiMeshInstance3D = nodes.get(rcell, {}).get(asset_id)
 	var rows: PackedFloat32Array = scatter.render_cell_rows(rcell, asset_id)

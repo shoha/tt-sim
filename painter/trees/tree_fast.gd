@@ -29,6 +29,11 @@ const OVERVIEW_SHADOW_EXIT_M := OVERVIEW_SHADOW_ENTER_M * (1.0 - OVERVIEW_SHADOW
 const EXTREME_SHADOW_THIN_M := 220.0
 const EXTREME_SHADOW_THIN_EXIT_M := EXTREME_SHADOW_THIN_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
 const EXTREME_MIN_TREES_PER_CELL := 2
+## Full-board overview span (meters) where heavy multi-ellipsoid crown shadow twins (10M+ tris)
+## swap to low-poly octahedron crown shadow proxies (8 tris/tree) with 6% hysteresis while keeping
+## directional canopy shadows intact across the entire board.
+const EXTREME_SHADOW_PROXY_M := 260.0
+const EXTREME_SHADOW_PROXY_EXIT_M := EXTREME_SHADOW_PROXY_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
 
 
 ## The shader the camera masses draw with: the discard-free variant, or (`fading`, a canopy fade is
@@ -100,6 +105,16 @@ static func should_thin_sparse_shadows(camera: Camera3D, was_thinned: bool) -> b
 	if was_thinned:
 		return camera.size > EXTREME_SHADOW_THIN_EXIT_M
 	return camera.size >= EXTREME_SHADOW_THIN_M
+
+
+## Whether full-board overview crown shadow proxies should replace multi-ellipsoid crown shadow
+## twins for `camera` (6% Schmitt hysteresis). Pure.
+static func should_use_shadow_proxy(camera: Camera3D, was_proxied: bool) -> bool:
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if was_proxied:
+		return camera.size > EXTREME_SHADOW_PROXY_EXIT_M
+	return camera.size >= EXTREME_SHADOW_PROXY_M
 
 
 ## Updates a cell's crown shadow twin (`nodes[SHADOW_NODE]`): selects `fast` (discard-free) vs

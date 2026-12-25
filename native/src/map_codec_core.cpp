@@ -522,4 +522,263 @@ int64_t decode_rows_entry(
 	return dropped;
 }
 
+bool canonicalize_surfaces(
+		const uint8_t *planes,
+		size_t plane_bytes,
+		int64_t count,
+		int32_t used,
+		std::vector<uint8_t> &out_planes,
+		SurfaceCanonicalStats &stats) {
+	out_planes.clear();
+	stats = SurfaceCanonicalStats{};
+	if (count < 0 || used < 0 || used > 256) {
+		return false;
+	}
+	if ((uint64_t)count > (uint64_t)(SIZE_MAX / 8u)) {
+		return false;
+	}
+	const size_t expected = (size_t)count * 8u;
+	if (plane_bytes != expected) {
+		return false;
+	}
+	if (count == 0) {
+		return true;
+	}
+	if (planes == nullptr) {
+		return false;
+	}
+
+	const size_t weight_base = (size_t)count * 4u;
+	bool copied = false;
+	const uint8_t *read_ptr = planes;
+
+	for (int64_t sample = 0; sample < count; ++sample) {
+		const size_t at = (size_t)sample * 4u;
+		bool ok = true;
+		int32_t sum = 0;
+		int32_t previous = 256;
+		uint64_t seen_lo = 0;
+		uint64_t seen_hi[3] = { 0, 0, 0 };
+
+		for (size_t e = 0; e < 4u; ++e) {
+			const uint8_t weight = read_ptr[weight_base + at + e];
+			const uint8_t index = read_ptr[at + e];
+			if (weight == 0u) {
+				ok = ok && (index == 0u);
+				previous = 0;
+				continue;
+			}
+			bool dup = false;
+			if (index < 64u) {
+				const uint64_t bit = 1ULL << index;
+				dup = (seen_lo & bit) != 0u;
+				seen_lo |= bit;
+			} else {
+				const uint32_t word = (uint32_t)(index >> 6u) - 1u;
+				const uint64_t bit = 1ULL << (index & 63u);
+				dup = (seen_hi[word] & bit) != 0u;
+				seen_hi[word] |= bit;
+			}
+			if ((int32_t)weight > previous || (int32_t)index >= used || dup) {
+				ok = false;
+				break;
+			}
+			previous = (int32_t)weight;
+			sum += (int32_t)weight;
+		}
+		if (ok && sum <= 255) {
+			continue;
+		}
+
+		if (!copied) {
+			out_planes.assign(planes, planes + plane_bytes);
+			read_ptr = out_planes.data();
+			copied = true;
+		}
+
+		int32_t indices[4];
+		int32_t weights[4];
+		int32_t kept = 0;
+		bool doubled = false;
+		for (size_t e = 0; e < 4u; ++e) {
+			const int32_t weight = (int32_t)out_planes[weight_base + at + e];
+			const int32_t index = (int32_t)out_planes[at + e];
+			if (weight == 0) {
+				continue;
+			}
+			if (index >= used) {
+				stats.dropped += 1;
+				continue;
+			}
+			int32_t known = -1;
+			for (int32_t k = 0; k < kept; ++k) {
+				if (indices[k] == index) {
+					known = k;
+					break;
+				}
+			}
+			if (known >= 0) {
+				int32_t merged_w = weights[known] + weight;
+				weights[known] = merged_w > 255 ? 255 : merged_w;
+				doubled = true;
+			} else {
+				indices[kept] = index;
+				weights[kept] = weight;
+				kept += 1;
+			}
+		}
+
+		int32_t total = 0;
+		for (int32_t e = 0; e < kept; ++e) {
+			total += weights[e];
+		}
+		if (total > 255) {
+			for (int32_t e = 0; e < kept; ++e) {
+				weights[e] = (weights[e] * 255) / total;
+			}
+			stats.over += 1;
+		}
+		if (doubled) {
+			stats.merged += 1;
+		}
+		stats.fixed += 1;
+
+		// Keep only positive weights, clamped to 255, and insertion-sort descending (stable).
+		int32_t pos_idx[4];
+		int32_t pos_w[4];
+		int32_t pos_n = 0;
+		for (int32_t e = 0; e < kept; ++e) {
+			if (weights[e] > 0) {
+				pos_idx[pos_n] = indices[e];
+				pos_w[pos_n] = weights[e] > 255 ? 255 : weights[e];
+				pos_n += 1;
+			}
+		}
+		for (int32_t e = 1; e < pos_n; ++e) {
+			const int32_t w = pos_w[e];
+			const int32_t idx = pos_idx[e];
+			int32_t k = e - 1;
+			while (k >= 0 && pos_w[k] < w) {
+				pos_w[k + 1] = pos_w[k];
+				pos_idx[k + 1] = pos_idx[k];
+				k -= 1;
+			}
+			pos_w[k + 1] = w;
+			pos_idx[k + 1] = idx;
+		}
+		for (int32_t e = 0; e < 4; ++e) {
+			out_planes[at + (size_t)e] = e < pos_n ? (uint8_t)pos_idx[e] : 0u;
+			out_planes[weight_base + at + (size_t)e] = e < pos_n ? (uint8_t)pos_w[e] : 0u;
+		}
+	}
+	return true;
+}
+
+int64_t first_bad_height(const float *heights, int64_t count, float max_abs) {
+	if (heights == nullptr || count <= 0) {
+		return -1;
+	}
+	for (int64_t i = 0; i < count; ++i) {
+		const float h = heights[i];
+		if (!std::isfinite(h) || std::fabs(h) > max_abs) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+bool deinterleave_biomes(
+		const uint8_t *rg,
+		size_t rg_bytes,
+		int64_t count,
+		int32_t max_slot,
+		std::vector<uint8_t> &out_slots,
+		std::vector<uint8_t> &out_density,
+		int64_t &out_unknown) {
+	out_slots.clear();
+	out_density.clear();
+	out_unknown = 0;
+	if (count < 0 || max_slot < 0) {
+		return false;
+	}
+	if ((uint64_t)count > (uint64_t)(SIZE_MAX / 2u)) {
+		return false;
+	}
+	if (rg_bytes != (size_t)count * 2u) {
+		return false;
+	}
+	if (count == 0) {
+		return true;
+	}
+	if (rg == nullptr) {
+		return false;
+	}
+	out_slots.resize((size_t)count);
+	out_density.resize((size_t)count);
+	int64_t unknown = 0;
+	for (int64_t i = 0; i < count; ++i) {
+		uint8_t slot = rg[(size_t)i * 2u];
+		if ((int32_t)slot > max_slot) {
+			unknown += 1;
+			slot = 0u;
+		}
+		out_slots[(size_t)i] = slot;
+		out_density[(size_t)i] = rg[(size_t)i * 2u + 1u];
+	}
+	out_unknown = unknown;
+	return true;
+}
+
+bool interleave_biomes(
+		const uint8_t *slots,
+		const uint8_t *density,
+		int64_t count,
+		std::vector<uint8_t> &out_rg) {
+	out_rg.clear();
+	if (count < 0) {
+		return false;
+	}
+	if ((uint64_t)count > (uint64_t)(SIZE_MAX / 2u)) {
+		return false;
+	}
+	if (count == 0) {
+		return true;
+	}
+	if (slots == nullptr || density == nullptr) {
+		return false;
+	}
+	out_rg.resize((size_t)count * 2u);
+	for (int64_t i = 0; i < count; ++i) {
+		out_rg[(size_t)i * 2u] = slots[(size_t)i];
+		out_rg[(size_t)i * 2u + 1u] = density[(size_t)i];
+	}
+	return true;
+}
+
+int64_t first_bad_row(const float *flat, int64_t float_count, float max_component) {
+	if (flat == nullptr || float_count <= 0) {
+		return -1;
+	}
+	if ((float_count % ROW_STRIDE) != 0) {
+		return 0;
+	}
+	for (int64_t start = 0; start < float_count; start += ROW_STRIDE) {
+		for (int32_t k = 0; k < ROW_STRIDE; ++k) {
+			const float v = flat[start + k];
+			if (!std::isfinite(v) || std::fabs(v) > max_component) {
+				return start;
+			}
+		}
+		const float qx = flat[start + 3];
+		const float qy = flat[start + 4];
+		const float qz = flat[start + 5];
+		const float qw = flat[start + 6];
+		const float len_sq = qx * qx + qy * qy + qz * qz + qw * qw;
+		if (!(len_sq > 1e-6f)) {
+			return start;
+		}
+	}
+	return -1;
+}
+
 } // namespace ttmapcodec

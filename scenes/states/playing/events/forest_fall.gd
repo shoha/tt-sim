@@ -143,8 +143,12 @@ static func _collect(
 		if seen_nodes.has(nid):
 			return
 		seen_nodes[nid] = true
-		var rcell := scatter.render_cell_for(cell)
-		var rrows := scatter.render_cell_rows(rcell, asset_id) if scatter.render_cell_factor > 1 else rows
+		var rcell := scatter.render_cell_for(cell, asset_id)
+		var rrows := (
+			scatter.render_cell_rows(rcell, asset_id)
+			if scatter.render_cell_factor_for_asset(asset_id) > 1
+			else rows
+		)
 		_collect_node(scatter, cell, rcell, asset_id, node, rrows, measure, found)
 		return
 	if RenderStyle.tree_species_kind(asset_id) == 0:

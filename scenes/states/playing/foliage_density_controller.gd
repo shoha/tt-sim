@@ -56,9 +56,18 @@ const TINY_GROUP := &"tiny_ground_cover_chunk"
 ## Group joined by PainterDabs' holder node so overview zoom hides sub-pixel 0.25 m contact dabs
 ## without coupling play code to painter classes (test_boot_graph).
 const DABS_GROUP := &"painter_dabs_root"
+## Group of non-tiny scatter solid MultiMesh chunks (rocks, boulders, stumps, logs) managed for
+## overview shadow-caster gating (zero shadow draws past OVERVIEW_SOLID_SHADOW_M).
+const SOLID_GROUP := &"overview_solid_chunk"
+## Group of small/low non-prop scatter solid chunks (medium rocks, stone clusters, stumps, logs;
+## height <= 0.80 m) hidden past OVERVIEW_SMALL_SOLID_HIDE_M while landmark boulders stay visible.
+const SMALL_SOLID_GROUP := &"small_overview_solid_chunk"
 const MULTIMESH_SUFFIX := "_MultiMesh"
 const _META_GROUND := &"is_ground_cover_chunk"
 const _META_TINY := &"is_tiny_ground_cover_chunk"
+const _META_SOLID := &"is_overview_solid_chunk"
+const _META_SMALL_SOLID := &"is_small_overview_solid_chunk"
+const _META_ORIG_SHADOW := &"overview_orig_cast_shadow"
 ## Overview zoom band (vertical view span in meters, orthographic Camera3D.size or
 ## PerspectiveOrbitView equivalent height): below OVERVIEW_GRASS_START_M normal tabletop zoom keeps
 ## the GROUND_KEEP (21/32) floor unchanged; between START and END grass ramps smoothly to 0 and
@@ -70,6 +79,13 @@ const OVERVIEW_HYSTERESIS := 0.06
 const OVERVIEW_DABS_HIDE_M := 65.0
 ## Overview span (m) at which tiny ground-cover scatter hides (restores below 95 * 0.94 = ~89.3 m).
 const OVERVIEW_TINY_HIDE_M := 95.0
+## Overview span (m) at which low/small solid chunks drop directional shadow casting (restores
+## below 85 * 0.94 = 79.9 m; 18-60 m tabletop stays 100% untouched).
+const OVERVIEW_SMALL_SOLID_SHADOW_M := 85.0
+## Overview span (m) at which all scatter solid chunks drop directional shadow casting and
+## non-prop low/small solids hide (restores below 140 * 0.94 = 131.6 m; boulders stay visible).
+const OVERVIEW_SOLID_SHADOW_M := 140.0
+const OVERVIEW_SMALL_SOLID_HIDE_M := 140.0
 
 ## The share of ground cover drawn now (1.0 = all, 0.0 = overview-culled). Process-wide: one
 ## camera looks at one map.
@@ -78,6 +94,12 @@ static var fraction: float = 1.0
 static var tiny_cover_hidden: bool = false
 ## Whether PainterDabs root nodes are currently hidden by overview culling.
 static var dabs_hidden: bool = false
+## Whether small/low solid chunks have overview shadow casting disabled (>= 85 m, 6% hysteresis).
+static var small_solid_shadows_off: bool = false
+## Whether all scatter solid chunks have overview shadow casting disabled (>= 140 m, 6% hysteresis).
+static var all_solid_shadows_off: bool = false
+## Whether non-prop small/low solid chunks are hidden at overview (>= 140 m, 6% hysteresis).
+static var small_solids_hidden: bool = false
 
 
 ## Resets process-wide thinning and overview-culling state (tests and PainterStateReset).
@@ -85,6 +107,9 @@ static func reset() -> void:
 	fraction = 1.0
 	tiny_cover_hidden = false
 	dabs_hidden = false
+	small_solid_shadows_off = false
+	all_solid_shadows_off = false
+	small_solids_hidden = false
 
 
 ## The share of ground cover to draw at orthographic camera `camera_size`, `full_until` being
@@ -211,6 +236,44 @@ static func is_tiny_ground_cover(chunk: MultiMeshInstance3D) -> bool:
 	return tiny
 
 
+## True for a non-tiny non-wind scatter solid chunk (boulders, medium rocks, stone clusters,
+## stumps, logs). Cached on the node.
+static func is_scatter_solid(chunk: MultiMeshInstance3D) -> bool:
+	if chunk.has_meta(_META_SOLID):
+		return bool(chunk.get_meta(_META_SOLID))
+	if chunk.multimesh == null or chunk.multimesh.mesh == null:
+		return false
+	var node_name := String(chunk.name)
+	if not node_name.contains(MULTIMESH_SUFFIX):
+		chunk.set_meta(_META_SOLID, false)
+		return false
+	var cat := String(chunk.get_meta("wind_foliage_category", ""))
+	var aabb := chunk.multimesh.mesh.get_aabb()
+	var solid := ScatterChunker.is_scatter_solid(
+		cat, maxf(aabb.size.y, 0.0), maxf(aabb.size.x, aabb.size.z), node_name
+	)
+	chunk.set_meta(_META_SOLID, solid)
+	return solid
+
+
+## True for a low/small non-tiny scatter solid chunk (height <= 0.80 m: medium rocks, stone
+## clusters, stumps, fallen logs). Cached on the node.
+static func is_small_overview_solid(chunk: MultiMeshInstance3D) -> bool:
+	if chunk.has_meta(_META_SMALL_SOLID):
+		return bool(chunk.get_meta(_META_SMALL_SOLID))
+	if not is_scatter_solid(chunk) or chunk.multimesh == null or chunk.multimesh.mesh == null:
+		chunk.set_meta(_META_SMALL_SOLID, false)
+		return false
+	var node_name := String(chunk.name)
+	var cat := String(chunk.get_meta("wind_foliage_category", ""))
+	var aabb := chunk.multimesh.mesh.get_aabb()
+	var small := ScatterChunker.is_small_overview_solid(
+		cat, maxf(aabb.size.y, 0.0), maxf(aabb.size.x, aabb.size.z), node_name
+	)
+	chunk.set_meta(_META_SMALL_SOLID, small)
+	return small
+
+
 ## Single conflict-free visibility rule combining tiny-cover hide and grass overview 0-cutoff.
 static func _chunk_should_be_visible(chunk: MultiMeshInstance3D) -> bool:
 	if is_tiny_ground_cover(chunk) and tiny_cover_hidden:
@@ -218,6 +281,22 @@ static func _chunk_should_be_visible(chunk: MultiMeshInstance3D) -> bool:
 	if is_ground(chunk) and fraction <= 0.0:
 		return false
 	return true
+
+
+static func _solid_want_shadow(
+	chunk: MultiMeshInstance3D
+) -> GeometryInstance3D.ShadowCastingSetting:
+	var orig := int(chunk.get_meta(_META_ORIG_SHADOW, chunk.cast_shadow))
+	if all_solid_shadows_off:
+		return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if small_solid_shadows_off and is_small_overview_solid(chunk):
+		return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return orig as GeometryInstance3D.ShadowCastingSetting
+
+
+static func _is_hand_placed_prop(chunk: MultiMeshInstance3D) -> bool:
+	var p := chunk.get_parent()
+	return p != null and p.name == "AuthoredProps"
 
 
 ## The visible_instance_count `chunk` should have now: all of its instances, except a
@@ -232,7 +311,8 @@ static func visible_count(chunk: MultiMeshInstance3D) -> int:
 
 
 ## Registers `chunk` in its density/overview groups, ensures cast_shadow = OFF on tiny ground
-## cover, applies visible_instance_count and overview visibility, and returns the visible count.
+## cover, applies visible_instance_count, solid shadow gating and overview visibility, and returns
+## the visible count.
 static func size_chunk(chunk: MultiMeshInstance3D) -> int:
 	var mm := chunk.multimesh
 	if mm == null:
@@ -243,6 +323,19 @@ static func size_chunk(chunk: MultiMeshInstance3D) -> int:
 			chunk.add_to_group(TINY_GROUP)
 		if chunk.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif is_scatter_solid(chunk):
+		if not chunk.has_meta(_META_ORIG_SHADOW):
+			chunk.set_meta(_META_ORIG_SHADOW, int(chunk.cast_shadow))
+		if not chunk.is_in_group(SOLID_GROUP):
+			chunk.add_to_group(SOLID_GROUP)
+		var small_solid := is_small_overview_solid(chunk) and not _is_hand_placed_prop(chunk)
+		if small_solid and not chunk.is_in_group(SMALL_SOLID_GROUP):
+			chunk.add_to_group(SMALL_SOLID_GROUP)
+		var want_sh := _solid_want_shadow(chunk)
+		if chunk.cast_shadow != want_sh:
+			chunk.cast_shadow = want_sh
+		if small_solid:
+			chunk.visible = not small_solids_hidden
 	var count := visible_count(chunk)
 	mm.visible_instance_count = count
 	if is_ground(chunk) or tiny:
@@ -323,8 +416,44 @@ static func set_dabs_hidden(tree: SceneTree, hidden: bool) -> int:
 	return written
 
 
-## Updates grass thinning, tiny ground-cover overview hiding and PainterDabs overview hiding from
-## camera vertical view span `span_m` (<= 0.0 for street-level EyeView restores 100% visibility).
+## Toggles overview shadow-caster gating on scatter solid chunks (SOLID_GROUP); returns nodes
+## updated.
+static func set_solid_shadow_gating(tree: SceneTree, drop_small: bool, drop_all: bool) -> int:
+	if drop_small == small_solid_shadows_off and drop_all == all_solid_shadows_off:
+		return 0
+	small_solid_shadows_off = drop_small
+	all_solid_shadows_off = drop_all
+	var written := 0
+	for node in tree.get_nodes_in_group(SOLID_GROUP):
+		var chunk := node as MultiMeshInstance3D
+		if chunk == null:
+			continue
+		var want_sh := _solid_want_shadow(chunk)
+		if chunk.cast_shadow != want_sh:
+			chunk.cast_shadow = want_sh
+			written += 1
+	return written
+
+
+## Toggles overview hiding on non-prop low/small solid chunks (SMALL_SOLID_GROUP); returns nodes
+## updated.
+static func set_small_solids_hidden(tree: SceneTree, hidden: bool) -> int:
+	if hidden == small_solids_hidden:
+		return 0
+	small_solids_hidden = hidden
+	var written := 0
+	var want_vis := not hidden
+	for node in tree.get_nodes_in_group(SMALL_SOLID_GROUP):
+		var chunk := node as MultiMeshInstance3D
+		if chunk != null and chunk.visible != want_vis:
+			chunk.visible = want_vis
+			written += 1
+	return written
+
+
+## Updates grass thinning, tiny ground-cover overview hiding, PainterDabs overview hiding, and
+## scatter solid shadow/visibility overview gating from camera vertical view span `span_m`
+## (<= 0.0 for street-level EyeView restores 100% visibility and shadows).
 static func update_camera_span(
 	tree: SceneTree, span_m: float, full_until: float = FULL_UNTIL_SIZE
 ) -> int:
@@ -333,12 +462,23 @@ static func update_camera_span(
 			set_tiny_cover_hidden(tree, false)
 			+ set_fraction(tree, 1.0)
 			+ set_dabs_hidden(tree, false)
+			+ set_solid_shadow_gating(tree, false, false)
+			+ set_small_solids_hidden(tree, false)
 		)
 	var next_tiny := hysteresis_hidden(span_m, tiny_cover_hidden, OVERVIEW_TINY_HIDE_M)
 	var next_keep := overview_keep_fraction(span_m, full_until, fraction)
 	var next_dabs := hysteresis_hidden(span_m, dabs_hidden, OVERVIEW_DABS_HIDE_M)
+	var next_small_sh := hysteresis_hidden(
+		span_m, small_solid_shadows_off, OVERVIEW_SMALL_SOLID_SHADOW_M
+	)
+	var next_all_sh := hysteresis_hidden(span_m, all_solid_shadows_off, OVERVIEW_SOLID_SHADOW_M)
+	var next_small_hide := hysteresis_hidden(
+		span_m, small_solids_hidden, OVERVIEW_SMALL_SOLID_HIDE_M
+	)
 	return (
 		set_tiny_cover_hidden(tree, next_tiny)
 		+ set_fraction(tree, next_keep)
 		+ set_dabs_hidden(tree, next_dabs)
+		+ set_solid_shadow_gating(tree, next_small_sh, next_all_sh)
+		+ set_small_solids_hidden(tree, next_small_hide)
 	)

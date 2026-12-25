@@ -147,6 +147,21 @@ static func dirty() -> PackedStringArray:
 		FoliageDensityController.tiny_cover_hidden
 	)
 	_note(out, "FoliageDensityController.dabs_hidden", FoliageDensityController.dabs_hidden)
+	_note(
+		out,
+		"FoliageDensityController.small_solid_shadows_off",
+		FoliageDensityController.small_solid_shadows_off
+	)
+	_note(
+		out,
+		"FoliageDensityController.all_solid_shadows_off",
+		FoliageDensityController.all_solid_shadows_off
+	)
+	_note(
+		out,
+		"FoliageDensityController.small_solids_hidden",
+		FoliageDensityController.small_solids_hidden
+	)
 	_note(out, "StructureGeometry.manner_records", StructureGeometry.manner_records)
 	_note(
 		out,

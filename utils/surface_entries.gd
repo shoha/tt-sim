@@ -110,6 +110,11 @@ static func used_slots(planes: PackedByteArray, count: int, used: int) -> Packed
 ## duplicated before the first fix.
 @warning_ignore("integer_division")
 static func canonical(planes: PackedByteArray, count: int, used: int) -> Dictionary:
+	var native_out: Dictionary = load("res://utils/map/map_rows_codec.gd").canonicalize_surfaces(
+		planes, count, used
+	)
+	if not native_out.is_empty():
+		return native_out
 	var out := planes
 	var copied := false
 	var weight_base := count * CHANNELS
