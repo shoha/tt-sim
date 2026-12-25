@@ -5,6 +5,8 @@ extends GutTest
 ## quantile math, JSON schema validation, bottleneck ranking, and end-to-end CPU measurement.
 
 const Bench := preload("res://tools/bench/perf_512m.gd")
+const Report := preload("res://tools/bench/perf_512m_report.gd")
+const ScratchDir := preload("res://tests/unit/scratch_dir.gd")
 
 
 func test_parse_args_defaults_and_overrides() -> void:
@@ -196,3 +198,79 @@ func test_small_cpu_smoke_produces_valid_json_report() -> void:
 	var decoded: Variant = JSON.parse_string(encoded)
 	assert_true(decoded is Dictionary, "JSON round-trips to Dictionary")
 	assert_eq(int((decoded as Dictionary)["schema_version"]), Bench.SCHEMA_VERSION)
+
+
+func test_safe_mem_mb_guards_uint64_underflow() -> void:
+	assert_almost_eq(Bench.safe_mem_mb(0.0), 0.0, 1e-6)
+	assert_almost_eq(Bench.safe_mem_mb(1048576.0 * 256.5), 256.5, 1e-3)
+	assert_almost_eq(Bench.safe_mem_mb(-1024.0), -1.0, 1e-6)
+	assert_almost_eq(Bench.safe_mem_mb(1.8446744e19), -1.0, 1e-6)
+	assert_almost_eq(Bench.safe_mem_mb(INF), -1.0, 1e-6)
+	assert_almost_eq(Bench.safe_mem_mb(NAN), -1.0, 1e-6)
+
+
+func test_write_json_returns_bool_on_success_and_failure() -> void:
+	assert_false(Bench.write_json("", {"ok": true}), "empty path fails cleanly")
+	var scratch := "user://test_perf_512m_json_%d" % OS.get_process_id()
+	var path := scratch.path_join("out.json")
+	assert_true(Bench.write_json(path, {"schema_version": 1}), "valid path writes JSON")
+	assert_true(FileAccess.file_exists(path))
+	ScratchDir.clear(scratch)
+
+
+func test_scene_inventory_separates_shadows_only_and_bush_vs_tree() -> void:
+	var vp := SubViewport.new()
+	add_child_autofree(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 320.0
+	vp.add_child(cam)
+
+	var blockin_shader := load("res://painter/shaders/painter_tree_blockin.gdshader") as Shader
+	var imp_shader := load("res://painter/shaders/painter_tree_impostor.gdshader") as Shader
+	var mat_tree := ShaderMaterial.new()
+	mat_tree.shader = blockin_shader
+	var mat_imp := ShaderMaterial.new()
+	mat_imp.shader = imp_shader
+
+	var tri_mesh := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	tri_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
+	for spec_row: Array in [
+		["PainterBush_0_0", mat_tree, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, 4],
+		["PainterTree_0_0", mat_tree, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, 3],
+		["PainterTree_0_0_sh", mat_tree, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 5],
+		["TreeImpostor_0_0", mat_imp, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 6],
+	]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = String(spec_row[0])
+		mmi.material_override = spec_row[1] as Material
+		mmi.cast_shadow = int(spec_row[2]) as GeometryInstance3D.ShadowCastingSetting
+		var mm := MultiMesh.new()
+		mm.mesh = tri_mesh
+		mm.instance_count = int(spec_row[3])
+		mmi.multimesh = mm
+		vp.add_child(mmi)
+
+	var inv := Report.collect_scene_inventory(vp, cam, vp, null)
+	assert_almost_eq(float(inv["camera_size_m"]), 320.0, 1e-3)
+	var sub: Dictionary = inv["subsystems"]
+	assert_eq(int(sub["visible_draw_nodes"]), 3)
+	assert_eq(int(sub["shadows_only_nodes"]), 1)
+	assert_eq(int(sub["shadows_only_triangles"]), 5)
+	assert_eq(int(sub["painter_bush_nodes"]), 1)
+	assert_eq(int(sub["painter_bush_instances"]), 4)
+	assert_eq(int(sub["painter_tree_live_nodes"]), 1)
+	assert_eq(int(sub["painter_tree_live_instances"]), 3)
+	assert_eq(int(sub["painter_tree_impostor_nodes"]), 1)
+	assert_eq(int(sub["painter_tree_impostor_instances"]), 6)
+	assert_eq(int(sub["painter_tree_shadows_only_nodes"]), 1)
+	assert_eq(int(sub["painter_tree_shadows_only_triangles"]), 5)
+	var has_sh_cls := false
+	for row: Dictionary in inv["shader_classes"]:
+		if String(row["name"]).ends_with(":shadows_only"):
+			has_sh_cls = true
+	assert_true(has_sh_cls, "SHADOWS_ONLY class separated cleanly")

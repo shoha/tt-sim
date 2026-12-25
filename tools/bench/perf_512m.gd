@@ -2,42 +2,23 @@ extends SceneTree
 
 ## Pinned 512 m automated benchmark, live GPU/CPU profiler, and bottleneck discovery harness
 ## (PERF-0; docs/PERFORMANCE.md). Loads game scripts lazily via _s() so `--script` compiles
-## cleanly before autoloads exist and test_boot_graph stays unchanged.
+## cleanly before autoloads exist and test_boot_graph stays unchanged. Pure report/spec/inventory
+## helpers live in tools/bench/perf_512m_report.gd.
 
-const SCHEMA_VERSION := 1
-const DEFAULT_SIZE_FT := 1680
-const DEFAULT_SEED := 1234
-const DEFAULT_BIOME := "temperate_forest_summer_s1"
-const DEFAULT_LANDFORM := "valley"
+const Report := preload("res://tools/bench/perf_512m_report.gd")
+const SCHEMA_VERSION := Report.SCHEMA_VERSION
+const DEFAULT_SIZE_FT := Report.DEFAULT_SIZE_FT
+const DEFAULT_SEED := Report.DEFAULT_SEED
+const DEFAULT_BIOME := Report.DEFAULT_BIOME
+const DEFAULT_LANDFORM := Report.DEFAULT_LANDFORM
+const CAMERA_VIEWS := Report.CAMERA_VIEWS
 const HIDE_LAYER := 1 << 19
-const CAMERA_VIEWS := [
-	{"id": "table_18m", "size_m": 18.0},
-	{"id": "tactical_60m", "size_m": 60.0},
-	{"id": "wide_150m", "size_m": 150.0},
-	{"id": "overview_320m", "size_m": 320.0},
-]
-const RANK_SPEC := [
-	["open", "total_open_ms", "", "End-to-end map open", -1.0],
-	["open", "new_map_ms", "", "NewMap.create full recipe", -1.0],
-	["open", "terra_derive_full_ms", "", "Native TerraDerive.derive_full()", -1.0],
-	["open", "paint_starting_cover_ms", "", "GDScript cover noise loop", 500.0],
-	["open", "paint_sparse_ms", "", "LandformPlacement.paint_sparse loop", 500.0],
-	["open", "terrain_collision_build_ms", "", "TerrainCollision Jolt build", 200.0],
-	["open", "ground_grid_build_ms", "", "GroundGrid Texture2DArray upload", 200.0],
-	["open", "painter_surfaces_zones_ms", "", "PainterSurfaces zone/path rebuild", -1.0],
-	["open", "scatter_regen_ms", "", "AuthoredScatter starting-cover regen", 2000.0],
-	["edit_cpu", "sculpt_stroke", "worst_ms", "Held sculpt frame worst", 16.7],
-	["edit_cpu", "paint_stroke", "first_dab_ms", "First held paint dab", 16.7],
-	["edit_cpu", "water_stroke", "worst_ms", "Live river stroke worst", 16.7],
-	["edit_cpu", "atmosphere_scrub", "worst_ms", "Time-of-day scrub worst", 16.7],
-	["edit_cpu", "painter_occlusion", "full_total_ms", "PainterOcclusion full rebuild", 50.0],
-	["edit_cpu", "prop_move_far_from_water", "total_ms", "Prop move far from water", 10.0],
-]
 
 var _started := false
 var _frames := 0
 var _start_msec := 0
 var _temp_folder := ""
+var _run_errors := PackedStringArray()
 
 
 func _initialize() -> void:
@@ -47,7 +28,9 @@ func _initialize() -> void:
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if (Time.get_ticks_msec() - _start_msec) / 1000.0 > 1200.0:
+		printerr("PERF512| watchdog timeout after 1200s")
 		_cleanup_temp_level()
+		_shutdown_caches()
 		quit(3)
 		return true
 	if not _started and _frames >= 3:
@@ -56,178 +39,52 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-## Parses CLI user args (after `--`) into a deterministic config dictionary.
+# ============================================================================
+# Public static API (forwarded to perf_512m_report.gd for caller/test stability)
+# ============================================================================
+
+
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var c := {"size_ft": DEFAULT_SIZE_FT, "seed": DEFAULT_SEED, "biome_id": DEFAULT_BIOME}
-	c["landform"] = DEFAULT_LANDFORM
-	c["out_path"] = ""
-	c["cpu_only"] = false
-	c["skip_edits"] = false
-	c["mode"] = "both"
-	c["gpu_frames"] = 45
-	c["settle_frames"] = 15
-	c["resolution"] = Vector2i(1920, 1080)
-	var sm := {"--biome": "biome_id", "--landform": "landform", "--out": "out_path"}
-	var im := {
-		"--size-ft": ["size_ft", 50],
-		"--gpu-frames": ["gpu_frames", 5],
-		"--settle": ["settle_frames", 1]
-	}
-	var i := 0
-	while i < args.size():
-		var tok := String(args[i])
-		var eq := tok.find("=")
-		var k := tok.substr(0, eq) if eq > 0 else tok
-		var nxt := i + 1 < args.size() and not String(args[i + 1]).begins_with("--")
-		var v := tok.substr(eq + 1) if eq > 0 else (String(args[i + 1]) if nxt else "")
-		var step := 1 if eq > 0 or not nxt else 2
-		if k in ["--cpu-only", "--skip-edits"]:
-			c[k.substr(2).replace("-", "_")] = true
-			step = 1
-		elif sm.has(k):
-			c[sm[k]] = v
-		elif im.has(k):
-			c[im[k][0]] = maxi(int(v), int(im[k][1]))
-		elif k == "--seed":
-			c["seed"] = int(v) & 0x7fffffff
-		elif k == "--mode" and v in ["both", "authoring", "play"]:
-			c["mode"] = v
-		elif k == "--resolution" and v.split("x").size() == 2:
-			var p := v.split("x")
-			if int(p[0]) >= 320 and int(p[1]) >= 240:
-				c["resolution"] = Vector2i(int(p[0]), int(p[1]))
-		i += step
-	return c
+	return Report.parse_args(args)
 
 
-## Builds the deterministic map & sweep spec dictionary from parsed config.
 static func build_spec(cfg: Dictionary) -> Dictionary:
-	var sft := int(cfg.get("size_ft", DEFAULT_SIZE_FT))
-	var c := roundi(float(sft) / 5.0)
-	var ext := float(c) * 1.524
-	var smp := roundi(ext / 0.25) + 1
-	var views: Array[Dictionary] = []
-	for e: Dictionary in CAMERA_VIEWS:
-		views.append(e.duplicate())
-	var d := {"size_ft": sft, "depth_ft": sft, "cells_x": c, "cells_z": c}
-	d["extent_m"] = snappedf(ext, 0.01)
-	d["samples_x"] = smp
-	d["samples_z"] = smp
-	d["derive_samples_x"] = 2 * smp - 1
-	d["derive_samples_z"] = 2 * smp - 1
-	d["biome_id"] = String(cfg.get("biome_id", DEFAULT_BIOME))
-	d["landform"] = String(cfg.get("landform", DEFAULT_LANDFORM))
-	d["seed"] = int(cfg.get("seed", DEFAULT_SEED)) & 0x7fffffff
-	d["time_of_day"] = 19.2
-	d["rain_intensity"] = 0.7
-	d["wind_intensity"] = 0.4
-	d["dusk_lights_target"] = 6
-	d["camera_views"] = views
-	return d
+	return Report.build_spec(cfg)
 
 
-## Deterministic summary statistics for a millisecond sample series.
 static func stats_of(values: PackedFloat64Array) -> Dictionary:
-	var n := values.size()
-	if n == 0:
-		return {
-			"n": 0, "min_ms": 0.0, "mean_ms": 0.0, "median_ms": 0.0, "p95_ms": 0.0, "worst_ms": 0.0
-		}
-	var s := values.duplicate()
-	s.sort()
-	var sum := 0.0
-	for v in s:
-		sum += v
-	var p95 := clampi(ceili(0.95 * float(n)) - 1, 0, n - 1)
-	var d := {"n": n, "min_ms": _r3(s[0]), "mean_ms": _r3(sum / n), "median_ms": _r3(s[n / 2])}
-	d["p95_ms"] = _r3(s[p95])
-	d["worst_ms"] = _r3(s[n - 1])
-	return d
+	return Report.stats_of(values)
 
 
-## Validates a benchmark report dictionary against the PERF-0 JSON schema.
+static func safe_mem_mb(raw_bytes: float) -> float:
+	return Report.safe_mem_mb(raw_bytes)
+
+
 static func validate_report(report: Dictionary) -> PackedStringArray:
-	var errs := PackedStringArray()
-	var dicts := "meta,spec,creation_open,authoring_edits,gpu_sweep,scene_inventory".split(",")
-	for k in PackedStringArray(["schema_version", "bottlenecks"]) + dicts:
-		if not report.has(k):
-			errs.append("missing top-level key: %s" % k)
-	if int(report.get("schema_version", -1)) != SCHEMA_VERSION:
-		errs.append("schema_version must equal %d" % SCHEMA_VERSION)
-	for dk in dicts:
-		if not (report.get(dk) is Dictionary):
-			errs.append("%s must be Dictionary" % dk)
-	if report.get("meta") is Dictionary:
-		for mk in "rendering_method,headless,native_available".split(","):
-			if not (report["meta"] as Dictionary).has(mk):
-				errs.append("meta missing key: %s" % mk)
-	if report.get("spec") is Dictionary:
-		var sd: Dictionary = report["spec"]
-		if int(sd.get("cells_x", 0)) <= 0 or float(sd.get("extent_m", 0.0)) <= 0.0:
-			errs.append("spec cells_x and extent_m must be positive")
-	var oreq := "new_map_ms,ground_grid_build_ms,terrain_collision_build_ms,"
-	if report.get("creation_open") is Dictionary:
-		var od: Dictionary = report["creation_open"]
-		for ok_k in (oreq + "painter_surfaces_zones_ms,water_warm_ms,total_open_ms").split(","):
-			if not od.has(ok_k):
-				errs.append("creation_open missing key: %s" % ok_k)
-			elif float(od[ok_k]) < 0.0:
-				errs.append("creation_open.%s must be >= 0" % ok_k)
-	if not (report.get("bottlenecks") is Array):
-		errs.append("bottlenecks must be Array")
-	return errs
+	return Report.validate_report(report)
 
 
-## Ranks the top 10 measured bottlenecks across open, authoring edits, and GPU sweep.
 static func rank_bottlenecks(report: Dictionary) -> Array[Dictionary]:
-	var items: Array[Dictionary] = []
-	var od: Dictionary = report.get("creation_open", {})
-	var ed: Dictionary = report.get("authoring_edits", {})
-	for r: Array in RANK_SPEC:
-		var is_open := String(r[0]) == "open"
-		var sec: Dictionary = od if is_open else ed.get(r[1], {})
-		var v := float(sec.get(r[1] if is_open else r[2], 0.0))
-		var metric := String(r[1]) if is_open else "%s.%s" % [r[1], r[2]]
-		var surp := (
-			(float(r[4]) > 0.0 and v > float(r[4])) or bool(sec.get("water_flow_refreshed", false))
-		)
-		_push_item(items, r[0], metric, v, "ms", r[3], surp)
-	var gd: Dictionary = report.get("gpu_sweep", {})
-	for mk: String in ["play", "authoring"]:
-		if not (gd.get(mk) is Dictionary):
-			continue
-		for vid: String in gd[mk]:
-			if not (gd[mk][vid] is Dictionary) or vid.contains("_no_"):
-				continue
-			var rd: Dictionary = gd[mk][vid]
-			var gms := float((rd.get("gpu_ms", {}) as Dictionary).get("median_ms", 0.0))
-			var fms := float((rd.get("frame_ms", {}) as Dictionary).get("median_ms", 0.0))
-			var ms_val := gms if gms > 0.0 else fms
-			var dc := int(rd.get("draw_calls", 0))
-			var pr := int(rd.get("primitives", 0))
-			var det := "%d dc, %d prims, %.0f MB" % [dc, pr, float(rd.get("video_mem_mb", 0.0))]
-			_push_item(
-				items, "gpu_frame", "%s.%s.frame_ms" % [mk, vid], ms_val, "ms", det, ms_val > 16.7
-			)
-	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"])
-	var ranked: Array[Dictionary] = []
-	for i in mini(10, items.size()):
-		var e := items[i].duplicate()
-		e.erase("score")
-		e["rank"] = i + 1
-		ranked.append(e)
-	return ranked
+	return Report.rank_bottlenecks(report)
+
+
+static func write_json(path: String, report: Dictionary) -> bool:
+	return Report.write_json(path, report)
 
 
 ## Fast deterministic headless smoke benchmark for unit tests (small map size).
 static func run_small_cpu_smoke(host: Node, sft: int = 50, sv: int = DEFAULT_SEED) -> Dictionary:
 	var cfg := parse_args(PackedStringArray(["--size-ft=%d" % sft, "--seed=%d" % sv, "--cpu-only"]))
 	var spec := build_spec(cfg)
-	var r := {"schema_version": SCHEMA_VERSION, "spec": spec}
-	r["meta"] = _collect_meta(Vector2i.ZERO, Vector2i.ZERO, false)
-	r["creation_open"] = _measure_creation_cpu(spec, host)
-	for sk in "authoring_edits,gpu_sweep,scene_inventory".split(","):
-		r[sk] = {"skipped": true}
+	var r := {
+		"schema_version": SCHEMA_VERSION,
+		"spec": spec,
+		"meta": Report.collect_meta(Vector2i.ZERO, Vector2i.ZERO, false),
+		"creation_open": _measure_creation_cpu(spec, host),
+		"authoring_edits": {"skipped": true},
+		"gpu_sweep": {"skipped": true},
+		"scene_inventory": {"skipped": true},
+	}
 	r["bottlenecks"] = rank_bottlenecks(r)
 	return r
 
@@ -237,40 +94,16 @@ static func _s(rel: String) -> Resource:
 
 
 static func _r3(v: float) -> float:
-	return snappedf(v, 0.001)
+	return Report.r3(v)
 
 
 static func _ms(t0: int) -> float:
-	return _r3((Time.get_ticks_usec() - t0) / 1000.0)
+	return Report.r3((Time.get_ticks_usec() - t0) / 1000.0)
 
 
-static func _push_item(
-	items: Array[Dictionary], cat: String, m: String, v: float, u: String, det: String, surp: bool
-) -> void:
-	if v <= 0.0:
-		return
-	var w := 80.0 if cat == "gpu_frame" else (10.0 if cat == "edit_cpu" else 1.0)
-	var d := {"category": cat, "metric": m, "value": _r3(v), "unit": u, "detail": det}
-	d["is_surprise"] = surp
-	d["score"] = v * w
-	items.append(d)
-
-
-static func _collect_meta(wsz: Vector2i, vsz: Vector2i, gp: bool) -> Dictionary:
-	var tc := _s("utils/terraform/terra_core.gd")
-	var d := {"timestamp_utc": Time.get_datetime_string_from_system(true) + "Z"}
-	d["godot_version"] = String(Engine.get_version_info().get("string", ""))
-	d["os_name"] = OS.get_name()
-	d["cpu_model"] = OS.get_processor_name()
-	d["gpu_adapter"] = RenderingServer.get_video_adapter_name()
-	d["rendering_method"] = RenderingServer.get_current_rendering_method()
-	d["headless"] = DisplayServer.get_name() == "headless"
-	d["native_available"] = bool(tc.call("native_available"))
-	d["native_version"] = String(tc.call("native_version"))
-	d["window_size"] = [wsz.x, wsz.y]
-	d["world_viewport_size"] = [vsz.x, vsz.y]
-	d["gpu_profile_enabled"] = gp
-	return d
+# ============================================================================
+# CLI Driver
+# ============================================================================
 
 
 func _run_cli() -> void:
@@ -294,10 +127,12 @@ func _run_cli() -> void:
 			root.get_window().size = res
 	var meth := RenderingServer.get_current_rendering_method()
 	print("PERF512| start %dft method=%s gpu=%s" % [spec["size_ft"], meth, str(run_gpu)])
+
 	var host := Node3D.new()
 	root.add_child(host)
 	current_scene = host
 	_s("utils/foliage/foliage_library.gd").call("apply_saved")
+
 	var cr := _measure_creation_cpu(spec, host)
 	var au := await _open_live_authoring(host, spec, cr, res, hd)
 	var gm: Node = au["game_map"]
@@ -314,41 +149,75 @@ func _run_cli() -> void:
 			"painter_occlusion": _bench_occlusion(ctrl),
 			"prop_move_far_from_water": await _bench_prop_move(ctrl, ed),
 		}
-	var inv := _collect_scene_inventory(gm, ctrl)
+
+	var inv := {"skipped": true}
 	var gsw := {"skipped": not run_gpu}
 	if run_gpu and gm != null:
 		var mopt := String(cfg["mode"])
 		var nf := int(cfg["gpu_frames"])
 		var ns := int(cfg["settle_frames"])
 		if mopt in ["both", "authoring"]:
-			gsw["authoring"] = await _run_gpu_sweep(gm, nf, ns, res, "auth")
+			var auth_res := await _run_gpu_sweep(gm, ctrl, nf, ns, res, "auth")
+			gsw["authoring"] = auth_res["views"]
+			inv = auth_res["inventory"]
 		if mopt in ["both", "play"]:
 			var sv := _save_temp_play_level(ctrl)
 			cr["ttmap_size_mb"] = _r3(float(sv["ttmap_bytes"]) / 1048576.0)
 			await _teardown(host, ctrl, gm, false)
+			ctrl = null
+			gm = null
 			var pl := await _open_live_play(host, sv["level"], res, hd)
 			cr["play_load_ms"] = _r3(float(pl["play_load_ms"]))
+			cr["play_clipmap_settle_ms"] = _r3(float(pl["clipmap_settle_ms"]))
 			if pl["game_map"] != null:
-				gsw["play"] = await _run_gpu_sweep(pl["game_map"], nf, ns, res, "play")
+				var play_res := await _run_gpu_sweep(pl["game_map"], null, nf, ns, res, "play")
+				gsw["play"] = play_res["views"]
+				if inv.get("skipped", false):
+					inv = play_res["inventory"]
+				else:
+					inv["play_overview_320m"] = play_res["inventory"]
 			await _teardown(host, pl["controller"], pl["game_map"], true)
+		else:
+			await _teardown(host, ctrl, gm, false)
 	else:
+		if gm != null:
+			_set_camera_size(gm, 320.0)
+			await _wait_frames(5)
+			inv = _inventory_of(gm, ctrl)
 		await _teardown(host, ctrl, gm, false)
+
 	_cleanup_temp_level()
 	var wsz := DisplayServer.window_get_size() if not hd else Vector2i.ZERO
-	var rep := {"schema_version": SCHEMA_VERSION, "meta": _collect_meta(wsz, vp_sz, gp)}
-	rep["spec"] = spec
-	rep["creation_open"] = cr
-	rep["authoring_edits"] = edits
-	rep["gpu_sweep"] = gsw
-	rep["scene_inventory"] = inv
+	var rep := {
+		"schema_version": SCHEMA_VERSION,
+		"meta": Report.collect_meta(wsz, vp_sz, gp, _run_errors),
+		"spec": spec,
+		"creation_open": cr,
+		"authoring_edits": edits,
+		"gpu_sweep": gsw,
+		"scene_inventory": inv,
+	}
 	rep["bottlenecks"] = rank_bottlenecks(rep)
 	var errs := validate_report(rep)
 	var out_p := String(cfg["out_path"])
 	out_p = "user://bench/perf_512m_%s.json" % meth if out_p.is_empty() else out_p
-	_write_json(out_p, rep)
-	print("PERF512| wrote %s" % ProjectSettings.globalize_path(out_p))
+	var wrote_ok := write_json(out_p, rep)
+	if wrote_ok:
+		print("PERF512| wrote %s" % ProjectSettings.globalize_path(out_p))
+	if not errs.is_empty():
+		printerr("PERF512| schema errors: %s" % "; ".join(errs))
+	if not _run_errors.is_empty():
+		printerr("PERF512| run errors: %s" % "; ".join(_run_errors))
+
 	host.free()
-	quit(0 if errs.is_empty() else 1)
+	await _shutdown_caches()
+	var ok := wrote_ok and errs.is_empty() and _run_errors.is_empty()
+	quit.call_deferred(0 if ok else 1)
+
+
+# ============================================================================
+# Creation & Open
+# ============================================================================
 
 
 static func _measure_creation_cpu(spec: Dictionary, host: Node) -> Dictionary:
@@ -364,6 +233,7 @@ static func _measure_creation_cpu(spec: Dictionary, host: Node) -> Dictionary:
 	var cells := Vector2i(int(spec["cells_x"]), int(spec["cells_z"]))
 	var surf := String((pal.call("biome", bid, rp) as Dictionary).get("ground_surface", "grass"))
 	var pv := String(pal.call("palette_version", rp))
+
 	var t := Time.get_ticks_usec()
 	var flat: RefCounted = _s("resources/map_document.gd").call("create_flat", cells, surf, pv, sv)
 	var o := {"doc_alloc_ms": _ms(t)}
@@ -449,8 +319,12 @@ func _open_live_authoring(
 	var dl := Time.get_ticks_msec() + 240000
 	while not bool(ctrl.get("_is_open")) and Time.get_ticks_msec() < dl:
 		await process_frame
+	if not bool(ctrl.get("_is_open")):
+		_run_errors.append("authoring open sheet timed out after 240s")
+		return {"game_map": gm, "controller": ctrl}
 	cr["open_sheet_ms"] = _ms(t)
 	print("PERF512| sheet %.0fms" % cr["open_sheet_ms"])
+
 	t = Time.get_ticks_usec()
 	var sc: Node = ctrl.get("scatter")
 	if sc != null:
@@ -461,8 +335,11 @@ func _open_live_authoring(
 		if not busy and not bool(sc.call("is_growing")):
 			break
 		await process_frame
+	if sc != null and (bool(sc.call("is_regenerating")) or bool(sc.call("has_prepared_species"))):
+		_run_errors.append("scatter regeneration timed out after 300s")
 	cr["scatter_regen_ms"] = _ms(t)
 	print("PERF512| scatter %.0fms" % cr["scatter_regen_ms"])
+
 	var surf: Object = _get_painter_surfaces(ctrl.call("get_environment_manager"))
 	if surf != null:
 		var wf: Object = surf.get("_water").get("_field") if surf.get("_water") != null else null
@@ -482,6 +359,7 @@ func _open_live_authoring(
 		cr["painter_zone_ms"] = _r3(float(surf.get("last_zone_usec")) / 1000.0)
 		cr["painter_paths_ms"] = _r3(float(surf.get("last_paths_usec")) / 1000.0)
 		print("PERF512| zones %.0fms" % cr["painter_surfaces_zones_ms"])
+
 	t = Time.get_ticks_usec()
 	await _populate_realistic_512m(ctrl, spec)
 	cr["village_lights_rain_ms"] = _ms(t)
@@ -539,25 +417,27 @@ func _populate_realistic_512m(ctrl: Node, spec: Dictionary) -> void:
 	ed.call("finish_height_work")
 	var led: Object = ed.get("lights")
 	for i in 6:
-		led.call(
-			"add_light",
-			"lamp" if i % 2 == 0 else "torch",
-			Vector2(vc.x - 10.0 + 4.0 * i, vc.z + (-3.5 if i % 2 == 0 else 3.5))
-		)
+		var lpos := Vector2(vc.x - 10.0 + 4.0 * i, vc.z + (-3.5 if i % 2 == 0 else 3.5))
+		led.call("add_light", "lamp" if i % 2 == 0 else "torch", lpos)
+	var sun_s := _s("utils/default_sun.gd")
 	ctrl.call(
-		"_on_atmosphere_sun_changed",
-		_s("utils/default_sun.gd").call("settings_for_time", float(spec["time_of_day"]))
+		"_on_atmosphere_sun_changed", sun_s.call("settings_for_time", float(spec["time_of_day"]))
 	)
 	var w := {
 		"rain_intensity": float(spec["rain_intensity"]),
 		"snow_intensity": 0.0,
-		"fog_intensity": 0.15
+		"fog_intensity": 0.15,
+		"wind_intensity": float(spec["wind_intensity"]),
+		"wind_seed": 42.0,
+		"wind_direction_deg": -1.0,
 	}
-	w["wind_intensity"] = float(spec["wind_intensity"])
-	w["wind_seed"] = 42.0
-	w["wind_direction_deg"] = -1.0
 	ctrl.call("_on_atmosphere_weather_changed", w)
 	await _wait_frames(5)
+
+
+# ============================================================================
+# Live Authoring Edit Latencies
+# ============================================================================
 
 
 func _run_dabs(
@@ -716,47 +596,61 @@ func _bench_prop_move(ctrl: Node, ed: Object) -> Dictionary:
 	var wn: Node = ed.get("map_root").get_node_or_null("AuthoredWater")
 	var ref := wn != null and bool(wn.call("is_refreshing"))
 	await _wait_authoring_idle(ctrl, 120)
-	var d := {
-		"obstacle_asset_id": String(h.get("asset_id", "")), "move_ms": _r3((t1 - t0) / 1000.0)
+	return {
+		"obstacle_asset_id": String(h.get("asset_id", "")),
+		"move_ms": _r3((t1 - t0) / 1000.0),
+		"commit_ms": _r3((t2 - t1) / 1000.0),
+		"total_ms": _r3((t2 - t0) / 1000.0),
+		"settle_ms": _ms(t2),
+		"water_flow_refreshed": ref,
 	}
-	d["commit_ms"] = _r3((t2 - t1) / 1000.0)
-	d["total_ms"] = _r3((t2 - t0) / 1000.0)
-	d["settle_ms"] = _ms(t2)
-	d["water_flow_refreshed"] = ref
-	return d
 
 
-func _run_gpu_sweep(gm: Node, nf: int, ns: int, res: Vector2i, tag: String) -> Dictionary:
+# ============================================================================
+# Live Windowed GPU Sweep & Play Handoff
+# ============================================================================
+
+
+func _run_gpu_sweep(
+	gm: Node, ctrl: Node, nf: int, ns: int, res: Vector2i, tag: String
+) -> Dictionary:
 	_pin_viewport(gm, res, false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var vp: SubViewport = gm.get("world_viewport")
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
-	var out := {}
+	var views := {}
+	var overview_inv := {"skipped": true}
 	for vc: Dictionary in CAMERA_VIEWS:
 		var vid := String(vc["id"])
 		_set_camera_size(gm, float(vc["size_m"]))
 		var r := await _sample_viewpoint(gm, nf, ns)
-		out[vid] = r
+		views[vid] = r
 		var gms := float(r["gpu_ms"]["median_ms"])
 		var wms := float(r["frame_ms"]["median_ms"])
 		print(
-			"PERF512| %s %s gpu=%.2f wall=%.2f dc=%d" % [tag, vid, gms, wms, int(r["draw_calls"])]
+			(
+				"PERF512| %s %s gpu=%.2f wall=%.2f dc=%d vram=%.0fMB"
+				% [tag, vid, gms, wms, int(r["draw_calls"]), float(r["video_mem_mb"])]
+			)
 		)
+		if vid == "overview_320m":
+			overview_inv = _inventory_of(gm, ctrl)
 	for ab: String in ["no_scatter", "no_grass_dabs", "no_trees", "no_shadows", "no_weather"]:
 		var saved := _set_ablation(gm, ab, {})
 		_set_camera_size(gm, 320.0)
 		var ar := await _sample_viewpoint(gm, mini(nf, 15), mini(ns, 6))
-		out["overview_320m_" + ab] = ar
+		views["overview_320m_" + ab] = ar
 		_set_ablation(gm, "", saved)
 		var aw := float(ar["frame_ms"]["median_ms"])
-		var dw := float(out["overview_320m"]["frame_ms"]["median_ms"]) - aw
+		var dw := float(views["overview_320m"]["frame_ms"]["median_ms"]) - aw
 		print("PERF512| %s ov_%s wall=%.2f d=%.2f dc=%d" % [tag, ab, aw, dw, int(ar["draw_calls"])])
-	return out
+	return {"views": views, "inventory": overview_inv}
 
 
 func _sample_viewpoint(gm: Node, nf: int, ns: int) -> Dictionary:
+	await _wait_clipmap_settled(gm, 30000)
 	await _wait_frames(ns)
 	var vp: SubViewport = gm.get("world_viewport")
 	var rid := vp.get_viewport_rid()
@@ -775,21 +669,26 @@ func _sample_viewpoint(gm: Node, nf: int, ns: int) -> Dictionary:
 		rgpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rrid))
 		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
 	var cam: Camera3D = gm.get("camera_node")
-	var mb := 1048576.0
-	var o := {"actual_camera_size": _r3(cam.size) if cam != null else 0.0}
-	o["viewport_size"] = [vp.size.x, vp.size.y]
-	o["frame_ms"] = stats_of(wall)
-	o["gpu_ms"] = stats_of(gpu)
-	o["root_gpu_ms"] = stats_of(rgpu)
-	o["cpu_ms"] = stats_of(cpu)
-	o["draw_calls"] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	o["primitives"] = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-	o["video_mem_mb"] = _r3(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / mb)
-	o["texture_mem_mb"] = _r3(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / mb)
-	o["buffer_mem_mb"] = _r3(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / mb)
-	o["static_ram_mb"] = _r3(Performance.get_monitor(Performance.MEMORY_STATIC) / mb)
-	o["static_ram_peak_mb"] = _r3(OS.get_static_memory_peak_usage() / mb)
-	o["node_count"] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var vram := safe_mem_mb(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
+	var tex_m := safe_mem_mb(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	var buf_m := safe_mem_mb(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED))
+	var o := {
+		"actual_camera_size": _r3(cam.size) if cam != null else 0.0,
+		"viewport_size": [vp.size.x, vp.size.y],
+		"frame_ms": stats_of(wall),
+		"gpu_ms": stats_of(gpu),
+		"root_gpu_ms": stats_of(rgpu),
+		"cpu_ms": stats_of(cpu),
+		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		"video_mem_mb": vram,
+		"texture_mem_mb": tex_m,
+		"buffer_mem_mb": buf_m,
+		"vram_counters_valid": vram >= 0.0 and tex_m >= 0.0 and buf_m >= 0.0,
+		"static_ram_mb": safe_mem_mb(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		"static_ram_peak_mb": safe_mem_mb(float(OS.get_static_memory_peak_usage())),
+		"node_count": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+	}
 	var r_o := RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME
 	var r_p := RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
 	var r_d := RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
@@ -802,98 +701,10 @@ func _sample_viewpoint(gm: Node, nf: int, ns: int) -> Dictionary:
 	return o
 
 
-func _collect_scene_inventory(gm: Node, ctrl: Node) -> Dictionary:
-	if gm == null or gm.get("world_viewport") == null:
-		return {"skipped": true}
-	var rig: Variant = _s("tools/render_jobs/probes/perfaudit_gpu.gd").get("Rig")
-	var vp: SubViewport = gm.get("world_viewport")
-	var classes := {}
-	var species := {}
-	var textures := {}
-	for node in vp.find_children("*", "GeometryInstance3D", true, false):
-		var gi := node as GeometryInstance3D
-		if not gi.is_visible_in_tree():
-			continue
-		var ck := String(rig.call("class_of", gi))
-		var mesh: Mesh = null
-		var inst := 1
-		if gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
-			var mm := (gi as MultiMeshInstance3D).multimesh
-			mesh = mm.mesh
-			inst = (
-				mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
-			)
-		elif gi is MeshInstance3D:
-			mesh = (gi as MeshInstance3D).mesh
-		var tris := int(rig.call("triangles", mesh)) if mesh != null else 0
-		var cast := 1 if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 0
-		_accum(classes, ck, inst, tris * inst, cast)
-		if gi is MultiMeshInstance3D and mesh != null:
-			var sp := mesh.resource_name if not mesh.resource_name.is_empty() else String(gi.name)
-			_accum(species, sp, inst, tris * inst, cast)
-		_collect_textures(gi, mesh, ck, textures)
-	var mbox: Node = gm.get("map_container")
-	var tc: Node = mbox.find_child("TerrainCollision", true, false) if mbox != null else null
-	var sub := {
-		"light_3d_count": vp.find_children("*", "Light3D", true, false).size(),
-		"collision_tiles": tc.get_child_count() if tc != null else 0
-	}
-	if ctrl != null and ctrl.get("document") != null:
-		var md: GDScript = _s("resources/map_document.gd")
-		sub["scatter_rows"] = int(md.call("row_count", ctrl.get("document").get("scatter")))
-		sub["prop_rows"] = int(md.call("row_count", ctrl.get("document").get("props")))
-	var by_t := func(a: Dictionary, b: Dictionary) -> bool: return a["triangles"] > b["triangles"]
-	var cl := classes.values()
-	cl.sort_custom(by_t)
-	var sl := species.values()
-	sl.sort_custom(by_t)
-	var tl := textures.values()
-	tl.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["mb"] > b["mb"])
-	return {
-		"shader_classes": cl,
-		"subsystems": sub,
-		"top_multimesh_species": sl.slice(0, mini(20, sl.size())),
-		"top_textures": tl.slice(0, mini(20, tl.size()))
-	}
-
-
-static func _accum(bucket: Dictionary, key: String, inst: int, tris: int, cast: int) -> void:
-	if not bucket.has(key):
-		bucket[key] = {"name": key, "nodes": 0, "instances": 0, "triangles": 0, "shadow_casters": 0}
-	bucket[key]["nodes"] += 1
-	bucket[key]["instances"] += inst
-	bucket[key]["triangles"] += tris
-	bucket[key]["shadow_casters"] += cast
-
-
-static func _collect_textures(
-	gi: GeometryInstance3D, mesh: Mesh, ck: String, out: Dictionary
-) -> void:
-	var m: Material = gi.material_override
-	if m == null and mesh != null and mesh.get_surface_count() > 0:
-		m = mesh.surface_get_material(0)
-	var sm := m as ShaderMaterial
-	if sm == null or sm.shader == null:
-		return
-	for u: Dictionary in sm.shader.get_shader_uniform_list():
-		var v: Variant = sm.get_shader_parameter(u["name"])
-		if not (v is Texture) or out.has((v as Texture).get_rid()):
-			continue
-		var tex := v as Texture
-		var tl := tex as TextureLayered
-		var img: Image = (
-			tl.get_layer_data(0) if tl != null else (tex.get_image() if tex is Texture2D else null)
-		)
-		var lyr := tl.get_layers() if tl != null else 1
-		var mb := _r3(float(img.get_data().size() * lyr) / 1048576.0) if img != null else 0.0
-		var d := {"mb": mb, "layers": lyr, "param": String(u["name"]), "class_name": ck}
-		d["path"] = tex.resource_path.get_file()
-		out[tex.get_rid()] = d
-
-
 func _save_temp_play_level(ctrl: Node) -> Dictionary:
 	var doc: RefCounted = ctrl.get("document")
 	if doc == null:
+		_run_errors.append("cannot save play level: authoring document is null")
 		return {"level": null, "ttmap_bytes": 0}
 	for k: String in ["scatter", "props"]:
 		if ctrl.get(k) != null:
@@ -917,7 +728,8 @@ func _save_temp_play_level(ctrl: Node) -> Dictionary:
 
 func _open_live_play(host: Node, lvl: Resource, res: Vector2i, hd: bool) -> Dictionary:
 	if lvl == null:
-		return {"game_map": null, "controller": null, "play_load_ms": 0.0}
+		_run_errors.append("play load skipped: level resource is null")
+		return {"game_map": null, "controller": null, "play_load_ms": 0.0, "clipmap_settle_ms": 0.0}
 	var t0 := Time.get_ticks_usec()
 	var gm: Node = (_s("scenes/states/playing/game_map.tscn") as PackedScene).instantiate()
 	host.add_child(gm)
@@ -935,22 +747,112 @@ func _open_live_play(host: Node, lvl: Resource, res: Vector2i, hd: bool) -> Dict
 		and (not bool(flag["done"]) or (env != null and bool(env.call("painter_pending"))))
 	):
 		await process_frame
-	await _wait_frames(30)
-	return {"game_map": gm, "controller": pc, "play_load_ms": _ms(t0)}
+	if not bool(flag["done"]):
+		_run_errors.append("play level_loaded timed out after 180s")
+	var play_load_ms := _ms(t0)
+	var tc := Time.get_ticks_usec()
+	var settled := await _wait_clipmap_settled(gm, 60000)
+	if not settled:
+		_run_errors.append("play GroundClipmap settle timed out after 60s")
+	var cm_ms := _ms(tc)
+	await _wait_frames(5)
+	print("PERF512| play load=%.0fms clipmap_settle=%.0fms" % [play_load_ms, cm_ms])
+	return {
+		"game_map": gm,
+		"controller": pc,
+		"play_load_ms": play_load_ms,
+		"clipmap_settle_ms": cm_ms,
+	}
+
+
+func _wait_clipmap_settled(gm: Node, timeout_ms: int) -> bool:
+	if gm == null or DisplayServer.get_name() == "headless":
+		return true
+	var mbox: Node = gm.get("map_container")
+	if mbox == null:
+		return true
+	var terrain: Node = mbox.find_child("AuthoredTerrain", true, false)
+	if terrain == null:
+		return true
+	var cm_cls := _s("scenes/terrain/ground_clipmap.gd")
+	var dl := Time.get_ticks_msec() + timeout_ms
+	# Give GroundClipmap 2 frames to attach/arm targets after a load or camera zoom jump.
+	await _wait_frames(2)
+	while Time.get_ticks_msec() < dl:
+		var cm: Node = cm_cls.call("of", terrain)
+		if cm == null or bool(cm.call("is_settled")):
+			return true
+		await process_frame
+	return false
+
+
+# ============================================================================
+# Teardown, Cache Hygiene & Helpers
+# ============================================================================
 
 
 func _teardown(host: Node, ctrl: Node, gm: Node, is_play: bool) -> void:
 	if ctrl != null and is_instance_valid(ctrl):
 		if is_play:
 			ctrl.call("clear_level")
-		elif ctrl.get("editor") != null:
-			ctrl.get("editor").call("finish_height_work")
-			ctrl.get("editor").get("terra").call("release_water")
-		host.remove_child(ctrl)
+		else:
+			if ctrl.get("editor") != null:
+				ctrl.get("editor").call("finish_height_work")
+			ctrl.call("teardown")
+		if ctrl.get_parent() == host:
+			host.remove_child(ctrl)
 		ctrl.queue_free()
 	if gm != null and is_instance_valid(gm):
-		host.remove_child(gm)
+		var mbox: Node = gm.get("map_container")
+		if mbox != null:
+			for child in mbox.get_children():
+				mbox.remove_child(child)
+				child.free()
+		if gm.get_parent() == host:
+			host.remove_child(gm)
 		gm.queue_free()
+	var am: Node = root.get_node_or_null("AssetManager")
+	if am != null and am.has_method("clear_model_cache"):
+		am.call("clear_model_cache")
+	_release_static_grid_textures()
+	await _wait_frames(6)
+
+
+static func _release_static_grid_textures() -> void:
+	if ResourceLoader.has_cached("res://scenes/terrain/ground_grid.gd"):
+		_s("scenes/terrain/ground_grid.gd").set("_plant_wet", null)
+		RenderingServer.global_shader_parameter_set(&"live_wet_tex", null)
+	if ResourceLoader.has_cached("res://scenes/terrain/water_grid.gd"):
+		var wg := _s("scenes/terrain/water_grid.gd")
+		for k in "_handed_layers,_fading_layers,_shared,_global_layers".split(","):
+			wg.set(k, null)
+		wg.set("_shared_images", [] as Array[Image])
+		wg.set("_shared_owner", 0)
+		RenderingServer.global_shader_parameter_set(&"live_water_tex", null)
+
+
+func _shutdown_caches() -> void:
+	if ResourceLoader.has_cached("res://utils/graphics_warmup.gd"):
+		var gw := _s("utils/graphics_warmup.gd")
+		gw.call("finish_behind")
+		gw.call("release_materials")
+	if ResourceLoader.has_cached("res://painter/render_style.gd"):
+		_s("painter/render_style.gd").call("release_warmup")
+	if ResourceLoader.has_cached("res://painter/trees/tree_impostor.gd"):
+		_s("painter/trees/tree_impostor.gd").call("clear_cache")
+	if ResourceLoader.has_cached("res://painter/painter_sheet.gd"):
+		_s("painter/painter_sheet.gd").call("clear_cache")
+	for pair: Array in [
+		["painter/painter_brushes.gd", "_texture"],
+		["painter/trees/tree_brushes.gd", "_texture"],
+		["painter/sky_noise_lut.gd", "_texture"],
+		["utils/terrain/ground_accents.gd", "_noise_texture"],
+	]:
+		if ResourceLoader.has_cached("res://" + String(pair[0])):
+			_s(String(pair[0])).set(String(pair[1]), null)
+	var am: Node = root.get_node_or_null("AssetManager")
+	if am != null and am.has_method("clear_model_cache"):
+		am.call("clear_model_cache")
 	await _wait_frames(4)
 
 
@@ -969,6 +871,14 @@ func _cleanup_temp_level() -> void:
 				d.remove(f)
 			DirAccess.remove_absolute(folder.trim_suffix("/"))
 	_temp_folder = ""
+
+
+func _inventory_of(gm: Node, ctrl: Node) -> Dictionary:
+	var vp: SubViewport = gm.get("world_viewport") if gm != null else null
+	var cam: Camera3D = gm.get("camera_node") if gm != null else null
+	var mbox: Node = gm.get("map_container") if gm != null else null
+	var doc: RefCounted = ctrl.get("document") if ctrl != null else null
+	return Report.collect_scene_inventory(vp, cam, mbox, doc)
 
 
 func _pin_viewport(gm: Node, res: Vector2i, hd: bool) -> void:
@@ -1074,11 +984,3 @@ static func _get_painter_surfaces(env: Object) -> Object:
 	return (
 		env.get("_painted").get("surfaces") if env != null and env.get("_painted") != null else null
 	)
-
-
-static func _write_json(path: String, report: Dictionary) -> void:
-	var p := ProjectSettings.globalize_path(path)
-	DirAccess.make_dir_recursive_absolute(p.get_base_dir())
-	var f := FileAccess.open(p, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(report, "\t", true) + "\n")

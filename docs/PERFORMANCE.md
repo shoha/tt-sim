@@ -541,25 +541,37 @@ GPU during the run. The window must fit the screen at 1920x1080: on a smaller sc
 
 Authoritative `main` (`3d449e2d`) baseline for 512 m maps (`1,680 ft` = `336x336` cells = `512.06 m`,
 `2,049x2,049` document samples, `4,097x4,097` native `TerraDerive` samples), captured with the
-automated harness `tools/bench/perf_512m.gd` (`tests/unit/test_perf_512m_harness.gd` validates the
-spec, quantile math, small-map CPU smoke, and JSON schema).
+automated harness `tools/bench/perf_512m.gd` and its reporting module
+`tools/bench/perf_512m_report.gd` (`tests/unit/test_perf_512m_harness.gd` validates CLI parsing,
+spec geometry, quantile math, uint64 memory underflow guards, scene inventory separation, small-map
+CPU smoke, and JSON schema).
 
 ### Machine, Scene & Procedure
 
 - **Hardware / Engine**: Apple M1 Max (`Apple7`, 10-core CPU, 32-core GPU), macOS, Godot `4.7.2-stable`,
-  native GDExtension `terra 56 erode stamp` (all 8 native classes fresh).
+  native GDExtension `terra 56 erode stamp` (all 8 native classes fresh), base commit `3d449e2d`.
 - **Renderers**: Metal 4.0 `mobile` (Forward Mobile) and Metal 4.0 `forward_plus` (Forward+), pinned
-  `1920x1080` `world_viewport` (`stretch=false`, `scaling_3d_scale=1.0`), vsync off, `Engine.max_fps=0`,
-  idle GPU check before each run.
-- **Scene (`seed=1234`)**: `temperate_forest_summer_s1` Valley (`477,024–477,112` scatter rows across
-  26 species, `12,839` visible `GeometryInstance3D` nodes, `175.8M` total scene triangles) + carved
-  river + pond + 24 m village ROW street (`farming_hamlet` settlement + 4 cottages) + 6 dusk placed
-  lights (`time_of_day=19.2`, activating `LightPoolField` `Mode.OUTDOOR`) + rain (`0.7`) and wind (`0.4`).
-- **Metal 4.0 timing note**: Godot 4.7.2's Metal 4.0 backend reports `0.00 ms` from
-  `RenderingServer.viewport_get_measured_render_time_gpu()` and `--gpu-profile` timestamps. Frame cost
-  is therefore measured by unthrottled wall-clock `frame_ms` (median / p95 / worst) paired with
-  `viewport_get_measured_render_time_cpu()`, render-info counters, and five in-run GPU ablations at
-  `overview_320m` (`no_scatter`, `no_grass_dabs`, `no_trees`, `no_shadows`, `no_weather`).
+  `1920x1080` `world_viewport` (`stretch=false`, `scaling_3d_scale=1.0`), vsync off, `Engine.max_fps=0`.
+- **Hygiene**: Full `AuthoringController.teardown()` + `AssetManager.clear_model_cache()` + static
+  `GroundGrid`/`WaterGrid` texture release runs between Authoring and Play so Authoring VRAM/RAM never
+  leaks into Play mode. Play waits for `GroundClipmap.of(terrain).is_settled()` (logged separately as
+  `play_clipmap_settle_ms`) before sweeping viewpoints, and each viewpoint settles clipmap before
+  measuring. `scene_inventory` is captured at `overview_320m` (`camera_size_m=320.0`).
+- **Scene (`seed=1234`)**: `temperate_forest_summer_s1` Valley (`477,024` scatter rows across
+  26 species; at `overview_320m`: `10,909` visible draw nodes / `99.20M` visible tris + `1,313`
+  `SHADOWS_ONLY` nodes / `19.55M` shadow-only tris) + carved river + pond + 24 m village ROW street
+  (`farming_hamlet` settlement + 4 cottages) + 6 dusk placed lights (`time_of_day=19.2`, activating
+  `LightPoolField` `Mode.OUTDOOR`) + rain (`0.7`) and wind (`0.4`).
+- **Metal 4.0 engine counter notes**:
+  - Godot 4.7.2's Metal 4.0 backend reports `0.00 ms` from
+    `RenderingServer.viewport_get_measured_render_time_gpu()` and `--gpu-profile` timestamps; frame
+    cost is measured by unthrottled wall-clock `frame_ms` (median / p95) paired with
+    `viewport_get_measured_render_time_cpu()`, render-info counters, and five in-run GPU ablations at
+    `overview_320m`.
+  - On Metal 4.0, `Performance.RENDER_TEXTURE_MEM_USED` can underflow its uint64 counter (~`1.84e19` B)
+    when `GroundClipmap` frees idle bake strips (observed in Play at `150 m` / `320 m`). `safe_mem_mb()`
+    guards values `< 0` or `> 1e14 B` to `-1.0` and sets `vram_counters_valid=false`; total
+    `RENDER_VIDEO_MEM_USED` and `RENDER_BUFFER_MEM_USED` remain valid.
 
 ```
 /Applications/Godot.app/Contents/MacOS/Godot --path . --windowed --resolution 1920x1080 --position 80,60 --rendering-method mobile --script res://tools/bench/perf_512m.gd -- --gpu-frames=20 --settle=8 --out=/tmp/perf0_512m_mobile.json
@@ -570,133 +582,145 @@ spec, quantile math, small-map CPU smoke, and JSON schema).
 
 | Phase / Metric | Metal `mobile` | Metal `forward_plus` | Notes |
 |---|---:|---:|---|
-| `doc_alloc_ms` (`MapDocument.create_flat`) | 1.23 ms | 1.29 ms | `2049x2049` sample grid |
-| `starting_landform_ms` (`StartingLandform.apply`) | **38,288.5 ms** | **38,646.1 ms** | Dry-wash `paint_line()` O(samples x segs) in GDScript |
-| `terra_derive_full_ms` (native `derive_full()`) | **4,445.6 ms** | **5,513.3 ms** | `4097x4097` derive grid; **1,350.2 MB** RAM (`terra_derive_memory_mb`) |
-| `paint_starting_cover_ms` | **8,865.8 ms** | **8,982.9 ms** | Pure GDScript loop over 4.20M samples |
-| `paint_sparse_ms` (`LandformPlacement`) | **3,085.4 ms** | **3,121.1 ms** | Pure GDScript loop over 4.20M samples |
-| `new_map_ms` (`NewMap.create` full recipe) | **70,785.9 ms** | **71,429.0 ms** | Includes 2x native derive (`LandformGrowth`) + cover + sparse |
-| `terrain_collision_build_ms` | 419.9 ms | 423.5 ms | 1,024 Jolt 64-quad `HeightMapShape3D` tiles |
-| `ground_grid_build_ms` (`GroundGrid.attach`) | **1,630.0 ms** | **1,670.6 ms** | 1,024 tiles + 529.8 MB of 1,089-layer `Texture2DArray`s |
-| `painter_surfaces_zones_ms` (`_rebuild_zone`) | **5,383.3 ms** | **4,748.3 ms** | `painter_zone_ms` 4,748–5,383 ms; `painter_paths_ms` 1.6 ms |
-| `water_warm_ms` (scripts + `PainterWaterField`) | 322.8 ms | 219.2 ms | Scripts 10.7–15.3 ms; `water_field_build_ms` 197.7–306.0 ms |
-| `open_sheet_ms` (`AuthoringController` sheet) | 88,648.0 ms | 122,424.2 ms | Worker `NewMapBuild` + palette/shader warm-up |
-| `scatter_regen_ms` (477k rows, 26 species) | **214,243.0 ms** | **199,218.8 ms** | 2,704 10 m cells merged at `render_cell_factor=3` |
-| `village_lights_rain_ms` | 9,882.0 ms | 11,993.7 ms | River + pond + 24 m hamlet + 4 cottages + 6 dusk lights + rain |
-| **`total_open_ms` (Authoring open -> settled)** | **331,564.7 ms** | **349,078.7 ms** | **5.5–5.8 minutes** end-to-end |
-| **`play_load_ms` (warm reload of `15.22 MB` `.ttmap`)** | **38,881.6 ms** | **37,745.9 ms** | `map.ttmap` v7 on disk: `15.22 MB` |
+| `doc_alloc_ms` (`MapDocument.create_flat`) | 1.58 ms | 1.20 ms | `2049x2049` sample grid |
+| `starting_landform_ms` (`StartingLandform.apply`) | **39,026.2 ms** | **39,183.4 ms** | Dry-wash `paint_line()` O(samples x segs) in GDScript |
+| `terra_derive_full_ms` (native `derive_full()`) | **5,123.6 ms** | **4,392.6 ms** | `4097x4097` derive grid; **1,350.2 MB** RAM (`terra_derive_memory_mb`) |
+| `paint_starting_cover_ms` | **8,949.6 ms** | **8,941.6 ms** | Pure GDScript loop over 4.20M samples |
+| `paint_sparse_ms` (`LandformPlacement`) | **3,137.9 ms** | **3,116.3 ms** | Pure GDScript loop over 4.20M samples |
+| `new_map_ms` (`NewMap.create` full recipe) | **70,649.5 ms** | **69,879.8 ms** | Includes 2x native derive (`LandformGrowth`) + cover + sparse |
+| `terrain_collision_build_ms` | 420.8 ms | 413.3 ms | 1,024 Jolt 64-quad `HeightMapShape3D` tiles |
+| `ground_grid_build_ms` (`GroundGrid.attach`) | **1,807.5 ms** | **1,604.0 ms** | 1,024 tiles + 529.8 MB of 1,089-layer `Texture2DArray`s |
+| `painter_surfaces_zones_ms` (`_rebuild_zone`) | **4,813.7 ms** | **4,706.2 ms** | `painter_zone_ms` 4,706–4,814 ms; `painter_paths_ms` 1.1–1.7 ms |
+| `water_warm_ms` (scripts + `PainterWaterField`) | 301.5 ms | 327.8 ms | Scripts 11.0–18.3 ms; `water_field_build_ms` 283.9–303.2 ms |
+| `open_sheet_ms` (`AuthoringController` sheet) | 106,983.7 ms | 113,269.9 ms | Worker `NewMapBuild` + palette/shader warm-up |
+| `scatter_regen_ms` (477k rows, 26 species) | **209,407.8 ms** | **186,930.2 ms** | 2,704 10 m cells merged at `render_cell_factor=3` |
+| `village_lights_rain_ms` | 9,512.5 ms | 11,987.0 ms | River + pond + 24 m hamlet + 4 cottages + 6 dusk lights + rain |
+| **`total_open_ms` (Authoring open -> settled)** | **341,142.7 ms** | **326,882.0 ms** | **5.4–5.7 minutes** end-to-end |
+| **`play_load_ms` (warm reload of `15.22 MB` `.ttmap`)** | **33,195.1 ms** | **30,267.9 ms** | `map.ttmap` v7 on disk: `15.22 MB` |
+| **`play_clipmap_settle_ms` (`GroundClipmap` initial bake)** | **10,749.7 ms** | **9,498.1 ms** | Separate post-load bake time until `GroundClipmap.is_settled()` |
 
 Native `TerraDerive.derive_full()` exact stage breakdown (`4097x4097`, top 8 of 21 stages; `mobile` / `forward_plus`):
-`compose` **3,600.1 / 4,588.7 ms (81–83% of derive)**, `rules` 371.7 / 399.4 ms, `distance` 91.3 / 96.1 ms,
-`look` 86.6 / 104.7 ms, `slope` 81.1 / 69.4 ms, `carve` 56.4 / 56.6 ms, `pads` 35.0 / 34.8 ms, `paint` 33.4 / 47.0 ms.
+`compose` **4,153.7 / 3,665.3 ms (81–83% of derive)**, `rules` 432.1 / 339.9 ms, `look` 107.2 / 79.8 ms,
+`distance` 101.3 / 73.1 ms, `slope` 68.3 / 46.9 ms, `carve` 54.7 / 46.4 ms, `paint` 48.0 / 29.9 ms, `pads` 35.6 / 28.1 ms.
 
 ### 2. Live Authoring Edit Latencies (512 m Populated Map)
 
 | Edit Benchmark | Metal `mobile` | Metal `forward_plus` | Notes |
 |---|---:|---:|---|
-| Held sculpt stroke (20 frames Raise) | mean **78.70**, med **80.22**, p95 **121.07**, worst **130.33** ms; settle **3,012.7 ms** (39 f) | mean **57.97**, med **69.65**, p95 **71.59**, worst **93.62** ms; settle **2,590.0 ms** (35 f) | Native held derive is only **3.29 ms**; rest is main-thread GDScript/follow overhead |
-| Held paint stroke (15 frames surface) | first dab **58.47**, mean **12.15**, med **6.36**, worst **58.47** ms; end 28.1 ms; settle **1,773.1 ms** | first dab **53.38**, mean **13.90**, med **3.97**, worst **56.97** ms; end 25.0 ms; settle **1,551.1 ms** | First dab spikes 3.5x over 16.7 ms |
-| Live river stroke (15 frames `TerraWaterLive`) | mean **1.31**, med **0.22**, worst **16.28** ms; flow upload **105.89 ms**; settle **23,225.9 ms** | mean **1.12**, med **0.18**, worst **14.21** ms; flow upload **64.56 ms**; settle **18,405.6 ms** | Uploads `16.02 MB` `water_flow_map`; `forward_plus` hit Metal fence timeout in `PainterWaterTiles._merge_members` |
-| Atmosphere / time-of-day scrub (5 ticks) | mean **426.63**, med **424.68**, worst **431.45 ms** | mean **426.88**, med **425.25**, worst **434.38 ms** | **2.3 FPS** while dragging Sun slider (`PainterSurfaces.paint()` re-walks all trees/marks/scatter) |
-| `PainterOcclusion.rebuild()` (full / no-op) | full **170.70 ms** (collect 69.7, bake 87.6, upload 6.6, dabs 6.8); no-op inc **42.28 ms** | full **170.55 ms** (collect 68.9, bake 87.8, upload 6.5, dabs 7.2); no-op inc **40.70 ms** | `2,444` marks, `16,790` sites, `1024x1024` (`texel_m=0.516`, `8.0 MB` `occ_map`) |
-| Obstacle prop move far from water (`PropMoveEditor`) | **11.59 ms** (move 4.26, commit 7.33 ms); `water_flow_refreshed=false` | **11.95 ms** (move 4.04, commit 7.91 ms); `water_flow_refreshed=false` | `AuthoredWater.drawn=false` skips `refresh_flow()`, but `commit()` copies full prop tables |
+| Held sculpt stroke (20 frames Raise) | mean **53.22**, med **68.59**, p95 **71.58**, worst **72.28** ms; settle **2,350.4 ms** (34 f) | mean **59.95**, med **68.77**, p95 **86.39**, worst **89.23** ms; settle **2,373.9 ms** (33 f) | Native held derive is only **3.29 ms**; rest is main-thread GDScript/follow overhead |
+| Held paint stroke (15 frames surface) | first dab **50.52**, mean **10.45**, med **4.38**, worst **50.52** ms; end 23.6 ms; settle **1,409.3 ms** | first dab **60.00**, mean **8.16**, med **3.82**, worst **60.00** ms; end 22.6 ms; settle **1,330.5 ms** | First dab spikes 3.0–3.6x over 16.7 ms |
+| Live river stroke (15 frames `TerraWaterLive`) | mean **1.13**, med **0.18**, worst **14.41** ms; flow upload **84.48 ms**; settle **16,759.3 ms** | mean **1.11**, med **0.19**, worst **13.94** ms; flow upload **78.63 ms**; settle **17,523.3 ms** | Uploads `16.02 MB` `water_flow_map` (`water_field_worker` ~13.7 ms) |
+| Atmosphere / time-of-day scrub (5 ticks) | mean **421.37**, med **419.74**, worst **430.88 ms** | mean **423.79**, med **420.63**, worst **431.82 ms** | **2.4 FPS** while dragging Sun slider (`PainterSurfaces.paint()` re-walks all trees/marks/scatter) |
+| `PainterOcclusion.rebuild()` (full / no-op) | full **168.44 ms** (collect 68.6, bake 85.9, upload 6.7, dabs 7.2); no-op inc **40.51 ms** | full **169.05 ms** (collect 69.1, bake 87.1, upload 6.7, dabs 6.0); no-op inc **40.25 ms** | `2,444` marks, `16,790` sites, `1024x1024` (`texel_m=0.516`, `8.0 MB` `occ_map`) |
+| Obstacle prop move far from water (`PropMoveEditor`) | **10.77 ms** (move 4.00, commit 6.77 ms); `water_flow_refreshed=false` | **11.06 ms** (move 4.30, commit 6.77 ms); `water_flow_refreshed=false` | `AuthoredWater.drawn=false` skips `refresh_flow()`, but `commit()` copies full prop tables |
 
-### 3. Live Windowed GPU & Memory Sweep (`1920x1080`, vsync off)
+### 3. Live Windowed GPU & Memory Sweep (`1920x1080`, vsync off, Clean Teardown & Settled Clipmap)
 
 #### Metal 4.0 `mobile` (Forward Mobile)
 
 | Mode | Viewpoint | Wall med (p95) | Render CPU | Draw Calls (vis / sh) | Primitives (vis / sh) | VRAM (tex / buf) | Static RAM | Nodes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Authoring | Table `18 m` | 54.17 (55.63) ms | 1.40 ms | 390 (246 / 0) | 14.90M (2.07M / 12.81M) | 2,331.9 MB (1,578 / 378) | 2,491 MB | 19,138 |
-| Authoring | Tactical `60 m` | 66.24 (67.16) ms | 2.75 ms | 1,653 (1,089 / 420) | 35.90M (7.21M / 28.67M) | 2,374.2 MB (1,618 / 381) | 2,533 MB | 19,214 |
-| Authoring | Wide `150 m` | 162.10 (164.48) ms | 8.16 ms | 6,576 (5,187 / 1,245) | 94.40M (49.74M / 44.65M) | 2,377.9 MB (1,618 / 383) | 2,538 MB | 19,221 |
-| Authoring | Overview `320 m` | **228.38 (253.21) ms** | 15.73 ms | **13,798** (10,435 / 3,219) | **155.48M** (96.14M / 59.33M) | 2,381.4 MB (1,618 / 385) | 2,606 MB | 19,221 |
-| Play | Table `18 m` | **142.77 (209.00) ms** | 1.20 ms | 261 (246 / 0) | 14.70M (2.07M / 12.60M) | **3,424.4 MB** (1,711 / 399) | **3,314 MB** | **21,825** |
-| Play | Tactical `60 m` | 59.66 (61.85) ms | 2.52 ms | 1,544 (1,089 / 420) | 36.08M (7.21M / 28.67M) | 3,467.4 MB (1,221 / 402) | 3,316 MB | 21,902 |
-| Play | Wide `150 m` | 148.45 (151.45) ms | 8.09 ms | 6,509 (5,187 / 1,245) | 94.93M (49.74M / 44.65M) | 3,469.3 MB (957 / 404) | 3,317 MB | 21,909 |
-| Play | Overview `320 m` | **218.53 (221.87) ms** | 15.45 ms | **13,707** (10,435 / 3,219) | **155.81M** (96.14M / 59.33M) | **3,473.9 MB** (961 / 404) | 3,318 MB | 21,909 |
+| Authoring | Table `18 m` | 49.90 (69.11) ms | 1.11 ms | 390 (246 / 0) | 14.90M (2.07M / 12.81M) | 2,339.8 MB (1,578 / 378) | 2,494 MB | 19,138 |
+| Authoring | Tactical `60 m` | 65.70 (66.80) ms | 2.49 ms | 1,653 (1,089 / 420) | 35.90M (7.21M / 28.67M) | 2,382.1 MB (1,618 / 381) | 2,572 MB | 19,214 |
+| Authoring | Wide `150 m` | 158.36 (161.40) ms | 7.07 ms | 6,576 (5,187 / 1,245) | 94.40M (49.74M / 44.65M) | 2,385.8 MB (1,618 / 383) | 2,540 MB | 19,221 |
+| Authoring | Overview `320 m` | **227.78 (242.77) ms** | 22.50 ms | **13,798** (10,435 / 3,219) | **155.48M** (96.14M / 59.33M) | 2,389.3 MB (1,618 / 385) | 2,546 MB | 19,221 |
+| Play | Table `18 m` | **36.02 (36.49) ms** | 1.17 ms | 257 (246 / 0) | 14.89M (2.07M / 12.81M) | 2,541.9 MB (606 / 399) | 2,377 MB | 21,826 |
+| Play | Tactical `60 m` | 53.41 (54.22) ms | 2.34 ms | 1,520 (1,089 / 420) | 35.89M (7.21M / 28.67M) | 2,584.2 MB (116 / 402) | 2,380 MB | 21,902 |
+| Play | Wide `150 m` | 138.08 (139.15) ms | 7.05 ms | 6,443 (5,187 / 1,245) | 94.39M (49.74M / 44.65M) | 2,577.6 MB (n/a\* / 403) | 2,362 MB | 17,805 |
+| Play | Overview `320 m` | **202.85 (203.94) ms** | 14.07 ms | **13,665** (10,435 / 3,219) | **155.47M** (96.14M / 59.33M) | **2,545.6 MB** (n/a\* / 403) | 2,363 MB | 17,799 |
 
 #### Metal 4.0 `forward_plus` (Forward+)
 
 | Mode | Viewpoint | Wall med (p95) | Render CPU | Draw Calls (vis / sh) | Primitives (vis / sh) | VRAM (tex / buf) | Static RAM | Nodes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Authoring | Table `18 m` | 61.59 (64.24) ms | 1.33 ms | 1,928 (298 / 1,486) | 14.90M (2.07M / 12.81M) | 2,618.1 MB (1,837 / 400) | 2,488 MB | 19,138 |
-| Authoring | Tactical `60 m` | 71.83 (72.99) ms | 3.15 ms | 5,401 (1,489 / 3,768) | 35.90M (7.21M / 28.67M) | 2,660.4 MB (1,877 / 403) | 2,592 MB | 19,214 |
-| Authoring | Wide `150 m` | 183.65 (185.13) ms | 10.80 ms | 15,948 (7,223 / 8,581) | 94.40M (49.74M / 44.65M) | 2,663.7 MB (1,877 / 405) | 2,539 MB | 19,221 |
-| Authoring | Overview `320 m` | **272.88 (275.35) ms** | 22.32 ms | **27,633** (14,631 / 12,858) | **155.48M** (96.14M / 59.33M) | 2,666.4 MB (1,877 / 406) | 2,546 MB | 19,221 |
-| Play | Table `18 m` | **139.54 (198.79) ms** | 1.19 ms | 1,795 (298 / 1,482) | 14.86M (2.07M / 12.76M) | **3,671.0 MB** (1,827 / 422) | **3,313 MB** | **21,826** |
-| Play | Tactical `60 m` | 66.26 (67.56) ms | 2.96 ms | 5,292 (1,489 / 3,768) | 36.08M (7.21M / 28.67M) | 3,713.8 MB (1,337 / 425) | 3,314 MB | 21,902 |
-| Play | Wide `150 m` | 170.91 (174.24) ms | 10.33 ms | 15,881 (7,223 / 8,581) | 94.93M (49.74M / 44.65M) | 3,715.7 MB (1,072 / 427) | 3,315 MB | 21,909 |
-| Play | Overview `320 m` | **266.51 (269.44) ms** | 22.66 ms | **27,542** (14,631 / 12,858) | **155.81M** (96.14M / 59.33M) | **3,730.3 MB** (1,081 / 433) | 3,317 MB | 21,909 |
+| Authoring | Table `18 m` | 58.22 (61.29) ms | 1.41 ms | 1,928 (298 / 1,486) | 14.90M (2.07M / 12.81M) | 2,610.5 MB (1,837 / 400) | 2,492 MB | 19,138 |
+| Authoring | Tactical `60 m` | 69.20 (70.11) ms | 2.94 ms | 5,401 (1,489 / 3,768) | 35.90M (7.21M / 28.67M) | 2,652.8 MB (1,877 / 403) | 2,534 MB | 19,214 |
+| Authoring | Wide `150 m` | 177.99 (179.39) ms | 10.41 ms | 15,948 (7,223 / 8,581) | 94.40M (49.74M / 44.65M) | 2,656.1 MB (1,877 / 405) | 2,539 MB | 19,221 |
+| Authoring | Overview `320 m` | **264.99 (266.69) ms** | 20.49 ms | **27,633** (14,631 / 12,858) | **155.48M** (96.14M / 59.33M) | 2,658.8 MB (1,877 / 406) | 2,550 MB | 19,221 |
+| Play | Table `18 m` | **46.61 (47.16) ms** | 1.28 ms | 1,795 (298 / 1,486) | 14.89M (2.07M / 12.81M) | 2,820.1 MB (721 / 422) | 2,381 MB | 21,826 |
+| Play | Tactical `60 m` | 60.16 (60.81) ms | 2.58 ms | 5,268 (1,489 / 3,768) | 35.89M (7.21M / 28.67M) | 2,862.5 MB (232 / 424) | 2,383 MB | 21,902 |
+| Play | Wide `150 m` | 162.39 (163.56) ms | 9.62 ms | 15,815 (7,223 / 8,581) | 94.39M (49.74M / 44.65M) | 2,845.8 MB (n/a\* / 420) | 2,365 MB | 17,805 |
+| Play | Overview `320 m` | **257.42 (259.20) ms** | 20.37 ms | **27,500** (14,631 / 12,858) | **155.47M** (96.14M / 59.33M) | **2,813.8 MB** (n/a\* / 420) | 2,366 MB | 17,799 |
+
+*\*`RENDER_TEXTURE_MEM_USED` underflowed uint64 on Metal 4.0 after `GroundClipmap` freed idle strips (`safe_mem_mb()` reported `-1.0`, `vram_counters_valid=false`). Clean Play `RENDER_VIDEO_MEM_USED` is `2.54–2.58 GB` (`mobile`) / `2.81–2.86 GB` (`forward_plus`), only `+156–204 MB` above Authoring — fitting inside a 3 GB card once Authoring is properly torn down.*
 
 #### In-Run GPU Ablations at Overview `320 m` (Delta vs Full Overview)
 
 | Ablation (hidden/disabled) | `mobile` Auth delta | `mobile` Play delta | `forward_plus` Auth delta | `forward_plus` Play delta | Draw Calls Saved (`mob` / `fp`) | Primitives Saved |
 |---|---:|---:|---:|---:|---:|---:|
-| `no_scatter` (all trees + grass + plants + dabs) | **-164.56 ms** | **-177.05 ms** | **-193.13 ms** | **-209.17 ms** | -7,911 / -11,334 | **-120.5M** |
-| `no_grass_dabs` (`PainterGrassMarks` + `PainterDabs` + `PainterPlant`) | **-76.28 ms** | **-79.93 ms** | **-97.04 ms** | **-103.71 ms** | -6,328 / -8,704 | **-70.5M** |
-| `no_trees` (`PainterTrees` block-in + fast + stroke) | **-86.43 ms** | **-96.28 ms** | **-88.77 ms** | **-99.83 ms** | -1,583 / -2,630 | **-50.0M** |
-| `no_shadows` (`DirectionalLight3D.shadow_enabled=false`) | **-59.46 ms** | **-60.98 ms** | **-53.38 ms** | **-54.39 ms** | -3,219 / **-12,858** | **-59.3M** |
-| `no_weather` (`GPUParticles3D` rain hidden) | +2.97 ms (noise) | -2.43 ms | -0.53 ms | -3.29 ms | -5 / -44 | -0.10M |
+| `no_scatter` (all trees + grass + plants + dabs) | **-165.63 ms** | **-163.97 ms** | **-190.03 ms** | **-203.51 ms** | -7,911 / -11,334 | **-120.5M** |
+| `no_grass_dabs` (`PainterGrassMarks` + `PainterDabs` + `PainterPlant`) | **-78.34 ms** | **-69.16 ms** | **-94.87 ms** | **-100.26 ms** | -6,328 / -8,704 | **-70.5M** |
+| `no_trees` (`PainterTrees` + `PainterBush` + twins) | **-88.84 ms** | **-88.69 ms** | **-89.53 ms** | **-94.07 ms** | -1,583 / -2,630 | **-50.0M** |
+| `no_shadows` (`DirectionalLight3D.shadow_enabled=false`) | **-61.79 ms** | **-55.08 ms** | **-51.49 ms** | **-49.59 ms** | -3,219 / **-12,858** | **-59.3M** |
+| `no_weather` (`GPUParticles3D` rain hidden) | -9.80 ms\* | +0.22 ms | -0.26 ms | -0.50 ms | -5 / -44 | -0.10M |
 
-#### Scene Geometry & Texture Inventory (`512 m`, `12,839` visible `GeometryInstance3D` nodes, `175.84M` tris)
+*\*Authoring `mobile` `no_weather` reflects frame-rate variance on the last sample (`overview_320m` p95 was 242.8 ms); steady-state Play and `forward_plus` confirm rain draw cost is `< 0.5 ms`.*
 
-- **Top shader classes**: `mm:painter_grass_mark_nostencil:grass` (2,910 nodes, 338,673 inst, **89.41M tris**),
-  `mm:painter_tree_blockin` (967 nodes / all 967 shadow casters, 68,584 inst, **23.89M tris**),
-  `mm:painter_plant:grass` (2,682 nodes, 116,592 inst, **17.74M tris**),
-  `mm:painter_tree_blockin_fast` (644 nodes, 30,206 inst, **14.07M tris**),
-  `mm:painter_tree_stroke` (644 nodes, 24,570 inst, **10.91M tris**),
-  `painter_ground` (1,025 nodes, **8.52M tris**), `painter_terrain_caster` (669 shadow casters, **5.48M tris**),
-  `mm:painter_solid` (2,141 nodes / **all 2,141 shadow casters**, 9,270 inst, **3.97M tris**),
-  `painter_ground_dab` (1,022 nodes, **1.72M tris**).
+#### Scene Geometry & Texture Inventory at `overview_320m` (`camera_size_m=320.0`)
+
+`10,909` visible draw nodes (`99.20M` visible tris) + `1,313` `SHADOWS_ONLY` caster nodes (`19.55M` shadow-only tris):
+
+- **Visible draw classes**: `mm:painter_grass_mark_nostencil:grass` (2,910 nodes, 223,627 inst, **59.04M tris**),
+  `mm:painter_plant:grass` (2,682 nodes, 77,728 inst, **11.96M tris**),
+  `mm:painter_tree_blockin` (323 live trunk/limb nodes, 38,378 inst, **9.82M tris**, `sh=0`),
+  `painter_ground` (1,025 nodes, **8.52M tris**),
+  `mm:painter_solid` (2,140 nodes / **all 2,140 shadow casters**, 9,269 inst, **3.97M tris**),
+  `mm:painter_tree_blockin_fast` (321 un-impostored `PainterBush` nodes, 3,861 inst, **3.95M tris**),
+  `painter_ground_dab` (1,022 nodes, **1.72M tris**),
+  `painter_water` (23 nodes, 101k tris),
+  `mm:painter_tree_stroke` (321 un-impostored `PainterBush` stroke nodes, 3,861 inst, 77k tris),
+  `mm:painter_tree_impostor` (64 impostor nodes, **5,171 impostor instances**, 10k tris).
+- **`SHADOWS_ONLY` caster classes**: `mm:painter_tree_blockin:shadows_only` (**644** crown shadow twin nodes,
+  30,206 inst, **14.07M tris**), `painter_terrain_caster:shadows_only` (**669** tiles, **5.48M tris**).
 - **Top GPU textures**: `GroundGrid` 1,089-layer `Texture2DArray`s total **529.8 MB** (`grid_h2` 280.8 MB,
   `wg_layers` 140.4 MB, `grid_shd` 36.2 MB, `grid_rf` 36.2 MB, `grid_zn` 18.1 MB, `grid_wd` 18.1 MB), plus
   `water_weights` 16.0 MB, `water_flow_map` 16.0 MB, `occ_map` 8.0 MB, and `fld_a/b/arr` 12.8 MB.
 
 ### 4. Top 10 Ranked 512 m Bottlenecks & Newly Discovered Surprises
 
-1. **Overview `320 m` `PainterTrees` Full-Geometry Draw — `86.4–99.8 ms` / `50.0M` prims `[NEW SURPRISE]`**:
-   Despite P1b octahedral impostors existing, `mm:painter_tree_impostor` drew only 340 instances on 38 nodes
-   at `320 m` while **123,360** full-mesh `painter_tree_blockin` / `_fast` / `_stroke` instances (`48.9M` tris,
-   967 shadow-casting MultiMeshes) stayed live — the single largest GPU cost at `320 m` on `mobile` and tied #1
-   on `forward_plus`.
-2. **Overview `320 m` `PainterGrassMarks` + `PainterDabs` + `PainterPlant` — `76.3–103.7 ms` / `70.5M` prims / `6,328–8,704` draws** *(PERF-1 target)*:
-   6,614 ground-cover MultiMesh/dab nodes (`108.9M` total scene tris) draw sub-pixel blades and stone dabs
+1. **Overview `320 m` `PainterTrees` + `PainterBush` + Shadow Twins — `88.7–94.1 ms` / `50.0M` prims `[NEW SURPRISE]`**:
+   Post-zoom inventory at `320 m` confirms P1b impostors *do* activate (`64` nodes, `5,171` instances, `10k` tris),
+   yet the tree subsystem still costs `89–94 ms` from three distinct sources:
+   (a) **`644` `mm:painter_tree_blockin:shadows_only` crown shadow twin nodes** (`30,206` inst, `14.07M` tris -> `36.6M` shadow prims across cascades),
+   (b) **`323` live trunk/limb `mm:painter_tree_blockin` nodes** (`38,378` inst, `9.82M` tris): `TreeImpostor.update_zoom()` (`painter/trees/tree_impostor.gd:389-396`) turns `nodes[1].cast_shadow = OFF` at wide zoom but **never sets `nodes[1].visible = false`**, so 38k trunk/limb meshes still render in the visible pass behind every impostor, and
+   (c) **`642` un-impostored `PainterBush` nodes** (`321` `_fast` + `321` `_stroke`, `7,722` inst, `4.03M` tris).
+2. **Overview `320 m` `PainterGrassMarks` + `PainterDabs` + `PainterPlant` — `69.2–100.3 ms` / `70.5M` prims / `6,328–8,704` draws** *(PERF-1 target)*:
+   6,614 ground-cover MultiMesh/dab nodes (`72.7M` visible tris at `320 m`) draw sub-pixel blades and stone dabs
    across the entire 512 m board at `150–320 m` overview zoom.
-3. **Directional Shadow Cascade Fanout — `53.4–61.0 ms` / `59.3M` shadow prims / `12,858` shadow draws on `forward_plus`** *(PERF-5 target)*:
+3. **Directional Shadow Cascade Fanout — `49.6–61.8 ms` / `59.3M` shadow prims / `12,858` shadow draws on `forward_plus`** *(PERF-5 target)*:
    `forward_plus` submits **4x** as many shadow draw calls as `mobile` (`12,858` vs `3,219`, and `1,486` vs `0`
-   even at `table_18m`) because `2,141` `mm:painter_solid` rock/stump chunks + `967` tree chunks + `669`
+   even at `table_18m`) because `2,140` `mm:painter_solid` rock/stump chunks + `644` tree shadow twins + `669`
    `painter_terrain_caster` tiles render into 4 shadow cascades.
-4. **Non-Scatter 512 m Overview Floor — `41.5–79.8 ms` / `5,754–16,299` draws / `35.0M` prims `[NEW SURPRISE]`**:
+4. **Non-Scatter 512 m Overview Floor — `38.9–75.0 ms` / `5,754–16,299` draws / `35.0M` prims `[NEW SURPRISE]`**:
    Even with ALL scatter, grass, dabs, and trees hidden (`no_scatter`), `overview_320m` still takes
-   `41.5–63.8 ms` (`mobile`) / `57.3–79.8 ms` (`forward_plus`) due to `1,025` `painter_ground` GroundGrid tiles,
-   `669` `painter_terrain_caster` tiles, and `2,141` shadow-casting `mm:painter_solid` chunks (still `11,219`
+   `38.9–62.2 ms` (`mobile`) / `53.9–75.0 ms` (`forward_plus`) due to `1,025` `painter_ground` GroundGrid tiles,
+   `669` `painter_terrain_caster` tiles, and `2,140` shadow-casting `mm:painter_solid` chunks (still `11,219`
    shadow draws on `forward_plus`).
-5. **Play-Mode `table_18m` `GroundClipmap` Bake Hitch & `+1.09 GB` VRAM Surge — `139.5–142.8 ms` med (`199–209 ms` p95), `3.47–3.73 GB` VRAM `[NEW SURPRISE]`**:
-   Entering Play mode at 512 m spikes `table_18m` to `140–143 ms` (`+80 ms` worse than Authoring `table_18m`!),
-   adds `+2,687–4,110` scene nodes for clipmap bake viewport clones, and drives total VRAM to **3.47 GB (`mobile`) /
-   3.73 GB (`forward_plus`)** (static RAM **3.32 GB**), exceeding 3 GB GPUs.
-6. **Live Atmosphere / Time-of-Day Scrub — `426.6–426.9 ms` mean / `434.4 ms` worst (`2.3 FPS`) `[NEW SURPRISE]`**:
+5. **Live Atmosphere / Time-of-Day Scrub — `421.4–423.8 ms` mean / `431.8 ms` worst (`2.4 FPS`) `[NEW SURPRISE]`**:
    Every sun-slider tick invokes `PainterSurfaces.paint()`, synchronously walking all 2,910 grass mark nodes,
-   2,770 tree nodes, scatter nodes (`PainterPlantTone.mark_placed`), buildings, water, and `_bind_wet()` on the
-   main thread (`58 ms` even on 100 ft maps; `427 ms` at 512 m).
-7. **512 m Starting-Cover Scatter Regeneration — `199.2–214.2 s` (3.3–3.6 min) `[NEW SURPRISE]`**:
-   Opening a new 512 m forest map spends 60% of total open time (`331.6–349.1 s`) regenerating and landing
-   `477,112` scatter rows across 2,704 10 m cells (Play reload of the saved `15.22 MB` `.ttmap` still takes
-   `37.7–38.9 s`).
-8. **Dead Pure-GDScript `StartingLandform.paint_line()` + Cover Loops — `50.3–50.8 s` of `new_map_ms` (`70.8–71.4 s`) `[NEW SURPRISE]`**:
+   all tree/bush nodes, scatter nodes (`PainterPlantTone.mark_placed`), buildings, water, and `_bind_wet()` on
+   the main thread (`58 ms` even on 100 ft maps; `421–424 ms` at 512 m).
+6. **512 m Starting-Cover Scatter Regeneration — `186.9–209.4 s` (3.1–3.5 min) `[NEW SURPRISE]`**:
+   Opening a new 512 m forest map spends ~60% of total open time (`326.9–341.1 s`) regenerating and landing
+   `477,024` scatter rows across 2,704 10 m cells (Play reload of the saved `15.22 MB` `.ttmap` takes `30.3–33.2 s`
+   plus `9.5–10.7 s` `play_clipmap_settle_ms`).
+7. **Dead Pure-GDScript `StartingLandform.paint_line()` + Cover Loops — `51.1–51.2 s` of `new_map_ms` (`69.9–70.6 s`) `[NEW SURPRISE]`**:
    On dry-wash valley/gorge seeds (`seed=1234`), `StartingLandform.paint_line()` (`utils/starting_landform.gd:416`)
-   runs an O(`4.20M samples x 175 segments`) pure-GDScript loop for **38.3–38.6 s**, whose result `LandformPrims`
+   runs an O(`4.20M samples x 175 segments`) pure-GDScript loop for **39.0–39.2 s**, whose result `LandformPrims`
    immediately overwrites via `TerraBridge.swap_surfaces()`. `NewMap.paint_starting_cover()` (`8.9 s`) and
-   `LandformPlacement.paint_sparse()` (`3.1 s`) add another **12.0 s** of pure-GDScript 4.2M-sample loops, plus
-   `TerraDerive.derive_full()` (`4.45–5.51 s`, 81–83% in `compose`, **1,350 MB** RAM, invoked twice by `LandformGrowth`).
-9. **Held 512 m Sculpt Frame Overhead — `69.6–80.2 ms` med / `93.6–130.3 ms` worst (settle `2.59–3.01 s`) `[NEW SURPRISE]`**:
-   Native `TerraDerive` held work takes only `3.29 ms`; the remaining `65–125 ms` per held frame comes from
-   main-thread GDScript/update work around the held stroke, alongside `53.4–58.5 ms` first Paint dab and
-   `4.75–5.38 s` `PainterSurfaces` whole-map zone rebuild.
-10. **Live River Settle (`18.4–23.2 s`), `16 MB` Flow Upload (`64.6–105.9 ms`), Metal Fence Timeout & `PainterOcclusion` (`170.7 ms` full / `42.3 ms` no-op)**:
-    Live river strokes upload a full `16.02 MB` `water_flow_map` (`65–106 ms`), stall settle for `18.4–23.2 s`,
-    and triggered `ERROR: timeout waiting for fence` in `PainterWaterTiles._merge_members()` under Metal `forward_plus`.
-    `PainterOcclusion.rebuild()` costs `170.7 ms` full (`collect 69.7 ms`, `bake 87.6 ms`) and `40.7–42.3 ms` even
-    on a no-op incremental pass.
+   `LandformPlacement.paint_sparse()` (`3.1 s`) add another **12.1 s** of pure-GDScript 4.2M-sample loops, plus
+   `TerraDerive.derive_full()` (`4.39–5.12 s`, 81–83% in `compose`, **1,350 MB** RAM, invoked twice by `LandformGrowth`).
+8. **Held 512 m Sculpt Frame Overhead — `68.6–68.8 ms` med / `72.3–89.2 ms` worst (settle `2.35–2.37 s`) `[NEW SURPRISE]`**:
+   Native `TerraDerive` held work takes only `3.29 ms`; the remaining `65–85 ms` per held frame comes from
+   main-thread GDScript/update work around the held stroke, alongside `50.5–60.0 ms` first Paint dab and
+   `4.71–4.81 s` `PainterSurfaces` whole-map zone rebuild.
+9. **Play Initial `GroundClipmap` Bake (`9.5–10.7 s`) & Steady-State Table Cost (`36.0 / 46.6 ms`)**:
+   Once settled, `GroundClipmap` cuts `table_18m` by `-13.9 ms` (`mobile`) / `-11.6 ms` (`forward_plus`)
+   against Authoring (`49.9 / 58.2 ms`), and clean Play VRAM is `2.54–2.58 GB` (`mobile`) / `2.81–2.86 GB`
+   (`forward_plus`) — but the initial post-load clipmap bake takes `9.5–10.7 s` across 512 m and table-view
+   frame times remain 2.2–2.8x over the `16.7 ms` 60 FPS target (with `12.8M` shadow primitives even at `18 m`).
+10. **Live River Settle (`16.8–17.5 s`), `16 MB` Flow Upload (`78.6–84.5 ms`) & `PainterOcclusion` (`168.4–169.0 ms` full / `40.3–40.5 ms` no-op)**:
+    Live river strokes upload a full `16.02 MB` `water_flow_map` (`79–84 ms`) and take `16.8–17.5 s` to settle.
+    `PainterOcclusion.rebuild()` costs `168–169 ms` full (`collect 68.6–69.1 ms`, `bake 85.9–87.1 ms`) and
+    `40.3–40.5 ms` even on a no-op incremental pass.
 
