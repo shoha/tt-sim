@@ -113,16 +113,19 @@ func test_sparse_water_pack_512m_upload_vram_reclamation_and_flow_precision() ->
 		1024 * 1024,
 		"held 512m upload < 1 MB (got %d bytes)" % pack.last_upload_bytes
 	)
-	gut.p(
-		(
-			"512m sparse WaterPack: active=%d/%d slices, VRAM=%.2f MB, held upload=%d KB (%d tiles)"
-			% [
-				pack.active_slices(),
-				pack.allocated_slices(),
-				pack.vram_bytes() / 1048576.0,
-				pack.last_upload_bytes / 1024,
-				pack.last_uploaded_tiles,
-			]
+	(
+		gut
+		. p(
+			(
+				"512m sparse WaterPack: active=%d/%d slices, VRAM=%.2f MB, held upload=%d KB (%d tiles)"
+				% [
+					pack.active_slices(),
+					pack.allocated_slices(),
+					pack.vram_bytes() / 1048576.0,
+					pack.last_upload_bytes / 1024,
+					pack.last_uploaded_tiles,
+				]
+			)
 		)
 	)
 
@@ -277,8 +280,11 @@ func test_painter_water_shader_zero_new_varyings_and_dynamic_wg_tile() -> void:
 	assert_true(src.contains("uniform sampler2DArray fld_arr"), "fld_arr is sampler2DArray")
 	assert_true(src.contains("uniform sampler2D fld_lut"), "fld_lut declared")
 	assert_true(
-		src.contains("int wg_tile = max(textureSize(wg_layers, 0).x - 2, 1);"),
-		"wg_layers derives wg_tile dynamically for both TILE=64 and TILE=128"
+		(
+			src.contains("ivec3 lsz = textureSize(wg_layers, 0);")
+			and src.contains("int wg_tile_side = max(lsz.x - 2, 1);")
+		),
+		"wg_layers derives wg_tile_side dynamically for both TILE=64 and TILE=128"
 	)
 	assert_false(src.contains("tile * 64 + 1"), "no hardcoded TILE=64 in wg_layers lookup")
 
@@ -373,16 +379,22 @@ func test_terra_water_bodies_follow_skips_dry_tiles_via_derive_and_clears_remove
 	var derive := TerraCache.derive_for(terra, doc)
 	var bodies := TerraWaterBodies.new()
 	add_child_autofree(bodies)
-	var total_tiles := TerraWaterBodies.tiles_of(
-		Vector2i(doc.samples_x(), doc.samples_z()),
-		Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	).size()
+	var total_tiles := (
+		TerraWaterBodies
+		. tiles_of(
+			Vector2i(doc.samples_x(), doc.samples_z()),
+			Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+		)
+		. size()
+	)
 	bodies.follow(derive, doc)
 	assert_lt(
 		bodies.last_cut,
 		total_tiles / 2,
-		"dry tiles skipped via derive.tile_has_water (%d cut vs %d total)"
-		% [bodies.last_cut, total_tiles]
+		(
+			"dry tiles skipped via derive.tile_has_water (%d cut vs %d total)"
+			% [bodies.last_cut, total_tiles]
+		)
 	)
 	bodies.finish()
 	assert_gt(bodies.bodies().size(), 0, "pond tile built collision body")
@@ -613,9 +625,7 @@ func test_water_pack_upload_false_growth_all_dry_lut_clear_and_detach_unbind() -
 	wf.detach()
 	assert_null(wf_mat.get_shader_parameter(&"fld_lut"), "detach clears fld_lut")
 	assert_eq(
-		wf_mat.get_shader_parameter(&"fld_tiles"),
-		Vector2i.ZERO,
-		"detach resets fld_tiles to zero"
+		wf_mat.get_shader_parameter(&"fld_tiles"), Vector2i.ZERO, "detach resets fld_tiles to zero"
 	)
 
 
@@ -727,12 +737,16 @@ func test_water_bodies_native_version_mismatch_and_scatter_crop_capability_refus
 		)
 		assert_eq(ScatterNative._refusal([], true), "", "cropped job accepted with crop capability")
 		assert_eq(
-			ScatterNative._refusal([], true, "ttscatter 11 curves water chunk fields wfield2 terra"),
+			ScatterNative._refusal(
+				[], true, "ttscatter 11 curves water chunk fields wfield2 terra"
+			),
 			"crop",
 			"cropped job refused on stale library missing crop capability"
 		)
 		assert_eq(
-			ScatterNative._refusal([], false, "ttscatter 11 curves water chunk fields wfield2 terra"),
+			ScatterNative._refusal(
+				[], false, "ttscatter 11 curves water chunk fields wfield2 terra"
+			),
 			"",
 			"uncropped job still accepted without crop capability"
 		)
@@ -818,12 +832,15 @@ func test_arrival_does_not_rebase_after_idle_and_empty_target_tiles_skips_all_dr
 	# Advance clock 2.5 s so arrival is completely idle, then add a small 1-tile pond.
 	wf_mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, 102.5)
 	assert_false(wf.arrival.playing(102.5), "arrival is idle before second settled edit")
-	s.apply(
-		{
-			"op": "add",
-			"kind": TerraCore.POND_DABS,
-			"data": PackedFloat32Array([0.6, 18.0, 18.0, 18.5, 18.5, 2.0]),
-		}
+	(
+		s
+		. apply(
+			{
+				"op": "add",
+				"kind": TerraCore.POND_DABS,
+				"data": PackedFloat32Array([0.6, 18.0, 18.0, 18.5, 18.5, 2.0]),
+			}
+		)
 	)
 	for _i in 600:
 		if s.is_ready() and not wf.updating():
@@ -871,4 +888,3 @@ func test_water_dist_crop_defers_edt_to_worker_and_matches_full_grid() -> void:
 			if absf(want - got) > 1e-5:
 				mismatches += 1
 	assert_eq(mismatches, 0, "worker-computed cropped water_dist matches full grid bit-for-bit")
-
