@@ -118,7 +118,7 @@ static func shadow_proxy_mesh() -> ArrayMesh:
 		return _shadow_proxy_mesh
 	var a: Array = []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+	var verts := PackedVector3Array(
 		[
 			Vector3(0.0, 1.0, 0.0),
 			Vector3(1.0, 0.0, 0.0),
@@ -128,32 +128,34 @@ static func shadow_proxy_mesh() -> ArrayMesh:
 			Vector3(0.0, -1.0, 0.0),
 		]
 	)
+	a[Mesh.ARRAY_VERTEX] = verts
+	a[Mesh.ARRAY_NORMAL] = verts
 	a[Mesh.ARRAY_INDEX] = PackedInt32Array(
 		[
 			0,
-			2,
 			1,
-			0,
-			3,
 			2,
 			0,
-			4,
+			2,
 			3,
 			0,
-			1,
-			4,
-			5,
-			1,
-			2,
-			5,
-			2,
-			3,
-			5,
 			3,
 			4,
-			5,
+			0,
 			4,
 			1,
+			5,
+			2,
+			1,
+			5,
+			3,
+			2,
+			5,
+			4,
+			3,
+			5,
+			1,
+			4,
 		]
 	)
 	var mesh := ArrayMesh.new()
@@ -747,7 +749,7 @@ func should_activate_bushes(camera: Camera3D, fade_active: bool = false) -> bool
 
 ## Whether un-impostored live bushes should hide at wide overview (>= 140 m, 6% hysteresis).
 func should_fallback_cull_bushes(camera: Camera3D, fade_active: bool = false) -> bool:
-	if force_mode < 0 or fade_active:
+	if not enabled or force_mode < 0 or fade_active:
 		return false
 	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return false

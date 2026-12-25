@@ -131,7 +131,8 @@ PackedFloat32Array TTMapCodecNative::snap_rows(const PackedFloat32Array &flat, d
 Dictionary TTMapCodecNative::canonicalize_surfaces(
 		const PackedByteArray &planes, int64_t count, int64_t used) const {
 	Dictionary result;
-	if (count < 0 || used < 0 || used > 256 || planes.size() != count * 8) {
+	if (count < 0 || used < 0 || used > 256 || (planes.size() % 8) != 0 ||
+			count != (planes.size() / 8)) {
 		return result;
 	}
 	std::vector<uint8_t> out_vec;
@@ -170,7 +171,8 @@ int64_t TTMapCodecNative::first_bad_height(
 Dictionary TTMapCodecNative::deinterleave_biomes(
 		const PackedByteArray &rg, int64_t count, int64_t max_slot) const {
 	Dictionary result;
-	if (count < 0 || max_slot < 0 || max_slot > 255 || rg.size() != count * 2) {
+	if (count < 0 || max_slot < 0 || max_slot > 255 || (rg.size() % 2) != 0 ||
+			count != (rg.size() / 2)) {
 		return result;
 	}
 	std::vector<uint8_t> slots_vec;

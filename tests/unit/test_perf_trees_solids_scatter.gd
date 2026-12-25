@@ -249,8 +249,48 @@ func test_bush_fallback_cull_without_baked_atlas_respects_hysteresis() -> void:
 	assert_false(trees.impostor.bush_fallback_culled, "130 m (< 131.6 m) restores live bushes")
 	assert_true((trees.bush_cells.values()[0]["nodes"][0] as Node3D).visible)
 
+	# Disabling impostor host suspends bush fallback culling even at wide overview.
+	cam.size = 320.0
+	trees.impostor.enabled = false
+	trees.impostor.update_zoom(trees, cam, PainterTrees.lod_for(cam.size), false)
+	assert_false(
+		trees.impostor.bush_fallback_culled, "enabled=false disables bush fallback culling"
+	)
+	assert_true(
+		(trees.bush_cells.values()[0]["nodes"][0] as Node3D).visible,
+		"live bushes stay visible when impostor.enabled is false"
+	)
+	trees.impostor.enabled = true
+
 	trees.release()
 	await get_tree().process_frame
+
+
+func test_shadow_proxy_mesh_has_outward_cw_winding_and_unit_normals() -> void:
+	var mesh := PainterTreeImpostor.shadow_proxy_mesh()
+	assert_eq(mesh.get_surface_count(), 1)
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	assert_eq(verts.size(), 6, "octahedron has 6 vertices")
+	assert_eq(normals.size(), 6, "octahedron carries unit vertex normals for shadow_normal_bias")
+	assert_eq(indices.size(), 24, "octahedron has 8 triangles (24 indices)")
+	for i in verts.size():
+		assert_almost_eq(normals[i].length(), 1.0, 1e-5, "vertex normal %d is unit length" % i)
+		assert_gt(normals[i].dot(verts[i]), 0.999, "vertex normal %d points outward" % i)
+	# Godot front faces use clockwise winding: (v2 - v0) x (v1 - v0) points outward.
+	for t in range(0, indices.size(), 3):
+		var v0 := verts[indices[t]]
+		var v1 := verts[indices[t + 1]]
+		var v2 := verts[indices[t + 2]]
+		var front_n := (v2 - v0).cross(v1 - v0)
+		var centroid := (v0 + v1 + v2) / 3.0
+		assert_gt(
+			front_n.dot(centroid),
+			0.0,
+			"triangle %d has outward Godot CW front-face winding" % (t / 3)
+		)
 
 
 func test_macro_solid_chunking_and_overview_shadow_visibility_budget() -> void:
@@ -517,6 +557,17 @@ func test_map_codec_native_grid_helpers_parity_against_gdscript() -> void:
 	assert_eq(dec["density"], PackedByteArray([10, 200, 128, 255]))
 	var enc := MapRowsCodec.interleave_biomes(dec["slots"], dec["density"])
 	assert_eq(enc, PackedByteArray([0, 10, 2, 200, 0, 128, 1, 255]))
+
+	# Hostile int64 overflow count arguments must fail cleanly without overflow or crash.
+	var huge := 9223372036854775807
+	assert_true(
+		MapRowsCodec.canonicalize_surfaces(planes, huge, 4).is_empty(),
+		"INT64_MAX count rejected cleanly by canonicalize_surfaces"
+	)
+	assert_true(
+		MapRowsCodec.deinterleave_biomes(rg, huge, 2).is_empty(),
+		"INT64_MAX count rejected cleanly by deinterleave_biomes"
+	)
 
 	# 4. first_bad_row parity
 	var rows := _make_rows([Vector2(1.0, 2.0), Vector2(3.0, 4.0)])
