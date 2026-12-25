@@ -82,10 +82,19 @@
     "CoatShell": "scifi_tech",
     "CoatTrim": "scifi_tech"
   },
+  "material_roles": {
+    "CoatShell": "primary",
+    "CoatTrim": "accent"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 400,
   "aesthetic_tags": [
     "scifi",
     "modern",
     "tactical",
-    "loose"
+    "loose",
+    "cloaks_boots",
+    "outfits"
   ]
 }

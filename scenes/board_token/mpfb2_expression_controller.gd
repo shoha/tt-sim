@@ -34,6 +34,8 @@ const WAVE_ACCENT_START := 0.16
 const WAVE_ACCENT_END := 0.80
 const CAST_GLOW_PEAK := 1.05
 const CAST_GLOW_STATIC := 0.85
+const FACE_STYLE_STRIDE := 32
+const MAX_FACE_MARK_INDEX := 16
 
 const COMBAT_CLIPS: Array[String] = ["combat_idle", "pose_heroic"]
 const KO_CLIPS: Array[String] = ["down01_start", "down01"]
@@ -92,7 +94,7 @@ func _init() -> void:
 
 
 ## Binds the BaseBody `MeshInstance3D` receiving the packed `face_state` instance uniform
-## (`xy = face_atlas_tile`, `z = face_arcane_glow`, `w = face_mark_index + face_style_index * 16`)
+## (`xy = face_atlas_tile`, `z = face_arcane_glow`, `w = face_mark_index + face_style_index * 32`)
 ## so tokens across all 3 face styles share one immutable body material.
 func bind_mesh(mesh: MeshInstance3D) -> void:
 	_mesh = mesh
@@ -102,13 +104,15 @@ func bind_mesh(mesh: MeshInstance3D) -> void:
 	_push_uniforms(true)
 
 
-## Sets the active UV2 face mark index (`0` = none, `1..8` = face_marks_atlas.png tile)
-## preserved in `face_state.w % 16` across all live expression updates.
+## Sets the active UV2 face mark index (`0` = none, `1..16` = face_marks_atlas.png tile)
+## preserved in `face_state.w % 32` across all live expression updates.
 func set_face_mark_index(idx: int) -> void:
 	_face_mark_explicit = true
-	var clamped := clampi(idx, 0, 8)
+	var clamped := clampi(idx, 0, MAX_FACE_MARK_INDEX)
 	if face_mark_index == clamped:
-		var cur_mark := int(round(_pushed_packed_w)) % 16 if _pushed_packed_w >= 0.0 else -1
+		var cur_mark := (
+			int(round(_pushed_packed_w)) % FACE_STYLE_STRIDE if _pushed_packed_w >= 0.0 else -1
+		)
 		if cur_mark == clamped:
 			return
 	face_mark_index = clamped
@@ -116,12 +120,14 @@ func set_face_mark_index(idx: int) -> void:
 
 
 ## Sets the active H4 face style layer (`0 = minimal_mini`, `1 = graphic_cel`,
-## `2 = sculpted_iconic`) preserved in `face_state.w / 16` across all live expression updates.
+## `2 = sculpted_iconic`) preserved in `face_state.w / 32` across all live expression updates.
 func set_face_style_index(idx: int) -> void:
 	_face_style_explicit = true
 	var clamped := clampi(idx, 0, 2)
 	if face_style_index == clamped:
-		var cur_style := int(round(_pushed_packed_w)) / 16 if _pushed_packed_w >= 0.0 else -1
+		var cur_style := (
+			int(round(_pushed_packed_w)) / FACE_STYLE_STRIDE if _pushed_packed_w >= 0.0 else -1
+		)
 		if cur_style == clamped:
 			return
 	face_style_index = clamped
@@ -408,13 +414,17 @@ func _push_uniforms(force: bool) -> void:
 		if prev is Vector4:
 			prev_packed = maxi(int(round((prev as Vector4).w)), 0)
 			has_prev = true
-	var mark_idx := face_mark_index if (_face_mark_explicit or not has_prev) else (prev_packed % 16)
+	var mark_idx := (
+		face_mark_index
+		if (_face_mark_explicit or not has_prev)
+		else (prev_packed % FACE_STYLE_STRIDE)
+	)
 	var style_idx := (
 		face_style_index
 		if (_face_style_explicit or not has_prev)
-		else clampi(prev_packed / 16, 0, 2)
+		else clampi(prev_packed / FACE_STYLE_STRIDE, 0, 2)
 	)
-	var packed_w := float(mark_idx + style_idx * 16)
+	var packed_w := float(mark_idx + style_idx * FACE_STYLE_STRIDE)
 	var tile_changed := force or not current_tile.is_equal_approx(_pushed_tile)
 	var glow_changed := force or absf(current_arcane_glow - _pushed_glow) > 0.001
 	var packed_changed := force or absf(packed_w - _pushed_packed_w) > 0.001

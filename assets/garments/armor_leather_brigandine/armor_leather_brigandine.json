@@ -90,6 +90,11 @@
     "BrigandineStraps": "leather",
     "BrigandineStuds": "metal_gold"
   },
+  "material_roles": {
+    "BrigandineLeather": "leather",
+    "BrigandineStraps": "secondary",
+    "BrigandineStuds": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "rogue",

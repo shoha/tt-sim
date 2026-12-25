@@ -68,6 +68,7 @@ func register_manifest(manifest: Dictionary) -> bool:
 	normalized["two_handed"] = bool(manifest.get("two_handed", false))
 	normalized["hair_mode"] = str(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
 	normalized["proxy_silhouette"] = bool(manifest.get("proxy_silhouette", false))
+	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", false))
 	if not (normalized.get("tint_materials", null) is Array):
 		normalized["tint_materials"] = []
 	if not (normalized.get("material_types", null) is Dictionary):
@@ -131,6 +132,12 @@ func get_slots() -> PackedStringArray:
 	for k in keys:
 		slots.append(str(k))
 	return slots
+
+
+func is_assistive_aid(prop_id: String) -> bool:
+	if not _props_by_id.has(prop_id):
+		return false
+	return bool((_props_by_id[prop_id] as Dictionary).get("assistive_aid", false))
 
 
 static func _vec3_array(raw: Variant) -> Array[float]:

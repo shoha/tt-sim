@@ -82,10 +82,18 @@
     "DressFabric": "cloth_velvet",
     "DressBelt": "leather"
   },
+  "material_roles": {
+    "DressFabric": "primary",
+    "DressBelt": "leather"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 360,
   "aesthetic_tags": [
     "fantasy",
     "medieval",
     "casual",
-    "loose"
+    "loose",
+    "outfits"
   ]
 }

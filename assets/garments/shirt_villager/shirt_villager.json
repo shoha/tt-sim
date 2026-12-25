@@ -90,9 +90,15 @@
     "ShirtApron": "cloth_linen",
     "ShirtCord": "leather"
   },
+  "material_roles": {
+    "ShirtCloth": "primary",
+    "ShirtApron": "secondary",
+    "ShirtCord": "leather"
+  },
   "aesthetic_tags": [
     "folk",
     "medieval",
-    "casual"
+    "casual",
+    "outfits"
   ]
 }

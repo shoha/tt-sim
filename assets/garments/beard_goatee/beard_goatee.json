@@ -74,6 +74,9 @@
   "material_types": {
     "BeardGoatee": "hair"
   },
+  "material_roles": {
+    "BeardGoatee": "hair"
+  },
   "aesthetic_tags": [
     "grooming",
     "adventure",

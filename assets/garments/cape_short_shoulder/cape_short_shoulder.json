@@ -95,12 +95,16 @@
     "rogue",
     "cleric",
     "loose",
-    "cape"
+    "cape",
+    "cloaks_boots"
   ],
   "material_roles": {
     "CapeFabric": "secondary",
     "CapeTrim": "accent",
     "CapeClasp": "accent"
   },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 260,
   "visual_tris": 2148
 }

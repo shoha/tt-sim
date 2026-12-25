@@ -34,6 +34,7 @@ const ARCHETYPE_RING_INSET_BOTTOM := 6.0
 const PANE_ACTION_MIN_H := 36.0
 const SWATCH_TILE_SIZE := Vector2(36, 36)
 const SWATCH_GAP_PX := 6.0
+const SWATCH_MAX_COLS := 7
 const STANCE_TILE_SIZE := Vector2(124, 40)
 const BASE_TILE_SIZE := Vector2(124, 44)
 const SLIDER_LABEL_WIDTH := 88.0
@@ -191,12 +192,11 @@ static func build_colors_pane(on_color: Callable) -> Dictionary:
 		tiles.photo_icons = true
 		tiles.tile_min_size = SWATCH_TILE_SIZE
 		var swatches: Array = cdef.swatches
+		var row_cols := mini(swatches.size(), SWATCH_MAX_COLS)
+		var row_lines := ceili(float(swatches.size()) / float(maxi(row_cols, 1)))
 		tiles.custom_minimum_size = Vector2(
-			(
-				float(swatches.size()) * SWATCH_TILE_SIZE.x
-				+ float(maxi(swatches.size() - 1, 0)) * SWATCH_GAP_PX
-			),
-			SWATCH_TILE_SIZE.y
+			float(row_cols) * SWATCH_TILE_SIZE.x + float(maxi(row_cols - 1, 0)) * SWATCH_GAP_PX,
+			float(row_lines) * SWATCH_TILE_SIZE.y + float(maxi(row_lines - 1, 0)) * SWATCH_GAP_PX
 		)
 		tiles.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		for hex_v in swatches:
@@ -397,7 +397,7 @@ static func _custom_color_picker(
 	picker.theme_type_variation = &"Tile"
 	picker.edit_alpha = false
 	picker.custom_minimum_size = SWATCH_TILE_SIZE
-	picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	picker.tooltip_text = "Custom %s color" % label_text.to_lower()
 	var swatch_box := StyleBoxFlat.new()

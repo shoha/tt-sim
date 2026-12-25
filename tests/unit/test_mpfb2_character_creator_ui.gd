@@ -225,13 +225,13 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	)
 	var pbody_cel: MeshInstance3D = creator.preview.view.assembler.body_mesh
 	var st_cel: Vector4 = pbody_cel.get_instance_shader_parameter(&"face_state")
-	assert_eq(int(round(st_cel.w)) / 16, 1, "creator preview updates face_style layer to 1")
+	assert_eq(int(round(st_cel.w)) / 32, 1, "creator preview updates face_style layer to 1")
 	style_pills.segment(&"sculpted_iconic").pressed.emit()
 	assert_eq(
 		String(creator.recipe.face_style), "sculpted_iconic", "Face Style pill selects Iconic"
 	)
 	var st_ico: Vector4 = pbody_cel.get_instance_shader_parameter(&"face_state")
-	assert_eq(int(round(st_ico.w)) / 16, 2, "creator preview updates face_style layer to 2")
+	assert_eq(int(round(st_ico.w)) / 32, 2, "creator preview updates face_style layer to 2")
 	style_pills.segment(&"minimal_mini").pressed.emit()
 	assert_eq(
 		String(creator.recipe.face_style), "minimal_mini", "Face Style pill returns to Minimalist"

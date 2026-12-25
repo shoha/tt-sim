@@ -82,6 +82,10 @@
     "BeardBraidedDwarf": "hair",
     "BraidClaspGold": "metal_gold"
   },
+  "material_roles": {
+    "BeardBraidedDwarf": "hair",
+    "BraidClaspGold": "accent"
+  },
   "aesthetic_tags": [
     "grooming",
     "fantasy",

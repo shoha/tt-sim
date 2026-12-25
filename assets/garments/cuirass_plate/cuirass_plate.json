@@ -90,6 +90,11 @@
     "CuirassTrim": "metal_gold",
     "CuirassStraps": "leather"
   },
+  "material_roles": {
+    "CuirassSteel": "metal",
+    "CuirassTrim": "accent",
+    "CuirassStraps": "leather"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",

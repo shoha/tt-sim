@@ -58,6 +58,7 @@ static var _lod1_mesh_cache: Dictionary = {}  # lod_key -> ArrayMesh (bounded ho
 static var _live_lod1_refs: Dictionary = {}  # lod_key -> WeakRef(ArrayMesh)
 static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh (bounded hot LRU)
 static var _live_proxy_refs: Dictionary = {}  # proxy_key -> WeakRef(ArrayMesh)
+static var _live_hood_hair_cache: Dictionary = {}  # "hair_glb|hood_glb" -> Array[Mesh]
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -87,6 +88,7 @@ static func clear_recipe_caches() -> void:
 static func release_live_creator_templates() -> void:
 	_base_live_templates.clear()
 	_garment_live_templates.clear()
+	_live_hood_hair_cache.clear()
 
 
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
@@ -96,6 +98,7 @@ static func clear_caches() -> void:
 	_base_live_templates.clear()
 	_garment_templates.clear()
 	_garment_live_templates.clear()
+	_live_hood_hair_cache.clear()
 	_cpu_surface_cache.clear()
 	_sparse_decoded_lru.clear()
 	_proxy_topo_cache.clear()
@@ -856,6 +859,38 @@ static func _load_base_template_from_glb(base_glb_path: String) -> Dictionary:
 	}
 	loaded.free()
 	return tpl
+
+
+## Returns or builds cached live 50-blendshape hood-front clipped hair meshes for Character
+## Creator preview (`keep_live_morphs = true`). Preserves all blendshapes on kept front bangs
+## and cheek locks so live slider drags stay 100% locked inside the hood with 0 poke-through.
+static func get_or_build_live_hood_clipped_hair_meshes(
+	hair_glb_path: String, hood_glb_path: String = ""
+) -> Array[Mesh]:
+	var key := "%s|%s" % [hair_glb_path, hood_glb_path]
+	if _live_hood_hair_cache.has(key):
+		return (_live_hood_hair_cache[key] as Array[Mesh]).duplicate()
+
+	var hair_tpl := get_garment_template(hair_glb_path, true)
+	if hair_tpl.is_empty():
+		return []
+	var hood_frame: Dictionary = Mpfb2HoodHairClipper.DEFAULT_FRAME.duplicate()
+	if not hood_glb_path.is_empty():
+		var hood_tpl := get_garment_template(hood_glb_path, true)
+		if not hood_tpl.is_empty():
+			hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_template(hood_tpl)
+	# Extra 7 mm brow-dome clearance on neutral Basis-space live preview so live head_large/stout
+	# slider morphs never kiss the front hood brow leather trim.
+	hood_frame["extra_ceil_margin"] = 0.007
+
+	var clipped: Array[Mesh] = []
+	for entry_v in hair_tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var src_mesh := entry.get("mesh") as Mesh
+		if src_mesh != null:
+			clipped.append(Mpfb2HoodHairClipper.clip_live_mesh(src_mesh, hood_frame))
+	_live_hood_hair_cache[key] = clipped
+	return clipped.duplicate()
 
 
 ## Loads and caches a garment's meshes, pre-resolved bone-name skin binds, and materials.
