@@ -355,6 +355,15 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	else:
 		out["face_mark"] = ""
 
+	# Favor the locked tabletop default (minimal_mini) while sampling graphic_cel & sculpted_iconic.
+	var style_roll := rng.randf()
+	if style_roll < 0.55:
+		out["face_style"] = "minimal_mini"
+	elif style_roll < 0.85:
+		out["face_style"] = "graphic_cel"
+	else:
+		out["face_style"] = "sculpted_iconic"
+
 	out["garments"] = garments
 	out["props"] = props
 

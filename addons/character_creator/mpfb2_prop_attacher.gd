@@ -120,6 +120,11 @@ static func apply_view_tints(
 	assembler.set_skin_color(colors["skin"] as Color)
 	assembler.set_eye_color(colors["eyes"] as Color)
 	assembler.set_eyebrow_color(colors["eyebrows"] as Color)
+	assembler.set_face_style(
+		CharacterCreatorRecipe.face_style_index(
+			String(norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+		)
+	)
 	assembler.set_face_mark(
 		CharacterCreatorRecipe.face_mark_index(String(norm.get("face_mark", ""))),
 		colors["face_mark"] as Color
@@ -222,13 +227,16 @@ static func build_addon_recipe(
 	addon_recipe.garment_material_tints = garment_mat_tints
 	addon_recipe.equipped_props = (norm.get("props", {}) as Dictionary).duplicate(true)
 	addon_recipe.prop_material_tints = CharacterCreatorRecipe.resolve_prop_material_tints(norm, cat)
+	addon_recipe.face_style = String(
+		norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE)
+	)
 	addon_recipe.face_mark = String(norm.get("face_mark", ""))
 	addon_recipe.face_mark_color = colors.get("face_mark", Color(0.659, 0.267, 0.220, 1.0)) as Color
 	addon_recipe.sliders = (norm.get("sliders", {}) as Dictionary).duplicate(true)
 	return addon_recipe
 
 
-## Syncs Wave 10 face mark state & additive hand grip curl onto view controllers.
+## Syncs Wave 10/11 face mark, face style, and additive hand grip curl onto view controllers.
 static func sync_view_controllers(
 	norm: Dictionary,
 	colors: Dictionary,
@@ -236,7 +244,11 @@ static func sync_view_controllers(
 	living_modifier: SkeletonModifier3D
 ) -> void:
 	var mark_idx := CharacterCreatorRecipe.face_mark_index(String(norm.get("face_mark", "")))
+	var style_idx := CharacterCreatorRecipe.face_style_index(
+		String(norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+	)
 	if expression_controller != null:
+		expression_controller.call("set_face_style_index", style_idx)
 		expression_controller.call("set_face_mark_index", mark_idx)
 	if living_modifier != null and is_instance_valid(living_modifier):
 		var hands := resolve_grip_hands(norm.get("props", {}) as Dictionary)

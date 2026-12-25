@@ -96,6 +96,7 @@ var slider_rows: Dictionary = {}
 var wardrobe_rows: Dictionary = {}
 var prop_rows: Dictionary = {}
 var headgear_tiles: TileRow
+var face_style_pills: SegmentPills
 var face_accessory_tiles: TileRow
 var face_mark_tiles: TileRow
 var clothing_filter_pills: SegmentPills
@@ -367,6 +368,14 @@ func pick_face_accessory(item_id: String) -> void:
 		pick_garment("accessory", item_id)
 	else:
 		pick_prop("face_accessory", item_id)
+
+
+## Selects the H4 2D painted face style ("minimal_mini", "graphic_cel", or "sculpted_iconic").
+func pick_face_style(style_id: String) -> void:
+	var next := recipe.duplicate(true)
+	next["face_style"] = CharacterCreatorRecipe.normalize_face_style(style_id)
+	_apply(next)
+	set_portrait(true)
 
 
 ## Selects or clears the zero-geometry UV2 face mark (`scar_eye`, `freckles`, etc.).
@@ -659,8 +668,9 @@ func _build_body_tab() -> Control:
 
 func _build_hair_face_tab() -> Control:
 	var built: Dictionary = _gear_panes().build_hair_face_pane(
-		pick_garment, pick_prop, pick_face_accessory, pick_face_mark
+		pick_face_style, pick_garment, pick_prop, pick_face_accessory, pick_face_mark
 	)
+	face_style_pills = built.face_style_pills
 	for sid in (built.garment_rows as Dictionary).keys():
 		wardrobe_rows[sid] = built.garment_rows[sid]
 	for sid in (built.prop_rows as Dictionary).keys():
@@ -765,6 +775,15 @@ func _sync_controls() -> void:
 		if head_id.is_empty():
 			head_id = String(garments.get("head", ""))
 		headgear_tiles.select(StringName(head_id))
+
+	if face_style_pills != null:
+		face_style_pills.select(
+			StringName(
+				CharacterCreatorRecipe.normalize_face_style(
+					String(recipe.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+				)
+			)
+		)
 
 	if face_accessory_tiles != null:
 		var face_acc := String(props.get("face_accessory", ""))

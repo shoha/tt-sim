@@ -50,9 +50,11 @@ const RIGID_HEADGEAR_TAGS: Dictionary = {
 }
 
 
-## Builds Tab 3 (Hair & Face): Hair (11), Facial Hair (5), Horns & Features (3),
-## Face Accessories (6 rigid + Sci-Fi Visor), and Face Marks (8).
+## Builds Tab 3 (Hair & Face): Face Style SegmentPills (Minimalist, Graphic Cel, Iconic),
+## Hair (11), Facial Hair (5), Horns & Features (3), Face Accessories (6 rigid + Sci-Fi Visor),
+## and Face Marks (8).
 static func build_hair_face_pane(
+	on_face_style: Callable,
 	on_garment: Callable,
 	on_prop: Callable,
 	on_face_accessory: Callable,
@@ -60,9 +62,34 @@ static func build_hair_face_pane(
 ) -> Dictionary:
 	var pane := _pane_box("HairFacePane")
 	pane.add_child(_title_row("Hair & Face"))
-	pane.add_child(
-		_caption("Style hair, facial hair, fantasy horns, face accessories, and painted marks.")
+	pane.add_child(_caption("Pick a painted face style, hair, horns, face accessories, and marks."))
+
+	var style_field := VBoxContainer.new()
+	style_field.name = "FaceStyleField"
+	style_field.theme_type_variation = &"BoxContainerTight"
+	style_field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style_heading := Label.new()
+	style_heading.name = "Label"
+	style_heading.text = "Face Style"
+	style_heading.theme_type_variation = &"BodyState"
+	style_field.add_child(style_heading)
+
+	var style_pills := SegmentPills.new()
+	style_pills.name = "FaceStylePills"
+	for sdef in CharacterCreatorRecipe.FACE_STYLES:
+		style_pills.add_segment(
+			StringName(String(sdef.id)), String(sdef.label), String(sdef.description)
+		)
+	style_pills.select(StringName(CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+	style_pills.segment_selected.connect(
+		func(id: StringName) -> void:
+			AudioManager.play(&"tick")
+			on_face_style.call(String(id))
 	)
+	style_field.add_child(style_pills)
+	pane.add_child(style_field)
+
+	pane.add_child(HSeparator.new())
 
 	var garment_by_slot := _wardrobe_slots_by_id()
 	var prop_by_slot := _prop_slots_by_id()
@@ -120,6 +147,7 @@ static func build_hair_face_pane(
 
 	return {
 		"pane": pane,
+		"face_style_pills": style_pills,
 		"garment_rows": garment_rows,
 		"prop_rows": prop_rows,
 		"face_accessory_tiles": built_face["tiles"],

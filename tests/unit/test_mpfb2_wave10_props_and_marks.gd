@@ -69,6 +69,11 @@ func test_pre_wave10_recipe_normalizes_backward_compatibly_with_new_defaults() -
 	}
 	var norm := CharacterCreatorRecipe.normalized(legacy_mpfb2)
 	assert_eq(norm["props"], {}, "missing props normalizes to empty dict")
+	assert_eq(
+		String(norm["face_style"]),
+		CharacterCreatorRecipe.DEFAULT_FACE_STYLE,
+		"missing face_style defaults to minimal_mini"
+	)
 	assert_eq(String(norm["face_mark"]), "", "missing face_mark normalizes to empty string")
 	assert_eq(norm["prop_material_tints"], {}, "missing prop_material_tints normalizes cleanly")
 	assert_true(
@@ -79,7 +84,20 @@ func test_pre_wave10_recipe_normalizes_backward_compatibly_with_new_defaults() -
 		"colors.face_mark backfilled on legacy recipe"
 	)
 	var rt: Dictionary = AvatarRecipe.normalized(JSON.parse_string(JSON.stringify(norm)))
-	assert_eq(rt, norm, "Wave 10 recipe survives JSON + AvatarRecipe round-trip identically")
+	assert_eq(rt, norm, "Wave 10/11 recipe survives JSON + AvatarRecipe round-trip identically")
+
+	# CharacterRecipe Resource to_dict()/from_dict() preserves face_style and defaults missing cleanly.
+	var cr := CharacterRecipe.new()
+	cr.face_style = "graphic_cel"
+	var cr_rt := CharacterRecipe.from_dict(cr.to_dict())
+	assert_eq(cr_rt.face_style, "graphic_cel", "CharacterRecipe preserves face_style")
+	var legacy_cr_dict := cr.to_dict()
+	legacy_cr_dict.erase("face_style")
+	assert_eq(
+		CharacterRecipe.from_dict(legacy_cr_dict).face_style,
+		"minimal_mini",
+		"CharacterRecipe.from_dict defaults missing face_style to minimal_mini"
+	)
 
 
 func test_two_handed_conflict_clearing_and_hair_mode_rules() -> void:
@@ -336,6 +354,12 @@ func test_face_marks_atlas_shader_slot_and_expression_controller_preservation() 
 				if raw_img.get_pixel(px, py).a > 0.15:
 					opaque_px += 1
 		assert_gt(opaque_px, 5, "face_marks_atlas tile %d has painted decal pixels" % (idx + 1))
+
+	# Verify H4 alignment: scar_eye crosses H4 left eye & nose_bandage sits on nose bridge.
+	var scar_eye_px := raw_img.get_pixel(int(round(0.2831 * 256.0)), int(round(0.3900 * 256.0)))
+	assert_gt(scar_eye_px.a, 0.35, "scar_eye aligns directly across H4 left eye (0.2831, 0.3900)")
+	var bandage_px := raw_img.get_pixel(3 * 256 + 128, 256 + int(round(0.518 * 256.0)))
+	assert_gt(bandage_px.a, 0.80, "nose_bandage sits centered on H4 nose bridge (0.500, 0.518)")
 
 	# Verify both shaders stay <= 10/16 instance uniforms (TokenGhost pins 14..15).
 	var common_src := FileAccess.get_file_as_string(

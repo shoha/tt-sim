@@ -169,6 +169,55 @@ void ttsim_gouache_ramp(
 	out_lit = mix(lit, mid * 0.88, clamp(fold_dark * 0.85, 0.0, 0.85));
 }
 
+// Warm hemoglobin 3-step matte gouache ramp for skin & faces:
+// replaces cold blue-violet shadow pull with warm subsurface hemoglobin shading while preserving
+// live PR #16 Season/Mood globals, lifting shadow floors on deep complexions (#6b412a), and
+// shifting cool/fantasy sage complexions (#9bb4a0) cleanly toward warm olive instead of mud.
+void ttsim_skin_gouache_ramp(
+	vec3 base_col,
+	float brush_dab,
+	float face_protect,
+	float face_shade_lift,
+	float warm_mix,
+	out vec3 out_shd,
+	out vec3 out_mid,
+	out vec3 out_lit
+) {
+	vec4 shade_tint = ttsim_mood_shade();
+	vec4 lit_tint = ttsim_mood_lit();
+	float shade_floor = ttsim_mood_shade_floor();
+
+	vec3 mid = base_col * mix(0.965, 1.045, brush_dab);
+	float lum = max(dot(mid, TTSIM_LUMA), 0.02);
+
+	float deep_boost = smoothstep(0.22, 0.05, lum) * 0.10;
+	float face_floor = mix(shade_floor, clamp(0.76 + deep_boost, 0.0, 0.86), face_shade_lift);
+	float shd_depth = mix(shade_floor, face_floor, face_protect);
+	vec3 raw_shd = mid * shd_depth;
+
+	float cool_sage = clamp((mid.g - mid.r) * 3.8, 0.0, 1.0);
+	vec3 hemo_mult = mix(vec3(0.94, 0.69, 0.62), vec3(0.88, 0.82, 0.72), cool_sage);
+	vec3 warm_shift = mid * hemo_mult * (shd_depth * 1.17);
+
+	vec3 mood_shd = shade_tint.rgb * (lum * shd_depth * 1.28);
+	float mood_pull = shade_tint.a * mix(0.48, 0.18, face_protect);
+
+	vec3 shd = mix(raw_shd, warm_shift, clamp(warm_mix, 0.0, 0.88));
+	shd = mix(shd, mood_shd, clamp(mood_pull, 0.0, 0.36));
+
+	float lift = lit_tint.a;
+	vec3 lit = mix(
+		mid * (1.06 + lift * 0.32),
+		mid * lit_tint.rgb * 1.13 + vec3(0.022) * lift,
+		0.54
+	);
+	lit = ttsim_albedo_knee(lit, 1.03, 0.86);
+
+	out_shd = shd;
+	out_mid = mid;
+	out_lit = lit;
+}
+
 // Evaluates the 3-step matte gouache ramp for the directional key light + cast shadow +
 // interior light pools + inline PainterAir aerial haze (skipped in isolated preview stages).
 vec3 ttsim_gouache_eval_directional(

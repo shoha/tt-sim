@@ -49,8 +49,7 @@ if [[ -d "${SOURCE_ROOT}/assets/props" ]]; then
 	sync_tree "assets/props"
 fi
 sync_tree "assets/materials" \
-	--exclude='face_atlas_2d.png' \
-	--exclude='face_atlas_2d_mask.png' \
+	--exclude='face_atlas_2d*.png' \
 	--exclude='face_marks_atlas.png'
 
 SOURCE_REV="$(git -C "${SOURCE_ROOT}" rev-parse HEAD 2>/dev/null || echo "unknown")"
