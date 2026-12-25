@@ -110,6 +110,17 @@ float live_wet_keep(vec3 p) {
 }
 const int LIVE_WATER_TILE = 128;
 
+// Sparse tile lookup in live_water_tex: layer 0 holds the tile-to-slot LUT at texel (t.x, t.y),
+// where 0 means dry (no allocated layer; depth 0) and >= 1 is the 1-based wet layer index.
+int live_water_slot(ivec2 t) {
+	ivec3 sz = textureSize(live_water_tex, 0);
+	if (sz.z <= 1 || t.x < 0 || t.y < 0 || t.x >= sz.x || t.y >= sz.y) {
+		return 0;
+	}
+	int slot = int(texelFetch(live_water_tex, ivec3(t.x, t.y, 0), 0).r + 0.5);
+	return (slot > 0 && slot < sz.z) ? slot : 0;
+}
+
 // True where a plant at world `origin` stands in the live stroke's water (its origin's nearest
 // derive sample at least LIVE_WATER_HIDE_DEPTH deep) while the give-way has any strength.
 bool live_water_covers(vec3 origin) {
@@ -121,8 +132,11 @@ bool live_water_covers(vec3 origin) {
 		return false;
 	}
 	ivec2 t = s / LIVE_WATER_TILE;
-	int layer = t.y * int(live_water_b.x) + t.x;
-	float depth = texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, layer), 0).g;
+	int slot = live_water_slot(t);
+	if (slot <= 0) {
+		return false;
+	}
+	float depth = texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, slot), 0).g;
 	return depth >= LIVE_WATER_HIDE_DEPTH;
 }
 
@@ -146,7 +160,11 @@ float live_water_give(vec3 p) {
 	}
 	vec2 u = f - vec2(s);
 	ivec2 t = s / LIVE_WATER_TILE;
-	ivec3 at = ivec3(s - t * LIVE_WATER_TILE + 1, t.y * int(live_water_b.x) + t.x);
+	int slot = live_water_slot(t);
+	if (slot <= 0) {
+		return 1.0;
+	}
+	ivec3 at = ivec3(s - t * LIVE_WATER_TILE + 1, slot);
 	float d00 = texelFetch(live_water_tex, at, 0).g;
 	float d10 = texelFetch(live_water_tex, at + ivec3(1, 0, 0), 0).g;
 	float d01 = texelFetch(live_water_tex, at + ivec3(0, 1, 0), 0).g;
@@ -198,7 +216,11 @@ vec2 live_water_at(vec2 p) {
 		return vec2(0.0);
 	}
 	ivec2 t = s / LIVE_WATER_TILE;
-	return texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, t.y * int(live_water_b.x) + t.x), 0).rg;
+	int slot = live_water_slot(t);
+	if (slot <= 0) {
+		return vec2(0.0);
+	}
+	return texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, slot), 0).rg;
 }
 
 // How far from world `p` along `dir` the held water stays wet, walked out to `reach` meters.

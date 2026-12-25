@@ -527,6 +527,8 @@ const float FACE_TEAL_SHALLOW = 0.4;
 // its level; a fragment is dropped where dry or where the field (fld_a) already holds water, so
 // the grid only leads the painted field at the stroke's tip.
 instance uniform bool wg_on = false;
+// Sparse WaterGrid per-tile offset: xy map-frame origin (m), z sparse layer slot, w > 0.5 active.
+instance uniform vec4 wg_tile = vec4(0.0);
 uniform sampler2DArray wg_layers : filter_nearest, repeat_disable;
 uniform int wg_tiles_x = 1;
 const float FIELD_FLAG = -7.0;
@@ -789,15 +791,29 @@ void vertex() {
 	}
 	float wg_depth = 1.0;
 	if (wg_on) {
-		// A live stroke's water tile (WaterGrid): the vertex stands at its layer's level; no custom
-		// data, so it takes the depth-buffer path, as a plane does. Derive tile side dynamically so
-		// both TILE = 64 and TILE = 128 derive grids sample cleanly.
-		ivec2 s = ivec2(UV + 0.5);
-		int t = int(UV2.x + 0.5);
-		ivec2 tile = ivec2(t % max(wg_tiles_x, 1), t / max(wg_tiles_x, 1));
-		int wg_tile = max(textureSize(wg_layers, 0).x - 2, 1);
-		ivec2 local = clamp(s - tile * wg_tile + 1, ivec2(0), ivec2(wg_tile + 1));
-		vec2 lv = texelFetch(wg_layers, ivec3(local, t), 0).rg;
+		// A live stroke's water tile (WaterGrid): the vertex stands at its sparse layer's level;
+		// no custom data, so it takes the depth-buffer path, as a plane does. Layer 0 of wg_layers
+		// holds the tile-to-slot LUT (0 = dry, >= 1 = wet layer slot).
+		ivec3 lsz = textureSize(wg_layers, 0);
+		int wg_tile_side = max(lsz.x - 2, 1);
+		ivec2 local;
+		int slot = 0;
+		if (wg_tile.w > 0.5) {
+			VERTEX.xz += wg_tile.xy;
+			local = clamp(ivec2(UV + 0.5) + 1, ivec2(0), ivec2(wg_tile_side + 1));
+			slot = int(wg_tile.z + 0.5);
+		} else {
+			ivec2 s = ivec2(UV + 0.5);
+			int t = int(UV2.x + 0.5);
+			ivec2 tile = ivec2(t % max(wg_tiles_x, 1), t / max(wg_tiles_x, 1));
+			local = clamp(s - tile * wg_tile_side + 1, ivec2(0), ivec2(wg_tile_side + 1));
+			if (lsz.z > 1 && tile.x >= 0 && tile.y >= 0 && tile.x < lsz.x && tile.y < lsz.y) {
+				slot = int(texelFetch(wg_layers, ivec3(tile.x, tile.y, 0), 0).r + 0.5);
+			}
+		}
+		vec2 lv = (slot > 0 && slot < lsz.z)
+			? texelFetch(wg_layers, ivec3(local, slot), 0).rg
+			: vec2(0.0);
 		VERTEX.y = lv.r;
 		NORMAL = vec3(0.0, 1.0, 0.0);
 		wg_depth = lv.g;

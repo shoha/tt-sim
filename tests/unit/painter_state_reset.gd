@@ -68,6 +68,7 @@ static var switches: Array = [
 	[TerraCore, "native_version_override_for_tests"],
 	[TerraCore, "open_core_fallback_for_tests"],
 	[TerraBridge, "handover_cap_usec"],
+	[GroundGrid, "keep_layer_mirrors_for_tests"],
 	[PainterWaterPack, "verify"],
 	[PainterTreeTablesNative, "force_gdscript"],
 	[PainterTreeTablesNative, "version_override_for_tests"],

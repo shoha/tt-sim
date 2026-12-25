@@ -1683,7 +1683,7 @@ void vertex() {
 		// normal from the derive's tiles, and UV the map XZ the chunks carry.
 		vec3 grid_pos;
 		vec3 grid_nrm;
-		grid_vertex(ivec2(UV + 0.5), grid_pos, grid_nrm);
+		grid_vertex(ivec2(UV + grid_tile.xy + 0.5), grid_pos, grid_nrm);
 		VERTEX = grid_pos;
 		NORMAL = grid_nrm;
 		UV = grid_pos.xz;

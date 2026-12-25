@@ -133,8 +133,13 @@ func test_a_grid_draws_only_while_the_painted_water_is_behind() -> void:
 	assert_false(grid.visible, "hidden once the painted water shows the ground's landing")
 	assert_gt(grid.upload(out.get("wl_rect", Rect2i()), n), 0, "the landing's layers land")
 	for t in int(n.call("tiles_x")) * int(n.call("tiles_y")):
-		var want: PackedByteArray = n.call("tile_bytes", t, WaterGrid.KIND_WATER)
-		assert_eq(grid.layer(t).get_data(), want, "tile %d's layer is the derive's" % t)
+		if bool(n.call("tile_has_water", t)):
+			var want: PackedByteArray = n.call("tile_bytes", t, WaterGrid.KIND_WATER)
+			assert_not_null(grid.layer(t), "wet tile %d has sparse layer" % t)
+			if grid.layer(t) != null:
+				assert_eq(grid.layer(t).get_data(), want, "tile %d's layer is the derive's" % t)
+		else:
+			assert_null(grid.layer(t), "dry tile %d has no allocated sparse layer" % t)
 	seqs.ground = 6
 	grid._process(0.0)
 	assert_true(grid.visible, "drawn again when the ground lands ahead of it")
@@ -290,9 +295,13 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	var derive := s.settled_derive()
 	var off := 0
 	for t in int(derive.call("tiles_x")) * int(derive.call("tiles_y")):
-		var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
-		off += 0 if grid.layer(t).get_data() == want else 1
-	assert_eq(off, 0, "every layer holds the derive's water")
+		var img := grid.layer(t)
+		if bool(derive.call("tile_has_water", t)):
+			var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
+			off += 0 if img != null and img.get_data() == want else 1
+		else:
+			off += 0 if img == null else 1
+	assert_eq(off, 0, "every wet layer holds the derive's water and dry tiles stay sparse")
 	assert_gt(grid.shown(), 0, "the river's tiles are drawn")
 	# Rule 1: the pen meets the ground the stroke started from; the drawn ground is carved.
 	var brush := BrushTool.new()
@@ -461,9 +470,13 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 		return
 	var off := 0
 	for t in int(derive.call("tiles_x")) * int(derive.call("tiles_y")):
-		var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
-		off += 0 if grid.layer(t).get_data() == want else 1
-	assert_eq(off, 0, "every layer holds the derive's water")
+		var img := grid.layer(t)
+		if bool(derive.call("tile_has_water", t)):
+			var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
+			off += 0 if img != null and img.get_data() == want else 1
+		else:
+			off += 0 if img == null else 1
+	assert_eq(off, 0, "every wet layer holds the derive's water and dry tiles stay sparse")
 	assert_gt(grid.shown(), 0, "the river's tiles are drawn")
 	ScatterShrink.running += 1
 	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")

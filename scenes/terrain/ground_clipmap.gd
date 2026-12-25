@@ -1164,8 +1164,7 @@ func _unbind() -> void:
 
 
 static func _node_xz_rect(mi: MeshInstance3D) -> Rect2:
-	var aabb := mi.get_aabb()
-	return Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z)
+	return GroundClipmapStrips.node_xz_rect(mi)
 
 
 func _view_allows_lean() -> bool:

@@ -26,13 +26,21 @@ static func warm(map: Node3D, material: Material) -> void:
 		return
 	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	var session := map.get_node_or_null(^"TerraSession")
-	if terrain != null and session != null:
+	var authoring := _is_authoring_or_standalone(map)
+	if authoring and terrain != null and session != null:
 		var bridge := session.get("bridge") as TerraBridge
 		if bridge != null:
 			bridge.prime()
+	elif not authoring:
+		var sm := material as ShaderMaterial
+		if sm != null and sm.get_shader_parameter(WaterGrid.LAYERS_UNIFORM) != null:
+			sm.set_shader_parameter(WaterGrid.LAYERS_UNIFORM, null)
+		if not WaterGrid.handed() and WaterGrid.allocated_pool_layers() > 0:
+			WaterGrid.reset_shared()
+		GroundGrid.reset_plant_wet()
 	if not PipelineWarmer.available(map):
 		return
-	if terrain != null and session != null:
+	if authoring and terrain != null and session != null:
 		# The Water tool's own warm-up (WaterTool.prepare) costs its first pick 17 ms;
 		# idempotent, so the pick then finds both built.
 		AuthoredWater.warm_fall_material()
@@ -43,7 +51,19 @@ static func warm(map: Node3D, material: Material) -> void:
 		warmer.name = NODE_NAME
 		map.add_child(warmer)
 	warmer.warm_mesh(field_mesh(material), "PaintedWaterField", false)
-	warmer.warm_mesh(grid_mesh(material), "WaterGrid", false)
+	if authoring:
+		warmer.warm_mesh(grid_mesh(material), "WaterGrid", false)
+
+
+## True inside an authoring GameMap or a standalone test scene without a GameMap ancestor;
+## false inside a Play GameMap where live authoring water strokes never run.
+static func _is_authoring_or_standalone(map: Node) -> bool:
+	var at: Node = map
+	while at != null:
+		if at.has_method("setup_authoring"):
+			return bool(at.get("authoring_mode"))
+		at = at.get_parent()
+	return true
 
 
 ## One triangle in the field tiles' vertex format (WaterFieldMesh.to_mesh). Pure.

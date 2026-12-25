@@ -37,7 +37,7 @@ void vertex() {
 		// world_vertex_coords has the chunks' already.
 		vec3 grid_pos;
 		vec3 grid_nrm;
-		grid_vertex(ivec2(UV + 0.5), grid_pos, grid_nrm);
+		grid_vertex(ivec2(UV + grid_tile.xy + 0.5), grid_pos, grid_nrm);
 		VERTEX = (MODEL_MATRIX * vec4(grid_pos, 1.0)).xyz;
 		NORMAL = normalize(mat3(MODEL_MATRIX) * grid_nrm);
 	}
