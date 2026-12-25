@@ -37,6 +37,33 @@ const DEFAULT := BLENDED
 ## The settings file key, in the [graphics] section.
 const KEY := "shadow_cascades"
 
+## Minimum map horizontal extent (meters) before overview cascade scaling engages.
+## Small and medium maps (< 250 m) keep the player's chosen cascades at every zoom.
+const OVERVIEW_LARGE_MAP_MIN_M := 250.0
+## Vertical tabletop span (meters) entering 2-split unblended overview shadows.
+const OVERVIEW_WIDE_ENTER_M := 95.0
+## Schmitt-trigger hysteresis ratio (6%) preventing shadow tier pop near thresholds.
+const OVERVIEW_HYSTERESIS := 0.06
+## Exit threshold from 2-split overview back to normal table cascades (89.3 m).
+const OVERVIEW_WIDE_EXIT_M := OVERVIEW_WIDE_ENTER_M * (1.0 - OVERVIEW_HYSTERESIS)
+## Vertical tabletop span (meters) entering single-cascade overview shadows.
+const OVERVIEW_FAR_ENTER_M := 140.0
+## Exit threshold from single-cascade overview back to 2-split (131.6 m).
+const OVERVIEW_FAR_EXIT_M := OVERVIEW_FAR_ENTER_M * (1.0 - OVERVIEW_HYSTERESIS)
+## Split 1 ratio in 2-split overview mode: 0.5 splits the visible map instead of placing split 1
+## at 0.1 inside the empty air in front of the elevated orthographic camera.
+const OVERVIEW_TWO_SPLIT_RATIO := 0.5
+## Engine default split_1 restored whenever returning to 4-split table cascades.
+const DEFAULT_SPLIT_1 := 0.1
+
+## Overview cascade tiers:
+##   TIER_TABLE: normal play/table zoom (player's ShadowCascades.current untouched)
+##   TIER_WIDE_2SPLIT: wide overview (>= 95 m on >= 250 m maps) -> 2-split unblended
+##   TIER_FAR_SINGLE: far/full overview (>= 140 m on >= 250 m maps) -> single orthogonal cascade
+const TIER_TABLE := 0
+const TIER_WIDE_2SPLIT := 1
+const TIER_FAR_SINGLE := 2
+
 ## The applied choice. Root sets it from the settings file at startup, Settings sets it on
 ## Apply, and LevelEnvironmentManager reads it whenever it builds the sun.
 static var current: int = DEFAULT
@@ -71,6 +98,65 @@ static func apply_to(light: DirectionalLight3D, choice: int) -> void:
 		return
 	light.directional_shadow_mode = mode_for(choice)
 	light.directional_shadow_blend_splits = blends(choice)
+	light.directional_shadow_split_1 = DEFAULT_SPLIT_1
+
+
+## Resolves the overview cascade tier from the map's largest horizontal extent `map_extent_m`,
+## the tabletop vertical span `span_m`, and `previous_tier` using 6% hysteresis. Pure.
+static func resolve_overview_tier(map_extent_m: float, span_m: float, previous_tier: int) -> int:
+	if map_extent_m < OVERVIEW_LARGE_MAP_MIN_M:
+		return TIER_TABLE
+	if previous_tier >= TIER_FAR_SINGLE:
+		if span_m > OVERVIEW_FAR_EXIT_M:
+			return TIER_FAR_SINGLE
+		return TIER_WIDE_2SPLIT if span_m > OVERVIEW_WIDE_EXIT_M else TIER_TABLE
+	if previous_tier == TIER_WIDE_2SPLIT:
+		if span_m >= OVERVIEW_FAR_ENTER_M:
+			return TIER_FAR_SINGLE
+		return TIER_WIDE_2SPLIT if span_m > OVERVIEW_WIDE_EXIT_M else TIER_TABLE
+	if span_m >= OVERVIEW_FAR_ENTER_M:
+		return TIER_FAR_SINGLE
+	if span_m >= OVERVIEW_WIDE_ENTER_M:
+		return TIER_WIDE_2SPLIT
+	return TIER_TABLE
+
+
+## DirectionalLight3D shadow mode for player `choice` under overview `tier` (never upgrades a
+## player who selected SINGLE). Pure.
+static func overview_mode_for(choice: int, tier: int) -> DirectionalLight3D.ShadowMode:
+	if sanitize(choice) == SINGLE or tier >= TIER_FAR_SINGLE:
+		return DirectionalLight3D.SHADOW_ORTHOGONAL
+	if tier == TIER_WIDE_2SPLIT:
+		return DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	return mode_for(choice)
+
+
+## Whether neighboring splits blend for player `choice` under overview `tier`. Pure.
+static func overview_blends(choice: int, tier: int) -> bool:
+	if tier > TIER_TABLE:
+		return false
+	return blends(choice)
+
+
+## Split 1 ratio for overview `tier` (restores DEFAULT_SPLIT_1 at TIER_TABLE). Pure.
+static func overview_split_1(tier: int) -> float:
+	return OVERVIEW_TWO_SPLIT_RATIO if tier == TIER_WIDE_2SPLIT else DEFAULT_SPLIT_1
+
+
+## Applies player `choice` stepped down for overview `tier` to `light`, writing only properties
+## that changed so per-frame calls are no-ops at rest.
+static func apply_overview_to(light: DirectionalLight3D, choice: int, tier: int) -> void:
+	if light == null:
+		return
+	var want_mode := overview_mode_for(choice, tier)
+	var want_blend := overview_blends(choice, tier)
+	var want_split1 := overview_split_1(tier)
+	if light.directional_shadow_mode != want_mode:
+		light.directional_shadow_mode = want_mode
+	if light.directional_shadow_blend_splits != want_blend:
+		light.directional_shadow_blend_splits = want_blend
+	if not is_equal_approx(light.directional_shadow_split_1, want_split1):
+		light.directional_shadow_split_1 = want_split1
 
 
 ## Applies [param choice] to every DirectionalLight3D directly under [param world] (the sun lives

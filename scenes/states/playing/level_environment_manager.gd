@@ -34,6 +34,13 @@ const SUN_SHADOW_MAX_DISTANCE: float = 100.0
 ## DirectionalLight3D.directional_shadow_fade_start (Godot's default, left unchanged):
 ## shadows fade out over the last fifth of the max distance.
 const SUN_SHADOW_FADE_START: float = 0.8
+## Tighter fade start used in wide overview tiers on large maps (>= 250 m) so full-map views do
+## not pad directional_shadow_max_distance with +25% empty air past the far corner.
+const OVERVIEW_SHADOW_FADE_START: float = 0.95
+## Maximum extra shadow distance (meters) past the farthest visible map point in overview tiers,
+## and absolute ceiling (meters) so far sub-pixel geometry never blows out shadow texels.
+const OVERVIEW_SHADOW_TAIL_M: float = 40.0
+const OVERVIEW_SHADOW_MAX_DISTANCE: float = 880.0
 ## Headroom beyond the farthest visible ground when the max distance follows the view.
 const SUN_SHADOW_VIEW_MARGIN: float = 5.0
 ## DirectionalLight3D.shadow_bias. Godot's default (0.1) is tuned for building-scale geometry;
@@ -149,6 +156,8 @@ var _warmup_held := false
 ## True from a level's environment apply until the first Painted check of that world asks
 ## PainterWarmup for a run over it (_painter_warm).
 var _world_stale := false
+## Active overview shadow-cascade tier (ShadowCascades.TIER_*), reset on load/eye/clear.
+var _overview_shadow_tier: int = ShadowCascades.TIER_TABLE
 
 
 func setup(game_map: Node) -> void:
@@ -420,6 +429,7 @@ func apply_level_environment(level_data: LevelData, world_viewport: Node) -> voi
 	_publish_painted({})
 	# A new world: PainterWarmup's pipelines so far belong to another one (see _painter_warm).
 	_world_stale = true
+	_overview_shadow_tier = ShadowCascades.TIER_TABLE
 	_look = level_data.look
 	_preset = level_data.environment_preset
 	_sun_settings = level_data.visual_settings.sun
@@ -640,6 +650,22 @@ static func shadow_distance_for_depth(far_depth: float) -> float:
 	return maxf(SUN_SHADOW_MAX_DISTANCE, ceilf(needed))
 
 
+## Shadow max distance for `far_depth` under overview `tier`: TIER_TABLE keeps
+## shadow_distance_for_depth() unchanged; overview tiers tighten the fade band and cap the
+## ceiling so 512 m overviews keep full-map shadows without wasting texels on empty air. Pure.
+static func shadow_distance_for_overview(far_depth: float, tier: int) -> float:
+	if tier <= ShadowCascades.TIER_TABLE:
+		return shadow_distance_for_depth(far_depth)
+	var needed := ceilf(far_depth / OVERVIEW_SHADOW_FADE_START + SUN_SHADOW_VIEW_MARGIN)
+	var bounded := minf(needed, ceilf(far_depth + OVERVIEW_SHADOW_TAIL_M))
+	return clampf(bounded, SUN_SHADOW_MAX_DISTANCE, OVERVIEW_SHADOW_MAX_DISTANCE)
+
+
+## Active overview shadow-cascade tier (ShadowCascades.TIER_*).
+func overview_shadow_tier() -> int:
+	return _overview_shadow_tier
+
+
 ## View depth of the farthest point of the ground plane Y = `ground_y` on screen (the top
 ## edge for this camera), or 0 when the top edge does not look down at the ground. Pass the
 ## lowest ground of a sculpted map: lower ground is seen farther away.
@@ -680,11 +706,25 @@ func fit_shadow_distance_to_view(
 ) -> float:
 	if not is_instance_valid(_sun_light):
 		return 0.0
+	var has_bounds := map_bounds.has_volume() or map_bounds.has_surface()
+	var map_extent := maxf(map_bounds.size.x, map_bounds.size.z) if has_bounds else 0.0
+	var next_tier := ShadowCascades.resolve_overview_tier(
+		map_extent, camera.size, _overview_shadow_tier
+	)
+	_overview_shadow_tier = next_tier
+	ShadowCascades.apply_overview_to(_sun_light, ShadowCascades.current, _overview_shadow_tier)
+	var want_fade := (
+		OVERVIEW_SHADOW_FADE_START
+		if _overview_shadow_tier > ShadowCascades.TIER_TABLE
+		else SUN_SHADOW_FADE_START
+	)
+	if not is_equal_approx(_sun_light.directional_shadow_fade_start, want_fade):
+		_sun_light.directional_shadow_fade_start = want_fade
 	var depth := far_ground_depth(camera, viewport_size, ground_y)
-	if map_bounds.has_volume() or map_bounds.has_surface():
+	if has_bounds:
 		var bounds_depth := far_bounds_depth(camera, map_bounds)
 		depth = bounds_depth if depth <= 0.0 else minf(depth, bounds_depth)
-	var wanted := shadow_distance_for_depth(depth)
+	var wanted := shadow_distance_for_overview(depth, _overview_shadow_tier)
 	if absf(_sun_light.directional_shadow_max_distance - wanted) >= 1.0:
 		_sun_light.directional_shadow_max_distance = wanted
 	return _sun_light.directional_shadow_max_distance
@@ -697,6 +737,12 @@ func fit_shadow_distance_to_view(
 func fit_shadow_distance_for_eye(eye: Vector3, map_bounds: AABB, map_scale: float) -> float:
 	if not is_instance_valid(_sun_light):
 		return 0.0
+	if _overview_shadow_tier != ShadowCascades.TIER_TABLE:
+		_overview_shadow_tier = ShadowCascades.TIER_TABLE
+		ShadowCascades.apply_overview_to(
+			_sun_light, ShadowCascades.current, ShadowCascades.TIER_TABLE
+		)
+		_sun_light.directional_shadow_fade_start = SUN_SHADOW_FADE_START
 	var wanted := EyeShadow.distance(eye, map_bounds, map_scale)
 	if absf(_sun_light.directional_shadow_max_distance - wanted) >= 1.0:
 		_sun_light.directional_shadow_max_distance = wanted
@@ -1037,3 +1083,4 @@ func clear() -> void:
 	_map_sky_resource = null
 	_current_sky_key = ""
 	_sun_azimuth_deg = 0.0
+	_overview_shadow_tier = ShadowCascades.TIER_TABLE

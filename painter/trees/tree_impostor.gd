@@ -32,6 +32,10 @@ var enabled := true
 var force_mode := 0
 ## Whether impostors are currently displayed.
 var active := false
+## Whether overview shadow-caster gating (>= 140 m) is active (6% hysteresis).
+var overview_shadows_gated := false
+## Whether extreme-overview sparse-cell shadow thinning (>= 220 m) is active (6% hysteresis).
+var sparse_shadows_thinned := false
 ## The shared impostor ShaderMaterial (synced with PainterTrees._all_materials()).
 var material: ShaderMaterial = null
 ## Baked archetype metadata by atlas key ("<species>:0" or "<species>:1").
@@ -364,7 +368,9 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 
 ## Evaluates camera zoom and toggles impostor vs live cell camera nodes (shadows stay intact;
 ## at wide overview zoom >= WIDE_LIMB_SHADOW_CUTOFF_M sub-pixel limb shadows drop while crown
-## shadow twins remain active).
+## shadow twins remain active; at >= PainterTreeFast.OVERVIEW_SHADOW_ENTER_M sub-pixel bush
+## shadows drop, retained crown twins use discard-free fast_material, and solitary 1-tree cells
+## thin out past EXTREME_SHADOW_THIN_M).
 func update_zoom(
 	trees_host: PainterTrees, camera: Camera3D, lod: float, fade_active: bool = false
 ) -> void:
@@ -379,29 +385,54 @@ func update_zoom(
 		and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 		and camera.size >= WIDE_LIMB_SHADOW_CUTOFF_M
 	)
+	var gate_overview := (
+		not fade_active
+		and PainterTreeFast.should_gate_overview_shadows(camera, overview_shadows_gated)
+	)
+	var thin_sparse := (
+		gate_overview and PainterTreeFast.should_thin_sparse_shadows(camera, sparse_shadows_thinned)
+	)
+	overview_shadows_gated = gate_overview
+	sparse_shadows_thinned = thin_sparse
+	var full_mat: ShaderMaterial = (
+		trees_host.materials()[0] if not trees_host.materials().is_empty() else null
+	)
+	var fast_mat: ShaderMaterial = trees_host.fast_material
 	for cell: Vector2i in trees_host.cells:
-		var nodes: Array = trees_host.cells[cell]["nodes"]
+		var c: Dictionary = trees_host.cells[cell]
+		var nodes: Array = c["nodes"]
 		if nodes.size() < 5:
 			continue
 		var swapped := want and _impostored_cells.has(cell)
 		if is_instance_valid(nodes[0]):
 			(nodes[0] as Node3D).visible = not swapped
 		if nodes[1] != null and is_instance_valid(nodes[1]):
+			var limb := nodes[1] as GeometryInstance3D
 			if swapped:
-				(nodes[1] as GeometryInstance3D).cast_shadow = (
-					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					if drop_limb_shadows
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-				)
+				if drop_limb_shadows:
+					limb.visible = false
+					limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				else:
+					limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					limb.visible = true
 			else:
-				(nodes[1] as GeometryInstance3D).cast_shadow = (
-					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				)
+				limb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				limb.visible = true
 		for k in range(2, 5):
 			if nodes[k] != null and is_instance_valid(nodes[k]):
 				(nodes[k] as Node3D).visible = (
 					false if swapped else PainterTrees.level_shown(lod, k - 2)
 				)
+		var tree_count: int = (c["keys"] as Dictionary).size()
+		var cast_crown := (
+			not thin_sparse or tree_count >= PainterTreeFast.EXTREME_MIN_TREES_PER_CELL
+		)
+		PainterTreeFast.set_shadow_twin_state(nodes, cast_crown, gate_overview, fast_mat, full_mat)
+	for bcell: Vector2i in trees_host.bush_cells:
+		var bnodes: Array = trees_host.bush_cells[bcell]["nodes"]
+		PainterTreeFast.set_shadow_twin_state(
+			bnodes, not gate_overview, gate_overview, fast_mat, full_mat
+		)
 
 
 ## Whether impostors should be active for `camera` (hysteresis, `fade_active`, `force_mode`).
@@ -450,6 +481,8 @@ func atlas_vram_mb() -> float:
 ## Frees the scene nodes while keeping loaded atlases cached for reuse on reload.
 func release_nodes() -> void:
 	active = false
+	overview_shadows_gated = false
+	sparse_shadows_thinned = false
 	_impostored_cells.clear()
 	_needs_prepare = true
 	_free_nodes()
