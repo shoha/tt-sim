@@ -233,20 +233,56 @@ static func paint_starting_cover(
 	clearings: Array = [],
 	wood: Dictionary = {}
 ) -> void:
+	var half := doc.extent_m() * 0.5
+	var feather := edge_feather_m(half)
+	var line: PackedVector2Array = glade.get("line", PackedVector2Array())
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	var step := doc.sample_step()
+	if TerraCore.open_core_available():
+		var feature_m := COVER_FEATURE_M * (1.0 + COVER_FEATURE_GROWTH * LandformGrowth.room(doc))
+		var native_res := (
+			TerraCore
+			. open_paint_starting_cover(
+				{
+					"sx": sx,
+					"sz": sz,
+					"step": step,
+					"half": half,
+					"center": center,
+					"noise_seed": doc.map_seed & 0x7fffffff,
+					"noise_frequency": 1.0 / feature_m,
+					"feather": feather,
+					"glade_line": line,
+					"glade_half_width": float(glade.get("half_width", 0.0)),
+					"glade_rise": float(glade.get("rise", 0.0)),
+					"glade_near": glade.get("near", Vector2.ZERO),
+					"glade_near_open": float(glade.get("near_open", 0.0)),
+					"glade_near_cap": float(glade.get("near_cap", 1.0)),
+					"glade_near_edge": float(glade.get("near_edge", 1.0)),
+					"clearings": clearings,
+					"has_wood": not wood.is_empty(),
+					"wood_density": float(wood.get("density", 1.0)),
+					"wood_side": wood.get("side", Vector2.ZERO),
+					"wood_lean": float(wood.get("lean", 0.0)),
+					"allow_threads": true,
+				}
+			)
+		)
+		if not native_res.is_empty():
+			doc.biome_ids = PackedStringArray([biome_id])
+			doc.biome_slots = native_res["slots"]
+			doc.biome_density = native_res["density"]
+			return
 	var count := doc.sample_count()
 	var slots := PackedByteArray()
 	var density := PackedByteArray()
 	slots.resize(count)
 	density.resize(count)
 	var noise := cover_noise(doc)
-	var half := doc.extent_m() * 0.5
-	var feather := edge_feather_m(half)
 	var feather_reach := feather * (1.0 + EDGE_FEATHER_WOBBLE)
-	var line: PackedVector2Array = glade.get("line", PackedVector2Array())
 	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic).
-	var sx := doc.samples_x()
-	var step := doc.sample_step()
-	for z in doc.samples_z():
+	for z in sz:
 		for x in sx:
 			var world := Vector2(x, z) * step - half
 			var noise_value := noise.get_noise_2d(world.x, world.y)

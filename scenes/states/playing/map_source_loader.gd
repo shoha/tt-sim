@@ -457,11 +457,18 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			root.free()
 			return null
 		bridge.swap_water()
-		# Turn on the derive's Painted stages now so we know whether GroundGrid draws the ground:
+		# Turn on the derive's Painted stages now (async on the derive's worker thread so 512 m
+		# opens never stall the main thread) so we know whether GroundGrid draws the ground:
 		# when it does, skip the GDScript wet dressing, rule fields and chunk arrays in
 		# AuthoredLoadPrep that GroundGrid would immediately discard.
-		use_grid = session.set_painted()
+		use_grid = session.set_painted_async()
 		if use_grid:
+			while not session.is_ready():
+				await tree.process_frame
+				session.poll()
+				if is_superseded.call():
+					root.free()
+					return null
 			bridge.land_wet()
 	var prep := AuthoredLoadPrep.start(doc, not use_grid)
 	while not prep.is_done():

@@ -23,6 +23,14 @@ extends RefCounted
 const CLASS_NAME := "TerraDerive"
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
 const NATIVE_VERSION := "terra 56 erode stamp"
+## Required capabilities reported by TerraDerive.open_core_capabilities() for PERF-3A fast open.
+const OPEN_CORE_CAPS: Array[String] = [
+	"ground_zones",
+	"starting_cover",
+	"paint_sparse",
+	"paint_open",
+	"paint_line",
+]
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -84,6 +92,11 @@ static var native_version_override_for_tests: Variant = null
 ## TerraDerive instances made by make_derive_grid() since start-up (tests: the missing-library
 ## contract is that a load makes none).
 static var derives_made := 0
+## Test seam: forces GDScript fallback for open-core helpers (parity tests; restore in after_each).
+static var open_core_fallback_for_tests := false
+static var _open_core_mutex := Mutex.new()
+static var _open_core_inst: Object = null
+static var _open_core_checked := false
 
 
 ## The loaded TerraDerive's version string, or "" when the native library is absent (or simulated
@@ -127,6 +140,166 @@ static func status_for_version(loaded: String) -> Dictionary:
 ## missing, native_missing_for_tests).
 static func native_available() -> bool:
 	return native_version() == NATIVE_VERSION
+
+
+## True when TerraDerive's stateless PERF-3A open-core helpers are loaded and advertise all
+## required OPEN_CORE_CAPS (respects native_missing_for_tests and open_core_fallback_for_tests).
+static func open_core_available() -> bool:
+	if native_missing_for_tests or open_core_fallback_for_tests:
+		return false
+	if native_version_override_for_tests != null:
+		if String(native_version_override_for_tests) != NATIVE_VERSION:
+			return false
+	return _open_core() != null
+
+
+## Capabilities reported by TerraDerive.open_core_capabilities(), or empty when unavailable.
+static func open_core_capabilities() -> PackedStringArray:
+	var inst := _open_core()
+	if inst == null:
+		return PackedStringArray()
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(&"open_core_capabilities")
+
+
+static func _open_core() -> Object:
+	if native_missing_for_tests or open_core_fallback_for_tests:
+		return null
+	if (
+		native_version_override_for_tests != null
+		and String(native_version_override_for_tests) != NATIVE_VERSION
+	):
+		return null
+	_open_core_mutex.lock()
+	if _open_core_checked:
+		var cached := _open_core_inst
+		_open_core_mutex.unlock()
+		return cached
+	_open_core_checked = true
+	if ClassDB.class_exists(CLASS_NAME):
+		var obj: Object = ClassDB.instantiate(CLASS_NAME)
+		# By name: TerraDerive is the native class, which has no GDScript class to name.
+		if (
+			obj != null
+			and String(obj.call(&"version")) == NATIVE_VERSION
+			and obj.has_method(&"open_core_capabilities")
+		):
+			var caps: PackedStringArray = obj.call(&"open_core_capabilities")
+			var ok := true
+			for req in OPEN_CORE_CAPS:
+				if not caps.has(req):
+					ok = false
+					break
+			if ok:
+				_open_core_inst = obj
+	var out := _open_core_inst
+	_open_core_mutex.unlock()
+	return out
+
+
+## Native GroundZoneMaps.zone_region (empty when unavailable or refused).
+static func open_zone_region(
+	plan: Dictionary,
+	out: Rect2i,
+	slots: PackedByteArray,
+	density: PackedByteArray,
+	weights: PackedByteArray,
+	wet: PackedByteArray,
+	local_weights: bool,
+	allow_threads: bool
+) -> PackedByteArray:
+	var inst := _open_core()
+	if inst == null:
+		return PackedByteArray()
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(
+		&"open_zone_region", plan, out, slots, density, weights, wet, local_weights, allow_threads
+	)
+
+
+## Native GroundZoneMaps.char_region (empty when unavailable or refused).
+static func open_char_region(
+	plan: Dictionary,
+	out: Rect2i,
+	weights: PackedByteArray,
+	local_weights: bool,
+	allow_threads: bool
+) -> PackedByteArray:
+	var inst := _open_core()
+	if inst == null:
+		return PackedByteArray()
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(&"open_char_region", plan, out, weights, local_weights, allow_threads)
+
+
+## Native GroundZoneMaps.biome_region (empty when unavailable or refused).
+static func open_biome_region(
+	plan: Dictionary,
+	out: Rect2i,
+	slots: PackedByteArray,
+	density: PackedByteArray,
+	allow_threads: bool
+) -> PackedByteArray:
+	var inst := _open_core()
+	if inst == null:
+		return PackedByteArray()
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(&"open_biome_region", plan, out, slots, density, allow_threads)
+
+
+## Native compact sub-rect slicer for GroundZoneMaps.update_async snapshots (empty if unavailable).
+static func open_slice_zone_inputs(
+	sx: int,
+	sz: int,
+	src: Rect2i,
+	slots: PackedByteArray,
+	density: PackedByteArray,
+	weights: PackedByteArray,
+	wet: PackedByteArray
+) -> Dictionary:
+	var inst := _open_core()
+	if inst == null:
+		return {}
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(&"open_slice_zone_inputs", sx, sz, src, slots, density, weights, wet)
+
+
+## Native NewMap.paint_starting_cover ({slots, density} or empty when unavailable).
+static func open_paint_starting_cover(params: Dictionary) -> Dictionary:
+	var inst := _open_core()
+	if inst == null:
+		return {}
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return inst.call(&"open_paint_starting_cover", params)
+
+
+## Native LandformPlacement.paint_sparse (mutates `surface_weights` in place; false if unavailable).
+static func open_paint_sparse(
+	params: Dictionary, biome_density: PackedByteArray, surface_weights: PackedByteArray
+) -> bool:
+	var inst := _open_core()
+	if inst == null:
+		return false
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return bool(inst.call(&"open_paint_sparse", params, biome_density, surface_weights))
+
+
+## Native LandformPlacement.paint_open (mutates `surface_weights` in place; false if unavailable).
+static func open_paint_open(params: Dictionary, surface_weights: PackedByteArray) -> bool:
+	var inst := _open_core()
+	if inst == null:
+		return false
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return bool(inst.call(&"open_paint_open", params, surface_weights))
+
+
+## Native StartingLandform.paint_line (mutates `surface_weights` in place; -1 if unavailable).
+static func open_paint_line(params: Dictionary, surface_weights: PackedByteArray) -> int:
+	var inst := _open_core()
+	if inst == null:
+		return -1
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return int(inst.call(&"open_paint_line", params, surface_weights))
 
 
 ## True for a river kind (the generators' course or the drawn line).

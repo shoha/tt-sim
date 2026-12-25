@@ -148,16 +148,17 @@ static func paint_open(
 	doc: MapDocument, surface: String, feature: Dictionary, rng: RandomNumberGenerator
 ) -> void:
 	var radius := float(feature.radius)
-	var noise := StartingLandform.warp_noise(rng, maxf(radius, 1.0))
+	# Draw the exact seed StartingLandform.warp_noise draws, whether or not anything is painted.
+	var noise_seed := rng.randi() & 0x7fffffff
+	var noise_freq := 1.0 / maxf(radius, 1.0)
 	if surface == "" or radius <= 0.0:
 		return
 	var slot := doc.ensure_surface(surface)
 	if slot < 0:
 		return
 	var reach := radius * (1.0 + OPEN_WARP)
-	var points: PackedVector2Array = (
-		PackedVector2Array([feature.at]) if feature.has("at") else feature.line
-	)
+	var is_disc := feature.has("at")
+	var points: PackedVector2Array = PackedVector2Array([feature.at]) if is_disc else feature.line
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		box = box.expand(p)
@@ -166,13 +167,49 @@ static func paint_open(
 	var hi := doc.world_to_sample(box.end).ceil()
 	if not doc.surface_slot_ok(slot):
 		return
-	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic).
-	var count := doc.sample_count()
 	var sx := doc.samples_x()
+	var sz := doc.samples_z()
 	var step := doc.sample_step()
 	var origin := doc.extent_m() * 0.5
-	for z in range(maxi(int(lo.y), 0), mini(int(hi.y) + 1, doc.samples_z())):
-		for x in range(maxi(int(lo.x), 0), mini(int(hi.x) + 1, sx)):
+	var x0 := maxi(int(lo.x), 0)
+	var x1 := mini(int(hi.x) + 1, sx)
+	var z0 := maxi(int(lo.y), 0)
+	var z1 := mini(int(hi.y) + 1, sz)
+	if TerraCore.open_core_available():
+		var ok := (
+			TerraCore
+			. open_paint_open(
+				{
+					"sx": sx,
+					"sz": sz,
+					"step": step,
+					"half": origin,
+					"x0": x0,
+					"x1": x1,
+					"z0": z0,
+					"z1": z1,
+					"is_disc": is_disc,
+					"at": feature.get("at", Vector2.ZERO),
+					"line": PackedVector2Array() if is_disc else feature.line,
+					"radius": radius,
+					"noise_seed": noise_seed,
+					"noise_frequency": noise_freq,
+					"slot": slot,
+					"allow_threads": true,
+				},
+				doc.surface_weights
+			)
+		)
+		if ok:
+			return
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = noise_seed
+	noise.frequency = noise_freq
+	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic).
+	var count := doc.sample_count()
+	for z in range(z0, z1):
+		for x in range(x0, x1):
 			var p := Vector2(x, z) * step - origin
 			var inside := -gap_to(p, feature) + noise.get_noise_2d(p.x, p.y) * OPEN_WARP * radius
 			if inside <= 0.0:
@@ -195,26 +232,55 @@ static func paint_sparse(
 	var slot := doc.ensure_surface(surface)
 	if slot < 0:
 		return
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.seed = (doc.map_seed ^ SPARSE_STREAM) & 0x7fffffff
-	noise.frequency = (
+	if not doc.surface_slot_ok(slot):
+		return
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	var step := doc.sample_step()
+	var half := doc.extent_m() * 0.5
+	var width := NewMap.edge_feather_m(half)
+	var sparse_seed := (doc.map_seed ^ SPARSE_STREAM) & 0x7fffffff
+	var sparse_freq := (
 		1.0 / maxf(SPARSE_FEATURE_M * StartingLandform.size_scale(doc), SPARSE_FEATURE_MIN_M)
 	)
+	if TerraCore.open_core_available():
+		var cover_feature_m := (
+			NewMap.COVER_FEATURE_M * (1.0 + NewMap.COVER_FEATURE_GROWTH * LandformGrowth.room(doc))
+		)
+		var ok := (
+			TerraCore
+			. open_paint_sparse(
+				{
+					"sx": sx,
+					"sz": sz,
+					"step": step,
+					"half": half,
+					"sparse_seed": sparse_seed,
+					"sparse_frequency": sparse_freq,
+					"cover_seed": doc.map_seed & 0x7fffffff,
+					"cover_frequency": 1.0 / cover_feature_m,
+					"feather_width": width,
+					"slot": slot,
+					"allow_threads": true,
+				},
+				doc.biome_density,
+				doc.surface_weights
+			)
+		)
+		if ok:
+			return
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = sparse_seed
+	noise.frequency = sparse_freq
 	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	noise.fractal_octaves = 2
 	var cover := NewMap.cover_noise(doc)
-	var half := doc.extent_m() * 0.5
-	var width := NewMap.edge_feather_m(half)
 	var band := width * (1.0 + NewMap.EDGE_FEATHER_WOBBLE)
-	if not doc.surface_slot_ok(slot):
-		return
 	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic).
-	var sx := doc.samples_x()
-	var step := doc.sample_step()
 	var origin := half
 	var density := doc.biome_density
-	for z in doc.samples_z():
+	for z in sz:
 		for x in sx:
 			var i := z * sx + x
 			var p := Vector2(x, z) * step - origin

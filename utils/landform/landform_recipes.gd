@@ -108,7 +108,9 @@ const EDGE_MARGIN_M := 0.5
 ## The Valley on `doc` with `seed_value` (see the header). {"stage", "report", "glade"}: the
 ## glade NewMap.paint_starting_cover opens along the floor (the axis, the floor's half-width,
 ## the slope's width to the rim).
-static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: String) -> Dictionary:
+static func valley(
+	doc: MapDocument, seed_value: int, biome_id: String, root: String, skip_wash_paint: bool = false
+) -> Dictionary:
 	var half := StartingLandform.half_extent(doc)
 	var scale := StartingLandform.size_scale(doc)
 	var frame := valley_frame(
@@ -200,6 +202,10 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 		var surface := wash_surface(biome_id, root)
 		if surface == "":
 			report.append("dry wash: no scree surface for the biome, none painted")
+		elif skip_wash_paint:
+			# LandformPrims paints the wash as a TerraCore.PAINT primitive and overwrites
+			# doc.surface_weights via TerraBridge.swap_surfaces; skip the dead per-sample pass.
+			report.append("dry wash of %s: primitives" % surface)
 		else:
 			var painted := StartingLandform.paint_line(
 				doc, surface, course, floor_half * 2.0 * WASH_WIDTH_SHARE, WASH_SOFT_M

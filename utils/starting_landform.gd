@@ -100,12 +100,13 @@ static func apply(
 	kind: String,
 	seed_value: int,
 	biome_id: String = "",
-	root: String = PaletteLibrary.DEFAULT_ROOT
+	root: String = PaletteLibrary.DEFAULT_ROOT,
+	skip_wash_paint: bool = false
 ) -> Dictionary:
 	var shaped := {}
 	match kind:
 		VALLEY:
-			shaped = LandformRecipes.valley(doc, seed_value, biome_id, root)
+			shaped = LandformRecipes.valley(doc, seed_value, biome_id, root, skip_wash_paint)
 		HILLTOP:
 			shaped = LandformHilltop.hilltop(doc, seed_value, biome_id)
 		TERRACES:
@@ -113,7 +114,7 @@ static func apply(
 		LAKESHORE:
 			shaped = LandformLakeshore.lakeshore(doc, seed_value, biome_id)
 		GORGE:
-			shaped = LandformGorge.gorge(doc, seed_value, biome_id, root)
+			shaped = LandformGorge.gorge(doc, seed_value, biome_id, root, skip_wash_paint)
 		_:
 			return {"stage": Vector2.ZERO, "report": "flat"}
 	return shaped
@@ -413,12 +414,40 @@ static func paint_line(
 	box = box.grow(half_width + soft)
 	if not doc.surface_slot_ok(slot):
 		return 0
-	var count := doc.sample_count()
 	var sx := doc.samples_x()
+	var sz := doc.samples_z()
 	var step := doc.sample_step()
 	var origin := doc.extent_m() * 0.5
-	for z in doc.samples_z():
-		for x in sx:
+	if TerraCore.open_core_available():
+		var native_painted := (
+			TerraCore
+			. open_paint_line(
+				{
+					"sx": sx,
+					"sz": sz,
+					"step": step,
+					"half": origin,
+					"box": box,
+					"points": points,
+					"half_width": half_width,
+					"soft": soft,
+					"slot": slot,
+					"allow_threads": true,
+				},
+				doc.surface_weights
+			)
+		)
+		if native_painted >= 0:
+			return native_painted
+	var count := doc.sample_count()
+	var lo := doc.world_to_sample(box.position).floor()
+	var hi := doc.world_to_sample(box.end).ceil()
+	var z0 := maxi(int(lo.y) - 1, 0)
+	var z1 := mini(int(hi.y) + 2, sz)
+	var x0 := maxi(int(lo.x) - 1, 0)
+	var x1 := mini(int(hi.x) + 2, sx)
+	for z in range(z0, z1):
+		for x in range(x0, x1):
 			var p := Vector2(x, z) * step - origin
 			if not box.has_point(p):
 				continue
