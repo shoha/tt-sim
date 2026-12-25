@@ -252,10 +252,14 @@ static func swatch_texture(hex_color: String) -> ImageTexture:
 
 
 ## Builds a harmonious random MPFB2 miniature recipe starting from a random archetype
-## with varied sliders, curated painterly colors, expanded Wave 10 wardrobe/props/face mark,
-## stance, and base, respecting two-handed weapon off-hand clearing and headgear hair_mode.
+## with varied sliders, curated painterly colors (all 10 skin swatches), expanded wardrobe,
+## props, and face marks while strictly enforcing the Ethical Randomizer Policy:
+## NEVER auto-rolls mobility, assistive, or medical aids (any item declaring `assistive_aid: true`
+## or occupying an assistive slot is always intentional player choice).
 ## Always returns CharacterCreatorRecipe.normalized() so locked defaults stay immutable.
-static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
+static func surprise_recipe(
+	rng: RandomNumberGenerator, prop_catalog: RefCounted = null, garment_catalog: RefCounted = null
+) -> Dictionary:
 	var arch_idx := rng.randi_range(0, CharacterCreatorRecipe.ARCHETYPE_DEFS.size() - 1)
 	var arch: Dictionary = CharacterCreatorRecipe.ARCHETYPE_DEFS[arch_idx]
 	var out := CharacterCreatorRecipe.from_archetype(String(arch.id))
@@ -278,20 +282,17 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 		var swatches: Array = cdef.get("swatches", [])
 		if not swatches.is_empty():
 			colors[cid] = String(swatches[rng.randi_range(0, swatches.size() - 1)])
-	out["colors"] = colors
 
 	var garments: Dictionary = (out.garments as Dictionary).duplicate(true)
 	var props: Dictionary = (out.props as Dictionary).duplicate(true)
-	var prop_slots := CharacterCreatorRecipe.prop_slots_with_items()
-	var prop_ids_by_slot: Dictionary = {}
-	for ps in prop_slots:
-		var ids: Array[String] = []
-		for item_v in ps.get("items", []):
-			ids.append(String((item_v as Dictionary).get("id", "")))
-		prop_ids_by_slot[String(ps["id"])] = ids
+	# Ethical Randomizer Policy: strip any assistive items inherited from an archetype template.
+	_strip_assistive_entries(garments, props, prop_catalog, garment_catalog)
 
-	# Vary hair across the expanded 11 hairstyles (plus occasional bald).
-	var hair_ids := _slot_item_ids("hair")
+	var wardrobe_by_slot := _non_assistive_wardrobe_ids_by_slot(garment_catalog)
+	var prop_ids_by_slot := _non_assistive_prop_ids_by_slot(prop_catalog)
+
+	# Vary hair across all non-assistive hairstyles (incl. coily/protective + occasional bald).
+	var hair_ids: Array[String] = wardrobe_by_slot.get("hair", [])
 	if not hair_ids.is_empty():
 		if rng.randf() < 0.10:
 			garments.erase("hair")
@@ -299,7 +300,7 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 			garments["hair"] = hair_ids[rng.randi_range(0, hair_ids.size() - 1)]
 
 	# Vary optional facial hair on masculine or stout frames.
-	var beard_ids := _slot_item_ids("facial_hair")
+	var beard_ids: Array[String] = wardrobe_by_slot.get("facial_hair", [])
 	if not beard_ids.is_empty():
 		if float(sliders.get("frame", 0.0)) > 0.15 and rng.randf() < 0.45:
 			garments["facial_hair"] = beard_ids[rng.randi_range(0, beard_ids.size() - 1)]
@@ -307,14 +308,14 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 			garments.erase("facial_hair")
 
 	# Vary outer cloak/cape/coat and occasional headgear (never stacking garments.head + props.head).
-	var outer_ids := _slot_item_ids("outer")
+	var outer_ids: Array[String] = wardrobe_by_slot.get("outer", [])
 	if not outer_ids.is_empty() and rng.randf() < 0.35:
 		garments["outer"] = outer_ids[rng.randi_range(0, outer_ids.size() - 1)]
 
 	if rng.randf() < 0.40:
 		garments.erase("head")
 		props.erase("head")
-		var head_g := _slot_item_ids("head")
+		var head_g: Array[String] = wardrobe_by_slot.get("head", [])
 		var head_p: Array[String] = prop_ids_by_slot.get("head", [])
 		var roll := rng.randf()
 		if roll < 0.25 and not head_g.is_empty():
@@ -322,20 +323,20 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 		elif roll < 0.65 and not head_p.is_empty():
 			props["head"] = head_p[rng.randi_range(0, head_p.size() - 1)]
 
-	# Coherent weapon + off-hand roll (respects two_handed off-hand clearing).
+	# Coherent non-assistive weapon + off-hand roll (respects two_handed off-hand clearing).
 	var main_ids: Array[String] = prop_ids_by_slot.get("weapon_main", [])
 	var off_ids: Array[String] = prop_ids_by_slot.get("weapon_offhand", [])
 	if not main_ids.is_empty() and rng.randf() < 0.70:
 		var chosen_main := main_ids[rng.randi_range(0, main_ids.size() - 1)]
 		props["weapon_main"] = chosen_main
-		if CharacterCreatorRecipe.is_two_handed_prop(chosen_main):
+		if CharacterCreatorRecipe.is_two_handed_prop(chosen_main, prop_catalog):
 			props.erase("weapon_offhand")
 		elif not off_ids.is_empty() and rng.randf() < 0.55:
 			props["weapon_offhand"] = off_ids[rng.randi_range(0, off_ids.size() - 1)]
 		else:
 			props.erase("weapon_offhand")
 
-	# Occasional back item, face accessory, head feature, and face mark.
+	# Occasional non-assistive back item, face accessory, ear jewelry, head feature, and face mark.
 	var back_ids: Array[String] = prop_ids_by_slot.get("back_item", [])
 	if not back_ids.is_empty() and rng.randf() < 0.40:
 		props["back_item"] = back_ids[rng.randi_range(0, back_ids.size() - 1)]
@@ -343,15 +344,23 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	if not face_acc_ids.is_empty() and rng.randf() < 0.25:
 		garments.erase("accessory")
 		props["face_accessory"] = face_acc_ids[rng.randi_range(0, face_acc_ids.size() - 1)]
+	var ear_acc_ids: Array[String] = prop_ids_by_slot.get("ear_accessory", [])
+	if not ear_acc_ids.is_empty() and rng.randf() < 0.18:
+		props["ear_accessory"] = ear_acc_ids[rng.randi_range(0, ear_acc_ids.size() - 1)]
 	var feat_ids: Array[String] = prop_ids_by_slot.get("head_feature", [])
 	if not feat_ids.is_empty() and rng.randf() < 0.18:
 		props["head_feature"] = feat_ids[rng.randi_range(0, feat_ids.size() - 1)]
 
-	if rng.randf() < 0.35 and not CharacterCreatorRecipe.FACE_MARK_DEFS.is_empty():
-		var mdef: Dictionary = CharacterCreatorRecipe.FACE_MARK_DEFS[rng.randi_range(
-			0, CharacterCreatorRecipe.FACE_MARK_DEFS.size() - 1
-		)]
+	var non_aid_marks: Array[Dictionary] = []
+	for mdef in CharacterCreatorRecipe.FACE_MARK_DEFS:
+		if not bool(mdef.get("assistive_aid", false)):
+			non_aid_marks.append(mdef)
+	if rng.randf() < 0.35 and not non_aid_marks.is_empty():
+		var mdef: Dictionary = non_aid_marks[rng.randi_range(0, non_aid_marks.size() - 1)]
 		out["face_mark"] = String(mdef["id"])
+		var def_col := String(mdef.get("default_color", "")).strip_edges()
+		if not def_col.is_empty():
+			colors["face_mark"] = def_col
 	else:
 		out["face_mark"] = ""
 
@@ -364,6 +373,8 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	else:
 		out["face_style"] = "sculpted_iconic"
 
+	_strip_assistive_entries(garments, props, prop_catalog, garment_catalog)
+	out["colors"] = colors
 	out["garments"] = garments
 	out["props"] = props
 
@@ -371,16 +382,67 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	out["stance"] = String(CharacterCreatorRecipe.STANCE_DEFS[stance_idx].id)
 	out["base_style"] = CharacterCreatorRecipe.DEFAULT_BASE_STYLE
 
-	return CharacterCreatorRecipe.normalized(out)
+	return CharacterCreatorRecipe.normalized(out, prop_catalog)
 
 
-static func _slot_item_ids(slot_id: String) -> Array[String]:
-	var out: Array[String] = []
-	for sdef in CharacterCreatorRecipe.WARDROBE_SLOTS:
-		if String(sdef["id"]) == slot_id:
-			for item_v in sdef.get("items", []):
-				out.append(String((item_v as Dictionary).get("id", "")))
-			break
+static func _strip_assistive_entries(
+	garments: Dictionary, props: Dictionary, prop_catalog: RefCounted, garment_catalog: RefCounted
+) -> void:
+	for gslot_v in garments.keys():
+		var gslot := String(gslot_v)
+		var gid := String(garments[gslot_v])
+		if (
+			CharacterCreatorRecipe.is_assistive_slot(gslot)
+			or CharacterCreatorRecipe.is_assistive_garment(gid, garment_catalog)
+		):
+			garments.erase(gslot_v)
+	for pslot_v in props.keys():
+		var pslot := String(pslot_v)
+		var pid := String(props[pslot_v])
+		if (
+			CharacterCreatorRecipe.is_assistive_slot(pslot)
+			or CharacterCreatorRecipe.is_assistive_prop(pid, prop_catalog)
+		):
+			props.erase(pslot_v)
+
+
+static func _non_assistive_wardrobe_ids_by_slot(garment_catalog: RefCounted) -> Dictionary:
+	var out: Dictionary = {}
+	for sdef in CharacterCreatorRecipe.wardrobe_slots_with_items(garment_catalog):
+		var sid := String(sdef["id"])
+		if CharacterCreatorRecipe.is_assistive_slot(sid):
+			continue
+		var ids: Array[String] = []
+		for item_v in sdef.get("items", []):
+			var item := item_v as Dictionary
+			var gid := String(item.get("id", ""))
+			if (
+				not gid.is_empty()
+				and not bool(item.get("assistive_aid", false))
+				and not CharacterCreatorRecipe.is_assistive_garment(gid, garment_catalog)
+			):
+				ids.append(gid)
+		out[sid] = ids
+	return out
+
+
+static func _non_assistive_prop_ids_by_slot(prop_catalog: RefCounted) -> Dictionary:
+	var out: Dictionary = {}
+	for ps in CharacterCreatorRecipe.prop_slots_with_items(prop_catalog):
+		var sid := String(ps["id"])
+		if CharacterCreatorRecipe.is_assistive_slot(sid):
+			continue
+		var ids: Array[String] = []
+		for item_v in ps.get("items", []):
+			var item := item_v as Dictionary
+			var pid := String(item.get("id", ""))
+			if (
+				not pid.is_empty()
+				and not bool(item.get("assistive_aid", false))
+				and not CharacterCreatorRecipe.is_assistive_prop(pid, prop_catalog)
+			):
+				ids.append(pid)
+		out[sid] = ids
 	return out
 
 

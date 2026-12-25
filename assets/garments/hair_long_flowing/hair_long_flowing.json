@@ -74,6 +74,10 @@
   "material_types": {
     "HairLongFlowing": "hair_cards"
   },
+  "material_roles": {
+    "HairLongFlowing": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "fantasy",

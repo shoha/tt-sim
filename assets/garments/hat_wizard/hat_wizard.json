@@ -82,8 +82,16 @@
     "WizardHatFelt": "cloth_velvet",
     "WizardHatBand": "metal_gold"
   },
+  "material_roles": {
+    "WizardHatFelt": "primary",
+    "WizardHatBand": "accent"
+  },
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 450,
   "aesthetic_tags": [
     "fantasy",
-    "arcane"
+    "arcane",
+    "outfits"
   ]
 }

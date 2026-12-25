@@ -136,10 +136,11 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	assert_gt(CharacterCreatorRecipe.STANCE_DEFS.size(), 5)
 	assert_gt(CharacterCreatorRecipe.COLOR_SLOTS.size(), 5)
 	for cdef in CharacterCreatorRecipe.COLOR_SLOTS:
+		var expected_swatches := 10 if String(cdef.id) == "skin" else 7
 		assert_eq(
 			(cdef.swatches as Array).size(),
-			7,
-			"color slot %s has 7 curated swatches so Custom aligns cleanly" % String(cdef.id)
+			expected_swatches,
+			"color slot %s has %d curated swatches" % [String(cdef.id), expected_swatches]
 		)
 	assert_eq(
 		String(CharacterCreatorRecipe.from_archetype("stout_dwarf").stance),

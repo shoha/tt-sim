@@ -190,8 +190,8 @@ void ttsim_skin_gouache_ramp(
 	vec3 mid = base_col * mix(0.965, 1.045, brush_dab);
 	float lum = max(dot(mid, TTSIM_LUMA), 0.02);
 
-	float deep_boost = smoothstep(0.22, 0.05, lum) * 0.10;
-	float face_floor = mix(shade_floor, clamp(0.76 + deep_boost, 0.0, 0.86), face_shade_lift);
+	float deep_boost = smoothstep(0.24, 0.03, lum) * 0.14;
+	float face_floor = mix(shade_floor, clamp(0.76 + deep_boost, 0.0, 0.87), face_shade_lift);
 	float shd_depth = mix(shade_floor, face_floor, face_protect);
 	vec3 raw_shd = mid * shd_depth;
 

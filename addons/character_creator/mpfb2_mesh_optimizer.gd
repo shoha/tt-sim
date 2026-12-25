@@ -91,6 +91,30 @@ static func merge_baked_garments(
 	var g_buf := _make_merge_buf(true)
 	var h_buf := _make_merge_buf(false)
 
+	# Detect active `hair_mode: "hood_front"` garment or prop and compute its morphed hood frame
+	# once so hair surfaces clip cleanly to front bangs & cheek locks (+0 extra draws!).
+	var hood_front_active := false
+	var hood_frame: Dictionary = {}
+	for item in garment_items:
+		if Mpfb2HoodHairClipper.is_hood_front_manifest(item.get("manifest", {}) as Dictionary):
+			hood_front_active = true
+			hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_item(item)
+			break
+	if not hood_front_active:
+		for pitem in prop_items:
+			if Mpfb2HoodHairClipper.is_hood_front_manifest(pitem.get("manifest", {}) as Dictionary):
+				hood_front_active = true
+				var pverts := PackedVector3Array()
+				for ps_v in pitem.get("surfaces", []):
+					var parr: Array = (ps_v as Dictionary).get("arrays", [])
+					if (
+						parr.size() > Mesh.ARRAY_VERTEX
+						and parr[Mesh.ARRAY_VERTEX] is PackedVector3Array
+					):
+						pverts.append_array(parr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+				hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_verts(pverts)
+				break
+
 	var garment_slots: Array[String] = []
 	var hair_slots: Array[String] = []
 	var has_flowing := false
@@ -109,7 +133,8 @@ static func merge_baked_garments(
 		var mat_tints: Dictionary = item.get("mat_tints", {})
 		var fallback_tint: Variant = item.get("garment_tint", null)
 		var tint_names: Array = manifest.get("tint_materials", [])
-		var hem_w := 0.85 if FLOWING_GARMENT_IDS.has(gid) else 0.0
+		var is_flowing := bool(manifest.get("flowing", false)) or FLOWING_GARMENT_IDS.has(gid)
+		var hem_w := 0.85 if is_flowing else 0.0
 		var mi_count := (
 			mini(baked_surfaces.size(), tpl_entries.size())
 			if use_cpu_surfaces
@@ -151,6 +176,10 @@ static func merge_baked_garments(
 				)
 				if arr.is_empty():
 					continue
+				if hood_front_active and slot == "hair":
+					arr = Mpfb2HoodHairClipper.clip_surface_arrays(arr, hood_frame)
+					if arr.is_empty():
+						continue
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var vcount := verts.size()
 				if vcount == 0:
@@ -481,9 +510,10 @@ static func build_shadow_ghost_proxy_fast(
 
 	for item in garment_items:
 		var gid := String(item["id"])
-		if not PROXY_SILHOUETTE_GARMENTS.has(gid):
+		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
+		var default_target := proxy_silhouette_target(gid, gmanifest)
+		if default_target <= 0:
 			continue
-		var default_target := int(PROXY_SILHOUETTE_GARMENTS[gid])
 		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
 		if rem < 80:
 			break
@@ -654,9 +684,10 @@ static func build_shadow_ghost_proxy(
 	# pauldrons) — excluding hair cards & fitted inner garments already covered by BaseBody.
 	for item in garment_items:
 		var gid := String(item["id"])
-		if not PROXY_SILHOUETTE_GARMENTS.has(gid):
+		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
+		var target_tris := proxy_silhouette_target(gid, gmanifest)
+		if target_tris <= 0:
 			continue
-		var target_tris := int(PROXY_SILHOUETTE_GARMENTS[gid])
 		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
 		if rem < 80:
 			break
@@ -693,6 +724,17 @@ static func build_shadow_ghost_proxy(
 	proxy_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
 	proxy_mesh.surface_set_name(0, "ShadowGhostProxy")
 	return proxy_mesh
+
+
+static func proxy_silhouette_target(gid: String, manifest: Dictionary) -> int:
+	if PROXY_SILHOUETTE_GARMENTS.has(gid):
+		return int(PROXY_SILHOUETTE_GARMENTS[gid])
+	var raw_tris := int(manifest.get("proxy_silhouette_tris", 0))
+	if raw_tris > 0:
+		return raw_tris
+	if bool(manifest.get("proxy_silhouette", false)):
+		return GarmentCatalog.DEFAULT_PROXY_SILHOUETTE_TRIS
+	return 0
 
 
 static func _resolve_surface_tint(

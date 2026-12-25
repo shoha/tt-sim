@@ -82,10 +82,18 @@
     "CloakFabric": "cloth_velvet",
     "CloakClasp": "metal_gold"
   },
+  "material_roles": {
+    "CloakFabric": "secondary",
+    "CloakClasp": "accent"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 360,
   "aesthetic_tags": [
     "fantasy",
     "medieval",
     "adventure",
-    "loose"
+    "loose",
+    "cloaks_boots"
   ]
 }

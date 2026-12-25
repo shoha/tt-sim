@@ -90,10 +90,19 @@
     "KiltBelt": "leather",
     "KiltHardware": "metal_gold"
   },
+  "material_roles": {
+    "KiltFabric": "secondary",
+    "KiltBelt": "leather",
+    "KiltHardware": "accent"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 240,
   "aesthetic_tags": [
     "fantasy",
     "barbarian",
     "highland",
-    "loose"
+    "loose",
+    "outfits"
   ]
 }

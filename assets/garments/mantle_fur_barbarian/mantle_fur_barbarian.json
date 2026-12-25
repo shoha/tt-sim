@@ -90,9 +90,18 @@
     "MantleLeather": "leather",
     "MantleClasp": "metal_gold"
   },
+  "material_roles": {
+    "MantleFur": "secondary",
+    "MantleLeather": "leather",
+    "MantleClasp": "accent"
+  },
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 200,
   "aesthetic_tags": [
     "fantasy",
     "barbarian",
-    "winter"
+    "winter",
+    "armor",
+    "cloaks_boots"
   ]
 }
