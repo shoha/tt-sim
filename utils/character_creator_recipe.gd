@@ -256,7 +256,7 @@ static func is_two_handed_prop(prop_id: String, prop_catalog: RefCounted = null)
 	return CharacterCatalogData.TWO_HANDED_PROP_IDS.has(pid)
 
 
-## Resolves active headgear `hair_mode` (`"keep"`, `"tuck"`, or `"hide"`) for `recipe`.
+## Resolves active headgear `hair_mode` (`"keep"`, `"tuck"`, `"hood_front"`, or `"hide"`).
 static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = null) -> String:
 	var head_ids: PackedStringArray = []
 	var props: Variant = recipe.get("props", {})
@@ -267,9 +267,10 @@ static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = nul
 				head_ids.append(pid)
 	var garments: Variant = recipe.get("garments", {})
 	if garments is Dictionary:
-		var gid := String((garments as Dictionary).get("head", "")).strip_edges()
-		if not gid.is_empty():
-			head_ids.append(gid)
+		for slot_g in ["head", "outer"]:
+			var gid := String((garments as Dictionary).get(slot_g, "")).strip_edges()
+			if not gid.is_empty():
+				head_ids.append(gid)
 
 	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
 	var mode := "keep"
@@ -282,12 +283,15 @@ static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = nul
 			item_mode = String(CharacterCatalogData.HEADGEAR_HAIR_MODES[hid])
 		if item_mode == "hide":
 			return "hide"
-		if item_mode == "tuck":
+		if item_mode == "hood_front":
+			mode = "hood_front"
+		elif item_mode == "tuck" and mode == "keep":
 			mode = "tuck"
 	return mode
 
 
-## True when equipped headgear requires hiding `hair_id` (`"hide"`, or `"tuck"` on tall crowns).
+## True when equipped headgear requires hiding `hair_id` completely (`"hide"`, or `"tuck"` on
+## tall crowns). `"hood_front"` keeps the hair garment so `Mpfb2HoodHairClipper` preserves bangs.
 static func should_hide_hair(
 	recipe: Dictionary, hair_id: String = "", prop_catalog: RefCounted = null
 ) -> bool:

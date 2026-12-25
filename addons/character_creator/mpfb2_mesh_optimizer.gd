@@ -91,6 +91,30 @@ static func merge_baked_garments(
 	var g_buf := _make_merge_buf(true)
 	var h_buf := _make_merge_buf(false)
 
+	# Detect active `hair_mode: "hood_front"` garment or prop and compute its morphed hood frame
+	# once so hair surfaces clip cleanly to front bangs & cheek locks (+0 extra draws!).
+	var hood_front_active := false
+	var hood_frame: Dictionary = {}
+	for item in garment_items:
+		if Mpfb2HoodHairClipper.is_hood_front_manifest(item.get("manifest", {}) as Dictionary):
+			hood_front_active = true
+			hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_item(item)
+			break
+	if not hood_front_active:
+		for pitem in prop_items:
+			if Mpfb2HoodHairClipper.is_hood_front_manifest(pitem.get("manifest", {}) as Dictionary):
+				hood_front_active = true
+				var pverts := PackedVector3Array()
+				for ps_v in pitem.get("surfaces", []):
+					var parr: Array = (ps_v as Dictionary).get("arrays", [])
+					if (
+						parr.size() > Mesh.ARRAY_VERTEX
+						and parr[Mesh.ARRAY_VERTEX] is PackedVector3Array
+					):
+						pverts.append_array(parr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+				hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_verts(pverts)
+				break
+
 	var garment_slots: Array[String] = []
 	var hair_slots: Array[String] = []
 	var has_flowing := false
@@ -151,6 +175,10 @@ static func merge_baked_garments(
 				)
 				if arr.is_empty():
 					continue
+				if hood_front_active and slot == "hair":
+					arr = Mpfb2HoodHairClipper.clip_surface_arrays(arr, hood_frame)
+					if arr.is_empty():
+						continue
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var vcount := verts.size()
 				if vcount == 0:

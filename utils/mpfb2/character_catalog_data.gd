@@ -61,7 +61,7 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 			{
 				"id": "hood_ranger",
 				"label": "Ranger Hood",
-				"hair_mode": "hide",
+				"hair_mode": "hood_front",
 				"aesthetic_tags": ["cloaks_boots", "outfits"],
 			},
 		],
@@ -295,7 +295,8 @@ const HEADGEAR_HAIR_MODES: Dictionary = {
 	"hat_wide_brim": "tuck",
 	"hat_tricorn": "tuck",
 	"hat_feathered_cap": "tuck",
-	"hood_ranger": "hide",
+	"hood_ranger": "hood_front",
+	"cloak_hooded": "hood_front",
 	"helm_open_sallet": "hide",
 	"helm_horned_viking": "hide",
 }

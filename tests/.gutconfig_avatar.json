@@ -19,6 +19,7 @@
 		"res://tests/unit/test_mpfb2_perf_polish.gd",
 		"res://tests/unit/test_mpfb2_ghost_and_lods.gd",
 		"res://tests/unit/test_mpfb2_wave10_props_and_marks.gd",
+		"res://tests/unit/test_mpfb2_wave12a_hair_face_hood.gd",
 		"res://tests/unit/test_mpfb2_weighted_motion.gd",
 		"res://tests/unit/test_board_token_health.gd",
 		"res://tests/unit/test_board_token_spawn_scale.gd",

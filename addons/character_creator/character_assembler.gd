@@ -667,8 +667,29 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 	_load_recipe_tints(recipe)
 
-	# Equip garments from catalog in deterministic slot order.
+	# Equip garments from catalog in deterministic slot order, clipping live hair meshes when
+	# a `hair_mode: "hood_front"` garment or prop is equipped.
 	if catalog != null:
+		var hood_front_active := false
+		var hood_glb_path := ""
+		for slot_k in recipe.equipped_garments.keys():
+			var hgid := str(recipe.equipped_garments[slot_k])
+			if hgid.is_empty() or not catalog.has_garment(hgid):
+				continue
+			var hm := catalog.get_garment(hgid)
+			if Mpfb2HoodHairClipper.is_hood_front_manifest(hm):
+				hood_front_active = true
+				hood_glb_path = str(hm.get("glb_path", "")).strip_edges()
+				break
+		if not hood_front_active and not recipe.equipped_props.is_empty():
+			var pcat := Mpfb2PropAttacher.shared_catalog()
+			for pslot_k in recipe.equipped_props.keys():
+				var pid := str(recipe.equipped_props[pslot_k])
+				if not pid.is_empty() and pcat.has_prop(pid):
+					if Mpfb2HoodHairClipper.is_hood_front_manifest(pcat.get_prop(pid)):
+						hood_front_active = true
+						break
+
 		var slots: Array = recipe.equipped_garments.keys()
 		slots.sort()
 		for slot in slots:
@@ -681,7 +702,13 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 				)
 				continue
 			var manifest := catalog.get_garment(gid)
-			var eq_err := equip_garment(manifest, [], true, true)
+			var mesh_ov: Array[Mesh] = []
+			if hood_front_active and str(slot) == "hair":
+				var hair_glb := str(manifest.get("glb_path", "")).strip_edges()
+				mesh_ov = Mpfb2AssetCache.get_or_build_live_hood_clipped_hair_meshes(
+					hair_glb, hood_glb_path
+				)
+			var eq_err := equip_garment(manifest, mesh_ov, true, true)
 			if eq_err != OK:
 				if mask_compositor != null:
 					mask_compositor.end_batch()
@@ -844,6 +871,30 @@ func apply_recipe_baked(
 	_baked_tuck_sig = ";".join(tuck_parts)
 	var g_parts := PackedStringArray()
 
+	var unmerged_hood_front := false
+	var unmerged_hood_frame: Dictionary = {}
+	if not use_merged:
+		for slot_s in ordered_slots:
+			var hm: Dictionary = manifests_by_slot[slot_s]
+			if Mpfb2HoodHairClipper.is_hood_front_manifest(hm):
+				unmerged_hood_front = true
+				var hglb := str(hm.get("glb_path", "")).strip_edges()
+				var htpl := Mpfb2AssetCache.get_garment_template(hglb, true)
+				if not htpl.is_empty():
+					var hverts := PackedVector3Array()
+					for he_v in htpl["meshes"]:
+						var hmsh := (he_v as Dictionary).get("mesh") as Mesh
+						if hmsh != null:
+							var hb := Mpfb2AssetCache.bake_mesh_ephemeral(
+								hmsh, resolved_morphs, tuck_weights
+							)
+							for hs in hb.get_surface_count():
+								var ha := hb.surface_get_arrays(hs)
+								if ha.size() > Mesh.ARRAY_VERTEX:
+									hverts.append_array(ha[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+					unmerged_hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_verts(hverts)
+				break
+
 	for slot_s in ordered_slots:
 		var manifest: Dictionary = manifests_by_slot[slot_s]
 		var gid := str(manifest.get("id", "")).strip_edges()
@@ -878,6 +929,8 @@ func apply_recipe_baked(
 					var baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
 						glb_path, i, src_mesh, resolved_morphs, morph_sig, tuck_weights
 					)
+					if unmerged_hood_front and slot_s == "hair":
+						baked = Mpfb2HoodHairClipper.clip_live_mesh(baked, unmerged_hood_frame)
 					baked_meshes.append(baked)
 			var eq_err := equip_garment(manifest, baked_meshes, true, false)
 			if eq_err != OK:
