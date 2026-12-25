@@ -64,6 +64,9 @@ signal cells_applied(cells: Array[Vector2i])
 const NODE_INFIX := "_MultiMesh"
 ## FoliageDensityController, by path so the play code stays off the start-up graph (boot2).
 const DENSITY_CONTROLLER := "res://scenes/states/playing/foliage_density_controller.gd"
+## Node metadata caching whether a chunk holds tiny ground-cover scatter (pebbles, flowers, litter,
+## sprigs, small ferns) before PainterGrassMarks can swap multimesh.mesh.
+const META_TINY_GROUND_COVER := &"is_tiny_ground_cover_chunk"
 const GROWING_INFIX := "_grow"
 ## The held give-way's per-node sand ring clear (shaders/live_water_hide.gdshaderinc).
 const SHORE_CLEAR_UNIFORM := &"live_shore_clear"
@@ -1029,6 +1032,7 @@ func _place_settled(cell: Vector2i, asset_id: String, built: Dictionary) -> void
 		var suffix := ScatterChunker.cell_suffix(cell)
 		node = ScatterGlbUtils.chunk_node(self, multimesh, sp.stem, sp.wind_category, suffix)
 		ScatterGround.set_live_rules(node, sp)
+		_tag_chunk_node(node, sp)
 		if not _nodes.has(cell):
 			_nodes[cell] = {}
 		_nodes[cell][asset_id] = node
@@ -1114,7 +1118,15 @@ func _new_chunk_node(
 	)
 	if node != null:
 		ScatterGround.set_live_rules(node, species)
+		_tag_chunk_node(node, species)
 	return node
+
+
+static func _tag_chunk_node(node: MultiMeshInstance3D, species: Dictionary) -> void:
+	var tiny: bool = species.get("tiny_ground_cover", false) == true
+	node.set_meta(META_TINY_GROUND_COVER, tiny)
+	if tiny:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _ordered_transforms(
@@ -1186,6 +1198,10 @@ func _species_for(asset_id: String) -> Dictionary:
 		else:
 			all_wind = false
 	var aabb := mesh.get_aabb()
+	var is_flower: bool = template.get("flower", false) == true
+	var tiny_cover := ScatterChunker.is_tiny_ground_cover(
+		category, maxf(aabb.size.y, 0.0), maxf(aabb.size.x, aabb.size.z), is_flower, asset_id
+	)
 	var rule := RockKeep.rule_for_asset(asset_id, palette_root)
 	_species[asset_id] = {
 		"mesh": mesh,
@@ -1195,7 +1211,8 @@ func _species_for(asset_id: String) -> Dictionary:
 		"by_shader": all_wind,
 		"height": maxf(aabb.end.y, 0.0),
 		"stage": ScatterArrival.stage_for(asset_id, palette_root),
-		"flower": template.get("flower", false) == true,
+		"flower": is_flower,
+		"tiny_ground_cover": tiny_cover,
 		"shore_clear": ScatterGround.shore_clear_of(rule),
 		"shoulder": ScatterGround.shoulder_of(rule),
 		"rock": ScatterGround.rock_size_of(asset_id, rule, palette_root),
@@ -1223,7 +1240,7 @@ func _apply_density() -> void:
 
 func _size_node(node: Variant) -> void:
 	if is_instance_valid(node) and node.multimesh:
-		node.multimesh.visible_instance_count = load(DENSITY_CONTROLLER).visible_count(node)
+		load(DENSITY_CONTROLLER).size_chunk(node)
 
 
 ## Serialized mass-anchor entry for `rows` (keeps TableMover off ScatterMass at start-up).

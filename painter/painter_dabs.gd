@@ -48,8 +48,20 @@ extends RefCounted
 enum { SITE, CELL, VERTICES, UVS, CUSTOM, INDICES, READ, FIRST, PLACED, SLOT, OWN }
 
 const NODE_NAME := "PainterDabs"
-## Meters a cell of dabs is across (one mesh, one draw).
-const CELL_M := 16.0
+## Meters a cell of dabs is across on maps below LARGE_MAP_EXTENT_M (one mesh, one draw).
+const CELL_M := ScatterChunker.DAB_BASE_CELL_M
+## Meters a cell of dabs is across on large maps (>= LARGE_MAP_EXTENT_M, matching ScatterChunker /
+## PainterTrees 30 m tier; cuts 512 m max cells from 32x32 = 1,024 down to 18x18 = 324).
+const LARGE_CELL_M := 30.0
+const LARGE_MAP_EXTENT_M := ScatterChunker.VERY_LARGE_MAP_EXTENT_M
+## SceneTree group joined by the holder so GroundThinner / FoliageDensityController can hide
+## sub-pixel dabs at overview zoom without coupling play code to painter classes.
+const OVERVIEW_GROUP := &"painter_dabs_root"
+## Camera vertical span (m) at or above which 0.25 m contact dabs hide (6% hysteresis restores
+## below OVERVIEW_SHOW_M = ~61.1 m).
+const OVERVIEW_HIDE_M := 65.0
+const OVERVIEW_HYSTERESIS := 0.06
+const OVERVIEW_SHOW_M := OVERVIEW_HIDE_M * (1.0 - OVERVIEW_HYSTERESIS)
 ## The mesh format's flags: one custom channel of four floats (PainterSites.append_dab's CUSTOM3).
 const FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
 ## The dab shader's texture of the stones' outlines (painter_ground_body dab_lobes): a stone's slot
@@ -98,6 +110,43 @@ var _free: Array[int] = []
 ## Meters past its body's cell a patch can lie: the furthest reach of any body built since the
 ## last clear() (a pebble's is a quarter of a meter, a long log's several) and a sample's step.
 var _reach_max := 0.0
+## Active cell size in meters for the currently synced terrain (16 m < 320 m, 30 m >= 320 m).
+var _cell_m := CELL_M
+## Whether the holder is currently hidden by overview culling.
+var _overview_hidden := false
+
+
+## Adaptive cell width (m) for a map of maximum horizontal extent `extent_m`: 16 m below 320 m,
+## 30 m on >= 320 m maps (1,024 -> 324 max cells on 512 m maps).
+static func cell_size_for_extent(extent_m: float) -> float:
+	return ScatterChunker.dab_cell_size_for_extent(extent_m, CELL_M)
+
+
+## Whether dabs should be hidden at camera vertical span `span_m` given `currently_hidden` (6%
+## hysteresis: hides at >= 65 m, restores below ~61.1 m). Pure.
+static func overview_hidden_for(span_m: float, currently_hidden: bool) -> bool:
+	if currently_hidden:
+		return span_m >= OVERVIEW_SHOW_M
+	return span_m >= OVERVIEW_HIDE_M
+
+
+## Active cell width in meters for the currently synced terrain.
+func cell_size_m() -> float:
+	return _cell_m
+
+
+## Updates overview visibility of the dabs holder for camera vertical span `span_m` (m) with 6%
+## hysteresis. Returns whether dabs are hidden after the update.
+func set_camera_span(span_m: float) -> bool:
+	_overview_hidden = overview_hidden_for(span_m, _overview_hidden)
+	if is_instance_valid(_holder):
+		_holder.visible = not _overview_hidden
+	return _overview_hidden
+
+
+## Whether dabs are currently hidden by overview culling.
+func is_overview_hidden() -> bool:
+	return _overview_hidden
 
 
 ## Notes an edit of the terrain's samples in `rect`: the next sync compares the heights there with
@@ -122,11 +171,14 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()
 	var step := doc.sample_step()
-	var half := doc.extent_m() * 0.5
-	var ground := [terrain.get_instance_id(), terrain.transform, columns, rows, step, half]
+	var extent := doc.extent_m()
+	var half := extent * 0.5
+	var cell_m := cell_size_for_extent(maxf(extent.x, extent.y))
+	var ground := [terrain.get_instance_id(), terrain.transform, columns, rows, step, half, cell_m]
 	if ground != _ground or not is_instance_valid(_holder) or _holder.get_parent() != map:
 		clear()
 		_ground = ground
+		_cell_m = cell_m
 	var t_ground := Time.get_ticks_usec()
 	var grid := TerrainMeshBuilder.collision_heights(doc)
 	var moved := _ground_moved(grid, columns, rows)
@@ -149,6 +201,8 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 	if _holder == null:
 		_holder = Node3D.new()
 		_holder.name = NODE_NAME
+		_holder.add_to_group(OVERVIEW_GROUP)
+		_holder.visible = not _overview_hidden
 		map.add_child(_holder)
 		_holder.transform = terrain.transform
 	var to_local := terrain.global_transform.affine_inverse()
@@ -205,7 +259,7 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 			Rect2(at.x - near, at.z - near, 2.0 * near, 2.0 * near)
 		)
 		var read := _samples_of(box, step, half, columns, rows)
-		var cell := Vector2i(floori(at.x / CELL_M), floori(at.z / CELL_M))
+		var cell := Vector2i(floori(at.x / _cell_m), floori(at.z / _cell_m))
 		_held[place] = [site, cell, vertices, uvs, custom, indices, read, -1, indices, slot, own]
 		if not _sites.has(cell):
 			_sites[cell] = {}
@@ -265,6 +319,8 @@ func clear() -> void:
 	_slots = 0
 	_free.clear()
 	_reach_max = 0.0
+	_cell_m = CELL_M
+	_overview_hidden = false
 
 
 ## The dabs' node (null while the map has no site), for the tests and the probes.
@@ -382,8 +438,8 @@ func _to_look_at(
 		lo = Vector2i(mini(lo.x, span.x), mini(lo.y, j))
 		hi = Vector2i(maxi(hi.x, span.y), maxi(hi.y, j))
 	var pad := Vector2.ONE * _reach_max
-	var from := Vector2i(((Vector2(lo) * step - half - pad) / CELL_M).floor())
-	var to := Vector2i(((Vector2(hi + Vector2i.ONE) * step - half + pad) / CELL_M).floor())
+	var from := Vector2i(((Vector2(lo) * step - half - pad) / _cell_m).floor())
+	var to := Vector2i(((Vector2(hi + Vector2i.ONE) * step - half + pad) / _cell_m).floor())
 	for cell_z in range(from.y, to.y + 1):
 		for cell_x in range(from.x, to.x + 1):
 			for place: Vector3 in _sites.get(Vector2i(cell_x, cell_z), {}):
@@ -420,12 +476,7 @@ static func _samples_of(
 ## vertices, uvs, custom, indices). Static and reading only its arguments, so jobs run on worker
 ## threads, each writing its own Array.
 static func _build(
-	job: Array,
-	grid: PackedFloat32Array,
-	columns: int,
-	rows: int,
-	step: Vector2,
-	half: Vector2
+	job: Array, grid: PackedFloat32Array, columns: int, rows: int, step: Vector2, half: Vector2
 ) -> void:
 	var local: Array = job[0]
 	var own := PainterSites.outline(local, grid, columns, rows, step, half)

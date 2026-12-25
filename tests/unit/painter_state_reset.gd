@@ -114,7 +114,7 @@ static func reset() -> void:
 	FireLook.glow_mirrors.clear()
 	TokenToon.painted = TokenToon.DEFAULT_PAINTED
 	FoliageLight.last_sun = LAST_SUN_FRESH
-	FoliageDensityController.fraction = 1.0
+	FoliageDensityController.reset()
 	StructureGeometry.manner_records = false
 	PainterSheet.clear_cache()
 	PainterTreeImpostor.clear_cache()
