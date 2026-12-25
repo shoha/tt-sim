@@ -119,6 +119,12 @@ func test_player_info_with_non_string_version_is_rejected() -> void:
 	assert_false(VersionGate.is_player_info_accepted(info, "28"))
 
 
+func test_protocol_bumped_for_wave11_face_styles() -> void:
+	assert_gte(
+		VersionGate.PROTOCOL, 9, "VersionGate.PROTOCOL bumped to >= 9 for Wave 11 face styles"
+	)
+
+
 func test_reported_version_reads_string_or_empty() -> void:
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: "0.1.27"}), "0.1.27")
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: 5}), "")

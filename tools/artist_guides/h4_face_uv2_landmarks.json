@@ -1,0 +1,37 @@
+{
+  "head_style": "H4_planar_tabletop",
+  "basis_landmarks_m": {
+    "z_crown": 1.6529,
+    "z_chin": 1.44,
+    "z_brow": 1.5619,
+    "z_eye": 1.5407,
+    "z_nose_base": 1.5011,
+    "z_nose_tip": 1.5122,
+    "z_mouth": 1.4792,
+    "z_chin_front": 1.4538,
+    "cy": -0.048
+  },
+  "uv2_landmarks": {
+    "head_style": "H4_planar_tabletop",
+    "z_min_m": 1.4485,
+    "z_max_m": 1.5996,
+    "cyl_y_m": -0.056,
+    "half_angle_rad": 0.9,
+    "brow_v": 0.2498,
+    "eye_v": 0.39,
+    "eye_u_left": 0.2831,
+    "eye_u_right": 0.7169,
+    "nose_tip_v": 0.5786,
+    "nose_base_v": 0.6521,
+    "mouth_v": 0.797,
+    "chin_front_v": 0.965
+  },
+  "verification": {
+    "phantom_mouth_legs_long_mm": 0.0,
+    "eyes_stylized_front_face_mm": 0.0,
+    "front_face_uv2_polys": 3818,
+    "verts": 13477,
+    "bones": 53,
+    "shape_keys": 51
+  }
+}

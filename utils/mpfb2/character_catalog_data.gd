@@ -244,6 +244,36 @@ const FACE_MARK_DEFS: Array[Dictionary] = [
 	{"id": "nose_bandage", "label": "Nose Bandage", "index": 8, "default_color": "#efe4ce"},
 ]
 
+const DEFAULT_FACE_STYLE := "minimal_mini"
+
+## Selectable H4 planar tabletop 2D face styles (layers 0..2 in MaterialLibrary Texture2DArray).
+const FACE_STYLES: Array[Dictionary] = [
+	{
+		"id": "minimal_mini",
+		"label": "Minimalist",
+		"description": "Hand-painted tapered walnut-oval mini eyes, gouache brows, and warm smile.",
+		"layer": 0,
+		"atlas": "res://assets/materials/face_atlas_2d.png",
+		"mask": "res://assets/materials/face_atlas_2d_mask.png",
+	},
+	{
+		"id": "graphic_cel",
+		"label": "Graphic Cel",
+		"description": "Calligraphic winged lashes, multi-layered painted irises, and wedge nose.",
+		"layer": 1,
+		"atlas": "res://assets/materials/face_atlas_2d_graphic_cel.png",
+		"mask": "res://assets/materials/face_atlas_2d_graphic_cel_mask.png",
+	},
+	{
+		"id": "sculpted_iconic",
+		"label": "Iconic",
+		"description": "Hand-inked storybook woodblock eyes in velvety warm-umber orbital sockets.",
+		"layer": 2,
+		"atlas": "res://assets/materials/face_atlas_2d_sculpted_iconic.png",
+		"mask": "res://assets/materials/face_atlas_2d_sculpted_iconic_mask.png",
+	},
+]
+
 ## Fallback two-handed weapon IDs (dynamic PropCatalog manifests also declare `two_handed: true`).
 const TWO_HANDED_PROP_IDS: PackedStringArray = [
 	"sword_greatsword",

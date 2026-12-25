@@ -211,9 +211,31 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_almost_eq(creator.preview.view.assembler.position.y, 0.0, 0.0001)
 	_assert_locked_defaults(creator.recipe, "archmage archetype")
 
-	# Hair & Face tab auto-focuses Portrait, supports Hair, Horns, Face Accessories & Face Marks.
+	# Hair & Face tab focuses Portrait and exposes Face Style, Hair, Horns, Face Props & Marks.
 	creator.select_tab(&"hair_face")
 	assert_true(creator.preview.portrait_mode, "Hair & Face tab auto-focuses Portrait")
+	var style_pills := creator.get("face_style_pills") as SegmentPills
+	assert_not_null(style_pills, "Hair & Face tab exposes Face Style SegmentPills")
+	assert_eq(
+		String(creator.recipe.face_style), "minimal_mini", "default face style is minimal_mini"
+	)
+	style_pills.segment(&"graphic_cel").pressed.emit()
+	assert_eq(
+		String(creator.recipe.face_style), "graphic_cel", "Face Style pill selects graphic_cel"
+	)
+	var pbody_cel: MeshInstance3D = creator.preview.view.assembler.body_mesh
+	var st_cel: Vector4 = pbody_cel.get_instance_shader_parameter(&"face_state")
+	assert_eq(int(round(st_cel.w)) / 16, 1, "creator preview updates face_style layer to 1")
+	style_pills.segment(&"sculpted_iconic").pressed.emit()
+	assert_eq(
+		String(creator.recipe.face_style), "sculpted_iconic", "Face Style pill selects Iconic"
+	)
+	var st_ico: Vector4 = pbody_cel.get_instance_shader_parameter(&"face_state")
+	assert_eq(int(round(st_ico.w)) / 16, 2, "creator preview updates face_style layer to 2")
+	style_pills.segment(&"minimal_mini").pressed.emit()
+	assert_eq(
+		String(creator.recipe.face_style), "minimal_mini", "Face Style pill returns to Minimalist"
+	)
 	creator.pick_garment("hair", "hair_ponytail")
 	assert_eq(String(creator.recipe.garments.hair), "hair_ponytail")
 	creator.pick_prop("head_feature", "horns_tiefling_swept")

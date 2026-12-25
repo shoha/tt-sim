@@ -118,6 +118,7 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"garments":
 		{
+			"hair": "hair_short_crop",
 			"facial_hair": "beard_braided_dwarf",
 			"torso": "tunic_basic",
 			"legs": "trousers_basic",

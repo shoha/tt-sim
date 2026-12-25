@@ -585,6 +585,11 @@ func set_face_mark(mark_index: int, color: Color) -> void:
 		mask_compositor.set_face_mark(mark_index, color)
 
 
+func set_face_style(style_index: int) -> void:
+	if mask_compositor != null:
+		mask_compositor.set_face_style(style_index)
+
+
 func set_face_mark_color(color: Color) -> void:
 	if mask_compositor != null:
 		mask_compositor.set_face_mark_color(color)
@@ -652,6 +657,7 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
 	set_eyebrow_color(recipe.eyebrow_color)
+	set_face_style(CharacterCreatorRecipe.face_style_index(recipe.face_style))
 	set_face_mark(CharacterCreatorRecipe.face_mark_index(recipe.face_mark), recipe.face_mark_color)
 	set_shading_mode(recipe.shading_mode)
 	if mask_compositor != null:
@@ -726,6 +732,7 @@ func apply_recipe_baked(
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
 	set_eyebrow_color(recipe.eyebrow_color)
+	set_face_style(CharacterCreatorRecipe.face_style_index(recipe.face_style))
 	set_face_mark(CharacterCreatorRecipe.face_mark_index(recipe.face_mark), recipe.face_mark_color)
 	set_shading_mode(recipe.shading_mode)
 

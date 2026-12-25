@@ -56,10 +56,24 @@ const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 	PRESET_VISOR_GLASS,
 ]
 
+const FACE_STYLE_LAYER_COUNT := 3
+const FACE_STYLE_ATLAS_PATHS: PackedStringArray = [
+	"%s/face_atlas_2d.png" % MATERIALS_DIR,
+	"%s/face_atlas_2d_graphic_cel.png" % MATERIALS_DIR,
+	"%s/face_atlas_2d_sculpted_iconic.png" % MATERIALS_DIR,
+]
+const FACE_STYLE_MASK_PATHS: PackedStringArray = [
+	"%s/face_atlas_2d_mask.png" % MATERIALS_DIR,
+	"%s/face_atlas_2d_graphic_cel_mask.png" % MATERIALS_DIR,
+	"%s/face_atlas_2d_sculpted_iconic_mask.png" % MATERIALS_DIR,
+]
+
 static var _tex_cache: Dictionary = {}  # res_path (String) -> Texture2D
 static var _shader_cache: Dictionary = {}  # res_path (String) -> Shader
 static var _merged_albedo_array: Texture2DArray = null
 static var _merged_normal_array: Texture2DArray = null
+static var _face_atlas_array: Texture2DArray = null
+static var _face_mask_array: Texture2DArray = null
 
 
 static func load_shader(res_path: String) -> Shader:
@@ -78,6 +92,8 @@ static func clear_caches() -> void:
 	_shader_cache.clear()
 	_merged_albedo_array = null
 	_merged_normal_array = null
+	_face_atlas_array = null
+	_face_mask_array = null
 
 
 ## Maps a garment material preset to its merged Texture2DArray layer / shader index (0..6).
@@ -135,6 +151,67 @@ static func get_merged_normal_array() -> Texture2DArray:
 		if arr.create_from_images(imgs) == OK:
 			_merged_normal_array = arr
 	return _merged_normal_array
+
+
+## Shared 3-layer VRAM-compressed 2D face atlas Texture2DArray
+## (0 = minimal_mini, 1 = graphic_cel, 2 = sculpted_iconic) for body_cutout.gdshader.
+static func get_face_atlas_array() -> Texture2DArray:
+	if _face_atlas_array != null:
+		return _face_atlas_array
+	_face_atlas_array = _build_texture_2d_array(FACE_STYLE_ATLAS_PATHS)
+	return _face_atlas_array
+
+
+## Shared 3-layer VRAM-compressed 2D face R/G/B tint mask Texture2DArray
+## (0 = minimal_mini, 1 = graphic_cel, 2 = sculpted_iconic) for body_cutout.gdshader.
+static func get_face_mask_array() -> Texture2DArray:
+	if _face_mask_array != null:
+		return _face_mask_array
+	_face_mask_array = _build_texture_2d_array(FACE_STYLE_MASK_PATHS)
+	return _face_mask_array
+
+
+static func _build_texture_2d_array(paths: PackedStringArray) -> Texture2DArray:
+	var imgs: Array[Image] = []
+	for p in paths:
+		var tex := load_texture(p)
+		if tex == null:
+			continue
+		var img := tex.get_image()
+		if img != null and not img.is_empty():
+			imgs.append(img)
+	if imgs.size() != paths.size():
+		return null
+	var ref_fmt := imgs[0].get_format()
+	var ref_size := imgs[0].get_size()
+	var ref_mips := imgs[0].has_mipmaps()
+	var compatible := true
+	for i in range(1, imgs.size()):
+		if (
+			imgs[i].get_format() != ref_fmt
+			or imgs[i].get_size() != ref_size
+			or imgs[i].has_mipmaps() != ref_mips
+		):
+			compatible = false
+			break
+	if not compatible:
+		var normalized: Array[Image] = []
+		for img in imgs:
+			var copy := img.duplicate() as Image
+			if copy.is_compressed():
+				copy.decompress()
+			if copy.get_size() != ref_size:
+				copy.resize(ref_size.x, ref_size.y, Image.INTERPOLATE_LANCZOS)
+			if copy.get_format() != Image.FORMAT_RGBA8:
+				copy.convert(Image.FORMAT_RGBA8)
+			if not copy.has_mipmaps():
+				copy.generate_mipmaps()
+			normalized.append(copy)
+		imgs = normalized
+	var arr := Texture2DArray.new()
+	if arr.create_from_images(imgs) == OK:
+		return arr
+	return null
 
 
 ## Builds one shared ShaderMaterial for merged opaque garments (`use_merged_attributes = true`).

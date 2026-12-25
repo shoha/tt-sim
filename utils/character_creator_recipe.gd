@@ -14,6 +14,7 @@ const ENGINE := "mpfb2"
 const DEFAULT_ARCHETYPE := "paladin"
 const DEFAULT_STANCE := "battlewait01"
 const DEFAULT_BASE_STYLE := "none"
+const DEFAULT_FACE_STYLE := CharacterCatalogData.DEFAULT_FACE_STYLE
 const PROP_CATALOG_PATH := "res://addons/character_creator/prop_catalog.gd"
 
 ## Sculpted miniature round plinth dimensions (meters). Wide enough to keep all stances'
@@ -117,6 +118,7 @@ const ARCHETYPE_DEFS: Array[Dictionary] = CharacterArchetypes.ARCHETYPE_DEFS
 const WARDROBE_SLOTS: Array[Dictionary] = CharacterCatalogData.WARDROBE_SLOTS
 const PROP_SLOTS: Array[Dictionary] = CharacterCatalogData.PROP_SLOTS
 const FACE_MARK_DEFS: Array[Dictionary] = CharacterCatalogData.FACE_MARK_DEFS
+const FACE_STYLES: Array[Dictionary] = CharacterCatalogData.FACE_STYLES
 const STANCE_DEFS: Array[Dictionary] = CharacterCatalogData.STANCE_DEFS
 const BASE_STYLE_DEFS: Array[Dictionary] = CharacterCatalogData.BASE_STYLE_DEFS
 const COLOR_SLOTS: Array[Dictionary] = CharacterCatalogData.COLOR_SLOTS
@@ -153,6 +155,7 @@ static func from_archetype(archetype_id: String) -> Dictionary:
 			"sliders": (arch.get("sliders", {}) as Dictionary).duplicate(true),
 			"garments": (arch.get("garments", {}) as Dictionary).duplicate(true),
 			"props": (arch.get("props", {}) as Dictionary).duplicate(true),
+			"face_style": String(arch.get("face_style", DEFAULT_FACE_STYLE)),
 			"face_mark": String(arch.get("face_mark", "")),
 			"colors": (arch.get("colors", {}) as Dictionary).duplicate(true),
 			"garment_material_tints": {},
@@ -211,7 +214,7 @@ static func is_pose_stance(stance_id: String) -> bool:
 	return false
 
 
-## Returns the 1-based shader atlas index (`face_state.w`) for `face_mark_id`, or `0` if none.
+## Returns the 1-based shader atlas index (`face_state.w % 16`) for `face_mark_id`, or `0` if none.
 static func face_mark_index(face_mark_id: String) -> int:
 	var fid := face_mark_id.strip_edges()
 	if fid.is_empty():
@@ -219,6 +222,25 @@ static func face_mark_index(face_mark_id: String) -> int:
 	for entry in FACE_MARK_DEFS:
 		if String(entry.get("id", "")) == fid:
 			return int(entry.get("index", 0))
+	return 0
+
+
+## Canonical valid H4 face style ID (`"minimal_mini"`, `"graphic_cel"`, `"sculpted_iconic"`),
+## defaulting missing or unknown values to `DEFAULT_FACE_STYLE` (`"minimal_mini"`).
+static func normalize_face_style(face_style_id: String) -> String:
+	var fid := face_style_id.strip_edges().to_lower()
+	for entry in FACE_STYLES:
+		if String(entry.get("id", "")) == fid:
+			return fid
+	return DEFAULT_FACE_STYLE
+
+
+## Returns the 0-based `Texture2DArray` layer index (`0..2`) for `face_style_id` (default `0`).
+static func face_style_index(face_style_id: String) -> int:
+	var fid := normalize_face_style(face_style_id)
+	for entry in FACE_STYLES:
+		if String(entry.get("id", "")) == fid:
+			return int(entry.get("layer", 0))
 	return 0
 
 
@@ -342,6 +364,8 @@ static func normalized(recipe: Dictionary, prop_catalog: RefCounted = null) -> D
 	if props.has("face_accessory"):
 		garments.erase("accessory")
 
+	var face_style := normalize_face_style(String(recipe.get("face_style", DEFAULT_FACE_STYLE)))
+
 	var face_mark := String(recipe.get("face_mark", "")).strip_edges()
 	if face_mark_index(face_mark) <= 0:
 		face_mark = ""
@@ -378,6 +402,7 @@ static func normalized(recipe: Dictionary, prop_catalog: RefCounted = null) -> D
 		"sliders": sliders,
 		"garments": garments,
 		"props": props,
+		"face_style": face_style,
 		"face_mark": face_mark,
 		"colors": colors,
 		"garment_material_tints": mat_tints,

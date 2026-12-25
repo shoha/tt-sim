@@ -29,6 +29,7 @@ var _face_brow_color: Color = CharacterRecipe.DEFAULT_EYEBROW_COLOR
 var _face_tile: Vector2 = Vector2.ZERO
 var _face_arcane_glow: float = 0.0
 var _face_mark_index: int = 0
+var _face_style_index: int = 0
 var _face_mark_color: Color = Color(0.659, 0.267, 0.220, 1.0)
 var _material_is_shared: bool = false
 var _batch_depth: int = 0
@@ -75,9 +76,10 @@ static func build_body_shader_material(
 	if cavity_ao != null:
 		mat.set_shader_parameter("cavity_ao_texture", cavity_ao)
 
-	# Bind production 4x2 2D painted gouache/ink face atlas & R/G/B tint masks on UV2.
-	var face_atlas := MaterialLibrary.load_texture(FACE_ATLAS_PATH)
-	var face_mask := MaterialLibrary.load_texture(FACE_ATLAS_MASK_PATH)
+	# Bind shared 3-layer 4x2 2D painted face atlas & R/G/B tint mask Texture2DArrays on UV2
+	# (0 = minimal_mini, 1 = graphic_cel, 2 = sculpted_iconic; +0 extra draw calls).
+	var face_atlas := MaterialLibrary.get_face_atlas_array()
+	var face_mask := MaterialLibrary.get_face_mask_array()
 	mat.set_shader_parameter("face_atlas_enabled", face_atlas != null)
 	if face_atlas != null:
 		mat.set_shader_parameter("face_atlas_tex", face_atlas)
@@ -184,6 +186,16 @@ func set_face_mark(mark_index: int, color: Color) -> void:
 	_push_face_state()
 
 
+func set_face_style(style_index: int) -> void:
+	var clamped_idx := clampi(style_index, 0, 2)
+	if _face_style_index == clamped_idx and _bound_mesh != null and is_instance_valid(_bound_mesh):
+		var cur: Variant = _bound_mesh.get_instance_shader_parameter(&"face_state")
+		if cur is Vector4 and int(round((cur as Vector4).w)) / 16 == clamped_idx:
+			return
+	_face_style_index = clamped_idx
+	_push_face_state()
+
+
 func set_face_mark_color(color: Color) -> void:
 	var changed := not _face_mark_color.is_equal_approx(color)
 	_face_mark_color = color
@@ -264,9 +276,9 @@ func _push_all_instance_params() -> void:
 func _push_face_state() -> void:
 	if _bound_mesh == null or not is_instance_valid(_bound_mesh):
 		return
+	var packed_w := float(_face_mark_index + _face_style_index * 16)
 	_bound_mesh.set_instance_shader_parameter(
-		&"face_state",
-		Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, float(_face_mark_index))
+		&"face_state", Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, packed_w)
 	)
 
 

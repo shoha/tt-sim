@@ -218,7 +218,60 @@ func test_face_atlas_and_tint_mask_load_at_2048x1024_with_valid_channels() -> vo
 				if ap.a > 0.5 and ap.r > 0.96 and ap.g > 0.96 and ap.b > 0.96:
 					pure_white_eye_px += 1
 	assert_eq(rg_bleed, 0, "decompressed BC7 face mask has zero R/G channel cross-bleed")
-	assert_eq(pure_white_eye_px, 0, "Style B+ open eyes use muted parchment sclera (zero #FFFFFF)")
+	assert_eq(pure_white_eye_px, 0, "open eyes use warm parchment cream (zero #FFFFFF)")
+
+	# Verify shared 3-layer Texture2DArrays + all 3 selectable H4 face style atlas pairs!
+	var atlas_arr := MaterialLibrary.get_face_atlas_array()
+	var mask_arr := MaterialLibrary.get_face_mask_array()
+	assert_not_null(atlas_arr, "shared 3-layer face_atlas Texture2DArray builds")
+	assert_not_null(mask_arr, "shared 3-layer face_mask Texture2DArray builds")
+	if atlas_arr != null and mask_arr != null:
+		assert_eq(atlas_arr.get_layers(), 3, "face_atlas Texture2DArray has 3 style layers")
+		assert_eq(mask_arr.get_layers(), 3, "face_mask Texture2DArray has 3 style layers")
+
+	for sdef in CharacterCreatorRecipe.FACE_STYLES:
+		var sid := String(sdef["id"])
+		var s_atlas := MaterialLibrary.load_texture(String(sdef["atlas"]))
+		var s_mask := MaterialLibrary.load_texture(String(sdef["mask"]))
+		assert_not_null(s_atlas, "%s atlas loads" % sid)
+		assert_not_null(s_mask, "%s mask loads" % sid)
+		if s_atlas == null or s_mask == null:
+			continue
+		var sai := s_atlas.get_image()
+		var smi := s_mask.get_image()
+		assert_true(sai.has_mipmaps(), "%s atlas has mipmaps" % sid)
+		assert_true(smi.has_mipmaps(), "%s mask has mipmaps" % sid)
+		if sai.is_compressed():
+			sai.decompress()
+		if smi.is_compressed():
+			smi.decompress()
+		assert_eq(sai.get_size(), Vector2i(2048, 1024), "%s atlas 2048x1024" % sid)
+		assert_eq(smi.get_size(), Vector2i(2048, 1024), "%s mask 2048x1024" % sid)
+		for row in 2:
+			for col in 4:
+				var st := _sample_tile_stats(sai, smi, col, row)
+				assert_gt(int(st.opaque), 50, "%s (%d,%d) has painted artwork" % [sid, col, row])
+				assert_gt(int(st.brow), 10, "%s (%d,%d) has brow tint mask" % [sid, col, row])
+				if row == 0:
+					assert_gt(int(st.iris), 10, "%s (%d,%d) has iris tint mask" % [sid, col, row])
+				if col == 3 and row == 0:
+					assert_gt(int(st.glow), 10, "%s Cast (3,0) has B arcane glow" % sid)
+				else:
+					assert_eq(int(st.glow), 0, "%s (%d,%d) has zero B glow" % [sid, col, row])
+		var s_rg := 0
+		var s_pw := 0
+		for y in range(0, 1024, 4):
+			for x in range(0, 2048, 4):
+				var mp := smi.get_pixel(x, y)
+				if mp.r > 0.05 and mp.g > 0.05:
+					s_rg += 1
+				var ty := y % 512
+				if y < 512 and ty >= 190 and ty <= 260:
+					var ap := sai.get_pixel(x, y)
+					if ap.a > 0.5 and ap.r > 0.96 and ap.g > 0.96 and ap.b > 0.96:
+						s_pw += 1
+		assert_eq(s_rg, 0, "%s decompressed mask has zero R/G cross-bleed" % sid)
+		assert_eq(s_pw, 0, "%s open eyes have zero pure #FFFFFF pixels" % sid)
 
 	# Verify artist-editable UV2 overlay PNG exists at 2048x1024 with transparent backdrop.
 	var guide_img := Image.load_from_file(
@@ -599,3 +652,75 @@ func test_thumbnail_poses_archmage_forward_and_plinth_disables_fold_ink() -> voi
 					0.0,
 					"plinth rim tri %d uses outward CW front-face winding" % (t / 3)
 				)
+
+
+func test_face_styles_share_single_material_rid_and_preserve_marks_across_expressions() -> void:
+	# Verify warm hemoglobin skin shading & strict matte PBR constants in body_cutout.gdshader.
+	var sh_src := FileAccess.get_file_as_string(BODY_SHADER_PATH)
+	assert_true(sh_src.contains("ttsim_skin_gouache_ramp"), "body_cutout uses warm hemoglobin ramp")
+	assert_true(
+		sh_src.contains("sampler2DArray face_atlas_tex"), "face_atlas_tex is sampler2DArray"
+	)
+	assert_true(sh_src.contains("ROUGHNESS = 1.0;"), "strict matte ROUGHNESS = 1.0")
+	assert_true(sh_src.contains("SPECULAR = 0.0;"), "strict matte SPECULAR = 0.0")
+
+	# Spawn 3 Paladins with the 3 distinct face styles + a face mark: all share 1 body Material RID!
+	var rec_min := CharacterCreatorRecipe.from_archetype("paladin")
+	rec_min["face_style"] = "minimal_mini"
+	rec_min["face_mark"] = "scar_eye"
+
+	var rec_cel := CharacterCreatorRecipe.from_archetype("paladin")
+	rec_cel["face_style"] = "graphic_cel"
+	rec_cel["face_mark"] = "warpaint_stripes"
+
+	var rec_ico := CharacterCreatorRecipe.from_archetype("paladin")
+	rec_ico["face_style"] = "sculpted_iconic"
+	rec_ico["face_mark"] = "freckles"
+
+	var t_min := AvatarTokenFactory.create(rec_min, "PalMin")
+	var t_cel := AvatarTokenFactory.create(rec_cel, "PalCel")
+	var t_ico := AvatarTokenFactory.create(rec_ico, "PalIco")
+	_scene.add_child(t_min)
+	_scene.add_child(t_cel)
+	_scene.add_child(t_ico)
+
+	var v_min := AvatarTokenFactory.mpfb2_view_of(t_min)
+	var v_cel := AvatarTokenFactory.mpfb2_view_of(t_cel)
+	var v_ico := AvatarTokenFactory.mpfb2_view_of(t_ico)
+
+	var m_min: Material = v_min.assembler.body_mesh.get_active_material(0)
+	var m_cel: Material = v_cel.assembler.body_mesh.get_active_material(0)
+	var m_ico: Material = v_ico.assembler.body_mesh.get_active_material(0)
+	assert_same(
+		m_min, m_cel, "minimal_mini and graphic_cel share 1 immutable ShaderMaterial (+0 draws)"
+	)
+	assert_same(
+		m_min, m_ico, "minimal_mini and sculpted_iconic share 1 immutable ShaderMaterial (+0 draws)"
+	)
+
+	# Packed face_state.w encodes mark_idx (0..8) + style_idx (0..2) * 16 and survives expressions!
+	var st_min: Vector4 = v_min.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
+	var st_cel: Vector4 = v_cel.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
+	var st_ico: Vector4 = v_ico.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
+	assert_eq(int(round(st_min.w)), 1 + 0 * 16, "minimal_mini + scar_eye -> packed w=1")
+	assert_eq(int(round(st_cel.w)), 5 + 1 * 16, "graphic_cel + warpaint_stripes -> packed w=21")
+	assert_eq(int(round(st_ico.w)), 3 + 2 * 16, "sculpted_iconic + freckles -> packed w=35")
+
+	for clip in [
+		"idle", "combat_idle", "attack_melee", "cast_spell", "damage01", "down01", "victory"
+	]:
+		v_cel.expression_controller.call("sync_now", clip, 0.45)
+		var st_after: Vector4 = v_cel.assembler.body_mesh.get_instance_shader_parameter(
+			&"face_state"
+		)
+		assert_eq(
+			int(round(st_after.w)),
+			5 + 1 * 16,
+			"graphic_cel style + mark preserved across expression '%s'" % clip
+		)
+
+	# Switching face_style live via AvatarTokenFactory.set_recipe updates packed w without rebake!
+	rec_cel["face_style"] = "sculpted_iconic"
+	assert_true(AvatarTokenFactory.set_recipe(t_cel, rec_cel))
+	var st_swapped: Vector4 = v_cel.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
+	assert_eq(int(round(st_swapped.w)), 5 + 2 * 16, "live set_recipe switches face style to Iconic")

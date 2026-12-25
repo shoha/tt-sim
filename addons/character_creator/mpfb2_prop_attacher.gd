@@ -69,7 +69,7 @@ static func compute_prop_anchor_transform(
 	var has_cloak := outer_id == "cloak_traveler" or outer_id.begins_with("cape_")
 	var has_coat := not outer_id.is_empty() and not has_cloak
 
-	var u_scale := 1.0
+	var scale_vec := Vector3.ONE
 	if bone == "spine_03" and slot == "back_item":
 		var base_z := minf(offset.z, -0.078)
 		var pad_z := 0.024 * bulk
@@ -83,11 +83,15 @@ static func compute_prop_anchor_transform(
 	elif bone == "lowerarm_l" and slot == "weapon_offhand":
 		offset = Vector3(offset.x - 0.014 * bulk, offset.y, offset.z)
 	elif bone == "head":
-		u_scale = 1.0 + 0.09 * stout + 0.03 * maxf(build, 0.0)
+		# Matches H4 head morph scaling (X: +7.2% stout, Y: -1.5% stout, Z: +4.0% stout) so rigid
+		# hats, eyewear, masks, earrings, and horns stay locked within ~1 mm across all archetypes.
+		scale_vec = Vector3(
+			1.0 + 0.072 * stout + 0.005 * maxf(build, 0.0),
+			1.0 - 0.015 * stout,
+			1.0 + 0.040 * stout + 0.004 * maxf(build, 0.0)
+		)
 
-	var basis := (
-		Basis.from_euler(rot_rad, EULER_ORDER_YXZ) * Basis.from_scale(Vector3.ONE * u_scale)
-	)
+	var basis := Basis.from_euler(rot_rad, EULER_ORDER_YXZ) * Basis.from_scale(scale_vec)
 	return Transform3D(basis, offset)
 
 
@@ -116,6 +120,11 @@ static func apply_view_tints(
 	assembler.set_skin_color(colors["skin"] as Color)
 	assembler.set_eye_color(colors["eyes"] as Color)
 	assembler.set_eyebrow_color(colors["eyebrows"] as Color)
+	assembler.set_face_style(
+		CharacterCreatorRecipe.face_style_index(
+			String(norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+		)
+	)
 	assembler.set_face_mark(
 		CharacterCreatorRecipe.face_mark_index(String(norm.get("face_mark", ""))),
 		colors["face_mark"] as Color
@@ -218,13 +227,16 @@ static func build_addon_recipe(
 	addon_recipe.garment_material_tints = garment_mat_tints
 	addon_recipe.equipped_props = (norm.get("props", {}) as Dictionary).duplicate(true)
 	addon_recipe.prop_material_tints = CharacterCreatorRecipe.resolve_prop_material_tints(norm, cat)
+	addon_recipe.face_style = String(
+		norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE)
+	)
 	addon_recipe.face_mark = String(norm.get("face_mark", ""))
 	addon_recipe.face_mark_color = colors.get("face_mark", Color(0.659, 0.267, 0.220, 1.0)) as Color
 	addon_recipe.sliders = (norm.get("sliders", {}) as Dictionary).duplicate(true)
 	return addon_recipe
 
 
-## Syncs Wave 10 face mark state & additive hand grip curl onto view controllers.
+## Syncs Wave 10/11 face mark, face style, and additive hand grip curl onto view controllers.
 static func sync_view_controllers(
 	norm: Dictionary,
 	colors: Dictionary,
@@ -232,7 +244,11 @@ static func sync_view_controllers(
 	living_modifier: SkeletonModifier3D
 ) -> void:
 	var mark_idx := CharacterCreatorRecipe.face_mark_index(String(norm.get("face_mark", "")))
+	var style_idx := CharacterCreatorRecipe.face_style_index(
+		String(norm.get("face_style", CharacterCreatorRecipe.DEFAULT_FACE_STYLE))
+	)
 	if expression_controller != null:
+		expression_controller.call("set_face_style_index", style_idx)
 		expression_controller.call("set_face_mark_index", mark_idx)
 	if living_modifier != null and is_instance_valid(living_modifier):
 		var hands := resolve_grip_hands(norm.get("props", {}) as Dictionary)

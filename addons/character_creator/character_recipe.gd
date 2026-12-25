@@ -11,12 +11,14 @@ const DEFAULT_EYEBROW_COLOR := Color(0.18, 0.13, 0.09, 1.0)
 const SHADING_REALISTIC := "realistic"
 const SHADING_STYLIZED := "stylized"
 const SHADING_TTSIM_PAINTED := "ttsim_painted"
+const DEFAULT_FACE_STYLE := "minimal_mini"
 
 @export var preset_name: String = "default"
 @export var skin_color: Color = DEFAULT_SKIN_COLOR
 @export var eye_color: Color = DEFAULT_EYE_COLOR
 @export var eyebrow_color: Color = DEFAULT_EYEBROW_COLOR
 @export var shading_mode: String = SHADING_TTSIM_PAINTED
+@export var face_style: String = DEFAULT_FACE_STYLE
 @export var morph_weights: Dictionary = {}
 @export var equipped_garments: Dictionary = {}
 @export var garment_tints: Dictionary = {}
@@ -160,6 +162,11 @@ func to_dict() -> Dictionary:
 	if not face_mark.is_empty():
 		out["face_mark"] = face_mark
 		out["face_mark_color"] = _color_to_array(face_mark_color)
+	out["face_style"] = (
+		face_style.strip_edges().to_lower()
+		if not face_style.strip_edges().is_empty()
+		else DEFAULT_FACE_STYLE
+	)
 	if not sliders.is_empty():
 		out["sliders"] = sliders.duplicate(true)
 	return out
@@ -260,6 +267,9 @@ static func from_dict(data: Dictionary) -> CharacterRecipe:
 			if not sub_map.is_empty():
 				recipe.prop_material_tints[str(pid)] = sub_map
 
+	recipe.face_style = str(data.get("face_style", DEFAULT_FACE_STYLE)).strip_edges().to_lower()
+	if recipe.face_style.is_empty():
+		recipe.face_style = DEFAULT_FACE_STYLE
 	recipe.face_mark = str(data.get("face_mark", ""))
 	recipe.face_mark_color = _parse_color(
 		data.get("face_mark_color", null), Color(0.659, 0.267, 0.220, 1.0)

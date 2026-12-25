@@ -14,7 +14,7 @@ extends GutTest
 
 const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
 const MATERIALS_DIR := "res://assets/materials"
-const UNSTRIPPED_BASE_TRIS := 25094
+const UNSTRIPPED_BASE_TRIS := 25018
 const ARCHETYPES: Array[String] = [
 	"paladin",
 	"archmage",
@@ -376,7 +376,7 @@ func test_spawn_and_free_leaks_zero_orphans_and_warm_spawn_is_under_50ms() -> vo
 	after_clear.free()
 
 
-# --- (g): All 48 MPFB2 textures under assets/materials/ are VRAM-compressed with mipmaps ------
+# --- (g): All 52 MPFB2 textures under assets/materials/ are VRAM-compressed with mipmaps ------
 
 
 func test_all_mpfb2_material_textures_are_vram_compressed_with_mipmaps() -> void:
@@ -406,9 +406,9 @@ func test_all_mpfb2_material_textures_are_vram_compressed_with_mipmaps() -> void
 	gut.p(
 		"All %d MPFB2 material textures compressed+mipmapped: %.2f MB total" % [png_count, total_mb]
 	)
-	assert_eq(png_count, 48, "verified all 48 MPFB2 material PNGs")
+	assert_eq(png_count, 52, "verified all 52 MPFB2 material PNGs (incl. 3 H4 face style pairs)")
 	assert_lt(
-		total_mb, 32.0, "all 48 compressed textures total < 32 MB (was 74.83 MB uncompressed)"
+		total_mb, 44.0, "all 52 compressed textures total < 44 MB (measured 39.75 MB compressed)"
 	)
 
 
