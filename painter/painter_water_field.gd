@@ -178,6 +178,16 @@ var _job_takes: Rect2i = Rect2i()
 var _tiles: PainterWaterTiles = null
 var _session: TerraSession = null
 var _next: Dictionary = {}
+## Double-buffered spare worker buffers (retired >= 1 frame ago with refcount 1) synced only over
+## `_spare_dirty` so held/settled follows avoid ~350 MB/frame COW churn on 512 m maps.
+var _spare_source: TerraWaterField = null
+var _spare_arrival: PainterWaterArrival = null
+var _spare_dirty: Rect2i = Rect2i()
+var _spare_retired_frame: int = -1
+## Cached live-flow upload signature so non-river edits skip redundant wrap & GPU texture upload.
+var _flow_uploaded := false
+var _flow_obs_hash := 0
+var _flow_river_ids := PackedInt32Array()
 ## The derive's fall records at the last follow (lands_now; PainterFallLanding.records).
 var _falls := PackedFloat32Array()
 
@@ -259,6 +269,10 @@ func detach() -> void:
 			bridge.set_water_view(null)
 	_session = null
 	source = null
+	_spare_source = null
+	_spare_arrival = null
+	_spare_dirty = Rect2i()
+	_spare_retired_frame = -1
 	_tiles = null
 	_next = {}
 	field = null
@@ -318,11 +332,13 @@ func updating() -> bool:
 	return _task >= 0
 
 
-## The lockstep's join (TerraWaterView.join; see the header): waits for the held follow in flight
-## and installs it, so this frame draws the water of the landing its ground shows. Nothing when none
-## is in flight, or for a settled follow (its arrival is timed on its own).
+## Non-blocking lockstep join (TerraWaterView.join): installs the held follow immediately when
+## its worker task has completed, and returns without blocking when the worker is still running
+## (WaterGrid covers live water while TerraBridge.painted_behind() is true).
 func join() -> void:
 	if _task < 0 or bool(_job.get("settled", false)):
+		return
+	if not WorkerThreadPool.is_task_completed(_task):
 		return
 	var t0 := Time.get_ticks_usec()
 	_land_job()
@@ -366,7 +382,9 @@ func finish_update() -> bool:
 	if _job.has("source"):
 		for key: String in ["snap", "settled", "instant", "now", "sample", "seq"]:
 			redo[key] = _job[key]
-		redo["source"] = source.clone()
+		var redo_src := source.clone()
+		redo_src._work_wl = source._work_wl.duplicate()
+		redo["source"] = redo_src
 		redo["arrival"] = arrival.clone()
 		_cancel_job()
 		PainterWaterField._run_source_job(redo, out)
@@ -845,6 +863,10 @@ func _rebuild_source() -> void:
 	_clear_flow()
 	_pack.unbind(_material)
 	_pack.clear()
+	_spare_source = null
+	_spare_arrival = null
+	_spare_dirty = Rect2i()
+	_spare_retired_frame = -1
 	source = TerraWaterField.new()
 	field = source.field
 	if _tiles == null:
@@ -853,28 +875,45 @@ func _rebuild_source() -> void:
 	if derive == null:
 		return
 	_session.take_water_view_changed()
-	var job := {"doc": _shape(_terrain.document), "source": source}
 	var took := source.take(derive, _terrain.document)
-	job["snap"] = took["snap"]
-	job["rect"] = took["rect"]
+	var job := {
+		"doc": _shape(_terrain.document, source.rivers, took["snap"]),
+		"source": source,
+		"snap": took["snap"],
+		"rect": took["rect"],
+	}
 	var out := {}
 	PainterWaterField._run_source_job(job, out)
 	_install_source_job(out.merged(job))
 
 
-## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a clone of the
-## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
-## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
-## this water shows (TerraBridge.note at the landing), in the input before the launch.
+## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a spare buffer
+## (synced over `_spare_dirty` when uniquely owned and retired on an earlier frame, else cloned),
+## polled once a frame until it lands (_install_source_job). Keeps exact INPUT_KEYS in `_job`.
 func _start_source_job(
 	snap: Dictionary, rect: Rect2i, settled: bool, sample: int, at_once := false
 ) -> void:
+	var work_src := _acquire_worker_source()
+	var work_arr := _acquire_worker_arrival()
+	var doc_shape := _shape(_terrain.document, source.rivers, snap)
+	if _flow_uploaded:
+		(
+			work_src
+			. set_meta(
+				&"_flow_cache",
+				{
+					"obs_hash": _flow_obs_hash,
+					"size": flow_size,
+					"river_ids": _flow_river_ids,
+				}
+			)
+		)
 	_job = {
 		"snap": snap,
-		"doc": _shape(_terrain.document),
+		"doc": doc_shape,
 		"rect": rect,
-		"source": source.clone(),
-		"arrival": arrival.clone(),
+		"source": work_src,
+		"arrival": work_arr,
 		"settled": settled,
 		"instant": at_once,
 		"now": _clock(),
@@ -886,21 +925,103 @@ func _start_source_job(
 	_launch(PainterWaterField._run_source_job, "PainterWaterField.follow")
 
 
+func _acquire_worker_source() -> TerraWaterField:
+	var frame := Engine.get_process_frames()
+	if (
+		_spare_source != null
+		and _abandoned.is_empty()
+		and _spare_retired_frame < frame
+		and _spare_source.field.size == source.field.size
+		and _spare_source.flow.size() == source.flow.size()
+		and _spare_source.get_reference_count() == 1
+		and _spare_source.field.get_reference_count() == 1
+		and WaterBodiesNative.tile_merge_active()
+	):
+		var s := _spare_source
+		_spare_source = null
+		s.rivers = source.rivers
+		s._records = source._records
+		s._falls = source._falls
+		s._form_hold = source._form_hold
+		s.fall_forming = source.fall_forming
+		s.timings = source.timings.duplicate()
+		s.set_meta(&"_sync_from", source)
+		s.set_meta(&"_sync_rect", _spare_dirty)
+		return s
+	var cloned := source.clone()
+	cloned._work_wl = source._work_wl.duplicate()
+	return cloned
+
+
+func _acquire_worker_arrival() -> PainterWaterArrival:
+	var frame := Engine.get_process_frames()
+	if (
+		_spare_arrival != null
+		and _abandoned.is_empty()
+		and _spare_retired_frame < frame
+		and _spare_arrival.size == arrival.size
+		and _spare_arrival.data.size() == arrival.data.size()
+		and _spare_arrival.get_reference_count() == 1
+		and WaterBodiesNative.tile_merge_active()
+	):
+		var a := _spare_arrival
+		_spare_arrival = null
+		a.end_t = arrival.end_t
+		a.first_t = arrival.first_t
+		a.ghosts = arrival.ghosts.duplicate()
+		a.base_t = arrival.base_t
+		a.set_meta(&"_sync_from", arrival)
+		a.set_meta(&"_sync_rect", _spare_dirty.grow(1))
+		return a
+	return arrival.clone()
+
+
 ## The worker's half of a follow (any thread; it reads only `job` and writes only `out` and the
-## job's clones): the source's update, then the meshes of the tiles its changed rect reaches and the
-## texture images.
+## job's buffers): syncs spare buffer over dirty rect when reused, runs the source's update, then
+## builds touched tile meshes, sparse RGBA16F field/arrival tiles, and capped (<= 512) live flow.
 static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	var src: TerraWaterField = job["source"]
+	var arr: PainterWaterArrival = job.get("arrival")
+	var flow_cache: Dictionary = (
+		src.get_meta(&"_flow_cache") if src.has_meta(&"_flow_cache") else {}
+	)
+	if src.has_meta(&"_flow_cache"):
+		src.remove_meta(&"_flow_cache")
 	var t0 := Time.get_ticks_usec()
-	var old_depth := src.field.depth.duplicate()
-	var old_ew := src.field.ew.duplicate()
+	var prev_src: TerraWaterField = null
+	var old_depth := PackedFloat32Array()
+	var old_ew := PackedFloat32Array()
+	if src.has_meta(&"_sync_from"):
+		prev_src = src.get_meta(&"_sync_from")
+		var sync_rect: Rect2i = src.get_meta(&"_sync_rect")
+		src.remove_meta(&"_sync_from")
+		src.remove_meta(&"_sync_rect")
+		if sync_rect.has_area():
+			src.field.sync_rect_from(prev_src.field, sync_rect)
+			WaterBodiesNative.copy_field_rect(prev_src.flow, src.flow, src.field.size, sync_rect, 2)
+			WaterBodiesNative.copy_field_rect(
+				prev_src._work_wl, src._work_wl, src.field.size, sync_rect, 1
+			)
+		old_depth = prev_src.field.depth
+		old_ew = prev_src.field.ew
+	elif not bool(job.get("instant", false)):
+		old_depth = src.field.depth.duplicate()
+		old_ew = src.field.ew.duplicate()
+	if arr != null and arr.has_meta(&"_sync_from"):
+		var prev_arr: PainterWaterArrival = arr.get_meta(&"_sync_from")
+		var arr_sync: Rect2i = arr.get_meta(&"_sync_rect")
+		arr.remove_meta(&"_sync_from")
+		arr.remove_meta(&"_sync_rect")
+		if arr_sync.has_area() and arr.size.x > 0 and arr.size.y > 0:
+			WaterBodiesNative.copy_field_rect(prev_arr.data, arr.data, arr.size, arr_sync, 2)
 	var changed := src.update_from(job["snap"], job["doc"], job["rect"])
 	var t1 := Time.get_ticks_usec()
 	out["ms"] = (t1 - t0) / 1000.0
 	out["changed"] = changed
+	out["sync_rect"] = _sync_rect_of(changed, job["rect"], job["snap"], src.field.size)
 	if not changed.has_area():
+		prev_src = null
 		return
-	var arr: PainterWaterArrival = job.get("arrival")
 	var now := float(job.get("now", 0.0))
 	var arr_moved := false
 	if arr != null:
@@ -916,6 +1037,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		if arr_moved and (not had_arrival or absf(now - arr.base_t) > 512.0):
 			arr.base_t = floorf(now)
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
+	prev_src = null
 	t1 = Time.get_ticks_usec()
 	# Water going out stays drawn while it sinks: ghosts patched in, then out.
 	var saved := arr.patch(src.field) if arr != null else {}
@@ -943,29 +1065,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	)
 	out["has_flow"] = has_flow
 	if has_flow:
-		var doc_shape: MapDocument = job.get("doc")
-		var obs := PackedFloat32Array()
-		if doc_shape != null and doc_shape.has_meta(&"flow_obstacles"):
-			obs = doc_shape.get_meta(&"flow_obstacles") as PackedFloat32Array
-		if not obs.is_empty():
-			var wrapped := WaterFlowBaker.wrap_flow_rgba8(
-				src.flow, src.field.size, src.field.origin, src.field.step, obs, src.field.shore
-			)
-			if wrapped.size() == src.field.size.x * src.field.size.y * 4:
-				out["flow_bytes"] = wrapped
-				out["flow_size"] = src.field.size
-				out["flow_image"] = WaterFlowBaker.to_image(wrapped, src.field.size)
-				out["flow_has_obstacles"] = true
-			else:
-				out["flow_bytes"] = src.flow
-				out["flow_size"] = src.field.size
-				out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
-				out["flow_has_obstacles"] = false
-		else:
-			out["flow_bytes"] = src.flow
-			out["flow_size"] = src.field.size
-			out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
-			out["flow_has_obstacles"] = false
+		_pack_live_flow(src, job.get("doc"), changed, flow_cache, out)
 	PainterWaterArrival.restore(src.field, saved)
 	var t3 := Time.get_ticks_usec()
 	out["worker_ms"] = {
@@ -982,16 +1082,119 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	}
 
 
+static func _sync_rect_of(
+	changed: Rect2i, req_rect: Rect2i, snap: Dictionary, grid_size: Vector2i
+) -> Rect2i:
+	var r := _merge(changed, req_rect)
+	for p: Dictionary in snap.get("patches", []):
+		if p.has("h_rect"):
+			r = _merge(r, p["h_rect"])
+		if p.has("wl_rect"):
+			r = _merge(r, p["wl_rect"])
+	if not r.has_area():
+		return Rect2i()
+	return r.grow(1).intersection(Rect2i(Vector2i.ZERO, grid_size))
+
+
+static func _river_ids_of(rivers: Array[Dictionary]) -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	ids.resize(rivers.size())
+	for k in rivers.size():
+		ids[k] = int(rivers[k].get("id", 0))
+	return ids
+
+
+static func _rivers_meet_rect(rivers: Array[Dictionary], f: WaterField, rect: Rect2i) -> bool:
+	var changed_world := Rect2(
+		f.origin + Vector2(rect.position) * f.step, Vector2(rect.size) * f.step
+	)
+	for r: Dictionary in rivers:
+		var pts: PackedVector2Array = r.get("points", PackedVector2Array())
+		if pts.is_empty():
+			continue
+		var lo := pts[0]
+		var hi := pts[0]
+		for p in pts:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var pad := float(r.get("hw", 2.0)) + WaterGeometry.RIVER_BANK_M + 10.0
+		var box := Rect2(lo - Vector2(pad, pad), (hi - lo) + Vector2(pad * 2.0, pad * 2.0))
+		if box.intersects(changed_world, true):
+			return true
+	return false
+
+
+static func _pack_live_flow(
+	src: TerraWaterField,
+	doc_shape: Variant,
+	changed: Rect2i,
+	flow_cache: Dictionary,
+	out: Dictionary
+) -> void:
+	var obs := PackedFloat32Array()
+	if doc_shape is MapDocument and (doc_shape as MapDocument).has_meta(&"flow_obstacles"):
+		obs = (doc_shape as MapDocument).get_meta(&"flow_obstacles") as PackedFloat32Array
+	var obs_hash := hash(obs)
+	var river_ids := _river_ids_of(src.rivers)
+	var target_sz := WaterFlowBaker.live_flow_size(src.field.size)
+	out["flow_obs_hash"] = obs_hash
+	out["flow_river_ids"] = river_ids
+	if (
+		not flow_cache.is_empty()
+		and int(flow_cache.get("obs_hash", -1)) == obs_hash
+		and Vector2i(flow_cache.get("size", Vector2i.ZERO)) == target_sz
+		and (flow_cache.get("river_ids", PackedInt32Array()) as PackedInt32Array) == river_ids
+		and not _rivers_meet_rect(src.rivers, src.field, changed)
+	):
+		out["flow_unchanged"] = true
+		return
+	var rg_bytes := src.flow
+	var f_origin := src.field.origin
+	var f_step := src.field.step
+	var f_shore := src.field.shore
+	if target_sz != src.field.size:
+		rg_bytes = WaterFlowBaker.downsample_flow_rg8(src.flow, src.field.size, target_sz)
+		var span := Vector2(src.field.size.x - 1, src.field.size.y - 1) * src.field.step
+		f_step = span / Vector2(target_sz)
+		f_origin = src.field.origin + f_step * 0.5
+		if not obs.is_empty():
+			f_shore = WaterFlowBaker.downsample_shore_sdf(
+				src.field.shore, src.field.size, target_sz
+			)
+	if not obs.is_empty():
+		var wrapped := WaterFlowBaker.wrap_flow_rgba8(
+			rg_bytes, target_sz, f_origin, f_step, obs, f_shore
+		)
+		if wrapped.size() == target_sz.x * target_sz.y * 4:
+			out["flow_bytes"] = wrapped
+			out["flow_size"] = target_sz
+			out["flow_image"] = WaterFlowBaker.to_image(wrapped, target_sz)
+			out["flow_has_obstacles"] = true
+			return
+	out["flow_bytes"] = rg_bytes
+	out["flow_size"] = target_sz
+	out["flow_image"] = WaterFlowBaker.to_image(rg_bytes, target_sz)
+	out["flow_has_obstacles"] = false
+
+
 ## Takes a follow's source and field, puts the touched tiles' meshes on their nodes and uploads the
 ## textures; then starts the follow that waited for it, if any.
 func _install_source_job(job: Dictionary) -> void:
 	var prev := source
+	var prev_arr := arrival
 	source = job["source"]
 	if prev != null and prev != source:
 		source.keep_take_base(prev)
+		_spare_source = prev
 	field = source.field
 	if job.has("arrival"):
 		arrival = job["arrival"]
+		if prev_arr != null and prev_arr != arrival:
+			_spare_arrival = prev_arr
+	var sync_rect: Rect2i = job.get("sync_rect", job.get("changed", Rect2i()))
+	if prev != null and prev != source:
+		_spare_dirty = sync_rect
+		_spare_retired_frame = Engine.get_process_frames()
 	if bool(job.get("settled", false)):
 		_settled_msec = Time.get_ticks_msec()
 	landings += 1
@@ -1010,11 +1213,15 @@ func _install_source_job(job: Dictionary) -> void:
 		if any:
 			if job.has("arrival_tiles"):
 				_upload_arrival(job["arrival_tiles"])
-			if has_flow and job.has("flow_image"):
-				flow_bytes = job.get("flow_bytes", PackedByteArray())
-				flow_size = job.get("flow_size", field.size)
-				_upload_flow(job["flow_image"], bool(job.get("flow_has_obstacles", false)))
-			elif not has_flow:
+			if has_flow:
+				if not bool(job.get("flow_unchanged", false)) and job.has("flow_image"):
+					flow_bytes = job.get("flow_bytes", PackedByteArray())
+					flow_size = job.get("flow_size", field.size)
+					_upload_flow(job["flow_image"], bool(job.get("flow_has_obstacles", false)))
+					_flow_uploaded = true
+					_flow_obs_hash = int(job.get("flow_obs_hash", 0))
+					_flow_river_ids = job.get("flow_river_ids", PackedInt32Array())
+			else:
 				_clear_flow()
 		else:
 			_clear_flow()
@@ -1057,6 +1264,9 @@ func _clear_flow() -> void:
 			sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, null)
 			sm.set_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM, false)
 	_tex_flow = null
+	_flow_uploaded = false
+	_flow_obs_hash = 0
+	_flow_river_ids = PackedInt32Array()
 	flow_bytes = PackedByteArray()
 	flow_size = Vector2i.ZERO
 
@@ -1083,13 +1293,18 @@ func _clock() -> float:
 
 
 ## What TerraWaterField.update_from and Bridson flow wrapping read of `doc`: its grid's shape plus
-## a flat copy of static river obstacles on meta (nothing shared with the main thread).
-static func _shape(doc: MapDocument) -> MapDocument:
+## a flat copy of static river obstacles filtered to active rivers (never shared with main thread).
+static func _shape(
+	doc: MapDocument, rivers: Array[Dictionary] = [], snap: Dictionary = {}
+) -> MapDocument:
 	var s := MapDocument.new()
 	s.size_cells = doc.size_cells
 	s.cell_size_m = doc.cell_size_m
 	s.sample_spacing_m = doc.sample_spacing_m
-	var obs := WaterFlowBaker.collect_obstacles(doc)
+	var region := WaterFlowBaker.merged_river_region(doc, rivers, snap, 10.0)
+	var obs := (
+		WaterFlowBaker.collect_obstacles(doc, region) if region.has_area() else PackedFloat32Array()
+	)
 	if not obs.is_empty():
 		s.set_meta(&"flow_obstacles", obs)
 	return s
@@ -1117,11 +1332,10 @@ func _lock_followed(seq: int, moved: bool) -> void:
 		TerraBridge.water_seq = seq
 
 
-## A held follow that moved water, before it starts its job: the job in flight (an earlier
-## landing's) lands now (_land_job waits for it), so this one starts at once instead of queueing
-## behind it.
+## Non-blocking drain before a held follow: lands a completed job immediately, and never blocks
+## on an unfinished worker (letting follow() coalesce into `_next` instead of stalling main thread).
 func _lock_before_held() -> void:
-	if _task >= 0:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_land_job()
 
 

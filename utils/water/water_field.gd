@@ -212,6 +212,46 @@ func clone() -> WaterField:
 	return c
 
 
+## Copies `rect` from `other` into this field in place via C++17 copy_field_rect so a double-
+## buffered spare field catches up to the active field with O(dirty_rect) work instead of cloning
+## 19 whole-map arrays (~350 MB COW churn). False when native copy is unavailable or sizes differ.
+func sync_rect_from(other: WaterField, rect: Rect2i) -> bool:
+	if other == null or other.size != size or size == Vector2i.ZERO:
+		return false
+	var r := _clip(rect)
+	if not r.has_area():
+		return true
+	if not WaterBodiesNative.tile_merge_active():
+		return false
+	step = other.step
+	origin = other.origin
+	var ok := true
+	ok = ok and WaterBodiesNative.copy_field_rect(other.ground, ground, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.w, w, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.ew, ew, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.depth, depth, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.energy, energy, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.steep, steep, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.shore, shore, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.lateral, lateral, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.spill, spill, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.calm, calm, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.owner, owner, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.flow_u, flow_u, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.foot, foot, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other._raw, _raw, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other._stroke_energy, _stroke_energy, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other._foot_raw, _foot_raw, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other._base, _base, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.marks.film, marks.film, size, r)
+	ok = ok and WaterBodiesNative.copy_field_rect(other.marks.bank, marks.bank, size, r)
+	if ok:
+		events = other.events.duplicate(true)
+		_foot_rects = other._foot_rects.duplicate()
+		_tables = other._tables.duplicate(true)
+	return ok
+
+
 ## Redoes the field inside `dirty` (sample coordinates; a rect_of_bodies() of the changed bodies
 ## before and after the edit, or of a ground edit) and whatever its changes reach, from `doc`
 ## as it is now. Samples outside `dirty` are taken as unchanged inputs. Returns the sample rect
@@ -469,7 +509,11 @@ func _write_strokes(
 			ends.append({"body": typed[0].id, "pos": profile.points[0], "level": profile.at(0.0).x})
 		if profile.taper.y == 1:
 			ends.append(
-				{"body": typed[0].id, "pos": profile.points[-1], "level": profile.at(profile.total).x}
+				{
+					"body": typed[0].id,
+					"pos": profile.points[-1],
+					"level": profile.at(profile.total).x
+				}
 			)
 		var table := _table_of(profile, typed)
 		_put_stroke(doc, typed[0].id, profile, table, lost, field, pond_level)
@@ -564,9 +608,7 @@ func _put_stroke(
 			# curtain span it.
 			var mid := 1.0 - LATERAL_FADE * smoothstep(0.2, 1.0, d / maxf(hw, 0.1))
 			var e := maxf(core[ti], en[ti] * mid)
-			var si := clampi(
-				int(round(s / WaterFieldStroke.STATION_STEP)), 0, lost.size() - 1
-			)
+			var si := clampi(int(round(s / WaterFieldStroke.STATION_STEP)), 0, lost.size() - 1)
 			var undermined := not lost.is_empty() and lost[si] != 0
 			if undermined:
 				# The ground no longer holds this stretch: a film over the dug bed, in the channel.
@@ -577,9 +619,7 @@ func _put_stroke(
 				# Outside the channel, or over a lower pond, the river's water is not held by its
 				# own carve: it spills (_spill_pass).
 				var over_pond := (
-					has_mask
-					and mask[at] != 0
-					and float(pond_level.get(mask[at], level)) < level
+					has_mask and mask[at] != 0 and float(pond_level.get(mask[at], level)) < level
 				)
 				if d > hw and not over_pond and level - ground[at] > BANK_HOLD_M:
 					continue
@@ -718,6 +758,14 @@ func _spill_pass(rect: Rect2i, was: PackedByteArray) -> Rect2i:
 func _derive(inner: Rect2i) -> void:
 	var native := WaterFieldNative.instance()
 	if native != null:
+		var win := _clip(inner.grow(2))
+		if (
+			WaterBodiesNative.tile_merge_active()
+			and win.has_area()
+			and win.get_area() * 2 < size.x * size.y
+		):
+			if _derive_cropped(native, inner, win):
+				return
 		WaterFieldNative.derive(native, self, inner)
 		return
 	var dry := WaterGeometry.DRY
@@ -757,6 +805,58 @@ func _derive(inner: Rect2i) -> void:
 				# Thin water on a ramp or beside a bank's drain is a wet slope, never a curtain: a
 				# face of the carve is a stroke's own sample (spill 0) away from any spill.
 				steep[i] = 0.0
+
+
+## Runs native derive on a `win`-cropped sub-field and blits only `inner` back in place, avoiding
+## 5 x full-grid (84 MB at 512 m) COW copies inside WaterFieldNative.derive's Dictionary call.
+func _derive_cropped(native: Object, inner: Rect2i, win: Rect2i) -> bool:
+	var sub := WaterField.new()
+	sub.size = win.size
+	sub.step = step
+	sub.origin = origin + Vector2(win.position) * step
+	var sub_n := win.size.x * win.size.y
+	sub._base = WaterBodiesNative.crop_rect_f32(_base, size, win)
+	sub.ground = WaterBodiesNative.crop_rect_f32(ground, size, win)
+	sub.spill = WaterBodiesNative.crop_rect_u8(spill, size, win)
+	sub.calm = WaterBodiesNative.crop_rect_u8(calm, size, win)
+	sub._stroke_energy = WaterBodiesNative.crop_rect_f32(_stroke_energy, size, win)
+	sub.w = WaterBodiesNative.crop_rect_f32(w, size, win)
+	sub.depth = WaterBodiesNative.crop_rect_f32(depth, size, win)
+	if sub._base.size() != sub_n or sub.w.size() != sub_n or sub.spill.size() != sub_n:
+		return false
+	sub.ew = _zeros(sub_n)
+	sub.steep = _zeros(sub_n)
+	sub.energy = _zeros(sub_n)
+	var local_inner := Rect2i(inner.position - win.position, inner.size)
+	WaterFieldNative.derive(native, sub, local_inner)
+	var ok := true
+	ok = (
+		ok
+		and WaterBodiesNative.blit_rect_f32(w, size, sub.w, win.size, inner, local_inner.position)
+	)
+	ok = (
+		ok
+		and WaterBodiesNative.blit_rect_f32(ew, size, sub.ew, win.size, inner, local_inner.position)
+	)
+	ok = (
+		ok
+		and WaterBodiesNative.blit_rect_f32(
+			depth, size, sub.depth, win.size, inner, local_inner.position
+		)
+	)
+	ok = (
+		ok
+		and WaterBodiesNative.blit_rect_f32(
+			steep, size, sub.steep, win.size, inner, local_inner.position
+		)
+	)
+	ok = (
+		ok
+		and WaterBodiesNative.blit_rect_f32(
+			energy, size, sub.energy, win.size, inner, local_inner.position
+		)
+	)
+	return ok
 
 
 ## The part of the grid-sized `src` inside `r`, row-major over `r`.
@@ -840,6 +940,28 @@ func _slope_axis(i: int, c: int, stride: int, count: int) -> float:
 func _shore(outer: Rect2i) -> void:
 	var native := WaterFieldNative.instance()
 	if native != null:
+		if WaterBodiesNative.tile_merge_active():
+			var ok := (
+				WaterBodiesNative
+				. water_shore_inplace(
+					{
+						"size": size,
+						"outer": outer,
+						"w": w,
+						"depth": depth,
+						"ew": ew,
+						"ground": ground,
+						"origin": origin,
+						"step": step,
+						"margin": SHORE_MARGIN,
+						"shore_far": SHORE_FAR,
+						"exact_m": EXACT_M,
+					},
+					shore
+				)
+			)
+			if ok:
+				return
 		WaterFieldNative.shore(native, self, outer)
 		return
 	var win := _clip(outer.grow(SHORE_MARGIN))

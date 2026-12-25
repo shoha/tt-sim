@@ -29,6 +29,10 @@ const FAR_ENTER_M := 115.0
 const FAR_EXIT_M := 98.0
 ## Maps orthographic camera size onto the same distance thresholds for top-down overview zooms.
 const ORTHO_DISTANCE_SCALE := 0.85
+## Per-frame CPU/GPU budget (us) for non-forced lazy LOD merges so 512 m overviews never burst
+## hundreds of ArrayMesh uploads in a single frame.
+const LOD_BUILD_BUDGET_USEC := 2500
+const LOD_BUILD_MIN_GROUPS := 1
 
 ## The holder node (a MeshInstance3D without a mesh, so PainterWaterField.node keeps its type).
 var holder: MeshInstance3D = null
@@ -43,10 +47,16 @@ var lod_enabled := true
 ## The vertex and triangle counts over every wet fine tile.
 var vertices := 0
 var triangles := 0
+## Telemetry: time spent in the last update_lod() and deferred groups awaiting next frame.
+var last_lod_build_usec := 0
+var pending_lod_groups := 0
 
 var _flow := false
 var _material: Material = null
 var _margin := 0.5
+## CPU-side cache of fine tile surface arrays & AABBs from install() so coarse/far LOD merges
+## never call ArrayMesh.surface_get_arrays(0) (which triggers synchronous Metal GPU fence waits).
+var _tile_arrays: Dictionary = {}
 var _coarse_active: Dictionary = {}
 var _far_active: Dictionary = {}
 var _coarse_dirty: Dictionary = {}
@@ -113,8 +123,11 @@ func install(
 				holder.remove_child(node)
 				node.free()
 				nodes.erase(key)
+			_tile_arrays.erase(key)
 			continue
-		mesh.custom_aabb = (built[k].aabb as AABB).grow(margin)
+		var built_k: Dictionary = built[k]
+		var tile_aabb: AABB = built_k.aabb
+		mesh.custom_aabb = tile_aabb.grow(margin)
 		if node == null:
 			node = MeshInstance3D.new()
 			node.name = "Tile_%d_%d" % [key.x, key.y]
@@ -124,10 +137,16 @@ func install(
 			node.set_instance_shader_parameter(WaterGlbUtils.FLOW_PRESENT_PARAM, flow)
 			nodes[key] = node
 		node.mesh = mesh
-		node.set_meta(&"vertices", built[k].vertices)
-		node.set_meta(&"triangles", built[k].triangles)
-		vertices += int(built[k].vertices)
-		triangles += int(built[k].triangles)
+		node.set_meta(&"vertices", built_k.vertices)
+		node.set_meta(&"triangles", built_k.triangles)
+		_tile_arrays[key] = {
+			"arrays": built_k.get("arrays", []),
+			"aabb": tile_aabb,
+			"vertices": int(built_k.vertices),
+			"triangles": int(built_k.triangles),
+		}
+		vertices += int(built_k.vertices)
+		triangles += int(built_k.triangles)
 	if nodes.is_empty():
 		free_all()
 		return false
@@ -147,9 +166,11 @@ func install(
 ## drawn by exactly one MeshInstance3D. Returns {"fine", "coarse", "far", "draw_calls"}.
 func update_lod(camera_pos: Vector3, ortho_size: float = 0.0, force: bool = false) -> Dictionary:
 	if holder == null or not is_instance_valid(holder) or nodes.is_empty():
+		pending_lod_groups = 0
 		return {"fine": 0, "coarse": 0, "far": 0, "draw_calls": 0}
 	if not lod_enabled:
 		_show_all_fine()
+		pending_lod_groups = 0
 		return {"fine": nodes.size(), "coarse": 0, "far": 0, "draw_calls": nodes.size()}
 	if (
 		not force
@@ -159,9 +180,11 @@ func update_lod(camera_pos: Vector3, ortho_size: float = 0.0, force: bool = fals
 		and absf(ortho_size - _last_ortho) < 1.0
 	):
 		return _current_stats()
+	var t_start := Time.get_ticks_usec()
 	_last_cam_pos = camera_pos
 	_last_ortho = ortho_size
 	_lod_dirty = false
+	pending_lod_groups = 0
 
 	var c4_groups: Dictionary = {}
 	for key: Vector2i in nodes:
@@ -174,23 +197,39 @@ func update_lod(camera_pos: Vector3, ortho_size: float = 0.0, force: bool = fals
 	var vis_fine := 0
 	var vis_coarse := 0
 	var vis_far := 0
+	var built_groups := 0
 
 	for c4: Vector2i in c4_groups:
-		var m4 := _fine_members(c4, FAR_GROUP)
+		var m4_keys := _fine_member_keys(c4, FAR_GROUP)
 		var was_far := bool(_far_active.get(c4, false))
 		var want_far := false
-		if m4.size() >= 2:
-			var dist4 := maxf(_group_aabb(m4).get_center().distance_to(camera_pos), ortho_dist)
+		if m4_keys.size() >= 2:
+			var dist4 := maxf(
+				_group_aabb_keys(m4_keys).get_center().distance_to(camera_pos), ortho_dist
+			)
 			want_far = dist4 >= (FAR_EXIT_M if was_far else FAR_ENTER_M)
 
 		if want_far:
-			var far_node := _ensure_merged_node(far_nodes, _far_dirty, c4, m4, "Far")
-			if far_node != null:
-				far_node.visible = true
-				_far_active[c4] = true
-				vis_far += 1
-				_hide_children_of_c4(c4, m4)
-				continue
+			var needs_build := _needs_group_build(far_nodes, _far_dirty, c4)
+			var can_build := (
+				force
+				or not needs_build
+				or built_groups < LOD_BUILD_MIN_GROUPS
+				or (Time.get_ticks_usec() - t_start) < LOD_BUILD_BUDGET_USEC
+			)
+			if can_build:
+				var far_node := _ensure_merged_node(far_nodes, _far_dirty, c4, m4_keys, "Far")
+				if needs_build:
+					built_groups += 1
+				if far_node != null:
+					far_node.visible = true
+					_far_active[c4] = true
+					vis_far += 1
+					_hide_children_of_c4_keys(c4, m4_keys)
+					continue
+			else:
+				pending_lod_groups += 1
+				_lod_dirty = true
 
 		_far_active.erase(c4)
 		if far_nodes.has(c4):
@@ -199,33 +238,49 @@ func update_lod(camera_pos: Vector3, ortho_size: float = 0.0, force: bool = fals
 		for dz in 2:
 			for dx in 2:
 				var c2 := Vector2i(c4.x * 2 + dx, c4.y * 2 + dz)
-				var m2 := _fine_members(c2, COARSE_GROUP)
-				if m2.is_empty():
+				var m2_keys := _fine_member_keys(c2, COARSE_GROUP)
+				if m2_keys.is_empty():
 					_free_group_node(coarse_nodes, _coarse_active, _coarse_dirty, c2)
 					continue
 				var was_coarse := bool(_coarse_active.get(c2, false))
 				var want_coarse := false
-				if m2.size() >= 2:
+				if m2_keys.size() >= 2:
 					var dist2 := maxf(
-						_group_aabb(m2).get_center().distance_to(camera_pos), ortho_dist
+						_group_aabb_keys(m2_keys).get_center().distance_to(camera_pos), ortho_dist
 					)
 					want_coarse = dist2 >= (COARSE_EXIT_M if was_coarse else COARSE_ENTER_M)
 				if want_coarse:
-					var cnode := _ensure_merged_node(coarse_nodes, _coarse_dirty, c2, m2, "Coarse")
-					if cnode != null:
-						cnode.visible = true
-						_coarse_active[c2] = true
-						vis_coarse += 1
-						for fn in m2:
-							fn.visible = false
-						continue
+					var needs_c2 := _needs_group_build(coarse_nodes, _coarse_dirty, c2)
+					var can_c2 := (
+						force
+						or not needs_c2
+						or built_groups < LOD_BUILD_MIN_GROUPS
+						or (Time.get_ticks_usec() - t_start) < LOD_BUILD_BUDGET_USEC
+					)
+					if can_c2:
+						var cnode := _ensure_merged_node(
+							coarse_nodes, _coarse_dirty, c2, m2_keys, "Coarse"
+						)
+						if needs_c2:
+							built_groups += 1
+						if cnode != null:
+							cnode.visible = true
+							_coarse_active[c2] = true
+							vis_coarse += 1
+							for fk in m2_keys:
+								(nodes[fk] as MeshInstance3D).visible = false
+							continue
+					else:
+						pending_lod_groups += 1
+						_lod_dirty = true
 				_coarse_active.erase(c2)
 				if coarse_nodes.has(c2):
 					(coarse_nodes[c2] as MeshInstance3D).visible = false
-				for fn in m2:
-					fn.visible = true
+				for fk in m2_keys:
+					(nodes[fk] as MeshInstance3D).visible = true
 					vis_fine += 1
 
+	last_lod_build_usec = Time.get_ticks_usec() - t_start
 	return {
 		"fine": vis_fine,
 		"coarse": vis_coarse,
@@ -275,6 +330,7 @@ func free_all() -> void:
 		holder.free()
 	holder = null
 	nodes.clear()
+	_tile_arrays.clear()
 	coarse_nodes.clear()
 	far_nodes.clear()
 	_coarse_active.clear()
@@ -283,6 +339,8 @@ func free_all() -> void:
 	_far_dirty.clear()
 	vertices = 0
 	triangles = 0
+	last_lod_build_usec = 0
+	pending_lod_groups = 0
 	_flow = false
 	_material = null
 	_last_cam_pos = Vector3(INF, INF, INF)
@@ -296,30 +354,32 @@ static func _group_of(tile_key: Vector2i, span: int) -> Vector2i:
 	)
 
 
-func _fine_members(group_key: Vector2i, span: int) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
+func _needs_group_build(table: Dictionary, dirty_map: Dictionary, group_key: Vector2i) -> bool:
+	var existing: MeshInstance3D = table.get(group_key)
+	return existing == null or not is_instance_valid(existing) or dirty_map.has(group_key)
+
+
+func _fine_member_keys(group_key: Vector2i, span: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	var bx := group_key.x * span
 	var bz := group_key.y * span
 	for dz in span:
 		for dx in span:
-			var n: MeshInstance3D = nodes.get(Vector2i(bx + dx, bz + dz))
-			if n != null and is_instance_valid(n) and n.mesh != null:
-				out.append(n)
+			var k := Vector2i(bx + dx, bz + dz)
+			var n: MeshInstance3D = nodes.get(k)
+			if n != null and is_instance_valid(n) and _tile_arrays.has(k):
+				out.append(k)
 	return out
 
 
-static func _group_aabb(members: Array[MeshInstance3D]) -> AABB:
+func _group_aabb_keys(member_keys: Array[Vector2i]) -> AABB:
 	var box := AABB()
 	var first := true
-	for n in members:
-		var m := n.mesh
-		if m == null:
+	for k in member_keys:
+		var entry: Dictionary = _tile_arrays.get(k, {})
+		if entry.is_empty():
 			continue
-		var aabb: AABB = (
-			m.custom_aabb
-			if m is ArrayMesh and (m as ArrayMesh).custom_aabb.has_volume()
-			else m.get_aabb()
-		)
+		var aabb: AABB = entry["aabb"]
 		if first:
 			box = aabb
 			first = false
@@ -332,14 +392,14 @@ func _ensure_merged_node(
 	table: Dictionary,
 	dirty_map: Dictionary,
 	group_key: Vector2i,
-	members: Array[MeshInstance3D],
+	member_keys: Array[Vector2i],
 	prefix: String
 ) -> MeshInstance3D:
 	var existing: MeshInstance3D = table.get(group_key)
 	if existing != null and is_instance_valid(existing) and not dirty_map.has(group_key):
 		return existing
 	dirty_map.erase(group_key)
-	var merged := _merge_members(members)
+	var merged := _merge_members(member_keys)
 	if merged.is_empty():
 		if existing != null and is_instance_valid(existing):
 			holder.remove_child(existing)
@@ -360,7 +420,60 @@ func _ensure_merged_node(
 	return existing
 
 
-func _merge_members(members: Array[MeshInstance3D]) -> Dictionary:
+func _merge_members(member_keys: Array[Vector2i]) -> Dictionary:
+	var member_arrays: Array = []
+	var box := AABB()
+	var has_box := false
+	for k in member_keys:
+		var entry: Dictionary = _tile_arrays.get(k, {})
+		if entry.is_empty():
+			continue
+		var arrays: Array = entry["arrays"]
+		if arrays.size() <= Mesh.ARRAY_INDEX:
+			continue
+		member_arrays.append(arrays)
+		var nb: AABB = entry["aabb"]
+		box = nb if not has_box else box.merge(nb)
+		has_box = true
+
+	if member_arrays.is_empty():
+		return {}
+
+	var mat: Material = _material
+	if mat == null:
+		for k in member_keys:
+			var n: MeshInstance3D = nodes.get(k)
+			if n != null and n.mesh != null and n.mesh.get_surface_count() > 0:
+				mat = n.mesh.surface_get_material(0)
+				break
+
+	var combined := WaterBodiesNative.merge_water_tile_arrays(member_arrays)
+	var out_arrays: Array
+	var vert_count: int
+	var tri_count: int
+	if not combined.is_empty():
+		out_arrays = combined["arrays"]
+		vert_count = int(combined["vertices"])
+		tri_count = int(combined["triangles"])
+	else:
+		var fb := _merge_arrays_gdscript(member_arrays)
+		if fb.is_empty():
+			return {}
+		out_arrays = fb["arrays"]
+		vert_count = int(fb["vertices"])
+		tri_count = int(fb["triangles"])
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(
+		Mesh.PRIMITIVE_TRIANGLES, out_arrays, [], {}, WaterFieldMesh.FORMAT
+	)
+	if mat != null:
+		mesh.surface_set_material(0, mat)
+	mesh.custom_aabb = box.grow(_margin)
+	return {"mesh": mesh, "vertices": vert_count, "triangles": tri_count}
+
+
+static func _merge_arrays_gdscript(member_arrays: Array) -> Dictionary:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -368,19 +481,7 @@ func _merge_members(members: Array[MeshInstance3D]) -> Dictionary:
 	var c1 := PackedFloat32Array()
 	var c2 := PackedFloat32Array()
 	var indices := PackedInt32Array()
-	var box := AABB()
-	var has_box := false
-	var mat: Material = _material
-
-	for node in members:
-		var m := node.mesh
-		if m == null or m.get_surface_count() == 0:
-			continue
-		if mat == null:
-			mat = m.surface_get_material(0)
-		var arrays := m.surface_get_arrays(0)
-		if arrays.size() <= Mesh.ARRAY_INDEX:
-			continue
+	for arrays: Array in member_arrays:
 		var sv: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var si: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		if sv.is_empty() or si.is_empty():
@@ -396,13 +497,8 @@ func _merge_members(members: Array[MeshInstance3D]) -> Dictionary:
 		indices.resize(idx_start + si.size())
 		for j in si.size():
 			indices[idx_start + j] = si[j] + base
-		var nb := m.get_aabb()
-		box = nb if not has_box else box.merge(nb)
-		has_box = true
-
 	if verts.is_empty() or indices.is_empty():
 		return {}
-
 	var out_arrays := []
 	out_arrays.resize(Mesh.ARRAY_MAX)
 	out_arrays[Mesh.ARRAY_VERTEX] = verts
@@ -412,31 +508,24 @@ func _merge_members(members: Array[MeshInstance3D]) -> Dictionary:
 	out_arrays[Mesh.ARRAY_CUSTOM1] = c1
 	out_arrays[Mesh.ARRAY_CUSTOM2] = c2
 	out_arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(
-		Mesh.PRIMITIVE_TRIANGLES, out_arrays, [], {}, WaterFieldMesh.FORMAT
-	)
-	if mat != null:
-		mesh.surface_set_material(0, mat)
-	mesh.custom_aabb = box.grow(_margin)
 	@warning_ignore("integer_division")
 	var tri_count := indices.size() / 3
-	return {"mesh": mesh, "vertices": verts.size(), "triangles": tri_count}
+	return {"arrays": out_arrays, "vertices": verts.size(), "triangles": tri_count}
 
 
 func _refresh_touched_groups(touched_c2: Dictionary, touched_c4: Dictionary) -> void:
 	for c4: Vector2i in touched_c4:
 		if bool(_far_active.get(c4, false)):
-			var m4 := _fine_members(c4, FAR_GROUP)
-			if m4.size() >= 2:
-				var fnode := _ensure_merged_node(far_nodes, _far_dirty, c4, m4, "Far")
+			var m4_keys := _fine_member_keys(c4, FAR_GROUP)
+			if m4_keys.size() >= 2:
+				var fnode := _ensure_merged_node(far_nodes, _far_dirty, c4, m4_keys, "Far")
 				if fnode != null:
 					fnode.visible = true
-					_hide_children_of_c4(c4, m4)
+					_hide_children_of_c4_keys(c4, m4_keys)
 					continue
 			_free_group_node(far_nodes, _far_active, _far_dirty, c4)
-			for fn in m4:
-				fn.visible = true
+			for fk in m4_keys:
+				(nodes[fk] as MeshInstance3D).visible = true
 		elif far_nodes.has(c4):
 			_free_group_node(far_nodes, _far_active, _far_dirty, c4)
 
@@ -447,24 +536,24 @@ func _refresh_touched_groups(touched_c2: Dictionary, touched_c4: Dictionary) -> 
 				_free_group_node(coarse_nodes, _coarse_active, _coarse_dirty, c2)
 			continue
 		if bool(_coarse_active.get(c2, false)):
-			var m2 := _fine_members(c2, COARSE_GROUP)
-			if m2.size() >= 2:
-				var cnode := _ensure_merged_node(coarse_nodes, _coarse_dirty, c2, m2, "Coarse")
+			var m2_keys := _fine_member_keys(c2, COARSE_GROUP)
+			if m2_keys.size() >= 2:
+				var cnode := _ensure_merged_node(coarse_nodes, _coarse_dirty, c2, m2_keys, "Coarse")
 				if cnode != null:
 					cnode.visible = true
-					for fn in m2:
-						fn.visible = false
+					for fk in m2_keys:
+						(nodes[fk] as MeshInstance3D).visible = false
 					continue
 			_free_group_node(coarse_nodes, _coarse_active, _coarse_dirty, c2)
-			for fn in m2:
-				fn.visible = true
+			for fk in m2_keys:
+				(nodes[fk] as MeshInstance3D).visible = true
 		elif coarse_nodes.has(c2):
 			_free_group_node(coarse_nodes, _coarse_active, _coarse_dirty, c2)
 
 
-func _hide_children_of_c4(c4: Vector2i, members: Array[MeshInstance3D]) -> void:
-	for fn in members:
-		fn.visible = false
+func _hide_children_of_c4_keys(c4: Vector2i, member_keys: Array[Vector2i]) -> void:
+	for fk in member_keys:
+		(nodes[fk] as MeshInstance3D).visible = false
 	for dz in 2:
 		for dx in 2:
 			var c2 := Vector2i(c4.x * 2 + dx, c4.y * 2 + dz)
@@ -482,7 +571,7 @@ func _prune_empty_groups(valid_c4: Dictionary) -> void:
 		_free_group_node(far_nodes, _far_active, _far_dirty, c4)
 	var dead_coarse: Array[Vector2i] = []
 	for c2: Vector2i in coarse_nodes:
-		if _fine_members(c2, COARSE_GROUP).size() < 2:
+		if _fine_member_keys(c2, COARSE_GROUP).size() < 2:
 			dead_coarse.append(c2)
 	for c2 in dead_coarse:
 		_free_group_node(coarse_nodes, _coarse_active, _coarse_dirty, c2)

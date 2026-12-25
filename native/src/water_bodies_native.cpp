@@ -1,15 +1,20 @@
 #include "water_bodies_native.h"
+#include "occlusion_core.h"
 #include "water_bodies_core.h"
 #include "water_flow_core.h"
 #include "water_hydrology_core.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/rect2.hpp>
 #include <godot_cpp/variant/rect2i.hpp>
+#include <godot_cpp/variant/variant_internal.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
 namespace godot {
@@ -160,10 +165,39 @@ void TTWaterBodiesNative::_bind_methods() {
 	ClassDB::bind_method(
 			D_METHOD("solve_spring_basin", "args"),
 			&TTWaterBodiesNative::solve_spring_basin);
+	ClassDB::bind_method(
+			D_METHOD("bake_occlusion", "args", "data_target"),
+			&TTWaterBodiesNative::bake_occlusion);
+	ClassDB::bind_method(
+			D_METHOD("merge_water_tile_arrays", "member_arrays"),
+			&TTWaterBodiesNative::merge_water_tile_arrays);
+	ClassDB::bind_method(
+			D_METHOD("blit_rect_f32", "dst", "dst_size", "src", "src_size", "dst_rect", "src_pos", "stride"),
+			&TTWaterBodiesNative::blit_rect_f32,
+			DEFVAL(1));
+	ClassDB::bind_method(
+			D_METHOD("crop_rect_f32", "src", "src_size", "rect"),
+			&TTWaterBodiesNative::crop_rect_f32);
+	ClassDB::bind_method(
+			D_METHOD("crop_rect_u8", "src", "src_size", "rect"),
+			&TTWaterBodiesNative::crop_rect_u8);
+	ClassDB::bind_method(
+			D_METHOD("copy_field_rect", "src", "dst", "grid", "rect", "stride"),
+			&TTWaterBodiesNative::copy_field_rect,
+			DEFVAL(1));
+	ClassDB::bind_method(
+			D_METHOD("downsample_flow_rg8", "rg_flow", "src_size", "dst_size"),
+			&TTWaterBodiesNative::downsample_flow_rg8);
+	ClassDB::bind_method(
+			D_METHOD("downsample_shore_sdf", "shore", "src_size", "dst_size"),
+			&TTWaterBodiesNative::downsample_shore_sdf);
+	ClassDB::bind_method(
+			D_METHOD("water_shore_inplace", "args", "shore_target"),
+			&TTWaterBodiesNative::water_shore_inplace);
 }
 
 String TTWaterBodiesNative::version() const {
-	return String("ttwater 3 cut bodies rgba16f_tiles flow_sdf debris hydrology");
+	return String("ttwater 4 cut bodies rgba16f_tiles flow_sdf debris hydrology occlusion tile_merge");
 }
 
 Dictionary TTWaterBodiesNative::cut_tile(
@@ -668,6 +702,804 @@ Dictionary TTWaterBodiesNative::solve_spring_basin(const Dictionary &args) const
 	out["spill_path"] = path;
 	out["spill_path_y"] = vec_f32_to_packed(res.spill_path_y);
 	return out;
+}
+
+Dictionary TTWaterBodiesNative::bake_occlusion(const Dictionary &args, const Variant &data_target) const {
+	Dictionary out;
+	out["texels"] = int64_t(0);
+	out["whole"] = false;
+	out["sorted_marks"] = PackedFloat32Array();
+	out["rgbah"] = PackedByteArray();
+
+	if (data_target.get_type() != Variant::PACKED_FLOAT32_ARRAY) {
+		return out;
+	}
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	if (size.x <= 0 || size.y <= 0 || size.x > ttocc::MAX_SIDE || size.y > ttocc::MAX_SIDE) {
+		return out;
+	}
+	const int64_t expected_floats =
+			static_cast<int64_t>(size.x) * static_cast<int64_t>(size.y) * ttocc::CHANNELS;
+
+	Variant *dv = const_cast<Variant *>(&data_target);
+	PackedFloat32Array *data_arr = VariantInternal::get_float32_array(dv);
+	if (data_arr == nullptr) {
+		return out;
+	}
+	const bool resized = data_arr->size() != expected_floats;
+	if (resized) {
+		data_arr->resize(expected_floats);
+		if (expected_floats > 0) {
+			std::memset(data_arr->ptrw(), 0, static_cast<size_t>(expected_floats) * sizeof(float));
+		}
+	}
+
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 prev_origin = args.get(String("prev_origin"), Vector2(0.0f, 0.0f));
+	const Vector2i prev_size = args.get(String("prev_size"), Vector2i(0, 0));
+	const PackedFloat32Array prev_marks = args.get(String("prev_marks"), PackedFloat32Array());
+	const PackedFloat32Array new_marks = args.get(String("new_marks"), PackedFloat32Array());
+
+	ttocc::BakeInput in;
+	in.origin_x = static_cast<double>(origin.x);
+	in.origin_z = static_cast<double>(origin.y);
+	in.size_x = size.x;
+	in.size_z = size.y;
+	in.texel_m = static_cast<double>(args.get(String("texel_m"), ttocc::MIN_TEXEL_M));
+	in.prev_origin_x = static_cast<double>(prev_origin.x);
+	in.prev_origin_z = static_cast<double>(prev_origin.y);
+	in.prev_size_x = resized ? 0 : prev_size.x;
+	in.prev_size_z = resized ? 0 : prev_size.y;
+	in.prev_texel_m = static_cast<double>(args.get(String("prev_texel_m"), 0.0));
+	in.prev_marks = prev_marks.size() >= ttocc::MARK_STRIDE ? prev_marks.ptr() : nullptr;
+	in.prev_mark_count = static_cast<int32_t>(prev_marks.size() / ttocc::MARK_STRIDE);
+	in.new_marks = new_marks.size() >= ttocc::MARK_STRIDE ? new_marks.ptr() : nullptr;
+	in.new_mark_count = static_cast<int32_t>(new_marks.size() / ttocc::MARK_STRIDE);
+	in.pack_rgbah = static_cast<bool>(args.get(String("pack_rgbah"), true));
+	in.force_pack_rgbah = static_cast<bool>(args.get(String("force_pack_rgbah"), false));
+
+	const ttocc::BakeOutput res = ttocc::bake_occlusion_inplace(in, data_arr->ptrw(), data_arr->size());
+	out["texels"] = res.texels_written;
+	out["whole"] = res.whole;
+	out["sorted_marks"] = vec_f32_to_packed(res.sorted_marks);
+	out["rgbah"] = u16_to_bytes(res.rgbah);
+	return out;
+}
+
+Dictionary TTWaterBodiesNative::merge_water_tile_arrays(const Array &member_arrays) const {
+	// Godot 4 Mesh::ArrayType indices (kept header-free for native/build_profile.json).
+	constexpr int64_t kArrayVertex = 0;
+	constexpr int64_t kArrayNormal = 1;
+	constexpr int64_t kArrayTexUv = 4;
+	constexpr int64_t kArrayCustom0 = 6;
+	constexpr int64_t kArrayCustom1 = 7;
+	constexpr int64_t kArrayCustom2 = 8;
+	constexpr int64_t kArrayIndex = 12;
+	constexpr int64_t kArrayMax = 13;
+
+	Dictionary out;
+	const int64_t mcount = member_arrays.size();
+	if (mcount <= 0) {
+		return out;
+	}
+
+	struct MemberView {
+		PackedVector3Array v;
+		PackedVector3Array n;
+		PackedVector2Array uv;
+		PackedFloat32Array c0;
+		PackedFloat32Array c1;
+		PackedFloat32Array c2;
+		PackedInt32Array idx;
+	};
+	std::vector<MemberView> views;
+	views.reserve(static_cast<size_t>(mcount));
+
+	int64_t total_verts = 0;
+	int64_t total_indices = 0;
+	for (int64_t k = 0; k < mcount; ++k) {
+		const Array arr = member_arrays[k];
+		if (arr.size() <= kArrayIndex) {
+			continue;
+		}
+		MemberView mv;
+		mv.v = arr[kArrayVertex];
+		mv.idx = arr[kArrayIndex];
+		const int64_t vn = mv.v.size();
+		const int64_t in_n = mv.idx.size();
+		if (vn <= 0 || in_n <= 0) {
+			continue;
+		}
+		mv.n = arr[kArrayNormal];
+		mv.uv = arr[kArrayTexUv];
+		mv.c0 = arr[kArrayCustom0];
+		mv.c1 = arr[kArrayCustom1];
+		mv.c2 = arr[kArrayCustom2];
+		if (mv.n.size() != vn || mv.uv.size() != vn ||
+				mv.c0.size() != vn * 4 || mv.c1.size() != vn * 4 || mv.c2.size() != vn * 4) {
+			continue;
+		}
+		total_verts += vn;
+		total_indices += in_n;
+		views.push_back(std::move(mv));
+	}
+	if (total_verts <= 0 || total_indices <= 0) {
+		return out;
+	}
+
+	PackedVector3Array verts;
+	PackedVector3Array norms;
+	PackedVector2Array uvs;
+	PackedFloat32Array c0;
+	PackedFloat32Array c1;
+	PackedFloat32Array c2;
+	PackedInt32Array indices;
+	verts.resize(total_verts);
+	norms.resize(total_verts);
+	uvs.resize(total_verts);
+	c0.resize(total_verts * 4);
+	c1.resize(total_verts * 4);
+	c2.resize(total_verts * 4);
+	indices.resize(total_indices);
+
+	Vector3 *vp = verts.ptrw();
+	Vector3 *np = norms.ptrw();
+	Vector2 *up = uvs.ptrw();
+	float *c0p = c0.ptrw();
+	float *c1p = c1.ptrw();
+	float *c2p = c2.ptrw();
+	int32_t *ip = indices.ptrw();
+
+	int64_t voff = 0;
+	int64_t ioff = 0;
+	for (const MemberView &mv : views) {
+		const int64_t vn = mv.v.size();
+		const int64_t in_n = mv.idx.size();
+		std::memcpy(vp + voff, mv.v.ptr(), static_cast<size_t>(vn) * sizeof(Vector3));
+		std::memcpy(np + voff, mv.n.ptr(), static_cast<size_t>(vn) * sizeof(Vector3));
+		std::memcpy(up + voff, mv.uv.ptr(), static_cast<size_t>(vn) * sizeof(Vector2));
+		std::memcpy(c0p + voff * 4, mv.c0.ptr(), static_cast<size_t>(vn * 4) * sizeof(float));
+		std::memcpy(c1p + voff * 4, mv.c1.ptr(), static_cast<size_t>(vn * 4) * sizeof(float));
+		std::memcpy(c2p + voff * 4, mv.c2.ptr(), static_cast<size_t>(vn * 4) * sizeof(float));
+		const int32_t base = static_cast<int32_t>(voff);
+		const int32_t *src_i = mv.idx.ptr();
+		int32_t *dst_i = ip + ioff;
+		for (int64_t j = 0; j < in_n; ++j) {
+			dst_i[j] = src_i[j] + base;
+		}
+		voff += vn;
+		ioff += in_n;
+	}
+
+	Array out_arrays;
+	out_arrays.resize(kArrayMax);
+	out_arrays[kArrayVertex] = verts;
+	out_arrays[kArrayNormal] = norms;
+	out_arrays[kArrayTexUv] = uvs;
+	out_arrays[kArrayCustom0] = c0;
+	out_arrays[kArrayCustom1] = c1;
+	out_arrays[kArrayCustom2] = c2;
+	out_arrays[kArrayIndex] = indices;
+
+	out["arrays"] = out_arrays;
+	out["vertices"] = total_verts;
+	out["triangles"] = total_indices / 3;
+	return out;
+}
+
+bool TTWaterBodiesNative::blit_rect_f32(
+		const Variant &dst,
+		const Vector2i &dst_size,
+		const PackedFloat32Array &src,
+		const Vector2i &src_size,
+		const Rect2i &dst_rect,
+		const Vector2i &src_pos,
+		int32_t stride) const {
+	if (dst.get_type() != Variant::PACKED_FLOAT32_ARRAY || stride < 1 ||
+			dst_size.x <= 0 || dst_size.y <= 0 || src_size.x <= 0 || src_size.y <= 0 ||
+			!dst_rect.has_area()) {
+		return false;
+	}
+	if (dst_rect.position.x < 0 || dst_rect.position.y < 0 ||
+			dst_rect.position.x + dst_rect.size.x > dst_size.x ||
+			dst_rect.position.y + dst_rect.size.y > dst_size.y ||
+			src_pos.x < 0 || src_pos.y < 0 ||
+			src_pos.x + dst_rect.size.x > src_size.x ||
+			src_pos.y + dst_rect.size.y > src_size.y) {
+		return false;
+	}
+	const int64_t dst_need = static_cast<int64_t>(dst_size.x) * static_cast<int64_t>(dst_size.y) * stride;
+	const int64_t src_need = static_cast<int64_t>(src_size.x) * static_cast<int64_t>(src_size.y) * stride;
+	Variant *dv = const_cast<Variant *>(&dst);
+	PackedFloat32Array *dst_arr = VariantInternal::get_float32_array(dv);
+	if (dst_arr == nullptr || dst_arr->size() < dst_need || src.size() < src_need) {
+		return false;
+	}
+	float *dp = dst_arr->ptrw();
+	const float *sp = src.ptr();
+	const size_t row_bytes = static_cast<size_t>(dst_rect.size.x) * static_cast<size_t>(stride) * sizeof(float);
+	for (int32_t z = 0; z < dst_rect.size.y; ++z) {
+		const int64_t doff = (static_cast<int64_t>(dst_rect.position.y + z) * dst_size.x + dst_rect.position.x) * stride;
+		const int64_t soff = (static_cast<int64_t>(src_pos.y + z) * src_size.x + src_pos.x) * stride;
+		std::memcpy(dp + doff, sp + soff, row_bytes);
+	}
+	return true;
+}
+
+PackedFloat32Array TTWaterBodiesNative::crop_rect_f32(
+		const PackedFloat32Array &src,
+		const Vector2i &src_size,
+		const Rect2i &rect) const {
+	PackedFloat32Array out;
+	if (src_size.x <= 0 || src_size.y <= 0 || !rect.has_area()) {
+		return out;
+	}
+	const Rect2i clipped = rect.intersection(Rect2i(0, 0, src_size.x, src_size.y));
+	if (!clipped.has_area()) {
+		return out;
+	}
+	const int64_t src_need = static_cast<int64_t>(src_size.x) * static_cast<int64_t>(src_size.y);
+	if (src.size() < src_need) {
+		return out;
+	}
+	out.resize(static_cast<int64_t>(clipped.size.x) * static_cast<int64_t>(clipped.size.y));
+	const float *sp = src.ptr();
+	float *dp = out.ptrw();
+	const size_t row_bytes = static_cast<size_t>(clipped.size.x) * sizeof(float);
+	for (int32_t z = 0; z < clipped.size.y; ++z) {
+		const int64_t soff = static_cast<int64_t>(clipped.position.y + z) * src_size.x + clipped.position.x;
+		const int64_t doff = static_cast<int64_t>(z) * clipped.size.x;
+		std::memcpy(dp + doff, sp + soff, row_bytes);
+	}
+	return out;
+}
+
+PackedByteArray TTWaterBodiesNative::crop_rect_u8(
+		const PackedByteArray &src,
+		const Vector2i &src_size,
+		const Rect2i &rect) const {
+	PackedByteArray out;
+	if (src_size.x <= 0 || src_size.y <= 0 || !rect.has_area()) {
+		return out;
+	}
+	const Rect2i clipped = rect.intersection(Rect2i(0, 0, src_size.x, src_size.y));
+	if (!clipped.has_area()) {
+		return out;
+	}
+	const int64_t src_need = static_cast<int64_t>(src_size.x) * static_cast<int64_t>(src_size.y);
+	if (src.size() < src_need) {
+		return out;
+	}
+	out.resize(static_cast<int64_t>(clipped.size.x) * static_cast<int64_t>(clipped.size.y));
+	const uint8_t *sp = src.ptr();
+	uint8_t *dp = out.ptrw();
+	const size_t row_bytes = static_cast<size_t>(clipped.size.x);
+	for (int32_t z = 0; z < clipped.size.y; ++z) {
+		const int64_t soff = static_cast<int64_t>(clipped.position.y + z) * src_size.x + clipped.position.x;
+		const int64_t doff = static_cast<int64_t>(z) * clipped.size.x;
+		std::memcpy(dp + doff, sp + soff, row_bytes);
+	}
+	return out;
+}
+
+bool TTWaterBodiesNative::copy_field_rect(
+		const Variant &src,
+		const Variant &dst,
+		const Vector2i &grid,
+		const Rect2i &rect,
+		int32_t stride) const {
+	if (src.get_type() != dst.get_type() || stride < 1 || grid.x <= 0 || grid.y <= 0) {
+		return false;
+	}
+	const Rect2i clipped = rect.intersection(Rect2i(0, 0, grid.x, grid.y));
+	if (!clipped.has_area()) {
+		return true;
+	}
+	const int64_t needed = static_cast<int64_t>(grid.x) * static_cast<int64_t>(grid.y) * stride;
+	Variant *sv = const_cast<Variant *>(&src);
+	Variant *dv = const_cast<Variant *>(&dst);
+
+	auto copy_rows = [&](const uint8_t *sp, uint8_t *dp, size_t elem_bytes) {
+		if (sp == dp) {
+			return;
+		}
+		const size_t sample_bytes = static_cast<size_t>(stride) * elem_bytes;
+		const size_t row_bytes = static_cast<size_t>(clipped.size.x) * sample_bytes;
+		for (int32_t z = 0; z < clipped.size.y; ++z) {
+			const int64_t off = (static_cast<int64_t>(clipped.position.y + z) * grid.x + clipped.position.x);
+			const size_t byte_off = static_cast<size_t>(off) * sample_bytes;
+			std::memmove(dp + byte_off, sp + byte_off, row_bytes);
+		}
+	};
+
+	if (src.get_type() == Variant::PACKED_FLOAT32_ARRAY) {
+		const PackedFloat32Array *sa = VariantInternal::get_float32_array(sv);
+		PackedFloat32Array *da = VariantInternal::get_float32_array(dv);
+		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
+			return false;
+		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
+		}
+		copy_rows(reinterpret_cast<const uint8_t *>(sa->ptr()), reinterpret_cast<uint8_t *>(da->ptrw()), sizeof(float));
+		return true;
+	}
+	if (src.get_type() == Variant::PACKED_INT32_ARRAY) {
+		const PackedInt32Array *sa = VariantInternal::get_int32_array(sv);
+		PackedInt32Array *da = VariantInternal::get_int32_array(dv);
+		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
+			return false;
+		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
+		}
+		copy_rows(reinterpret_cast<const uint8_t *>(sa->ptr()), reinterpret_cast<uint8_t *>(da->ptrw()), sizeof(int32_t));
+		return true;
+	}
+	if (src.get_type() == Variant::PACKED_BYTE_ARRAY) {
+		const PackedByteArray *sa = VariantInternal::get_byte_array(sv);
+		PackedByteArray *da = VariantInternal::get_byte_array(dv);
+		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
+			return false;
+		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
+		}
+		copy_rows(sa->ptr(), da->ptrw(), sizeof(uint8_t));
+		return true;
+	}
+	return false;
+}
+
+PackedByteArray TTWaterBodiesNative::downsample_flow_rg8(
+		const PackedByteArray &rg_flow,
+		const Vector2i &src_size,
+		const Vector2i &dst_size) const {
+	PackedByteArray out;
+	if (src_size.x <= 0 || src_size.y <= 0 || dst_size.x <= 0 || dst_size.y <= 0 ||
+			dst_size.x > 4096 || dst_size.y > 4096) {
+		return out;
+	}
+	const int64_t src_need = static_cast<int64_t>(src_size.x) * static_cast<int64_t>(src_size.y) * 2;
+	if (rg_flow.size() < src_need) {
+		return out;
+	}
+	if (src_size == dst_size) {
+		return rg_flow;
+	}
+	const int64_t dst_count = static_cast<int64_t>(dst_size.x) * static_cast<int64_t>(dst_size.y);
+	out.resize(dst_count * 2);
+	const uint8_t *sp = rg_flow.ptr();
+	uint8_t *dp = out.ptrw();
+
+	const double scale_x = static_cast<double>(src_size.x) / static_cast<double>(dst_size.x);
+	const double scale_z = static_cast<double>(src_size.y) / static_cast<double>(dst_size.y);
+	std::vector<int32_t> x0_lut(static_cast<size_t>(dst_size.x));
+	std::vector<int32_t> x1_lut(static_cast<size_t>(dst_size.x));
+	for (int32_t i = 0; i < dst_size.x; ++i) {
+		const int32_t x0 = std::clamp(static_cast<int32_t>(std::floor(i * scale_x)), 0, src_size.x - 1);
+		x0_lut[static_cast<size_t>(i)] = x0;
+		x1_lut[static_cast<size_t>(i)] = std::clamp(static_cast<int32_t>(std::ceil((i + 1) * scale_x)), x0 + 1, src_size.x);
+	}
+	for (int32_t j = 0; j < dst_size.y; ++j) {
+		const int32_t z0 = std::clamp(static_cast<int32_t>(std::floor(j * scale_z)), 0, src_size.y - 1);
+		const int32_t z1 = std::clamp(static_cast<int32_t>(std::ceil((j + 1) * scale_z)), z0 + 1, src_size.y);
+		const int64_t drow = static_cast<int64_t>(j) * dst_size.x;
+		for (int32_t i = 0; i < dst_size.x; ++i) {
+			const int32_t x0 = x0_lut[static_cast<size_t>(i)];
+			const int32_t x1 = x1_lut[static_cast<size_t>(i)];
+			int64_t sum_r = 0;
+			int64_t sum_g = 0;
+			int64_t moving = 0;
+			for (int32_t sz = z0; sz < z1; ++sz) {
+				const uint8_t *rp = sp + (static_cast<int64_t>(sz) * src_size.x + x0) * 2;
+				for (int32_t n = x1 - x0; n > 0; --n, rp += 2) {
+					if (rp[0] != 128 || rp[1] != 128) {
+						sum_r += static_cast<int64_t>(rp[0]);
+						sum_g += static_cast<int64_t>(rp[1]);
+						++moving;
+					}
+				}
+			}
+			const int64_t dk = (drow + i) * 2;
+			if (moving > 0) {
+				dp[dk] = static_cast<uint8_t>((sum_r + (moving >> 1)) / moving);
+				dp[dk + 1] = static_cast<uint8_t>((sum_g + (moving >> 1)) / moving);
+			} else {
+				dp[dk] = 128;
+				dp[dk + 1] = 128;
+			}
+		}
+	}
+	return out;
+}
+
+PackedFloat32Array TTWaterBodiesNative::downsample_shore_sdf(
+		const PackedFloat32Array &shore,
+		const Vector2i &src_size,
+		const Vector2i &dst_size) const {
+	PackedFloat32Array out;
+	if (src_size.x <= 0 || src_size.y <= 0 || dst_size.x <= 0 || dst_size.y <= 0 ||
+			dst_size.x > 4096 || dst_size.y > 4096) {
+		return out;
+	}
+	const int64_t src_need = static_cast<int64_t>(src_size.x) * static_cast<int64_t>(src_size.y);
+	if (shore.size() < src_need) {
+		return out;
+	}
+	if (src_size == dst_size) {
+		return shore;
+	}
+	const int64_t dst_count = static_cast<int64_t>(dst_size.x) * static_cast<int64_t>(dst_size.y);
+	out.resize(dst_count);
+	const float *sp = shore.ptr();
+	float *dp = out.ptrw();
+
+	const double scale_x = static_cast<double>(src_size.x) / static_cast<double>(dst_size.x);
+	const double scale_z = static_cast<double>(src_size.y) / static_cast<double>(dst_size.y);
+	std::vector<int32_t> x0_lut(static_cast<size_t>(dst_size.x));
+	std::vector<int32_t> x1_lut(static_cast<size_t>(dst_size.x));
+	for (int32_t i = 0; i < dst_size.x; ++i) {
+		const int32_t x0 = std::clamp(static_cast<int32_t>(std::floor(i * scale_x)), 0, src_size.x - 1);
+		x0_lut[static_cast<size_t>(i)] = x0;
+		x1_lut[static_cast<size_t>(i)] = std::clamp(static_cast<int32_t>(std::ceil((i + 1) * scale_x)), x0 + 1, src_size.x);
+	}
+	for (int32_t j = 0; j < dst_size.y; ++j) {
+		const int32_t z0 = std::clamp(static_cast<int32_t>(std::floor(j * scale_z)), 0, src_size.y - 1);
+		const int32_t z1 = std::clamp(static_cast<int32_t>(std::ceil((j + 1) * scale_z)), z0 + 1, src_size.y);
+		const int64_t drow = static_cast<int64_t>(j) * dst_size.x;
+		for (int32_t i = 0; i < dst_size.x; ++i) {
+			const int32_t x0 = x0_lut[static_cast<size_t>(i)];
+			const int32_t x1 = x1_lut[static_cast<size_t>(i)];
+			float best = -std::numeric_limits<float>::infinity();
+			for (int32_t sz = z0; sz < z1; ++sz) {
+				const float *rp = sp + static_cast<int64_t>(sz) * src_size.x + x0;
+				for (int32_t n = x1 - x0; n > 0; --n, ++rp) {
+					if (*rp > best) {
+						best = *rp;
+					}
+				}
+			}
+			dp[drow + i] = best;
+		}
+	}
+	return out;
+}
+
+namespace {
+
+constexpr float kShoreDry = -INFINITY;
+constexpr double kShoreFarSq = 1e20;
+
+void shore_envelope(
+		const std::vector<double> &f,
+		int n,
+		double scale,
+		std::vector<double> &out,
+		std::vector<int32_t> &arg,
+		std::vector<int32_t> &v,
+		std::vector<double> &z) {
+	int k = -1;
+	for (int q = 0; q < n; ++q) {
+		if (f[static_cast<size_t>(q)] >= kShoreFarSq * 0.5) {
+			continue;
+		}
+		const double fq = f[static_cast<size_t>(q)] / scale + static_cast<double>(q * q);
+		if (k < 0) {
+			k = 0;
+			v[0] = q;
+			z[0] = -INFINITY;
+			z[1] = INFINITY;
+			continue;
+		}
+		double s = (fq - (f[static_cast<size_t>(v[static_cast<size_t>(k)])] / scale + static_cast<double>(v[static_cast<size_t>(k)] * v[static_cast<size_t>(k)]))) /
+				(2.0 * static_cast<double>(q - v[static_cast<size_t>(k)]));
+		while (s <= z[static_cast<size_t>(k)]) {
+			--k;
+			s = (fq - (f[static_cast<size_t>(v[static_cast<size_t>(k)])] / scale + static_cast<double>(v[static_cast<size_t>(k)] * v[static_cast<size_t>(k)]))) /
+					(2.0 * static_cast<double>(q - v[static_cast<size_t>(k)]));
+		}
+		++k;
+		v[static_cast<size_t>(k)] = q;
+		z[static_cast<size_t>(k)] = s;
+		z[static_cast<size_t>(k + 1)] = INFINITY;
+	}
+	if (k < 0) {
+		for (int q = 0; q < n; ++q) {
+			out[static_cast<size_t>(q)] = kShoreFarSq;
+			arg[static_cast<size_t>(q)] = -1;
+		}
+		return;
+	}
+	int j = 0;
+	for (int q = 0; q < n; ++q) {
+		while (z[static_cast<size_t>(j + 1)] < static_cast<double>(q)) {
+			++j;
+		}
+		const int d = q - v[static_cast<size_t>(j)];
+		out[static_cast<size_t>(q)] = static_cast<double>(d * d) * scale + f[static_cast<size_t>(v[static_cast<size_t>(j)])];
+		arg[static_cast<size_t>(q)] = v[static_cast<size_t>(j)];
+	}
+}
+
+std::vector<int32_t> shore_nearest_feature(
+		const std::vector<uint8_t> &feature, int width, int height, double sx, double sz) {
+	const int64_t count = static_cast<int64_t>(width) * height;
+	std::vector<int32_t> nearest(static_cast<size_t>(count), -1);
+	const int longest = width > height ? width : height;
+	std::vector<double> row_distance(static_cast<size_t>(count));
+	std::vector<int32_t> row_column(static_cast<size_t>(count));
+	std::vector<double> f(static_cast<size_t>(longest));
+	std::vector<double> out(static_cast<size_t>(longest));
+	std::vector<double> zz(static_cast<size_t>(longest + 1));
+	std::vector<int32_t> arg(static_cast<size_t>(longest));
+	std::vector<int32_t> vv(static_cast<size_t>(longest));
+	for (int z = 0; z < height; ++z) {
+		const int64_t row = static_cast<int64_t>(z) * width;
+		for (int x = 0; x < width; ++x) {
+			f[static_cast<size_t>(x)] = feature[static_cast<size_t>(row + x)] != 0 ? 0.0 : kShoreFarSq;
+		}
+		shore_envelope(f, width, sx, out, arg, vv, zz);
+		for (int x = 0; x < width; ++x) {
+			row_distance[static_cast<size_t>(row + x)] = out[static_cast<size_t>(x)];
+			row_column[static_cast<size_t>(row + x)] = arg[static_cast<size_t>(x)];
+		}
+	}
+	for (int x = 0; x < width; ++x) {
+		for (int z = 0; z < height; ++z) {
+			f[static_cast<size_t>(z)] = row_distance[static_cast<size_t>(static_cast<int64_t>(z) * width + x)];
+		}
+		shore_envelope(f, height, sz, out, arg, vv, zz);
+		for (int z = 0; z < height; ++z) {
+			const int64_t i = static_cast<int64_t>(z) * width + x;
+			const double d = out[static_cast<size_t>(z)];
+			if (d >= kShoreFarSq * 0.5) {
+				continue;
+			}
+			const int from_row = arg[static_cast<size_t>(z)];
+			nearest[static_cast<size_t>(i)] = static_cast<int32_t>(
+					static_cast<int64_t>(from_row) * width +
+					row_column[static_cast<size_t>(static_cast<int64_t>(from_row) * width + x)]);
+		}
+	}
+	return nearest;
+}
+
+void shore_contour_segment(float *seg, uint8_t *ok, int64_t slot, const Vector2 p[3], const float v[3]) {
+	Vector2 pts[3];
+	int count = 0;
+	for (int k = 0; k < 3; ++k) {
+		const int j = (k + 1) % 3;
+		const double va = static_cast<double>(v[k]);
+		const double vb = static_cast<double>(v[j]);
+		if ((va > 0.0) != (vb > 0.0)) {
+			pts[count < 3 ? count : 2] = p[k].lerp(p[j], static_cast<float>(va / (va - vb)));
+			++count;
+		}
+	}
+	if (count != 2) {
+		return;
+	}
+	ok[slot] = 1;
+	seg[slot * 4] = pts[0].x;
+	seg[slot * 4 + 1] = pts[0].y;
+	seg[slot * 4 + 2] = pts[1].x;
+	seg[slot * 4 + 3] = pts[1].y;
+}
+
+double shore_contour_distance(
+		const Vector2 &q, const std::vector<float> &seg, const std::vector<uint8_t> &ok, int edge, int ww) {
+	const int start = edge >> 1;
+	const int other = (edge & 1) == 0 ? start - ww : start - 1;
+	double best = INFINITY;
+	const int cells[2] = { start, other };
+	for (int c : cells) {
+		if (c < 0) {
+			continue;
+		}
+		for (int t = 0; t < 2; ++t) {
+			const int64_t slot = static_cast<int64_t>(c) * 2 + t;
+			if (ok[static_cast<size_t>(slot)] == 0) {
+				continue;
+			}
+			const Vector2 a(seg[static_cast<size_t>(slot * 4)], seg[static_cast<size_t>(slot * 4 + 1)]);
+			const Vector2 b(seg[static_cast<size_t>(slot * 4 + 2)], seg[static_cast<size_t>(slot * 4 + 3)]);
+			const Vector2 ab = b - a;
+			const double l2 = static_cast<double>(ab.length_squared());
+			double d = static_cast<double>(q.distance_to(a));
+			if (l2 > 1e-12) {
+				double u = static_cast<double>((q - a).dot(ab)) / l2;
+				u = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+				d = static_cast<double>(q.distance_to(a + ab * static_cast<float>(u)));
+			}
+			if (d < best) {
+				best = d;
+			}
+		}
+	}
+	return best;
+}
+
+} // namespace
+
+bool TTWaterBodiesNative::water_shore_inplace(const Dictionary &args, const Variant &shore_target) const {
+	if (shore_target.get_type() != Variant::PACKED_FLOAT32_ARRAY) {
+		return false;
+	}
+	const Vector2i size = args.get(String("size"), Vector2i(0, 0));
+	const Rect2i outer = args.get(String("outer"), Rect2i());
+	if (size.x <= 0 || size.y <= 0 || !outer.has_area()) {
+		return false;
+	}
+	const int width = size.x;
+	const int height = size.y;
+	const int64_t total = static_cast<int64_t>(width) * height;
+	const PackedFloat32Array w_a = args.get(String("w"), PackedFloat32Array());
+	const PackedFloat32Array depth_a = args.get(String("depth"), PackedFloat32Array());
+	const PackedFloat32Array ew_a = args.get(String("ew"), PackedFloat32Array());
+	const PackedFloat32Array ground_a = args.get(String("ground"), PackedFloat32Array());
+	Variant *sv = const_cast<Variant *>(&shore_target);
+	PackedFloat32Array *shore_arr = VariantInternal::get_float32_array(sv);
+	if (shore_arr == nullptr || shore_arr->size() < total || w_a.size() < total ||
+			depth_a.size() < total || ew_a.size() < total || ground_a.size() < total) {
+		return false;
+	}
+	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
+	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
+	if (!std::isfinite(origin.x) || !std::isfinite(origin.y) ||
+			!std::isfinite(step.x) || !std::isfinite(step.y) ||
+			step.x <= 0.0f || step.y <= 0.0f) {
+		return false;
+	}
+	const int margin = std::max(0, static_cast<int>(static_cast<int64_t>(args.get(String("margin"), 18))));
+	const double shore_far = static_cast<double>(args.get(String("shore_far"), 4.0));
+	const double exact_m = static_cast<double>(args.get(String("exact_m"), 0.75));
+	if (!std::isfinite(shore_far) || !std::isfinite(exact_m)) {
+		return false;
+	}
+
+	const float *w = w_a.ptr();
+	const float *depth = depth_a.ptr();
+	const float *ew = ew_a.ptr();
+	const float *ground = ground_a.ptr();
+	float *shore = shore_arr->ptrw();
+
+	const Rect2i grid(0, 0, width, height);
+	const Rect2i clipped_outer = outer.intersection(grid);
+	const Rect2i win = clipped_outer.grow(margin).intersection(grid);
+	if (!win.has_area()) {
+		return true;
+	}
+	const int ww = win.size.x;
+	const int wh = win.size.y;
+	const int64_t count = static_cast<int64_t>(ww) * wh;
+	std::vector<Vector2> seeds(static_cast<size_t>(count));
+	std::vector<uint8_t> has(static_cast<size_t>(count), 0);
+	std::vector<float> best(static_cast<size_t>(count), INFINITY);
+	std::vector<int32_t> sedge(static_cast<size_t>(count), 0);
+	std::vector<float> ed(static_cast<size_t>(count));
+
+	for (int z = win.position.y; z < win.position.y + wh; ++z) {
+		const int64_t lrow = static_cast<int64_t>(z - win.position.y) * ww - win.position.x;
+		for (int x = win.position.x; x < win.position.x + ww; ++x) {
+			const int64_t i = static_cast<int64_t>(z) * width + x;
+			ed[static_cast<size_t>(lrow + x)] =
+					(w[i] == kShoreDry) ? depth[i] : static_cast<float>(static_cast<double>(ew[i]) - static_cast<double>(ground[i]));
+		}
+	}
+	for (int z = win.position.y; z < win.position.y + wh; ++z) {
+		for (int x = win.position.x; x < win.position.x + ww; ++x) {
+			const int64_t li = static_cast<int64_t>(z - win.position.y) * ww + x - win.position.x;
+			const double da = static_cast<double>(ed[static_cast<size_t>(li)]);
+			if (da == -INFINITY) {
+				continue;
+			}
+			for (int k = 0; k < 2; ++k) {
+				const int dx = 1 - k;
+				const int dz = k;
+				const int xx = x + dx;
+				const int zz = z + dz;
+				if (xx >= win.position.x + ww || zz >= win.position.y + wh) {
+					continue;
+				}
+				const int64_t lj = li + dx + static_cast<int64_t>(dz) * ww;
+				const double db = static_cast<double>(ed[static_cast<size_t>(lj)]);
+				if (db == -INFINITY || (da > 0.0) == (db > 0.0)) {
+					continue;
+				}
+				const double t = da / (da - db);
+				const Vector2 p = origin +
+						Vector2(static_cast<float>(static_cast<double>(x) + static_cast<double>(dx) * t),
+								static_cast<float>(static_cast<double>(z) + static_cast<double>(dz) * t)) *
+								step;
+				double dd = static_cast<double>((origin + Vector2(static_cast<float>(x), static_cast<float>(z)) * step).distance_to(p));
+				if (dd < static_cast<double>(best[static_cast<size_t>(li)])) {
+					best[static_cast<size_t>(li)] = static_cast<float>(dd);
+					seeds[static_cast<size_t>(li)] = p;
+					sedge[static_cast<size_t>(li)] = static_cast<int32_t>(li * 2 + k);
+					has[static_cast<size_t>(li)] = 1;
+				}
+				dd = static_cast<double>((origin + Vector2(static_cast<float>(xx), static_cast<float>(zz)) * step).distance_to(p));
+				if (dd < static_cast<double>(best[static_cast<size_t>(lj)])) {
+					best[static_cast<size_t>(lj)] = static_cast<float>(dd);
+					seeds[static_cast<size_t>(lj)] = p;
+					sedge[static_cast<size_t>(lj)] = static_cast<int32_t>(li * 2 + k);
+					has[static_cast<size_t>(lj)] = 1;
+				}
+			}
+		}
+	}
+
+	const std::vector<int32_t> near_ = shore_nearest_feature(
+			has, ww, wh, static_cast<double>(step.x) * static_cast<double>(step.x),
+			static_cast<double>(step.y) * static_cast<double>(step.y));
+	std::vector<float> seg(static_cast<size_t>(count) * 8u, 0.0f);
+	std::vector<uint8_t> ok(static_cast<size_t>(count) * 2u, 0);
+	for (int z = 0; z < wh - 1; ++z) {
+		for (int x = 0; x < ww - 1; ++x) {
+			const int64_t c = static_cast<int64_t>(z) * ww + x;
+			if (has[static_cast<size_t>(c)] == 0 && has[static_cast<size_t>(c + 1)] == 0 &&
+					has[static_cast<size_t>(c + ww)] == 0 && has[static_cast<size_t>(c + ww + 1)] == 0) {
+				continue;
+			}
+			const float v00 = ed[static_cast<size_t>(c)];
+			const float v10 = ed[static_cast<size_t>(c + 1)];
+			const float v01 = ed[static_cast<size_t>(c + ww)];
+			const float v11 = ed[static_cast<size_t>(c + ww + 1)];
+			const Vector2 p00 = origin + Vector2(static_cast<float>(win.position.x + x), static_cast<float>(win.position.y + z)) * step;
+			const Vector2 p10 = p00 + Vector2(step.x, 0.0f);
+			const Vector2 p01 = p00 + Vector2(0.0f, step.y);
+			const Vector2 p11 = p00 + step;
+			if (v00 != -INFINITY && v10 != -INFINITY && v01 != -INFINITY) {
+				const Vector2 p[3] = { p00, p10, p01 };
+				const float v[3] = { v00, v10, v01 };
+				shore_contour_segment(seg.data(), ok.data(), c * 2, p, v);
+			}
+			if (v10 != -INFINITY && v11 != -INFINITY && v01 != -INFINITY) {
+				const Vector2 p[3] = { p10, p11, p01 };
+				const float v[3] = { v10, v11, v01 };
+				shore_contour_segment(seg.data(), ok.data(), c * 2 + 1, p, v);
+			}
+		}
+	}
+
+	for (int z = clipped_outer.position.y; z < clipped_outer.position.y + clipped_outer.size.y; ++z) {
+		for (int x = clipped_outer.position.x; x < clipped_outer.position.x + clipped_outer.size.x; ++x) {
+			const int64_t i = static_cast<int64_t>(z) * width + x;
+			const int64_t li = static_cast<int64_t>(z - win.position.y) * ww + x - win.position.x;
+			const Vector2 q = origin + Vector2(static_cast<float>(x), static_cast<float>(z)) * step;
+			double dd = shore_far;
+			if (has[static_cast<size_t>(li)] != 0) {
+				const double d0 = static_cast<double>(q.distance_to(seeds[static_cast<size_t>(li)]));
+				if (d0 < dd) {
+					dd = d0;
+				}
+			}
+			const int32_t nn = near_[static_cast<size_t>(li)];
+			if (nn >= 0 && nn != li) {
+				const double d1 = static_cast<double>(q.distance_to(seeds[static_cast<size_t>(nn)]));
+				if (d1 < dd) {
+					dd = d1;
+				}
+			}
+			if (dd < exact_m + 0.12) {
+				if (has[static_cast<size_t>(li)] != 0) {
+					const double d2 = shore_contour_distance(q, seg, ok, sedge[static_cast<size_t>(li)], ww);
+					if (d2 < dd) {
+						dd = d2;
+					}
+				}
+				if (nn >= 0 && nn != li) {
+					const double d3 = shore_contour_distance(q, seg, ok, sedge[static_cast<size_t>(nn)], ww);
+					if (d3 < dd) {
+						dd = d3;
+					}
+				}
+			}
+			shore[i] = static_cast<float>(ed[static_cast<size_t>(li)] > 0.0f ? dd : -dd);
+		}
+	}
+	return true;
 }
 
 } // namespace godot

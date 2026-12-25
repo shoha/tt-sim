@@ -125,6 +125,13 @@ const BASE := "base-dark"
 const TOKEN_CONTACT := "pool-token-contact"
 const TOKEN_CAST := "pool-token-cast"
 const TOKEN_SEAT := "token-seat"
+const _SCATTER_SIGS: Array[StringName] = [
+	&"cells_applied", &"species_added", &"child_entered_tree", &"child_exiting_tree"
+]
+const _STRUCT_SIGS: Array[StringName] = [&"child_entered_tree", &"child_exiting_tree"]
+
+## Abandoned async bake tasks reaped once completed (main thread never blocks on dropped work).
+static var _abandoned: PackedInt64Array = PackedInt64Array()
 
 ## Whether every scatter body is a site (PainterSites.site_radius: a dab from its own foot, nothing
 ## in the field). Set by rebuild(): true on an authored terrain, false on a GLB map.
@@ -163,15 +170,35 @@ var _trunks: Dictionary = {}
 ## the rasterizers may write (the whole field, or one dirty rect).
 var _data := PackedFloat32Array()
 var _marks: Array = []
+var _marks_flat := PackedFloat32Array()
+var _last_rgbah := PackedByteArray()
 var _win := Rect2i()
 ## The small stones' dabs (their meshes) and the sites the last rebuild found.
 var _dabs := PainterDabs.new()
 var _site_count := 0
-## A scatter multimesh's marks by its node's id: [its transform, its buffer, its mesh's id, its
-## marks, its footprints, its sites]. A multimesh nothing moved in is not walked again.
+## A scatter multimesh's marks by its node's id. A multimesh nothing moved in is not walked again.
 var _held: Dictionary = {}
+## Revision counters & contributor watchers so no-op rebuilds skip find_children & mm.buffer reads.
+var _rev_trees := 0
+var _rev_solids := 0
+var _rev_structs := 0
+var _queue_gen := 0
+var _dabs_dirty := true
+var _solids_check_buffers := true
+var _last_sig: Array = []
+var _watched_nodes: Dictionary = {}
+var _watched_trees: WeakRef = null
+var _task := -1
+var _task_in: Dictionary = {}
+var _task_out: Dictionary = {}
 ## The last rebuild (stats()).
 var _last: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		_abandon(_task)
+		_task = -1
 
 
 ## Starts following `map` for `surfaces` (a PainterSurfaces); `numbers` is read by retone().
@@ -179,11 +206,16 @@ func bind(surfaces: PainterSurfaces, map: Node3D) -> void:
 	_surfaces = surfaces
 	_map = map
 	_watch()
+	_watch_contributors()
 	queue()
 
 
 ## Forgets the map and clears the ground's field and tokens.
 func release() -> void:
+	_queued = false
+	_queue_gen += 1
+	_cancel_task()
+	_unwatch_contributors()
 	_map = null
 	_tex = null
 	_tokens = PackedVector4Array()
@@ -198,7 +230,12 @@ func release() -> void:
 	_trunks.clear()
 	_held.clear()
 	_marks = []
+	_marks_flat = PackedFloat32Array()
+	_last_rgbah = PackedByteArray()
 	_data = PackedFloat32Array()
+	_last_sig = []
+	_dabs_dirty = true
+	_solids_check_buffers = true
 	_site_count = 0
 	_dabs.clear()
 	_clear_ground()
@@ -219,6 +256,9 @@ func dabs() -> PainterDabs:
 ## laid on the ground again at the next rebuild.
 func ground_edited(rect: Rect2i) -> void:
 	_dabs.mark(rect)
+	_dabs_dirty = true
+	_solids_check_buffers = true
+	_rev_solids += 1
 
 
 ## The last rebuild (tests, the notes and the edit-cost probe): `texels` rewritten (0: no footprint
@@ -228,19 +268,44 @@ func stats() -> Dictionary:
 	return _last
 
 
-## Whether a rebuild is asked for and has not run yet (the field and the dabs may lag the map).
-## Read by tests and the net scenarios.
+## Whether a rebuild is asked for or baking asynchronously on a worker (read by tests & net sync).
 func is_queued() -> bool:
-	return _queued
+	return _queued or _task >= 0
 
 
-## Asks for a rebuild of the field after REBUILD_DELAY_S of quiet.
+## Whether an async WorkerThreadPool bake is currently in flight.
+func is_updating() -> bool:
+	return _task >= 0
+
+
+## Asks for an async rebuild of the field after REBUILD_DELAY_S of quiet.
 func queue() -> void:
 	if _queued or _map == null:
 		return
 	_queued = true
+	_queue_gen += 1
+	var gen := _queue_gen
 	var tree := Engine.get_main_loop() as SceneTree
-	tree.create_timer(REBUILD_DELAY_S).timeout.connect(rebuild)
+	tree.create_timer(REBUILD_DELAY_S).timeout.connect(_on_rebuild_timer.bind(gen))
+
+
+func _on_rebuild_timer(gen: int) -> void:
+	if not _queued or gen != _queue_gen:
+		return
+	rebuild_async()
+
+
+## Lands an in-flight async occlusion bake synchronously (tests, probes); false when idle.
+func finish_rebuild() -> bool:
+	if _task < 0:
+		return false
+	_land_task()
+	return true
+
+
+## Number of dropped async tasks waiting to be reaped (tests).
+static func abandoned_count() -> int:
+	return _abandoned.size()
 
 
 ## Sets the look's tones from the sheet (the mood's numbers at the sun's height).
@@ -320,64 +385,342 @@ func _yard_material() -> ShaderMaterial:
 # ---------------------------------------------------------------- the field
 
 
-## Brings the field up to date with the map's trees, scatter solids and structures, and hands it
-## to the ground, in three parts. The footprints are collected as marks (a scatter multimesh that
-## nothing moved in is not walked again). The marks are compared with the last bake's (`update`):
-## when none moved nothing is baked or uploaded, when a few moved only their rects are baked, and
-## otherwise (a level load, the trees' growth) the whole field. A changed field is uploaded. The
-## small stones found on the way (the sites) go to their dabs (PainterDabs.sync: the new ones and
-## those on edited ground are built). Pure CPU, GDScript, debounced (REBUILD_DELAY_S), never per
-## frame; docs/history/painter_log.md "Grounding" has the measured cost of each kind of edit.
+## Brings the field up to date synchronously (direct callers & tests), using the revision-stamped
+## no-op fast path and pure C++17 occlusion_core when active.
 func rebuild() -> void:
 	_queued = false
+	_queue_gen += 1
+	_cancel_task()
+	_rebuild_impl(false)
+
+
+## Debounced async rebuild (called by queue()'s timer): runs the < 0.1 ms revision no-op check on
+## the main thread and offloads C++17 rasterization + RGBAH packing onto WorkerThreadPool.
+func rebuild_async() -> void:
+	_queued = false
+	_queue_gen += 1
+	_rebuild_impl(true)
+
+
+func _set_last(
+	texels: int,
+	whole: bool,
+	mark_n: int,
+	built: int,
+	c_ms: float,
+	b_ms: float,
+	u_ms: float,
+	d_ms: float
+) -> void:
+	_last = {
+		"run": int(_last.get("run", 0)) + 1,
+		"texels": texels,
+		"whole": whole,
+		"marks": mark_n,
+		"sites": _site_count,
+		"dabs_built": built,
+		"collect_ms": c_ms,
+		"bake_ms": b_ms,
+		"upload_ms": u_ms,
+		"dabs_ms": d_ms,
+		"dabs_parts": _dabs.parts,
+	}
+
+
+func _rebuild_impl(use_worker: bool) -> void:
 	if _map == null or _surfaces == null:
 		return
 	var extent := _surfaces.map_extent()
 	if extent.x <= 0.0 or extent.y <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
+	_watch_contributors()
+	var terrain := _map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	var sites_mode := terrain != null
+	var moving := _scatter_moving()
+	var sig := _contributor_sig(extent, sites_mode)
+	if _tex != null and _task < 0 and not _dabs_dirty and not moving and sig == _last_sig:
+		@warning_ignore("integer_division")
+		var mn := _marks_flat.size() / 12 if not _marks_flat.is_empty() else _marks.size()
+		_set_last(0, false, mn, 0, (Time.get_ticks_usec() - t0) / 1000.0, 0.0, 0.0, 0.0)
+		return
 	var step := field_step(extent)
 	var layout := field_layout(extent)
 	_follow_pools(layout, step)
 	_count = 0
 	var marks: Array = []
 	var sites: Array = []
-	var terrain := _map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
-	if all_sites != (terrain != null):
-		all_sites = terrain != null
+	if all_sites != sites_mode:
+		all_sites = sites_mode
 		_held.clear()
 	_add_trees(marks, sites)
 	_add_solids(marks, sites)
 	_add_structures(marks)
+	_solids_check_buffers = false
 	var t1 := Time.get_ticks_usec()
 	var size := Vector2i(roundi(layout.size.x), roundi(layout.size.y))
-	var texels := update(layout.position, size, marks, step)
+	var dabs_t0 := Time.get_ticks_usec()
+	_site_count = sites.size()
+	var built := _dabs.sync(_map, terrain, _surfaces.dab_material(), sites)
+	var dabs_ms := (Time.get_ticks_usec() - dabs_t0) / 1000.0
+	_dabs_dirty = false
+	if use_worker and WaterBodiesNative.occlusion_active():
+		_start_bake_task(
+			layout.position, size, step, marks, sig, (t1 - t0) / 1000.0, built, dabs_ms
+		)
+		return
+	var texels := update(layout.position, size, marks, step, true)
 	var t2 := Time.get_ticks_usec()
 	if texels > 0 or _tex == null:
 		_upload()
 	_hand_over()
 	_apply()
 	var t3 := Time.get_ticks_usec()
-	_site_count = sites.size()
-	var built := _dabs.sync(_map, terrain, _surfaces.dab_material(), sites)
-	_last = {
-		"run": int(_last.get("run", 0)) + 1,
-		"texels": texels,
-		"whole": texels == size.x * size.y,
-		"marks": marks.size(),
-		"sites": _site_count,
-		"dabs_built": built,
-		"collect_ms": (t1 - t0) / 1000.0,
-		"bake_ms": (t2 - t1) / 1000.0,
-		"upload_ms": (t3 - t2) / 1000.0,
-		"dabs_ms": (Time.get_ticks_usec() - t3) / 1000.0,
-		"dabs_parts": _dabs.parts,
+	_last_sig = sig
+	_set_last(
+		texels,
+		texels == size.x * size.y,
+		marks.size(),
+		built,
+		(t1 - t0) / 1000.0,
+		(t2 - t1) / 1000.0,
+		(t3 - t2) / 1000.0,
+		dabs_ms
+	)
+	if moving:
+		queue()
+
+
+func _bake_args(
+	origin: Vector2, size: Vector2i, step: float, marks: Array, pack_rgbah: bool
+) -> Dictionary:
+	return {
+		"origin": origin,
+		"size": size,
+		"texel_m": maxf(step, TEXEL_M),
+		"prev_origin": _origin,
+		"prev_size": _size,
+		"prev_texel_m": texel_m,
+		"prev_marks": _marks_flat,
+		"new_marks": pack_marks_flat(marks),
+		"pack_rgbah": pack_rgbah,
+		"force_pack_rgbah": pack_rgbah and _tex == null,
 	}
-	# A scatter instance growing in, shrinking or sinking away moves in its own node, and nothing
-	# asks for a rebuild when it stops: this one read it mid-motion (a rock's foot half under the
-	# ground), so the next, REBUILD_DELAY_S on, reads it again, until nothing moves.
+
+
+func _start_bake_task(
+	origin: Vector2,
+	size: Vector2i,
+	step: float,
+	marks: Array,
+	sig: Array,
+	collect_ms: float,
+	dabs_built: int,
+	dabs_ms: float
+) -> void:
+	_cancel_task()
+	_task_in = _bake_args(origin, size, step, marks, true)
+	_task_in["data"] = _data.duplicate()
+	_task_in["meta"] = [sig, marks.size(), collect_ms, dabs_built, dabs_ms]
+	_task_in.make_read_only()
+	_task_out = {}
+	_task = WorkerThreadPool.add_task(
+		PainterOcclusion._run_bake_task.bind(_task_in.duplicate(), _task_out),
+		true,
+		"PainterOcclusion.bake"
+	)
+	_watch_task(true)
+
+
+static func _run_bake_task(job: Dictionary, out: Dictionary) -> void:
+	var t0 := Time.get_ticks_usec()
+	var work_data: PackedFloat32Array = job["data"]
+	out["res"] = WaterBodiesNative.bake_occlusion(job, work_data)
+	out["data"] = work_data
+	out["bake_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _watch_task(on: bool) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if on and not tree.process_frame.is_connected(_poll_task):
+		tree.process_frame.connect(_poll_task)
+	elif not on and tree.process_frame.is_connected(_poll_task):
+		tree.process_frame.disconnect(_poll_task)
+
+
+func _poll_task() -> void:
+	if _task >= 0 and not WorkerThreadPool.is_task_completed(_task):
+		return
+	_watch_task(false)
+	if _task >= 0:
+		_land_task()
+
+
+func _land_task() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	var job := _task_in
+	var out := _task_out
+	_task = -1
+	_task_in = {}
+	_task_out = {}
+	_watch_task(false)
+	if _map == null or _surfaces == null:
+		return
+	var res: Dictionary = out.get("res", {})
+	var meta: Array = job["meta"]
+	lay_out(job["origin"], job["size"], float(job["texel_m"]))
+	_data = out.get("data", _data)
+	_marks_flat = res.get("sorted_marks", PackedFloat32Array())
+	_marks = []
+	_last_rgbah = res.get("rgbah", PackedByteArray())
+	var texels := int(res.get("texels", 0))
+	var t0 := Time.get_ticks_usec()
+	if texels > 0 or _tex == null:
+		_upload()
+	_hand_over()
+	_apply()
+	_last_sig = meta[0]
+	_set_last(
+		texels,
+		bool(res.get("whole", false)),
+		int(meta[1]),
+		int(meta[3]),
+		float(meta[2]),
+		float(out.get("bake_ms", 0.0)),
+		(Time.get_ticks_usec() - t0) / 1000.0,
+		float(meta[4])
+	)
 	if _scatter_moving():
 		queue()
+
+
+func _cancel_task() -> void:
+	_watch_task(false)
+	if _task >= 0:
+		_abandon(_task)
+	_task = -1
+	_task_in = {}
+	_task_out = {}
+
+
+static func _abandon(task: int) -> void:
+	_abandoned.append(task)
+	_reap_abandoned()
+	var tree := Engine.get_main_loop() as SceneTree
+	if not _abandoned.is_empty() and tree != null:
+		if not tree.process_frame.is_connected(PainterOcclusion._reap_abandoned):
+			tree.process_frame.connect(PainterOcclusion._reap_abandoned)
+
+
+static func _reap_abandoned() -> void:
+	var left := PackedInt64Array()
+	for task in _abandoned:
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+		else:
+			left.append(task)
+	_abandoned = left
+	var tree := Engine.get_main_loop() as SceneTree
+	if left.is_empty() and tree != null:
+		if tree.process_frame.is_connected(PainterOcclusion._reap_abandoned):
+			tree.process_frame.disconnect(PainterOcclusion._reap_abandoned)
+
+
+func _on_solids_dirty(_a: Variant = null) -> void:
+	_solids_check_buffers = true
+	_rev_solids += 1
+
+
+func _on_trees_dirty() -> void:
+	_rev_trees += 1
+
+
+func _on_structs_dirty(_node: Node = null) -> void:
+	_rev_structs += 1
+
+
+static func _wire_sigs(node: Node, sigs: Array[StringName], cb: Callable, on: bool) -> void:
+	for s in sigs:
+		if not node.has_signal(s):
+			continue
+		if on and not node.is_connected(s, cb):
+			node.connect(s, cb)
+		elif not on and node.is_connected(s, cb):
+			node.disconnect(s, cb)
+
+
+func _watch_contributors() -> void:
+	if _surfaces == null:
+		return
+	var thost := _surfaces.trees()
+	var cur: Object = _watched_trees.get_ref() if _watched_trees != null else null
+	if thost != null and cur != thost:
+		if cur != null and cur.changed.is_connected(_on_trees_dirty):
+			cur.changed.disconnect(_on_trees_dirty)
+		if not thost.changed.is_connected(_on_trees_dirty):
+			thost.changed.connect(_on_trees_dirty)
+		_watched_trees = weakref(thost)
+		_rev_trees += 1
+	for scatter: Node in _surfaces.scatters():
+		if is_instance_valid(scatter) and not _watched_nodes.has(scatter.get_instance_id()):
+			_watched_nodes[scatter.get_instance_id()] = [
+				weakref(scatter), _SCATTER_SIGS, _on_solids_dirty
+			]
+			_wire_sigs(scatter, _SCATTER_SIGS, _on_solids_dirty, true)
+			_rev_solids += 1
+	var bhost := _surfaces.buildings()
+	var structs: Node = bhost._structures if bhost != null else null
+	if (
+		structs != null
+		and is_instance_valid(structs)
+		and not _watched_nodes.has(structs.get_instance_id())
+	):
+		_watched_nodes[structs.get_instance_id()] = [
+			weakref(structs), _STRUCT_SIGS, _on_structs_dirty
+		]
+		_wire_sigs(structs, _STRUCT_SIGS, _on_structs_dirty, true)
+		_rev_structs += 1
+
+
+func _unwatch_contributors() -> void:
+	var thost: Object = _watched_trees.get_ref() if _watched_trees != null else null
+	if thost != null and thost.changed.is_connected(_on_trees_dirty):
+		thost.changed.disconnect(_on_trees_dirty)
+	_watched_trees = null
+	for entry: Array in _watched_nodes.values():
+		var node := (entry[0] as WeakRef).get_ref() as Node
+		if node != null:
+			_wire_sigs(node, entry[1], entry[2], false)
+	_watched_nodes.clear()
+
+
+func _contributor_sig(extent: Vector2, sites_mode: bool) -> Array:
+	var thost := _surfaces.trees()
+	var s_ids: Array = []
+	for sc: Node in _surfaces.scatters():
+		if is_instance_valid(sc):
+			s_ids.append(sc.get_instance_id())
+	var st_sig: Array = []
+	var bhost := _surfaces.buildings()
+	var structs: Node = bhost._structures if bhost != null else null
+	if structs != null and is_instance_valid(structs):
+		for child: Node in structs.get_children():
+			var root := child as Node3D
+			if root != null and root.is_inside_tree():
+				st_sig.append([root.get_instance_id(), root.global_transform])
+	return [
+		extent,
+		sites_mode,
+		_rev_trees,
+		thost.trees.size() if thost != null else 0,
+		_rev_solids,
+		s_ids,
+		_surfaces.solid_meshes(),
+		_rev_structs,
+		st_sig,
+	]
 
 
 ## Points the shared light pools (LightPoolField) at this map: the contact field's rect, and its
@@ -410,56 +753,38 @@ func _scatter_moving() -> bool:
 	return false
 
 
+## Packs Array-of-12-float marks into a flat PackedFloat32Array for pure C++17 occlusion_core.
+static func pack_marks_flat(marks: Array) -> PackedFloat32Array:
+	return WaterBodiesNative.pack_occlusion_marks(marks)
+
+
 ## Bakes `marks` into the field laid out at `origin`, `size` texels across, and returns the texels
 ## it rewrote: none when no mark moved since the last bake, the rects of the marks that did when
-## they are few, the whole field when its layout changed or too much did. The marks are sorted
-## first and a texel is one function of the marks that cover it, taken in that order, so a partial
-## bake equals a whole one bit for bit and the order the footprints were collected in is nothing.
-func update(origin: Vector2, size: Vector2i, marks: Array, step: float = TEXEL_M) -> int:
-	marks.sort()
+## they are few, the whole field when its layout changed or too much did. Uses pure C++17
+## occlusion_core via WaterBodiesNative when active, with an exact GDScript fallback.
+func update(
+	origin: Vector2, size: Vector2i, marks: Array, step: float = TEXEL_M, pack_rgbah: bool = false
+) -> int:
 	var eff_step := maxf(step, TEXEL_M)
-	var whole := (
-		origin != _origin
-		or size != _size
-		or not is_equal_approx(eff_step, texel_m)
-		or _data.size() != size.x * size.y * CHANNELS
+	if WaterBodiesNative.occlusion_active():
+		var res := WaterBodiesNative.bake_occlusion(
+			_bake_args(origin, size, eff_step, marks, pack_rgbah), _data
+		)
+		if not res.is_empty():
+			lay_out(origin, size, eff_step)
+			_marks_flat = res["sorted_marks"]
+			_marks = []
+			_last_rgbah = res["rgbah"]
+			return int(res["texels"])
+	_marks_flat = PackedFloat32Array()
+	_last_rgbah = PackedByteArray()
+	var gd := WaterBodiesNative.bake_occlusion_gdscript(
+		origin, size, eff_step, marks, _origin, _size, texel_m, _marks, _data
 	)
-	var dirty: Array[Rect2i] = []
-	if not whole:
-		if marks == _marks:
-			return 0
-		dirty = _changed(marks)
-		var area := 0
-		for rect: Rect2i in dirty:
-			area += rect.get_area()
-		whole = area > FULL_SHARE * size.x * size.y
 	lay_out(origin, size, eff_step)
 	_marks = marks
-	if whole:
-		_data = PackedFloat32Array()
-		_data.resize(size.x * size.y * CHANNELS)
-		_data.fill(0.0)
-		for mark: Array in marks:
-			_draw(_data, mark)
-		return size.x * size.y
-	var texels := 0
-	for rect: Rect2i in dirty:
-		_win = rect
-		_wipe(rect)
-		# The marks that may reach the rect, by a bound no smaller than their own (the rasterizers
-		# keep to the window).
-		var lo := _origin + Vector2(rect.position) * texel_m
-		var hi := _origin + Vector2(rect.end) * texel_m
-		for mark: Array in marks:
-			var x: float = mark[2]
-			var z: float = mark[3]
-			var reach: float = mark[5] + mark[6] + 1.5 * maxf(mark[7], mark[8]) + texel_m
-			if x + reach < lo.x or x - reach > hi.x or z + reach < lo.y or z - reach > hi.y:
-				continue
-			_draw(_data, mark)
-		texels += rect.get_area()
-	_win = Rect2i(Vector2i.ZERO, size)
-	return texels
+	_data = gd["data"]
+	return int(gd["texels"])
 
 
 ## Lays the field out: its first texel's corner (world x, z), its size in texels, its world step
@@ -492,90 +817,28 @@ static func box(
 	return [BOX, 0.0, x, z, yaw, half.x, half.y, reach.x, reach.y, corner, foot.x, foot.y]
 
 
-## The texel rects of the marks that `marks` adds to or drops from the last bake's, joined where
-## they meet; the whole field when more than MAX_DIRTY changed.
-func _changed(marks: Array) -> Array[Rect2i]:
-	var before := {}
-	for mark: Array in _marks:
-		before[mark] = true
-	var after := {}
-	var rects: Array[Rect2i] = []
-	for mark: Array in marks:
-		after[mark] = true
-		if not before.has(mark):
-			rects.append(_span(mark))
-	for mark: Array in _marks:
-		if not after.has(mark):
-			rects.append(_span(mark))
-	if rects.size() > MAX_DIRTY:
-		return [Rect2i(Vector2i.ZERO, _size)]
-	return joined(rects)
-
-
 ## `rects` with every two that meet made one, and those without area dropped.
 static func joined(rects: Array[Rect2i]) -> Array[Rect2i]:
-	var out: Array[Rect2i] = []
-	for rect: Rect2i in rects:
-		if not rect.has_area():
-			continue
-		var grown := rect
-		var k := out.size() - 1
-		while k >= 0:
-			if out[k].intersects(grown):
-				grown = grown.merge(out[k])
-				out.remove_at(k)
-				k = out.size()
-			k -= 1
-		out.append(grown)
-	return out
-
-
-## The field's texels a mark may write (a rect without area: none).
-func _span(mark: Array) -> Rect2i:
-	if mark[0] == DISC:
-		var r: float = mark[7]
-		return _texels(mark[2], mark[3], r + soft(r, texel_m), r + soft(r, texel_m))
-	return _box_span(
-		mark[2],
-		mark[3],
-		mark[4],
-		Vector2(mark[5], mark[6]),
-		far_of(Vector2(mark[7], mark[8]), texel_m)
-	)
+	return WaterBodiesNative.join_occlusion_rects(rects)
 
 
 ## Writes a mark into `data` (the window's texels of it).
 func _draw(data: PackedFloat32Array, mark: Array) -> void:
-	if mark[0] == DISC:
-		var weight: float = mark[9] if mark[9] > 0.0 else 1.0
-		_disc(data, int(mark[1]), mark[2], mark[3], mark[7], weight)
-	else:
-		_boxes(
-			data,
-			mark[2],
-			mark[3],
-			mark[4],
-			Vector2(mark[5], mark[6]),
-			Vector2(mark[7], mark[8]),
-			mark[9],
-			Vector2(mark[10], mark[11])
-		)
+	WaterBodiesNative.raster_occlusion_mark(data, _origin, _size, texel_m, _win, mark)
 
 
-func _wipe(rect: Rect2i) -> void:
-	var count := rect.size.x * CHANNELS
-	for j in range(rect.position.y, rect.end.y):
-		var at := (j * _size.x + rect.position.x) * CHANNELS
-		for k in count:
-			_data[at + k] = 0.0
-
-
-## The field as a texture: floats as written, then half floats (one native pass each).
+## The field as a texture: uses pre-packed C++17 RGBAH bytes directly when available (zero 16 MB
+## copy & conversion on main thread), falling back to RGBAF -> RGBAH conversion otherwise.
 func _upload() -> void:
-	var image := Image.create_from_data(
-		_size.x, _size.y, false, Image.FORMAT_RGBAF, _data.to_byte_array()
-	)
-	image.convert(Image.FORMAT_RGBAH)
+	var expected_bytes := _size.x * _size.y * CHANNELS * 2
+	var image: Image
+	if _last_rgbah.size() == expected_bytes:
+		image = Image.create_from_data(_size.x, _size.y, false, Image.FORMAT_RGBAH, _last_rgbah)
+	else:
+		image = Image.create_from_data(
+			_size.x, _size.y, false, Image.FORMAT_RGBAF, _data.to_byte_array()
+		)
+		image.convert(Image.FORMAT_RGBAH)
 	if _tex == null or _tex.get_size() != Vector2(_size) or _tex.get_format() != image.get_format():
 		_tex = ImageTexture.create_from_image(image)
 	else:
@@ -659,27 +922,52 @@ func _add_solids(marks: Array, sites: Array) -> void:
 	var meshes := _surfaces.solid_meshes()
 	var held := {}
 	if not meshes.is_empty():
+		var check_buf := _solids_check_buffers or _scatter_moving()
 		for scatter: Node in _surfaces.scatters():
 			if not is_instance_valid(scatter):
 				continue
-			for node: Node in scatter.find_children("*", "MultiMeshInstance3D", true, false):
-				var mm := (node as MultiMeshInstance3D).multimesh
-				if mm == null or mm.mesh == null or not meshes.has(mm.mesh.get_instance_id()):
-					continue
-				# The multimesh's marks as they were, unless it moved or its instances did.
-				var id := mm.mesh.get_instance_id()
-				var to_world := (node as Node3D).global_transform
-				var buffer := mm.buffer
-				var was: Array = _held.get(node.get_instance_id(), [])
-				if was.is_empty() or was[0] != to_world or was[1] != buffer or was[2] != id:
-					var own_sites: Array = []
-					var own := _solids_of(mm, to_world, bool(meshes[id]), own_sites)
-					was = [to_world, buffer, id, own, mm.instance_count, own_sites]
-				held[node.get_instance_id()] = was
-				marks.append_array(was[3])
-				sites.append_array(was[5])
-				_count += int(was[4])
+			_collect_solid_nodes(scatter, meshes, check_buf, held, marks, sites)
 	_held = held
+
+
+func _collect_solid_nodes(
+	parent: Node, meshes: Dictionary, check_buf: bool, held: Dictionary, marks: Array, sites: Array
+) -> void:
+	for child: Node in parent.get_children():
+		if child is MultiMeshInstance3D:
+			var mmi := child as MultiMeshInstance3D
+			var mm := mmi.multimesh
+			if mm == null or mm.mesh == null or not meshes.has(mm.mesh.get_instance_id()):
+				continue
+			var id := mm.mesh.get_instance_id()
+			var mm_id := mm.get_instance_id()
+			var inst_n := mm.instance_count
+			var to_world := mmi.global_transform
+			var nid := mmi.get_instance_id()
+			var was: Array = _held.get(nid, [])
+			var same: bool = (
+				not was.is_empty()
+				and was[0] == to_world
+				and was[1] == mm_id
+				and was[2] == id
+				and int(was[4]) == inst_n
+			)
+			var buffer := PackedFloat32Array()
+			if same and check_buf:
+				buffer = mm.buffer
+				same = not (was[6] as PackedFloat32Array).is_empty() and was[6] == buffer
+			if not same:
+				if buffer.is_empty() and check_buf:
+					buffer = mm.buffer
+				var own_sites: Array = []
+				var own := _solids_of(mm, to_world, bool(meshes[id]), own_sites)
+				was = [to_world, mm_id, id, own, inst_n, own_sites, buffer]
+			held[nid] = was
+			marks.append_array(was[3])
+			sites.append_array(was[5])
+			_count += int(was[4])
+		elif child.get_child_count() > 0:
+			_collect_solid_nodes(child, meshes, check_buf, held, marks, sites)
 
 
 ## The marks of one scatter multimesh whose node stands at `to_world`; its small stones go to
@@ -900,110 +1188,12 @@ static func far_of(reach: Vector2, step: float = TEXEL_M) -> float:
 	return far
 
 
-## The field's texels within `ex` and `ez` meters of world (x, z); a rect without area for none.
-func _texels(x: float, z: float, ex: float, ez: float) -> Rect2i:
-	var i0 := maxi(0, floori((x - ex - _origin.x) / texel_m))
-	var i1 := mini(_size.x - 1, floori((x + ex - _origin.x) / texel_m))
-	var j0 := maxi(0, floori((z - ez - _origin.y) / texel_m))
-	var j1 := mini(_size.y - 1, floori((z + ez - _origin.y) / texel_m))
-	return Rect2i(i0, j0, maxi(i1 - i0 + 1, 0), maxi(j1 - j0 + 1, 0))
-
-
-## The texels of a box turned by `yaw` whose bands end `far` meters past it: its own extent along
-## the world's axes, grown by that.
-func _box_span(x: float, z: float, yaw: float, half: Vector2, far: float) -> Rect2i:
-	var cs := absf(cos(yaw))
-	var sn := absf(sin(yaw))
-	return _texels(x, z, cs * half.x + sn * half.y + far, sn * half.x + cs * half.y + far)
-
-
 ## Writes a disc of nominal radius `r` (meters) at world (x, z) into channel `ch` of `data`
 ## (CHANNELS floats a texel) scaled by peak `weight`, keeping the maximum, inside the window.
 func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float, weight := 1.0) -> void:
-	var band := soft(r, texel_m)
-	var reach := r + band
-	var span := _texels(x, z, reach, reach).intersection(_win)
-	var i0 := span.position.x
-	var i1 := span.end.x - 1
-	var j0 := span.position.y
-	var j1 := span.end.y - 1
-	var full := maxf(r - band, 0.0)
-	var full2 := full * full
-	var reach2 := reach * reach
-	for j in range(j0, j1 + 1):
-		var dz := _origin.y + (j + 0.5) * texel_m - z
-		var row := j * _size.x
-		for i in range(i0, i1 + 1):
-			var dx := _origin.x + (i + 0.5) * texel_m - x
-			var d2 := dx * dx + dz * dz
-			if d2 >= reach2:
-				continue
-			var v := (1.0 if d2 <= full2 else 1.0 - smoothstep(r - band, reach, sqrt(d2))) * weight
-			var at := (row + i) * CHANNELS
-			if v > data[at + ch]:
-				data[at + ch] = v
-
-
-## Writes a box (half extents `half` in its own x, z, turned by `yaw` about +y, its corners rounded
-## by `corner` meters, at most its narrower half) at world (x, z) into `data`, inside the window:
-## the pool and the seam in one pass over the texels, each grown by its `reach` (x the pool's, y the
-## seam's, a negative one writes nothing), keeping the maximum. `foot` (the foot's height times its
-## weight, the weight; zero for none) goes with every texel the box raises.
-func _boxes(
-	data: PackedFloat32Array,
-	x: float,
-	z: float,
-	yaw: float,
-	half: Vector2,
-	reach: Vector2,
-	corner: float,
-	foot: Vector2
-) -> void:
-	var r := clampf(corner, 0.0, minf(half.x, half.y))
-	var inner := half - Vector2(r, r)
-	var lo := Vector2(reach.x - soft(reach.x, texel_m), reach.y - soft(reach.y, texel_m))
-	var hi := Vector2(reach.x + soft(reach.x, texel_m), reach.y + soft(reach.y, texel_m))
-	if reach.x < 0.0:
-		hi.x = -INF
-	if reach.y < 0.0:
-		hi.y = -INF
-	var far := maxf(hi.x, hi.y)
-	var cs := cos(yaw)
-	var sn := sin(yaw)
-	var span := _box_span(x, z, yaw, half, far).intersection(_win)
-	var i0 := span.position.x
-	var i1 := span.end.x - 1
-	var j0 := span.position.y
-	var j1 := span.end.y - 1
-	var footed := foot.y > 0.0
-	for j in range(j0, j1 + 1):
-		var dz := _origin.y + (j + 0.5) * texel_m - z
-		var row := j * _size.x
-		for i in range(i0, i1 + 1):
-			var dx := _origin.x + (i + 0.5) * texel_m - x
-			# Into the box's frame (its +x axis at `yaw` from world +x towards +z).
-			var lx := absf(dx * cs + dz * sn) - inner.x
-			var lz := absf(-dx * sn + dz * cs) - inner.y
-			var d := minf(maxf(lx, lz), 0.0) - r
-			if lx > 0.0 or lz > 0.0:
-				d += sqrt(maxf(lx, 0.0) ** 2 + maxf(lz, 0.0) ** 2)
-			if d >= far:
-				continue
-			var at := (row + i) * CHANNELS
-			var wrote := false
-			if d < hi.x:
-				var v := 1.0 if d <= lo.x else 1.0 - smoothstep(lo.x, hi.x, d)
-				if v > data[at + POOL_CH]:
-					data[at + POOL_CH] = v
-					wrote = true
-			if d < hi.y:
-				var v := 1.0 if d <= lo.y else 1.0 - smoothstep(lo.y, hi.y, d)
-				if v > data[at + CORE_CH]:
-					data[at + CORE_CH] = v
-					wrote = true
-			if wrote and footed:
-				data[at + FOOT_CH] = foot.x
-				data[at + FOOT_CH + 1] = foot.y
+	WaterBodiesNative.raster_occlusion_disc(
+		data, _origin, _size, texel_m, _win, ch, x, z, r, weight
+	)
 
 
 # ---------------------------------------------------------------- tokens
@@ -1062,26 +1252,15 @@ func _on_frame() -> void:
 	var grid_info := {}
 	if has_grid:
 		grid_info = pack_token_grid(now, casts, bodies)
-		var tw: int = grid_info["tex_size"].x
-		var th: int = grid_info["tex_size"].y
+		var gsz: Vector2i = grid_info["tex_size"]
 		var grid_img := Image.create_from_data(
-			tw, th, false, Image.FORMAT_RGBA8, grid_info["grid_bytes"]
+			gsz.x, gsz.y, false, Image.FORMAT_RGBA8, grid_info["grid_bytes"]
 		)
-		if (
-			_tok_grid_tex != null
-			and _tok_grid_tex.get_width() == tw
-			and _tok_grid_tex.get_height() == th
-		):
-			_tok_grid_tex.update(grid_img)
-		else:
-			_tok_grid_tex = ImageTexture.create_from_image(grid_img)
+		_tok_grid_tex = PainterWaterPack.fill(_tok_grid_tex, grid_img)
 		var data_img := Image.create_from_data(
 			3, now.size(), false, Image.FORMAT_RGBAF, grid_info["data_bytes"]
 		)
-		if _tok_data_tex != null and _tok_data_tex.get_height() == now.size():
-			_tok_data_tex.update(data_img)
-		else:
-			_tok_data_tex = ImageTexture.create_from_image(data_img)
+		_tok_data_tex = PainterWaterPack.fill(_tok_data_tex, data_img)
 	else:
 		_tok_grid_tex = null
 		_tok_data_tex = null
@@ -1091,14 +1270,11 @@ func _on_frame() -> void:
 		material.set_shader_parameter(&"tok_body", body_padded)
 		material.set_shader_parameter(&"tok_n", legacy_n)
 		material.set_shader_parameter(&"tok_grid_present", has_grid)
+		material.set_shader_parameter(&"tok_grid", _tok_grid_tex if has_grid else null)
+		material.set_shader_parameter(&"tok_data", _tok_data_tex if has_grid else null)
 		if has_grid:
-			material.set_shader_parameter(&"tok_grid", _tok_grid_tex)
-			material.set_shader_parameter(&"tok_data", _tok_data_tex)
 			material.set_shader_parameter(&"tok_grid_origin", grid_info["origin"])
 			material.set_shader_parameter(&"tok_grid_inv_step", grid_info["inv_step"])
-		else:
-			material.set_shader_parameter(&"tok_grid", null)
-			material.set_shader_parameter(&"tok_data", null)
 
 
 ## Packs up to MAX_TOKENS tokens into a 2 m spatial tile index grid (2 adjacent RGBA8 texels per
@@ -1107,84 +1283,9 @@ func _on_frame() -> void:
 static func pack_token_grid(
 	tokens: PackedVector4Array, casts: PackedVector4Array, bodies: PackedVector4Array
 ) -> Dictionary:
-	var count := mini(tokens.size(), MAX_TOKENS)
-	if count <= 0:
-		return {}
-	var boxes := PackedVector4Array()
-	boxes.resize(count)
-	var min_x := INF
-	var min_z := INF
-	var max_x := -INF
-	var max_z := -INF
-	for i in count:
-		var t := tokens[i]
-		var c := casts[i] if i < casts.size() else Vector4.ZERO
-		var b := bodies[i] if i < bodies.size() else Vector4.ZERO
-		var r := maxf(t.z, 0.05)
-		var half_max := maxf(b.z, b.w) if b.z > 0.0 else r
-		var pad := maxf(maxf(r * 1.6, half_max * 1.85), 0.5) + 0.35
-		var ex := t.x + (c.x if c.w > 0.0 else 0.0)
-		var ez := t.y + (c.y if c.w > 0.0 else 0.0)
-		var x0 := minf(t.x, ex) - pad
-		var z0 := minf(t.y, ez) - pad
-		var x1 := maxf(t.x, ex) + pad
-		var z1 := maxf(t.y, ez) + pad
-		boxes[i] = Vector4(x0, z0, x1, z1)
-		min_x = minf(min_x, x0)
-		min_z = minf(min_z, z0)
-		max_x = maxf(max_x, x1)
-		max_z = maxf(max_z, z1)
-	var ox := floorf(min_x / TOK_TILE_M) * TOK_TILE_M
-	var oz := floorf(min_z / TOK_TILE_M) * TOK_TILE_M
-	var span_x := maxf(max_x - ox, TOK_TILE_M)
-	var span_z := maxf(max_z - oz, TOK_TILE_M)
-	var step := maxf(TOK_TILE_M, maxf(span_x, span_z) / float(TOK_GRID_MAX_DIM))
-	var inv_step := 1.0 / step
-	var gw := clampi(int(ceilf(span_x * inv_step)), 1, TOK_GRID_MAX_DIM)
-	var gh := clampi(int(ceilf(span_z * inv_step)), 1, TOK_GRID_MAX_DIM)
-	var grid_bytes := PackedByteArray()
-	grid_bytes.resize(gw * gh * TOK_SLOTS)
-	var data_floats := PackedFloat32Array()
-	data_floats.resize(count * 3 * 4)
-	for i in count:
-		var box := boxes[i]
-		var tx0 := clampi(int(floorf((box.x - ox) * inv_step)), 0, gw - 1)
-		var tz0 := clampi(int(floorf((box.y - oz) * inv_step)), 0, gh - 1)
-		var tx1 := clampi(int(floorf((box.z - ox) * inv_step)), 0, gw - 1)
-		var tz1 := clampi(int(floorf((box.w - oz) * inv_step)), 0, gh - 1)
-		var slot_id := i + 1
-		for tz in range(tz0, tz1 + 1):
-			var row := tz * gw
-			for tx in range(tx0, tx1 + 1):
-				var base := (row + tx) * TOK_SLOTS
-				for s in TOK_SLOTS:
-					if grid_bytes[base + s] == 0:
-						grid_bytes[base + s] = slot_id
-						break
-		var t := tokens[i]
-		var c := casts[i] if i < casts.size() else Vector4.ZERO
-		var b := bodies[i] if i < bodies.size() else Vector4.ZERO
-		var off := i * 12
-		data_floats[off] = t.x
-		data_floats[off + 1] = t.y
-		data_floats[off + 2] = t.z
-		data_floats[off + 3] = t.w
-		data_floats[off + 4] = c.x
-		data_floats[off + 5] = c.y
-		data_floats[off + 6] = c.z
-		data_floats[off + 7] = c.w
-		data_floats[off + 8] = b.x
-		data_floats[off + 9] = b.y
-		data_floats[off + 10] = b.z
-		data_floats[off + 11] = b.w
-	return {
-		"origin": Vector2(ox, oz),
-		"size": Vector2i(gw, gh),
-		"tex_size": Vector2i(gw * 2, gh),
-		"inv_step": inv_step,
-		"grid_bytes": grid_bytes,
-		"data_bytes": data_floats.to_byte_array(),
-	}
+	return WaterBodiesNative.pack_token_grid(
+		tokens, casts, bodies, MAX_TOKENS, TOK_TILE_M, TOK_SLOTS, TOK_GRID_MAX_DIM
+	)
 
 
 ## A token's footprint in its body's space ({center, radius, half_height, half}), cached by the
