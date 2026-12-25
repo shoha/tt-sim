@@ -135,7 +135,7 @@ func has_life() -> bool:
 
 
 func make_life(parent: Node, map_bounds: AABB, span: Vector2) -> void:
-	scene.map_bounds = map_bounds
+	scene.sync_shadow_bounds(map_bounds)
 	if scene.air != null:
 		scene.air.map_bounds = map_bounds
 	life = PainterLife.new()
@@ -144,7 +144,7 @@ func make_life(parent: Node, map_bounds: AABB, span: Vector2) -> void:
 
 
 func place_life(map_bounds: AABB, span: Vector2) -> void:
-	scene.map_bounds = map_bounds
+	scene.sync_shadow_bounds(map_bounds)
 	if scene.air != null:
 		scene.air.map_bounds = map_bounds
 	if is_instance_valid(life):

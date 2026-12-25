@@ -673,7 +673,7 @@ func take(position: Vector3, parent: Node3D, burning: bool) -> Dictionary:
 	_held[key] = actor
 	parent.add_child(pivot)
 	_rebuild_cell(bush_cells if t["bush"] else cells, t["cell"], t["bush"])
-	if not t["bush"] and impostor.enabled and impostor.has_any_atlas():
+	if impostor.needs_take_sync(t["bush"]):
 		sync_impostor()
 	return actor
 
@@ -1135,7 +1135,7 @@ func _rebuild(dirty: Dictionary) -> void:
 
 ## Ensures the impostor material holds current uniforms, rebuilds its MultiMesh, and applies zoom.
 func sync_impostor() -> void:
-	if impostor.material == null and not _materials.is_empty():
+	if impostor.has_any_atlas() and impostor.material == null and not _materials.is_empty():
 		impostor.ensure_material(_materials[0])
 		if _tree_tex != null:
 			impostor.material.set_shader_parameter(&"tree_tex", _tree_tex)
@@ -1409,5 +1409,5 @@ func _on_frame() -> void:
 			_show_levels(store[cell]["nodes"], lod)
 	for key: Vector3i in _held:
 		_show_levels(_held[key]["nodes"], lod)
-	if impostor.enabled or impostor.active:
+	if impostor.enabled or impostor.has_active_state():
 		impostor.update_zoom(self, cam, lod, fade_active)
