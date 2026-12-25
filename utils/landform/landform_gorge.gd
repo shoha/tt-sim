@@ -82,7 +82,9 @@ const EDGE_MARGIN_M := 0.5
 
 
 ## The Gorge on `doc` with `seed_value` (see the header). {"stage", "report"}.
-static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: String) -> Dictionary:
+static func gorge(
+	doc: MapDocument, seed_value: int, biome_id: String, root: String, skip_wash_paint: bool = false
+) -> Dictionary:
 	var half := StartingLandform.half_extent(doc)
 	var scale := StartingLandform.size_scale(doc)
 	var tier := doc.tier_height_m
@@ -167,6 +169,10 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 		var surface := LandformRecipes.wash_surface(biome_id, root)
 		if surface == "":
 			report.append("dry wash: no scree surface for the biome, none painted")
+		elif skip_wash_paint:
+			# LandformPrims paints the wash as a TerraCore.PAINT primitive and overwrites
+			# doc.surface_weights via TerraBridge.swap_surfaces; skip the dead per-sample pass.
+			report.append("dry wash of %s: primitives" % surface)
 		else:
 			var painted := StartingLandform.paint_line(
 				doc, surface, course, floor_half * 2.0, WASH_SOFT_M

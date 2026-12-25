@@ -85,6 +85,9 @@ var last_whole := false
 var builds := 0
 ## How many worker builds were started (probes: the frames between a start and its landing).
 var async_starts := 0
+## Total sample-array bytes snapshotted by the last _start() worker job (tests/probes: verifies
+## small incremental updates copy only the dirty source rect instead of 58.8 MB whole arrays).
+var last_snapshot_bytes := 0
 ## Optional direct tiled upload sink (overrides static registry; useful in isolated unit tests).
 var tiled_sink := Callable()
 ## Upload telemetry: whole-map ImageTexture.update() counts/bytes vs dirty-tile sink delegations.
@@ -269,28 +272,117 @@ func _start(
 ) -> void:
 	cancel()
 	_doc_id = doc.get_instance_id()
-	# Copies (about 0.7 MB on a 200 ft map, well under a millisecond): a packed array is shared by
-	# assignment in GDScript, so a kept reference would see, mid-read, an edit made meanwhile
-	# (test_ground_zone_worker.gd covers it). `weights` is already a fresh array of its own.
+	# For an incremental update covering less than half the grid, snapshot only the source rect
+	# (`out` grown by ZONE_BLUR) into local grid coordinates instead of duplicating all 58.8 MB
+	# of 512 m sample arrays on every worker update.
 	var snapshot := MapDocument.new()
-	snapshot.biome_slots = doc.biome_slots.duplicate()
-	snapshot.biome_density = doc.biome_density.duplicate()
-	snapshot.surface_weights = (
-		weights if not weights.is_empty() else doc.surface_weights.duplicate()
+	var work_plan := p
+	var work_out := out
+	var src := _source(p, out)
+	var compact := (
+		not whole and weights.is_empty() and src.has_area() and src.get_area() * 2 < int(p["n"])
 	)
-	snapshot.water_dressing = doc.water_dressing.duplicate()
+	if compact:
+		var sliced := _slice_inputs(doc, p, src)
+		snapshot.biome_slots = sliced["slots"]
+		snapshot.biome_density = sliced["density"]
+		snapshot.surface_weights = sliced["weights"]
+		snapshot.water_dressing = sliced["wet"]
+		work_plan = p.duplicate()
+		work_plan["sx"] = src.size.x
+		work_plan["sz"] = src.size.y
+		work_plan["n"] = src.size.x * src.size.y
+		work_out = Rect2i(out.position - src.position, out.size)
+	else:
+		if p["has_biomes"] or p["biome_present"]:
+			snapshot.biome_slots = doc.biome_slots.duplicate()
+			snapshot.biome_density = doc.biome_density.duplicate()
+		if p["has_surfaces"]:
+			snapshot.surface_weights = (
+				weights if not weights.is_empty() else doc.surface_weights.duplicate()
+			)
+		if p["has_wet"]:
+			snapshot.water_dressing = doc.water_dressing.duplicate()
+	last_snapshot_bytes = (
+		snapshot.biome_slots.size()
+		+ snapshot.biome_density.size()
+		+ snapshot.surface_weights.size()
+		+ snapshot.water_dressing.size()
+	)
 	@warning_ignore("integer_division")
 	var count := clampi(out.size.y / BAND_ROWS, 1, MAX_BANDS)
 	var bands: Array[Dictionary] = []
 	for k in count:
 		bands.append({})
-	_job = {"doc": snapshot, "plan": p, "bands": bands, "out": out, "whole": whole}
+	_job = {
+		"doc": snapshot,
+		"plan": p,
+		"work_plan": work_plan,
+		"work_out": work_out,
+		"bands": bands,
+		"out": out,
+		"whole": whole,
+	}
 	async_starts += 1
 	# The script's static function, not a method of this object: the task never calls into a maps
 	# object that was freed meanwhile (the predelete abandons it). High priority: a frame waits on
 	# it.
 	var run := GroundZoneMaps._run_band.bind(_job)
 	_task = WorkerThreadPool.add_group_task(run, count, -1, true, "GroundZoneMaps.build_async")
+
+
+## Slices only `src` from `doc`'s active sample arrays into compact local-grid PackedByteArrays.
+static func _slice_inputs(doc: MapDocument, p: Dictionary, src: Rect2i) -> Dictionary:
+	var sx: int = p["sx"]
+	var sz: int = p["sz"]
+	var need_biomes: bool = p["has_biomes"] or p["biome_present"]
+	var slots := doc.biome_slots if need_biomes else PackedByteArray()
+	var density := doc.biome_density if need_biomes else PackedByteArray()
+	var weights := doc.surface_weights if p["has_surfaces"] else PackedByteArray()
+	var wet := doc.water_dressing if p["has_wet"] else PackedByteArray()
+	if TerraCore.open_core_available():
+		var native_slice := TerraCore.open_slice_zone_inputs(
+			sx, sz, src, slots, density, weights, wet
+		)
+		if not native_slice.is_empty():
+			return native_slice
+	return {
+		"slots": _slice_rect_gd(slots, sx, 1, src) if need_biomes else PackedByteArray(),
+		"density": _slice_rect_gd(density, sx, 1, src) if need_biomes else PackedByteArray(),
+		"weights":
+		_slice_weights_gd(weights, sx, sz, src) if p["has_surfaces"] else PackedByteArray(),
+		"wet": _slice_rect_gd(wet, sx, 4, src) if p["has_wet"] else PackedByteArray(),
+	}
+
+
+static func _slice_rect_gd(
+	whole: PackedByteArray, sx: int, bps: int, src: Rect2i
+) -> PackedByteArray:
+	if whole.is_empty():
+		return PackedByteArray()
+	var out := PackedByteArray()
+	var row_bytes := src.size.x * bps
+	for z in range(src.position.y, src.end.y):
+		var start := (z * sx + src.position.x) * bps
+		out.append_array(whole.slice(start, start + row_bytes))
+	return out
+
+
+static func _slice_weights_gd(
+	whole: PackedByteArray, sx: int, sz: int, src: Rect2i
+) -> PackedByteArray:
+	if whole.is_empty():
+		return PackedByteArray()
+	var plane := sx * sz * 4
+	var row_bytes := src.size.x * 4
+	var indices := PackedByteArray()
+	var wts := PackedByteArray()
+	for z in range(src.position.y, src.end.y):
+		var start := (z * sx + src.position.x) * 4
+		indices.append_array(whole.slice(start, start + row_bytes))
+		wts.append_array(whole.slice(plane + start, plane + start + row_bytes))
+	indices.append_array(wts)
+	return indices
 
 
 ## Whether a worker build is in flight (started and not landed yet).
@@ -319,7 +411,25 @@ func finish() -> bool:
 	if job["whole"]:
 		build(job["doc"], job["plan"], true)
 	else:
-		_write_region(job["doc"], job["plan"], job["out"], PackedByteArray(), true)
+		var work_plan: Dictionary = job.get("work_plan", job["plan"])
+		var work_out: Rect2i = job.get("work_out", job["out"])
+		var dst_out: Rect2i = job["out"]
+		last_whole = false
+		last_rect = dst_out
+		if dst_out.has_area():
+			_blit(zone, Image.FORMAT_RGBA8, zone_region(job["doc"], work_plan, work_out), dst_out)
+			if char_map != null:
+				_blit(
+					char_map, Image.FORMAT_R8, char_region(job["doc"], work_plan, work_out), dst_out
+				)
+			if biome != null:
+				_blit(
+					biome,
+					Image.FORMAT_RGBA8,
+					biome_region(job["doc"], work_plan, work_out),
+					dst_out
+				)
+			_upload(dst_out)
 	return true
 
 
@@ -416,17 +526,17 @@ func _land() -> bool:
 @warning_ignore("integer_division")
 static func _run_band(index: int, job: Dictionary) -> void:
 	var doc: MapDocument = job["doc"]
-	var p: Dictionary = job["plan"]
+	var p: Dictionary = job.get("work_plan", job["plan"])
 	var bands: Array[Dictionary] = job["bands"]
-	var region: Rect2i = job["out"]
+	var region: Rect2i = job.get("work_out", job["out"])
 	var rows := region.size.y
 	var top := region.position.y + rows * index / bands.size()
 	var bottom := region.position.y + rows * (index + 1) / bands.size()
 	var out := Rect2i(region.position.x, top, region.size.x, bottom - top)
 	var band := bands[index]
-	band["zone"] = zone_region(doc, p, out)
-	band["char"] = char_region(doc, p, out) if p["char_any"] else null
-	band["biome"] = biome_region(doc, p, out) if p["biome_present"] else null
+	band["zone"] = zone_region(doc, p, out, PackedByteArray(), false)
+	band["char"] = (char_region(doc, p, out, PackedByteArray(), false) if p["char_any"] else null)
+	band["biome"] = biome_region(doc, p, out, false) if p["biome_present"] else null
 
 
 ## The zone map's texture (null before the first build).
@@ -578,6 +688,13 @@ func _plan_of(doc: MapDocument) -> Dictionary:
 ## `slots` the document's biome_slots. Such a map's whole ground paints in that role (a savanna is
 ## straw everywhere, not in patches). The cells are counted natively (PackedByteArray.count).
 static func _dominant_channel(targets: PackedInt32Array, slots: PackedByteArray) -> int:
+	var any_dry := false
+	for t in targets:
+		if t >= 0:
+			any_dry = true
+			break
+	if not any_dry or slots.is_empty():
+		return -1
 	var counts := PackedInt32Array()
 	counts.resize(targets.size() + 1)
 	for k in counts.size():
@@ -690,8 +807,22 @@ static func biome_zone_image(doc: MapDocument) -> Image:
 ## of the region moved off the base is one flat value, and a flat plane blurs to itself (the base
 ## is 0 or 1, which the three taps keep exactly).
 static func zone_region(
-	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray(), allow_threads := true
 ) -> PackedByteArray:
+	if TerraCore.open_core_available() and out.has_area():
+		var local_w := not block.is_empty()
+		var native_bytes := TerraCore.open_zone_region(
+			p,
+			out,
+			doc.biome_slots,
+			doc.biome_density,
+			block if local_w else doc.surface_weights,
+			doc.water_dressing,
+			local_w,
+			allow_threads
+		)
+		if not native_bytes.is_empty():
+			return native_bytes
 	var sx: int = p["sx"]
 	var n: int = p["n"]
 	var src := _source(p, out)
@@ -773,8 +904,15 @@ static func zone_region(
 
 ## The char map's bytes over `out` (R8), as zone_region reads its region.
 static func char_region(
-	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray(), allow_threads := true
 ) -> PackedByteArray:
+	if TerraCore.open_core_available() and out.has_area():
+		var local_w := not block.is_empty()
+		var native_bytes := TerraCore.open_char_region(
+			p, out, block if local_w else doc.surface_weights, local_w, allow_threads
+		)
+		if not native_bytes.is_empty():
+			return native_bytes
 	var sx: int = p["sx"]
 	var n: int = p["n"]
 	var src := _source(p, out)
@@ -807,7 +945,15 @@ static func char_region(
 
 
 ## The biome zone map's bytes over `out` (RGBA8, a 0), as zone_region reads its region.
-static func biome_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedByteArray:
+static func biome_region(
+	doc: MapDocument, p: Dictionary, out: Rect2i, allow_threads := true
+) -> PackedByteArray:
+	if TerraCore.open_core_available() and out.has_area():
+		var native_bytes := TerraCore.open_biome_region(
+			p, out, doc.biome_slots, doc.biome_density, allow_threads
+		)
+		if not native_bytes.is_empty():
+			return native_bytes
 	var sx: int = p["sx"]
 	var src := _source(p, out)
 	var targets: PackedInt32Array = p["biome_targets"]

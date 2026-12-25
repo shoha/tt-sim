@@ -59,6 +59,9 @@ extends Node
 signal settled
 
 const NODE_NAME := "TerraSession"
+## One-shot meta key on TerraDoc holding a freshly derived TerraDeriveFace from LandformPrims so
+## MapSourceLoader / TerraSession.attach adopts it directly without running a redundant full derive.
+const PREPARED_DERIVE_META := &"_terra_prepared_derive"
 
 ## Attach tasks and busy derives of sessions freed before they completed (see the header):
 ## [{"task": task id}, or {"derive": TerraDerive}], process wide, since the session is gone.
@@ -105,8 +108,11 @@ var _zone_changed := Rect2i()
 var _char_changed := Rect2i()
 ## The same union for the wet dressing (WD), in document samples (take_wet_changed()).
 var _wet_changed := Rect2i()
-## True once set_painted() turned the derive's Painted stages on.
+## True once set_painted() turned the derive's Painted stages on, plus the plan last applied.
 var _painted := false
+var _painted_plan: Dictionary = {}
+## True while set_painted_async() runs on the derive's own thread (suppresses settled emission).
+var _painted_async := false
 ## True while apply_held() runs: a free derive is told and derived synchronously, or with `_lag`
 ## started on its thread (_held_async while it runs). `_told`: edits told since the last derive
 ## started (take_held(); derive_told()).
@@ -158,20 +164,95 @@ func _notification(what: int) -> void:
 	_running = false
 
 
-## Attaches the session to `map_doc`, whose terrain document is not null, and starts the
-## load-time derive and check on a worker. False, and nothing started, without a terrain document
-## or the native library.
+## Stashes a freshly derived TerraDeriveFace on `terra_doc` for one-shot adoption by the first
+## TerraSession.attach() whose derive_key matches (eliminating redundant full derives on New Map
+## open). Stored on the RefCounted TerraDoc so abandoned documents free it automatically.
+static func stash_prepared_derive(
+	terra_doc: TerraDoc,
+	map_doc: MapDocument,
+	derive: TerraDeriveFace,
+	painted_plan: Dictionary = {}
+) -> void:
+	if terra_doc == null or map_doc == null or derive == null:
+		return
+	(
+		terra_doc
+		. set_meta(
+			PREPARED_DERIVE_META,
+			{
+				"key": terra_doc.derive_key_for(map_doc),
+				"derive": derive,
+				"painted_plan": painted_plan.duplicate(true) if not painted_plan.is_empty() else {},
+			}
+		)
+	)
+
+
+## Attaches the session to `map_doc`, whose terrain document is not null, and adopts a matching
+## prepared derive when present (one-shot handoff from LandformPrims), else starts the load-time
+## derive and check on a worker. False, and nothing started, without a terrain document or the
+## native library.
 func attach(map_doc: MapDocument) -> bool:
 	if map_doc == null or map_doc.terra == null or not TerraCore.native_available():
 		return false
 	doc = map_doc
 	terra = map_doc.terra as TerraDoc
+	if terra.has_meta(PREPARED_DERIVE_META):
+		var prepared: Variant = terra.get_meta(PREPARED_DERIVE_META)
+		terra.remove_meta(PREPARED_DERIVE_META)
+		if _adopt_prepared(prepared):
+			terra.before_save = capture_for_save
+			set_process(false)
+			return true
 	# A copy: an edit made on the main thread meanwhile never reaches the worker (it is queued).
 	_job = {"terra": terra.duplicate(), "doc": doc, "result": {}}
 	var run := TerraSession._run_attach.bind(_job)
 	_task = WorkerThreadPool.add_task(run, false, "TerraSession.attach")
 	terra.before_save = capture_for_save
 	set_process(true)
+	return true
+
+
+func _adopt_prepared(prepared: Variant) -> bool:
+	if not prepared is Dictionary:
+		return false
+	var entry: Dictionary = prepared
+	var candidate: Variant = entry.get("derive")
+	if not candidate is TerraDeriveFace:
+		return false
+	var derive := candidate as TerraDeriveFace
+	if derive.is_busy() or String(entry.get("key", "")) != terra.derive_key_for(doc):
+		return false
+	_derive = derive
+	var matched := (
+		not terra.derived.is_empty() and TerraCache.key_matches(terra.derived, terra, doc)
+	)
+	check = {
+		"status": TerraCache.MATCH if matched else TerraCache.NONE,
+		"reason": "",
+		"arrays": PackedStringArray(),
+	}
+	derives_landed += 1
+	_record_current = matched
+	var grid: Dictionary = _derive.grid()
+	_changed = Rect2i(0, 0, int(grid["w"]), int(grid["h"]))
+	_grid_changed = _changed
+	_paint_changed = _changed
+	_water_view_h2 = _changed
+	_water_view_wl = _changed
+	_bodies_h2 = _changed
+	_bodies_wl = _changed
+	var pplan: Variant = entry.get("painted_plan")
+	if pplan is Dictionary and not (pplan as Dictionary).is_empty():
+		_painted = true
+		_painted_plan = pplan as Dictionary
+		var doc_grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+		_fields_changed = doc_grid
+		_shade_changed = doc_grid
+		_zone_changed = doc_grid
+		_char_changed = doc_grid
+		_wet_changed = doc_grid
+		_live_wd = doc_grid
 	return true
 
 
@@ -450,10 +531,34 @@ func has_intermediates() -> bool:
 ## grid and again when the plan's inputs move (TerraBridge: a new surface table). False, and
 ## nothing changed, while the session is not ready or when the plan is refused.
 func set_painted() -> bool:
-	if not is_ready() or not TerraCore.set_painted(_derive, doc):
+	if not is_ready():
+		return false
+	var plan := TerraCore.painted_plan(doc)
+	if _painted and _painted_plan == plan and _derive.has_intermediates():
+		return true
+	if not _derive.set_painted_plan(plan):
 		return false
 	_painted = true
+	_painted_plan = plan
 	_note(_derive.derive())
+	return true
+
+
+## Asynchronous form of set_painted() for MapSourceLoader: starts the Painted stages on the
+## derive's own worker thread so 512 m opens never stall the main thread (poll() until is_ready()).
+## Returns true immediately (leaving is_ready() true) when the identical plan is already derived.
+func set_painted_async() -> bool:
+	if not is_ready():
+		return false
+	var plan := TerraCore.painted_plan(doc)
+	if _painted and _painted_plan == plan and _derive.has_intermediates():
+		return true
+	if not _derive.set_painted_plan(plan):
+		return false
+	_painted = true
+	_painted_plan = plan
+	_painted_async = true
+	_start()
 	return true
 
 
@@ -584,7 +689,19 @@ func _poll() -> void:
 			return
 		_note(_derive.take_result())
 		_running = false
-		derives_landed += 1
+		var silent_painted := _painted_async
+		_painted_async = false
+		if not silent_painted:
+			derives_landed += 1
+		if _derive != null and not _queued.is_empty():
+			for change in _queued:
+				change.call()
+			_queued.clear()
+			_start()
+			return
+		set_process(false)
+		if silent_painted:
+			return
 	if _derive != null and not _queued.is_empty():
 		for change in _queued:
 			change.call()

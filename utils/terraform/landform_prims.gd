@@ -89,7 +89,7 @@ static func apply(
 	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
 		return {}
 	var base := _base(doc)
-	var shaped := StartingLandform.apply(doc, kind, seed_value, biome_id, root)
+	var shaped := StartingLandform.apply(doc, kind, seed_value, biome_id, root, true)
 	var terra := TerraDoc.new()
 	var made := PackedStringArray()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([base, 0.0, 0.0]))
@@ -97,19 +97,29 @@ static func apply(
 	for hint: Dictionary in form:
 		_add_form(terra, doc, hint, base, made)
 	_add_water(terra, doc, shaped.get("rivers", []), made)
+	var derive: TerraDeriveFace = null
 	if LandformGrowth.room(doc) > 0.0:
-		# The extras stand on the recipe's derived ground and keep clear of its water.
-		var first := TerraCache.derive_for(terra, doc)
-		if first == null:
+		# The extras stand on the recipe's derived ground and keep clear of its water; derive
+		# once and incrementally apply any added extras instead of running a second full derive.
+		derive = TerraCache.derive_for(terra, doc)
+		if derive == null:
 			return {}
-		doc.heights = first.doc_heights()
-		_write_water(doc, first)
+		doc.heights = derive.doc_heights()
+		_write_water(doc, derive)
 		var known := form.size()
+		var known_prims := terra.prims.size()
 		shaped["form"] = form
 		LandformGrowth.grow(doc, kind, seed_value, shaped, biome_id, root)
 		for k in range(known, form.size()):
 			_add_form(terra, doc, form[k], base, made)
-	if not _derive_into(doc, terra):
+		if terra.prims.size() > known_prims:
+			for k in range(known_prims, terra.prims.size()):
+				var p: Dictionary = terra.prims[k]
+				if not TerraDoc.is_muted(p):
+					derive.set_prim(int(p["id"]), int(p["kind"]), p["data"])
+			derive.derive()
+	derive = _derive_into(doc, terra, derive)
+	if derive == null:
 		return {}
 	var lines := PackedStringArray([String(shaped.get("report", "flat"))])
 	for place: Callable in shaped.get("crossings", []):
@@ -121,7 +131,8 @@ static func apply(
 			made.append(Crossing.KIND_NAMES[doc.crossings[-1].kind])
 		else:
 			made.append(line.get_slice(" ", 0).trim_suffix(":") + " refused")
-	doc.water_dressing = WaterDressing.refresh(doc)
+	var painted_plan := _refresh_water_dressing(doc, derive)
+	TerraSession.stash_prepared_derive(terra, doc, derive, painted_plan)
 	shaped["made"] = made
 	lines.append("primitives: %d (%s)" % [terra.prims.size(), ", ".join(made)])
 	shaped["report"] = "; ".join(lines)
@@ -149,9 +160,11 @@ static func shape(
 	_add_water(terra, doc, rivers, made)
 	for prim: Dictionary in extra:
 		terra.add(int(prim.kind), prim.data)
-	if not _derive_into(doc, terra):
+	var derive := _derive_into(doc, terra)
+	if derive == null:
 		return PackedStringArray(["error"])
-	doc.water_dressing = WaterDressing.refresh(doc)
+	var painted_plan := _refresh_water_dressing(doc, derive)
+	TerraSession.stash_prepared_derive(terra, doc, derive, painted_plan)
 	return made
 
 
@@ -160,20 +173,39 @@ static func _base(doc: MapDocument) -> float:
 	return doc.heights[(doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2]
 
 
-## Derives `terra` on `doc` in full and writes the derive over the document: heights, the
-## derived record, the section, surfaces and water (TerraBridge's whole swap). False when the
-## derive could not be made.
-static func _derive_into(doc: MapDocument, terra: TerraDoc) -> bool:
-	var derive := TerraCache.derive_for(terra, doc)
+## Derives `terra` on `doc` (or reuses `existing` when already derived for `terra`) and writes the
+## derive over the document: heights, the derived record, the section, surfaces and water
+## (TerraBridge's whole swap). Returns the settled derive, or null on failure.
+static func _derive_into(
+	doc: MapDocument, terra: TerraDoc, existing: TerraDeriveFace = null
+) -> TerraDeriveFace:
+	var derive := existing if existing != null else TerraCache.derive_for(terra, doc)
 	if derive == null:
-		return false
+		return null
 	doc.heights = derive.doc_heights()
 	terra.derived = TerraCache.make_record(terra, doc, derive)
 	doc.terra = terra
 	TerraBridge.swap_surfaces(doc, derive)
 	_write_water(doc, derive)
 	doc.crossings = []
-	return true
+	return derive
+
+
+## Populates `doc.water_dressing` from the derive's native WD stage when wet (avoiding multi-second
+## pure-GDScript WaterDressing.refresh on 512 m maps), returning the painted plan enabled on
+## `derive` ({} when dry or when set_painted_plan was refused).
+static func _refresh_water_dressing(doc: MapDocument, derive: TerraDeriveFace) -> Dictionary:
+	if doc.water_bodies.is_empty():
+		doc.water_dressing = PackedByteArray()
+		return {}
+	var plan := TerraCore.painted_plan(doc)
+	if derive != null and derive.set_painted_plan(plan):
+		derive.derive()
+		var wd := derive.painted_bytes("WD", Rect2i())
+		doc.water_dressing = PackedByteArray() if wd.count(0) == wd.size() else wd
+		return plan
+	doc.water_dressing = WaterDressing.refresh(doc)
+	return {}
 
 
 ## The derive's water as the document's bodies and pond mask (left as they are when the
@@ -329,13 +361,13 @@ static func _crown(terra: TerraDoc, hint: Dictionary, base: float) -> void:
 	var warp: float = hint.warp
 	var noise: FastNoiseLite = hint.noise
 	var target: float = base + float(hint.target)
-	var dabs := PackedFloat32Array(
-		LevelKind.tier_dab(at, at, radius * (1.0 - warp), target, false)
-	)
+	var dabs := PackedFloat32Array(LevelKind.tier_dab(at, at, radius * (1.0 - warp), target, false))
 	var lobe := radius * CROWN_LOBE_SHARE
 	for k in CROWN_LOBES:
 		var dir := Vector2.RIGHT.rotated(TAU * k / CROWN_LOBES)
-		var edge := radius + StartingLandform.disc_distance(at + dir * radius, at, radius, noise, warp)
+		var edge := (
+			radius + StartingLandform.disc_distance(at + dir * radius, at, radius, noise, warp)
+		)
 		var c := at + dir * maxf(edge - lobe, 0.0)
 		dabs.append_array(LevelKind.tier_dab(c, c, lobe, target, false))
 	terra.add(LevelKind.ID, dabs)
@@ -392,7 +424,10 @@ static func _plateaus(terra: TerraDoc, doc: MapDocument, hint: Dictionary, base:
 			for n in pieces:
 				var a := top - dir * length * n / pieces
 				var b := top - dir * length * (n + 1) / pieces
-				if StartingLandform.inside(doc, a, -radius) or StartingLandform.inside(doc, b, -radius):
+				if (
+					StartingLandform.inside(doc, a, -radius)
+					or StartingLandform.inside(doc, b, -radius)
+				):
 					dabs.append_array(LevelKind.tier_dab(a, b, radius, target, false))
 		if not dabs.is_empty():
 			terra.add(LevelKind.ID, dabs)
@@ -434,8 +469,9 @@ static func _round_islet(
 	var bearing := (islet - center).angle()
 	var best := 0
 	for k in outline.size():
-		if absf(angle_difference((outline[k] - center).angle(), bearing)) < absf(
-			angle_difference((outline[best] - center).angle(), bearing)
+		if (
+			absf(angle_difference((outline[k] - center).angle(), bearing))
+			< absf(angle_difference((outline[best] - center).angle(), bearing))
 		):
 			best = k
 	var out := PackedVector2Array()
@@ -537,10 +573,18 @@ static func _segments(
 		var at: Dictionary = StartingLandform.along(axis, sa)
 		var a: Vector2 = at.point
 		var b: Vector2 = StartingLandform.along(axis, sa + span).point
-		if not StartingLandform.inside(doc, a, -radius) and not StartingLandform.inside(doc, b, -radius):
+		if (
+			not StartingLandform.inside(doc, a, -radius)
+			and not StartingLandform.inside(doc, b, -radius)
+		):
 			continue
 		var mid := sa + span * 0.5
 		out.append(
-			{"a": a, "b": b, "dir": at.dir, "along": clampf((mid - s0) / maxf(s1 - s0, 1e-3), 0.0, 1.0)}
+			{
+				"a": a,
+				"b": b,
+				"dir": at.dir,
+				"along": clampf((mid - s0) / maxf(s1 - s0, 1e-3), 0.0, 1.0)
+			}
 		)
 	return out

@@ -20,6 +20,7 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/rect2.hpp>
 #include <godot_cpp/variant/rect2i.hpp>
 #include <godot_cpp/variant/vector2.hpp>
@@ -356,6 +357,24 @@ public:
 	/// A tile's height range over every `stride`-th sample of [128 tx, 128 tx + 129) per axis (the
 	/// samples tile_collision reads), without building its heights: Vector2(min, max).
 	Vector2 tile_range(int64_t tile, int64_t stride) const;
+
+	/// Stateless PERF-3A open-core helpers (native/core/terra_open_core.{h,cpp}): read nothing of
+	/// this derive instance so any thread may call them on a shared stateless TerraDerive probe.
+	PackedStringArray open_core_capabilities() const;
+	PackedByteArray open_zone_region(const Dictionary &plan, const Rect2i &out, const PackedByteArray &slots,
+			const PackedByteArray &density, const PackedByteArray &weights, const PackedByteArray &wet,
+			bool local_weights, bool allow_threads) const;
+	PackedByteArray open_char_region(const Dictionary &plan, const Rect2i &out, const PackedByteArray &weights,
+			bool local_weights, bool allow_threads) const;
+	PackedByteArray open_biome_region(const Dictionary &plan, const Rect2i &out, const PackedByteArray &slots,
+			const PackedByteArray &density, bool allow_threads) const;
+	Dictionary open_slice_zone_inputs(int64_t sx, int64_t sz, const Rect2i &src, const PackedByteArray &slots,
+			const PackedByteArray &density, const PackedByteArray &weights, const PackedByteArray &wet) const;
+	Dictionary open_paint_starting_cover(const Dictionary &params) const;
+	bool open_paint_sparse(
+			const Dictionary &params, const PackedByteArray &biome_density, const Variant &surface_weights) const;
+	bool open_paint_open(const Dictionary &params, const Variant &surface_weights) const;
+	int64_t open_paint_line(const Dictionary &params, const Variant &surface_weights) const;
 
 	/// C++ only: every derived array and record, for stages built on this derive.
 	terra::DerivedView derived() const;
