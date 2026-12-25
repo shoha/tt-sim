@@ -179,41 +179,41 @@ void fragment() {
 	float skin_warmth_strength = 0.74;
 	float cheek_blush_scale = 1.05;
 	float nose_blush_scale = 0.85;
-	float warm_shadow_mix = 0.68;
-	float face_band_soft = 0.13;
-	float face_cast_amount = 0.14;
-	vec2 style_band_edges = vec2(0.07, 0.52);
+	float warm_shadow_mix = 0.70;
+	float face_band_soft = 0.20;
+	float face_cast_amount = 0.13;
+	vec2 style_band_edges = vec2(0.05, 0.50);
 	float style_sat = 1.06;
 	float style_knee = 0.80;
-	float sss_strength = 0.076;
+	float sss_strength = 0.082;
 	float face_shade_lift = 0.74;
-	float face_grain_amt = 0.16;
+	float face_grain_amt = 0.24;
 	if (style_idx == 1) {
 		skin_warmth_strength = 0.78;
 		cheek_blush_scale = 0.96;
 		nose_blush_scale = 0.78;
 		warm_shadow_mix = 0.76;
-		face_band_soft = 0.08;
-		face_cast_amount = 0.16;
-		style_band_edges = vec2(0.10, 0.55);
+		face_band_soft = 0.14;
+		face_cast_amount = 0.15;
+		style_band_edges = vec2(0.08, 0.54);
 		style_sat = 1.12;
 		style_knee = 0.80;
-		sss_strength = 0.068;
+		sss_strength = 0.072;
 		face_shade_lift = 0.68;
-		face_grain_amt = 0.12;
+		face_grain_amt = 0.18;
 	} else if (style_idx == 2) {
 		skin_warmth_strength = 0.68;
 		cheek_blush_scale = 0.84;
 		nose_blush_scale = 0.82;
-		warm_shadow_mix = 0.72;
-		face_band_soft = 0.13;
-		face_cast_amount = 0.15;
-		style_band_edges = vec2(0.07, 0.52);
+		warm_shadow_mix = 0.74;
+		face_band_soft = 0.19;
+		face_cast_amount = 0.14;
+		style_band_edges = vec2(0.05, 0.50);
 		style_sat = 1.05;
 		style_knee = 0.81;
-		sss_strength = 0.074;
+		sss_strength = 0.080;
 		face_shade_lift = 0.72;
-		face_grain_amt = 0.15;
+		face_grain_amt = 0.22;
 	}
 
 	bool in_face_uv2 = face_atlas_enabled
@@ -301,7 +301,15 @@ void fragment() {
 		albedo = ttsim_apply_skin_face_warmth(albedo, UV, table_lod);
 	}
 
-	float pn = p_noise(vec3(UV * 10.0, 0.7));
+	// Broad, organic low-frequency UV2 brushstroke wobble on faces so shadow edges curve
+	// like hand-painted gouache washes instead of jagged polygon/texel edges.
+	float pn_body = p_noise(vec3(UV * 10.0, 0.7));
+	float pn_face = mix(
+		p_noise(vec3(UV2 * 3.6, 0.7)),
+		p_noise(vec3(UV2 * 7.5, 2.3)),
+		0.30
+	);
+	float pn = in_face_uv2 ? mix(pn_body, pn_face, uv2_feather) : pn_body;
 	float face_flag = max(uv2_feather, head_uv_mask * 0.65);
 	float brush_mod = mix(
 		mix(0.45, 0.56, smoothstep(0.25, 0.75, pn)),

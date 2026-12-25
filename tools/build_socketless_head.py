@@ -161,8 +161,13 @@ def socket_smooth_weight(p: Vector, eye_x: float = 0.0345, eye_z: float = H4_Z_E
 
 
 def bake_h4_asaro_planar_normals(body_obj, bm_verts_co, bm_verts_nrm, lm: dict):
-    """Bake H4's crisp chamfered Asaro planar custom split normals onto BaseBody while keeping
-    smooth eye/mouth decal planes and guaranteed-outward shading across all angles."""
+    """Bake smooth, continuous painterly portrait split normals onto BaseBody's H4 head.
+
+    Replaces sharp Cartesian slab normal jumps on the cheek, jaw, chin, and temple with a
+    C-infinity continuous ellipsoidal portrait field blended harmoniously with the sculpted H4
+    geometry, preserving the carved 3-plane tabletop nose, lowered ~52% eye-line, and clean
+    Dwarf jaw while eliminating perpendicular polygon 'L'-corner shadow cuts across all angles.
+    """
     me = body_obj.data
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.update()
@@ -176,60 +181,98 @@ def bake_h4_asaro_planar_normals(body_obj, bm_verts_co, bm_verts_nrm, lm: dict):
     z_nose_t = lm["z_nose_tip"]
     z_mouth = lm["z_mouth"]
 
+    # Continuous ovoid portrait core centered inside H4's facial mass (Blender Z-up, -Y = front).
+    cx = 0.0
+    cy = FACE_CYL_Y
+    cz = 0.50 * (z_brow + z_mouth)
+    rx = 0.078
+    ry = 0.098
+    rz = 0.118
+
+    face_smooth_weights = np.zeros(len(bm_verts_co), dtype=np.float64)
+
     for vi in range(len(bm_verts_co)):
         p = bm_verts_co[vi]
         n_raw = bm_verts_nrm[vi]
-        if p[2] < z_chin - 0.012 or p[1] > -0.050:
+        if p[2] < z_chin - 0.016 or p[1] > -0.042:
             continue
-        if abs(p[0]) > 0.072 and -0.085 < p[1] < 0.018 and z_nose_b - 0.022 < p[2] < z_brow + 0.022:
+        # Leave ears completely untouched so ear rims keep crisp natural silhouette shading.
+        if abs(p[0]) > 0.074 and -0.088 < p[1] < 0.020 and z_nose_b - 0.024 < p[2] < z_brow + 0.024:
             continue
 
+        # Broad C1 facial envelope tapering smoothly into neck, hairline, and ears.
         w_f = (
-            (1.0 - smoothstep(-0.102, -0.052, p[1]))
-            * smoothstep(z_chin - 0.008, z_chin + 0.018, p[2])
-            * (1.0 - smoothstep(z_crown - 0.032, z_crown - 0.006, p[2]))
-            * (1.0 - smoothstep(0.068, 0.094, abs(p[0])))
+            (1.0 - smoothstep(-0.098, -0.046, p[1]))
+            * smoothstep(z_chin - 0.014, z_chin + 0.022, p[2])
+            * (1.0 - smoothstep(z_crown - 0.036, z_crown - 0.004, p[2]))
+            * (1.0 - smoothstep(0.066, 0.096, abs(p[0])))
         )
         if w_f <= 0.001:
             continue
 
-        ax = abs(p[0])
-        sx = 1.0 if p[0] >= 0.0 else -1.0
+        # Continuous analytical ellipsoid normal — zero vertical/horizontal slab corners!
+        gx = (p[0] - cx) / (rx * rx)
+        gy = min((p[1] - cy) / (ry * ry), -0.15 / ry)
+        gz = (p[2] - cz) / (rz * rz)
+        n_egg = np.array([gx, gy, gz], dtype=np.float64)
+        n_egg /= max(np.linalg.norm(n_egg), 1e-9)
 
-        # Smooth vertical plane bands (6 mm bevels): chin -> cheek/muzzle -> eye-orbital -> forehead
-        t_chin = 1.0 - smoothstep(z_mouth - 0.010, z_mouth - 0.002, p[2])
-        t_cheek = smoothstep(z_mouth - 0.010, z_mouth - 0.002, p[2]) * (1.0 - smoothstep(z_eye - 0.016, z_eye - 0.008, p[2]))
-        t_orb = smoothstep(z_eye - 0.016, z_eye - 0.008, p[2]) * (1.0 - smoothstep(z_brow - 0.002, z_brow + 0.006, p[2]))
-        t_fore = smoothstep(z_brow - 0.002, z_brow + 0.006, p[2])
-
-        # Smooth horizontal plane turns: front slab -> angled cheek/temple facet -> side jaw/head plane
-        h_mid = smoothstep(0.034, 0.044, ax)
-        h_side = smoothstep(0.056, 0.066, ax)
-
-        n_fore = (1.0 - h_mid) * np.array([sx * 0.12 * (ax / 0.044), -0.94, 0.32]) + h_mid * np.array([sx * 0.72, -0.64, 0.26])
-        n_orb = (1.0 - h_mid) * np.array([sx * 0.16 * (ax / 0.044), -0.96, -0.18]) + h_mid * np.array([sx * 0.76, -0.63, 0.04])
-        n_chk = (
-            (1.0 - h_mid) * np.array([sx * 0.14 * (ax / 0.044), -0.98, 0.05])
-            + (h_mid * (1.0 - h_side)) * np.array([sx * 0.56, -0.81, 0.12])
-            + h_side * np.array([sx * 0.86, -0.48, -0.10])
+        # Gentle, wide-feathered orbital brow inflection (smooth Gaussian, zero horizontal bar)
+        # and soft lower-chin taper so the jaw turns gracefully without a stepped L-corner.
+        brow_g = math.exp(
+            -0.5 * ((p[0] / 0.052) ** 2 + ((p[2] - (z_eye + 0.006)) / 0.022) ** 2)
         )
-        h_chin = smoothstep(0.020, 0.030, ax)
-        n_chn = (1.0 - h_chin) * np.array([sx * 0.08 * (ax / 0.030), -0.96, -0.22]) + h_chin * np.array([sx * 0.70, -0.62, -0.34])
+        chin_g = math.exp(
+            -0.5 * ((p[0] / 0.044) ** 2 + ((p[2] - (z_chin + 0.012)) / 0.026) ** 2)
+        )
+        n_egg = n_egg + np.array([0.0, 0.0, -0.13 * brow_g - 0.14 * chin_g], dtype=np.float64)
+        n_egg /= max(np.linalg.norm(n_egg), 1e-9)
 
-        n_asaro = t_fore * n_fore + t_orb * n_orb + t_cheek * n_chk + t_chin * n_chn
-        n_asaro /= max(np.linalg.norm(n_asaro), 1e-9)
-
-        # Preserve crisp carved 3-plane wedge nose normals strongly while keeping eye/mouth decals silky!
-        in_nose = math.exp(-0.5 * ((p[0] / 0.015) ** 2 + ((p[2] - z_nose_t) / 0.020) ** 2))
-        blend = (0.82 * (1.0 - 0.85 * in_nose)) * w_f
-        n_out = n_raw * (1.0 - blend) + n_asaro * blend
+        # Preserve H4's readable carved tabletop wedge nose cleanly, feathered smoothly into cheeks.
+        in_nose = math.exp(
+            -0.5 * ((p[0] / 0.017) ** 2 + ((p[2] - (z_nose_t + 0.002)) / 0.022) ** 2)
+        )
+        blend = (0.68 * (1.0 - 0.88 * in_nose)) * w_f
+        n_out = n_raw * (1.0 - blend) + n_egg * blend
 
         n_len = np.linalg.norm(n_out)
         if n_len > 1e-6:
             n_out /= n_len
-            if float(np.dot(n_out, n_raw)) < 0.25:
+            if float(np.dot(n_out, n_raw)) < 0.30:
                 n_out = n_raw
             custom_v_norms[vi] = n_out
+            face_smooth_weights[vi] = w_f * (1.0 - 0.92 * in_nose)
+
+    # Topology-aware Laplacian normal relaxation across the cheek/jaw/chin/temple zone eliminates
+    # any residual quad-valence normal kinks while leaving the carved nose & ears crisp.
+    adj = [[] for _ in range(len(bm_verts_co))]
+    for e in me.edges:
+        v0, v1 = e.vertices[0], e.vertices[1]
+        adj[v0].append(v1)
+        adj[v1].append(v0)
+
+    active_vis = [vi for vi in range(len(bm_verts_co)) if face_smooth_weights[vi] > 0.02]
+    for _pass in range(6):
+        nxt = custom_v_norms.copy()
+        for vi in active_vis:
+            nbrs = adj[vi]
+            if not nbrs:
+                continue
+            avg_n = np.zeros(3, dtype=np.float64)
+            for ni in nbrs:
+                avg_n += custom_v_norms[ni]
+            avg_len = np.linalg.norm(avg_n)
+            if avg_len <= 1e-9:
+                continue
+            avg_n /= avg_len
+            alpha = 0.44 * face_smooth_weights[vi]
+            blended = custom_v_norms[vi] * (1.0 - alpha) + avg_n * alpha
+            blen = np.linalg.norm(blended)
+            if blen > 1e-9:
+                blended /= blen
+                if float(np.dot(blended, bm_verts_nrm[vi])) >= 0.30:
+                    nxt[vi] = blended
+        custom_v_norms = nxt
 
     loop_norms = [tuple(custom_v_norms[lp.vertex_index]) for lp in me.loops]
     me.normals_split_custom_set(loop_norms)

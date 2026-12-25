@@ -89,7 +89,7 @@
     "medieval",
     "headgear"
   ],
-  "hair_mode": "hide",
+  "hair_mode": "hood_front",
   "material_roles": {
     "HoodCloth": "primary",
     "HoodTrim": "leather"

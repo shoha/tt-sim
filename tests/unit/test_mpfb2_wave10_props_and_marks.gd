@@ -184,19 +184,24 @@ func test_prop_catalog_discovers_pilot_props_and_material_library_loads_8_layers
 	var slots_with_items := CharacterCreatorRecipe.prop_slots_with_items(cat)
 	assert_gte(slots_with_items.size(), 5, "prop_slots_with_items returns modular prop slots")
 
-	# Verify 8-layer Texture2DArray for merged garments/props (wood=6, fur=7, visor_glass=8).
+	# Verify 9-layer Texture2DArray (wood=6, fur=7, hair=8, visor_glass=9).
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_WOOD_GRAIN), 6)
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_FUR_PELT), 7)
-	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_HAIR), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 9)
 	var alb_arr := MaterialLibrary.get_merged_albedo_array()
 	var nrm_arr := MaterialLibrary.get_merged_normal_array()
-	assert_not_null(alb_arr, "8-layer merged_albedo_array builds cleanly")
-	assert_not_null(nrm_arr, "8-layer merged_normal_array builds cleanly")
+	assert_not_null(alb_arr, "9-layer merged_albedo_array builds cleanly")
+	assert_not_null(nrm_arr, "9-layer merged_normal_array builds cleanly")
 	assert_eq(
-		alb_arr.get_layers(), 8, "merged_albedo_array has 8 layers (incl. wood_grain & fur_pelt)"
+		alb_arr.get_layers(),
+		9,
+		"merged_albedo_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 	assert_eq(
-		nrm_arr.get_layers(), 8, "merged_normal_array has 8 layers (incl. wood_grain & fur_pelt)"
+		nrm_arr.get_layers(),
+		9,
+		"merged_normal_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 
 
