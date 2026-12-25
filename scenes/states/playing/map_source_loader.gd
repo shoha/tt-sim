@@ -62,6 +62,12 @@ var keep_props_apart: bool = false
 ## its load waits for them (StructureLoadWait.wait_async) instead of holding one frame for all of
 ## them. Authoring and tools leave it false: their structures stand when the load returns.
 var staged_structures: bool = false
+## When true (or when staged_structures is true) on a map with a TerraSession and native Painted
+## stages, skips building AuthoredWater's Classic surface/falls meshes and flow bake during load:
+## Painted is the sole look and PainterWaterField draws directly from the derive's WL, immediately
+## setting AuthoredWater.drawn = false. Left false by default so standalone loader tests that check
+## Classic AuthoredWater meshes keep unchanged behavior.
+var defer_water_mesh: bool = false
 ## func() -> bool: true when a newer load or a reset replaced this one while it waited;
 ## everything built is freed and the load returns null.
 var is_superseded: Callable = func() -> bool: return false
@@ -96,6 +102,17 @@ func _init(scene_tree: SceneTree = null) -> void:
 ## loading sheet covers the table (LoadPacing).
 static func frame_budget_usec() -> int:
 	return LoadPacing.budget_usec(FRAME_BUDGET_USEC)
+
+
+## Starts PainterWarmup on its background thread ahead of MapSourceLoader.install() so shader and
+## pipeline compilation overlaps map creation and document loading. Loaded by path to keep painter/
+## off the start-up script graph (test_boot_graph). No-op under the headless dummy renderer.
+static func warm_painter_ahead() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var warmup: Variant = load("res://painter/painter_warmup.gd")
+	if warmup != null:
+		warmup.call(&"request", false)
 
 
 ## Builds the map root from its files: the GLB (with its scatter filtered by the document's
@@ -280,10 +297,14 @@ static func add_authored_water(
 ) -> AuthoredWater:
 	if doc == null or (doc.water_bodies.is_empty() and not always):
 		return null
+	var defer_drawn := bool(built.get("_defer_drawn", false))
 	# Beside a TerraSession the water to play on is the derive's (TerraWaterBodies; AuthoredWater).
 	var water := AuthoredWater.create(doc, built, root.has_node(^"TerraSession"))
+	if defer_drawn:
+		water.drawn = false
 	root.add_child(water)
-	WaterGlbUtils.process_water_meshes(root)
+	if not defer_drawn:
+		WaterGlbUtils.process_water_meshes(root)
 	return water
 
 
@@ -396,7 +417,9 @@ static func add_building_manager(root: Node3D, doc: MapDocument) -> BuildingMana
 ## mirrored into the section (TerraWallSync.mirror, outside any history): a map whose section
 ## lacks its walls' pads opens on the pads a wall edit makes, here and on a late joiner alike. The
 ## enclosed floor's room cut is mirrored the same way (RoomGround.mirror).
-static func add_terra_session(root: Node3D, doc: MapDocument) -> TerraSession:
+static func add_terra_session(
+	root: Node3D, doc: MapDocument, with_painted: bool = false
+) -> TerraSession:
 	if doc == null or doc.terra == null:
 		return null
 	if not TerraCore.native_available():
@@ -407,8 +430,82 @@ static func add_terra_session(root: Node3D, doc: MapDocument) -> TerraSession:
 	var session := TerraSession.new()
 	session.name = "TerraSession"
 	root.add_child(session)
-	session.attach(doc)
+	var surfaces_synced: bool = (
+		doc.surface_ids == (doc.terra as TerraDoc).surfaces or not doc.biome_ids.is_empty()
+	)
+	var plan := TerraCore.painted_plan(doc) if (with_painted and surfaces_synced) else {}
+	session.attach(doc, plan)
 	return session
+
+
+## Launches only the non-water AuthoredLoadPrep parts (skirt, crossings, walls, structures) on
+## workers when a Painted TerraSession map skips Classic WaterMeshBuilder/WaterFlowBaker.
+static func _start_lean_prep(doc: MapDocument) -> Dictionary:
+	var parts: Array[String] = [AuthoredLoadPrep.SKIRT]
+	if not doc.crossings.is_empty():
+		parts.append(AuthoredLoadPrep.CROSSINGS)
+	if not doc.walls.is_empty():
+		parts.append(AuthoredLoadPrep.WALLS)
+	if not doc.structures.is_empty():
+		parts.append(AuthoredLoadPrep.STRUCTURES)
+		StructureRecipes.ensure_served()
+	var with_info := GlbUtils.threaded_loads_safe()
+	var tasks := PackedInt64Array()
+	var outs: Array[Dictionary] = []
+	for part in parts:
+		var out := {}
+		outs.append(out)
+		tasks.append(
+			WorkerThreadPool.add_task(
+				func() -> void: AuthoredLoadPrep.work(doc, part, out, with_info),
+				false,
+				"AuthoredLoadPrep " + part
+			)
+		)
+	return {"tasks": tasks, "outs": outs}
+
+
+static func _lean_prep_done(job: Dictionary) -> bool:
+	for task: int in job.get("tasks", PackedInt64Array()):
+		if not WorkerThreadPool.is_task_completed(task):
+			return false
+	return true
+
+
+static func _lean_prep_finish(job: Dictionary) -> Dictionary:
+	var tasks: PackedInt64Array = job.get("tasks", PackedInt64Array())
+	for task: int in tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	job["tasks"] = PackedInt64Array()
+	var merged := {}
+	for out: Dictionary in job.get("outs", []):
+		merged.merge(out)
+	(job.get("outs", []) as Array).clear()
+	return merged
+
+
+static func _lean_prep_park(job: Dictionary) -> void:
+	for task: int in job.get("tasks", PackedInt64Array()):
+		TerraSession.park_task(task)
+	job["tasks"] = PackedInt64Array()
+
+
+static func _derived_water_prep(session: TerraSession, doc: MapDocument) -> Dictionary:
+	if doc.water_bodies.is_empty():
+		return {}
+	var lw := session.water_levels_wet()
+	if lw.is_empty():
+		var lv := WaterGeometry.levels(doc)
+		lw = {"levels": lv, "wet": WaterGeometry.wet_mask(doc, lv)}
+	return {
+		"arrays": [],
+		"levels": lw["levels"],
+		"wet": lw["wet"],
+		"bodies": [],
+		"falls": [],
+		"falls_aabb": AABB(),
+		"_defer_drawn": true,
+	}
 
 
 static func authored_root_shell() -> Node3D:
@@ -431,9 +528,11 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# runs on a worker, and its ground and water replace the document's heights, water bodies and
 	# pond mask before anything is built from them (the bridge's whole swap, TerraBridge; about
 	# 40 ms at 320 ft, waited a frame at a time).
-	var session := add_terra_session(root, doc)
+	var session := add_terra_session(root, doc, true)
 	var bridge: TerraBridge = null
 	var use_grid := false
+	var skip_water_mesh := defer_water_mesh or staged_structures
+	var spec_prep: Dictionary = {}
 	if session == null and doc.recipe_only and doc.needs_derived_regen:
 		push_error(
 			"MapSourceLoader: recipe-first map.ttmap v7 requires native TerraDerive to regenerate terrain"
@@ -441,12 +540,25 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		root.free()
 		return null
 	if session != null:
-		while session.attaching():
+		# When loading a saved document whose derived record key matches, overlap non-water prep
+		# (skirt, crossings, walls, structures) with TerraSession.attach; join before mutating doc.
+		if (
+			skip_water_mesh
+			and session.attaching()
+			and not doc.needs_derived_regen
+			and doc.terra != null
+			and not doc.terra.derived.is_empty()
+			and TerraCache.key_matches(doc.terra.derived, doc.terra, doc)
+		):
+			spec_prep = _start_lean_prep(doc)
+		while session.attaching() or (not spec_prep.is_empty() and not _lean_prep_done(spec_prep)):
 			await tree.process_frame
 			session.poll()
 			if is_superseded.call():
+				_lean_prep_park(spec_prep)
 				root.free()
 				return null
+		var spec_prepared := _lean_prep_finish(spec_prep) if not spec_prep.is_empty() else {}
 		bridge = TerraBridge.new()
 		bridge.attach(session)
 		var swapped_heights := bridge.swap_heights()
@@ -457,8 +569,8 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			root.free()
 			return null
 		bridge.swap_water()
-		# Turn on the derive's Painted stages now (async on the derive's worker thread so 512 m
-		# opens never stall the main thread) so we know whether GroundGrid draws the ground:
+		# Turn on the derive's Painted stages now (adopts immediately when attach computed them,
+		# else runs on the derive's worker thread) so we know whether GroundGrid draws the ground:
 		# when it does, skip the GDScript wet dressing, rule fields and chunk arrays in
 		# AuthoredLoadPrep that GroundGrid would immediately discard.
 		use_grid = session.set_painted_async()
@@ -470,6 +582,35 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 					root.free()
 					return null
 			bridge.land_wet()
+		if use_grid and skip_water_mesh:
+			var lean_prepared: Dictionary = {}
+			if not spec_prepared.is_empty() and session.check.get("status") == TerraCache.MATCH:
+				lean_prepared = spec_prepared
+			else:
+				var lean := _start_lean_prep(doc)
+				while not _lean_prep_done(lean):
+					await tree.process_frame
+					if is_superseded.call():
+						_lean_prep_park(lean)
+						root.free()
+						return null
+				lean_prepared = _lean_prep_finish(lean)
+			BootTrace.mark("load: ground prep ready")
+			lean_prepared[AuthoredLoadPrep.DRESSING] = doc.water_dressing
+			lean_prepared[AuthoredLoadPrep.FIELDS] = {}
+			_prepared_water = _derived_water_prep(session, doc)
+			var lean_terrain := AuthoredTerrain.create(
+				doc, PaletteLibrary.DEFAULT_ROOT, false, lean_prepared
+			)
+			root.add_child(lean_terrain)
+			BootTrace.mark("load: ground created")
+			GroundGrid.attach(lean_terrain, session.settled_derive())
+			session.take_grid_changed()
+			session.take_fields_changed()
+			session.take_shade_changed()
+			session.take_zone_changed()
+			BootTrace.mark("load: ground chunks built")
+			return await _add_authored_features_async(root, doc, lean_prepared)
 	var prep := AuthoredLoadPrep.start(doc, not use_grid)
 	while not prep.is_done():
 		await tree.process_frame
@@ -515,6 +656,10 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			terrain.rebuild_chunks(batch)
 			next += 1
 	BootTrace.mark("load: ground chunks built")
+	return await _add_authored_features_async(root, doc, prepared)
+
+
+func _add_authored_features_async(root: Node3D, doc: MapDocument, prepared: Dictionary) -> Node3D:
 	# The crossings in a frame of their own, while their textures are still held.
 	if not doc.crossings.is_empty():
 		await tree.process_frame
@@ -610,9 +755,10 @@ func _build_authored_scatter_async(
 	scatter.prepare_assets(assets.keys())
 	while scatter.has_prepared_species():
 		scatter.resolve_prepared(frame_budget_usec())
-		await tree.process_frame
-		if is_superseded.call():
-			return false
+		if scatter.has_prepared_species():
+			await tree.process_frame
+			if is_superseded.call():
+				return false
 	scatter.begin_build()
 	scatter.mass_anchors = anchors if not anchors.is_empty() else ScatterMass.new_compact()
 	# Group 10 m cells by enclosing macro super-cell (solid_render_cell_factor is an exact
@@ -639,9 +785,10 @@ func _build_authored_scatter_async(
 		while next < batches.size() and Time.get_ticks_usec() - start < budget:
 			scatter.build_cells(batches[next])
 			next += 1
-		await tree.process_frame
-		if is_superseded.call():
-			return false
+		if next < batches.size():
+			await tree.process_frame
+			if is_superseded.call():
+				return false
 	scatter.end_build()
 	return true
 
@@ -853,7 +1000,15 @@ static func install(
 	# Blender map (null) keeps the cursor-hit drag height, and the fixed grid band until
 	# fit_grid_ground_async() has sampled its ground. Water (either kind) raises both to its
 	# surface where it is deep enough to float in (WaterSurface).
-	game_map.set_ground_terrain(terrain, WaterGlbUtils.has_water(map))
+	var map_has_water := (
+		WaterGlbUtils.has_water(map)
+		or (
+			terrain != null
+			and terrain.document != null
+			and not terrain.document.water_bodies.is_empty()
+		)
+	)
+	game_map.set_ground_terrain(terrain, map_has_water)
 	AmbienceDirector.attach(
 		game_map, environment, map, level, terrain.document if terrain != null else null
 	)

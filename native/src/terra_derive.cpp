@@ -3,9 +3,13 @@
 // docs/systems/terraform.md.
 #include "terra_derive.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <unordered_map>
 
 #include <godot_cpp/core/class_db.hpp>
@@ -34,6 +38,8 @@ struct Pass {
 	std::vector<const Prim *> stage_p[S_COUNT];
 	std::vector<const KindDef *> stage_k[S_COUNT];
 	std::vector<Rect> stage_r[S_COUNT];
+	// Pre-parsed KIND_LEVEL primitives (parallel to stage_p[S_COMPOSE], null for other kinds).
+	std::vector<std::unique_ptr<ttopen::PreparedLevel>> compose_levels;
 	std::vector<const Prim *> river_p, pond_p;
 	// The paint stage's items in document order (paint_items): a coat (paint_l null) or a path's
 	// surface (paint_l its solved line), with their influence rects.
@@ -60,21 +66,241 @@ static void snap_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r
 
 /// The bounding rect of the samples of r where a differs, bit for bit, from the snapshot.
 static Rect diff_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r, const std::vector<uint8_t> &old) {
-	size_t rw = size_t(r.x1 - r.x0) * bytes;
+	const size_t rw = size_t(r.x1 - r.x0) * size_t(bytes);
 	Rect c{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
 	for (int j = r.y0; j < r.y1; j++) {
-		const uint8_t *row = &a[int64_t(j) * g.w * bytes];
+		const uint8_t *row_base = &a[int64_t(j) * g.w * bytes];
+		const uint8_t *row = row_base + int64_t(r.x0) * bytes;
 		const uint8_t *orow = &old[size_t(j - r.y0) * rw];
-		for (int i = r.x0; i < r.x1; i++) {
-			if (std::memcmp(&row[int64_t(i) * bytes], &orow[size_t(i - r.x0) * bytes], bytes) != 0) {
-				c.x0 = std::min(c.x0, i);
-				c.y0 = std::min(c.y0, j);
-				c.x1 = std::max(c.x1, i + 1);
-				c.y1 = std::max(c.y1, j + 1);
-			}
+		if (std::memcmp(row, orow, rw) == 0) {
+			continue;
 		}
+		int i_lo = r.x0;
+		int i_hi = r.x1 - 1;
+		if (bytes == 4) {
+			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
+			const uint32_t *o4 = reinterpret_cast<const uint32_t *>(orow);
+			const int n = r.x1 - r.x0;
+			int k = 0;
+			while (k < n && a4[k] == o4[k]) {
+				k++;
+			}
+			int e = n - 1;
+			while (e > k && a4[e] == o4[e]) {
+				e--;
+			}
+			i_lo = r.x0 + k;
+			i_hi = r.x0 + e;
+		} else if (bytes == 1) {
+			const int n = r.x1 - r.x0;
+			int k = 0;
+			while (k < n && row[k] == orow[k]) {
+				k++;
+			}
+			int e = n - 1;
+			while (e > k && row[e] == orow[e]) {
+				e--;
+			}
+			i_lo = r.x0 + k;
+			i_hi = r.x0 + e;
+		} else {
+			const int n = r.x1 - r.x0;
+			int k = 0;
+			while (k < n && std::memcmp(row + size_t(k) * bytes, orow + size_t(k) * bytes, size_t(bytes)) == 0) {
+				k++;
+			}
+			int e = n - 1;
+			while (e > k && std::memcmp(row + size_t(e) * bytes, orow + size_t(e) * bytes, size_t(bytes)) == 0) {
+				e--;
+			}
+			i_lo = r.x0 + k;
+			i_hi = r.x0 + e;
+		}
+		c.x0 = std::min(c.x0, i_lo);
+		c.y0 = std::min(c.y0, j);
+		c.x1 = std::max(c.x1, i_hi + 1);
+		c.y1 = std::max(c.y1, j + 1);
 	}
 	return c.empty() ? Rect{} : c;
+}
+
+/// The bounding rect of the samples of r where a differs, bit for bit, from a constant fill
+/// (0 bytes, or `fill_f32` when `use_f32` is true, e.g. NO_LEVEL for A_LN).
+static Rect diff_const_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r, bool use_f32, float fill_f32) {
+	uint32_t fill_u32 = 0;
+	if (use_f32) {
+		std::memcpy(&fill_u32, &fill_f32, 4);
+	}
+	Rect c{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
+	const int n = r.x1 - r.x0;
+	for (int j = r.y0; j < r.y1; j++) {
+		const uint8_t *row = &a[(int64_t(j) * g.w + r.x0) * bytes];
+		int k = 0;
+		int e = n - 1;
+		if (bytes == 4) {
+			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
+			while (k < n && a4[k] == fill_u32) {
+				k++;
+			}
+			if (k == n) {
+				continue;
+			}
+			while (e > k && a4[e] == fill_u32) {
+				e--;
+			}
+		} else if (bytes == 1) {
+			while (k < n && row[k] == 0) {
+				k++;
+			}
+			if (k == n) {
+				continue;
+			}
+			while (e > k && row[e] == 0) {
+				e--;
+			}
+		} else {
+			// 8 or 12 bytes (all-zero fill): check 4-byte words per sample.
+			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
+			const int wps = bytes / 4;
+			auto is_zero = [&](int idx) {
+				const uint32_t *p = a4 + size_t(idx) * size_t(wps);
+				for (int q = 0; q < wps; q++) {
+					if (p[q] != 0) {
+						return false;
+					}
+				}
+				return true;
+			};
+			while (k < n && is_zero(k)) {
+				k++;
+			}
+			if (k == n) {
+				continue;
+			}
+			while (e > k && is_zero(e)) {
+				e--;
+			}
+		}
+		c.x0 = std::min(c.x0, r.x0 + k);
+		c.y0 = std::min(c.y0, j);
+		c.x1 = std::max(c.x1, r.x0 + e + 1);
+		c.y1 = std::max(c.y1, j + 1);
+	}
+	return c.empty() ? Rect{} : c;
+}
+
+static constexpr int KIND_HILL_ID = 1;
+static constexpr int KIND_RIDGE_ID = 2;
+static constexpr int KIND_LEVEL_ID = 17;
+
+/// Bit-exact Stage 1 compose over rect `r`, dispatching KIND_LEVEL / KIND_HILL / KIND_RIDGE to
+/// pure C++17 accelerated kernels in native/core/terra_open_core.{h,cpp} and all other kinds to
+/// their registered kernel. Preserves KIND_ERODE backward halo semantics identically to stamp_rect.
+static void compose_stamp_rect_fast(const Pass &ps, const Grid &g, const Rect &r, const StampOut &out) {
+	if (r.empty()) {
+		return;
+	}
+	const auto &prims = ps.stage_p[S_COMPOSE];
+	const auto &kinds = ps.stage_k[S_COMPOSE];
+	const auto &bounds = ps.stage_r[S_COMPOSE];
+	const auto &levels = ps.compose_levels;
+
+	auto apply_one = [&](size_t k, const Rect &b, const StampOut &target) {
+		const int kid = kinds[k]->id;
+		if (kid == KIND_LEVEL_ID && k < levels.size() && levels[k] != nullptr) {
+			ttopen::compose_level_rect(*levels[k], g, b, target.H, target.pitch, target.x0, target.y0);
+		} else if (kid == KIND_HILL_ID) {
+			ttopen::compose_hill_rect(*prims[k], g, b, target.H, target.pitch, target.x0, target.y0);
+		} else if (kid == KIND_RIDGE_ID) {
+			ttopen::compose_ridge_rect(*prims[k], g, b, target.H, target.pitch, target.x0, target.y0);
+		} else {
+			kinds[k]->apply(*prims[k], g, b, target);
+		}
+	};
+
+	bool has_erode = false;
+	for (size_t k = 0; k < prims.size(); k++) {
+		if (kinds[k]->id == KIND_ERODE && !bounds[k].inter(r).empty()) {
+			has_erode = true;
+			break;
+		}
+	}
+	if (!has_erode) {
+		for (int j = r.y0; j < r.y1; j++) {
+			const int64_t o = out.idx(r.x0, j, g.w);
+			const size_t n = size_t(r.x1 - r.x0);
+			if (out.H) {
+				std::memset(out.H + o, 0, n * sizeof(float));
+			}
+			if (out.SW) {
+				std::memset(out.SW + o, 0, n * sizeof(float));
+			}
+		}
+		for (size_t k = 0; k < prims.size(); k++) {
+			const Rect b = bounds[k].inter(r);
+			if (!b.empty()) {
+				apply_one(k, b, out);
+			}
+		}
+		return;
+	}
+
+	std::vector<Rect> need(prims.size());
+	Rect active = r;
+	for (int k = int(prims.size()) - 1; k >= 0; k--) {
+		const size_t ku = size_t(k);
+		need[ku] = bounds[ku].inter(active);
+		if (kinds[ku]->id == KIND_ERODE && !need[ku].empty()) {
+			active = active.unite(need[ku].grow(ERODE_HALO).clip(g.w, g.h));
+		}
+	}
+	const Rect work_r = active;
+	const bool use_local = (work_r.x0 < r.x0 || work_r.y0 < r.y0 || work_r.x1 > r.x1 || work_r.y1 > r.y1);
+	if (!use_local) {
+		for (int j = r.y0; j < r.y1; j++) {
+			const int64_t o = out.idx(r.x0, j, g.w);
+			const size_t n = size_t(r.x1 - r.x0);
+			if (out.H) {
+				std::memset(out.H + o, 0, n * sizeof(float));
+			}
+			if (out.SW) {
+				std::memset(out.SW + o, 0, n * sizeof(float));
+			}
+		}
+		for (size_t k = 0; k < prims.size(); k++) {
+			if (!need[k].empty()) {
+				apply_one(k, need[k], out);
+			}
+		}
+		return;
+	}
+
+	const int lw = work_r.x1 - work_r.x0;
+	const int lh = work_r.y1 - work_r.y0;
+	const size_t ln = size_t(lw) * size_t(lh);
+	std::vector<float> loc_h(out.H ? ln : 0, 0.0f);
+	std::vector<float> loc_sw(out.SW ? ln : 0, 0.0f);
+	StampOut loc;
+	loc.H = out.H ? loc_h.data() : nullptr;
+	loc.SW = out.SW ? loc_sw.data() : nullptr;
+	loc.pitch = lw;
+	loc.rows = lh;
+	loc.x0 = work_r.x0;
+	loc.y0 = work_r.y0;
+	for (size_t k = 0; k < prims.size(); k++) {
+		if (!need[k].empty()) {
+			apply_one(k, need[k], loc);
+		}
+	}
+	const size_t row_bytes = size_t(r.x1 - r.x0) * sizeof(float);
+	for (int j = r.y0; j < r.y1; j++) {
+		if (out.H) {
+			std::memcpy(out.H + out.idx(r.x0, j, g.w), loc.H + loc.idx(r.x0, j, g.w), row_bytes);
+		}
+		if (out.SW) {
+			std::memcpy(out.SW + out.idx(r.x0, j, g.w), loc.SW + loc.idx(r.x0, j, g.w), row_bytes);
+		}
+	}
 }
 
 static uint64_t fnv(const void *data, size_t n, uint64_t h = FNV_OFFSET) {
@@ -428,6 +654,9 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	}
 	for (std::vector<uint8_t> *a : { &PI, &PW, &CT }) {
 		a->assign(n * 4, 0);
+	}
+	for (int a = 0; a < A_COUNT; a++) {
+		fresh_init[a] = (ARRAYS[a].kind == K_SAMPLES);
 	}
 	prims.clear();
 	tail_broken = true;
@@ -1113,7 +1342,7 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 					ps.tail_k->apply(*ps.tail, g, b, out);
 				}
 			} else {
-				stamp_rect(ps.stage_p[S_COMPOSE], ps.stage_k[S_COMPOSE], ps.stage_r[S_COMPOSE], g, r, out);
+				compose_stamp_rect_fast(ps, g, r, out);
 			}
 			break;
 		}
@@ -1150,7 +1379,7 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 			paint_rect(ps.paint_p, ps.paint_l, ps.paint_r, g, r, PI.data(), PW.data(), ps.cache);
 			break;
 		case S_RULES:
-			rules_rect(rules, g, r, field_inputs(), CT.data());
+			ttopen::rules_rect_fast(rules, g, r, field_inputs(), CT.data());
 			break;
 		case S_HOLES: {
 			StampOut out;
@@ -1236,27 +1465,48 @@ int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
 		const ParFor par = [this](int n, const std::function<void(int)> &fn) { pool->run(n, fn); };
 		smooth_passes(g, b, Hraw.data(), SW.data(), par, smooth_f, smooth_H);
 	}
+	std::vector<bool> use_const_diff(outs.size(), false);
+	for (size_t q = 0; q < outs.size(); q++) {
+		use_const_diff[q] = ps.full && fresh_init[outs[q]];
+	}
 	pool->run(int(tiles.size()), [&](int k) {
 		int t = tiles[k];
 		const Rect &r = region.t[t];
 		const Rect d = doc_rect(r).clip(pplan.w, pplan.h);
-		std::vector<std::vector<uint8_t>> old(outs.size());
+		thread_local std::vector<std::vector<uint8_t>> tl_old;
+		if (tl_old.size() < outs.size()) {
+			tl_old.resize(outs.size());
+		}
 		for (size_t q = 0; q < outs.size(); q++) {
+			if (use_const_diff[q]) {
+				continue;
+			}
 			const bool doc = ARRAYS[outs[q]].kind == K_DOC;
 			if (!doc || !d.empty()) {
-				snap_bytes(array_data(outs[q]), ARRAYS[outs[q]].bytes, doc ? dg : g, doc ? d : r, old[q]);
+				snap_bytes(array_data(outs[q]), ARRAYS[outs[q]].bytes, doc ? dg : g, doc ? d : r, tl_old[q]);
 			}
 		}
 		rect_body(s.id, r, ps);
 		for (size_t q = 0; q < outs.size(); q++) {
 			const int a = outs[q];
+			const bool is_ln = (a == A_LN);
 			if (ARRAYS[a].kind != K_DOC) {
-				ps.changed[a].t[t] = diff_bytes(array_data(a), ARRAYS[a].bytes, g, r, old[q]);
+				ps.changed[a].t[t] = use_const_diff[q] ?
+						diff_const_bytes(array_data(a), ARRAYS[a].bytes, g, r, is_ln, terra::NO_LEVEL) :
+						diff_bytes(array_data(a), ARRAYS[a].bytes, g, r, tl_old[q]);
 			} else if (!d.empty()) {
-				ps.changed[a].t[t] = derive_rect(diff_bytes(array_data(a), ARRAYS[a].bytes, dg, d, old[q]));
+				const Rect dr = use_const_diff[q] ?
+						diff_const_bytes(array_data(a), ARRAYS[a].bytes, dg, d, false, 0.0f) :
+						diff_bytes(array_data(a), ARRAYS[a].bytes, dg, d, tl_old[q]);
+				ps.changed[a].t[t] = derive_rect(dr);
 			}
 		}
 	});
+	if (!tiles.empty()) {
+		for (int a : outs) {
+			fresh_init[a] = false;
+		}
+	}
 	// Mark changed tiles in the incremental checked-digest hashers after the parallel loop finishes.
 	for (int a : outs) {
 		const int slot = checked_slot(a);
@@ -1420,6 +1670,10 @@ void TerraDerive::ensure_intermediates() {
 	for (std::vector<uint8_t> *a : { &PI, &PW, &CT }) {
 		a->assign(n * 4, 0);
 	}
+	for (int a : { int(A_HRAW), int(A_SW), int(A_H0), int(A_H1), int(A_LN), int(A_HP), int(A_SL), int(A_DW),
+				 int(A_DP), int(A_DF), int(A_HB), int(A_CV), int(A_PM), int(A_FM), int(A_PI), int(A_PW), int(A_CT) }) {
+		fresh_init[a] = true;
+	}
 	if (pplan.on && pplan.w > 0 && pplan.h > 0) {
 		const size_t dn = size_t(pplan.w) * size_t(pplan.h);
 		for (std::vector<float> *a : { &SHB, &SHS, &SHT }) {
@@ -1431,6 +1685,10 @@ void TerraDerive::ensure_intermediates() {
 		SHD.assign(dn * 8, 0);
 		ZN.assign(dn * 4, 0);
 		ZC.assign(dn, 0);
+		for (int a : { int(A_SHB), int(A_SHS), int(A_SHG), int(A_SHT), int(A_SHD), int(A_RF), int(A_WD), int(A_ZN),
+					 int(A_ZC) }) {
+			fresh_init[a] = true;
+		}
 	}
 	intermediates_released = false;
 	tail_broken = true;
@@ -1522,6 +1780,15 @@ Dictionary TerraDerive::derive_now() {
 		ps.stage_p[k->stage].push_back(&p);
 		ps.stage_k[k->stage].push_back(k);
 		ps.stage_r[k->stage].push_back(k->shape() == KIND_STAMP ? influence(p) : Rect{});
+		if (k->stage == S_COMPOSE) {
+			if (k->id == KIND_LEVEL_ID) {
+				auto pl = std::make_unique<ttopen::PreparedLevel>();
+				ttopen::prepare_level(p, *pl);
+				ps.compose_levels.push_back(std::move(pl));
+			} else {
+				ps.compose_levels.push_back(nullptr);
+			}
+		}
 		if (is_river_kind(p.type)) {
 			ps.river_p.push_back(&p);
 		} else if (is_pond_kind(p.type)) {
@@ -1802,12 +2069,28 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 			return out;
 		}
 		uint8_t *w = out.ptrw();
-		int ox = int(tile % g.tx) * (TILE / 2) - 1, oy = int(tile / g.tx) * (TILE / 2) - 1;
+		const int ox = int(tile % g.tx) * (TILE / 2) - 1, oy = int(tile / g.tx) * (TILE / 2) - 1;
+		const bool fast_x = (ox >= 0 && ox + D <= pplan.w);
+		const bool fast_inner_x = (!fast_x && ox + 1 >= 0 && ox + D - 1 <= pplan.w);
+		const size_t row_bytes = size_t(D) * size_t(bytes);
+		const size_t inner_bytes = size_t(D - 2) * size_t(bytes);
 		for (int ly = 0; ly < D; ly++) {
-			int y = std::clamp(oy + ly, 0, pplan.h - 1);
-			for (int lx = 0; lx < D; lx++) {
-				int x = std::clamp(ox + lx, 0, pplan.w - 1);
-				std::memcpy(w + (ly * D + lx) * bytes, src + (int64_t(y) * pplan.w + x) * bytes, size_t(bytes));
+			const int y = std::clamp(oy + ly, 0, pplan.h - 1);
+			const uint8_t *srow = src + int64_t(y) * pplan.w * bytes;
+			uint8_t *drow = w + size_t(ly) * row_bytes;
+			if (fast_x) {
+				std::memcpy(drow, srow + int64_t(ox) * bytes, row_bytes);
+			} else if (fast_inner_x) {
+				const int x0 = std::clamp(ox, 0, pplan.w - 1);
+				const int x1 = std::clamp(ox + D - 1, 0, pplan.w - 1);
+				std::memcpy(drow, srow + int64_t(x0) * bytes, size_t(bytes));
+				std::memcpy(drow + size_t(bytes), srow + int64_t(ox + 1) * bytes, inner_bytes);
+				std::memcpy(drow + size_t(D - 1) * size_t(bytes), srow + int64_t(x1) * bytes, size_t(bytes));
+			} else {
+				for (int lx = 0; lx < D; lx++) {
+					const int x = std::clamp(ox + lx, 0, pplan.w - 1);
+					std::memcpy(drow + size_t(lx) * size_t(bytes), srow + int64_t(x) * bytes, size_t(bytes));
+				}
 			}
 		}
 		return out;
@@ -2102,6 +2385,7 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 	}
 	join_hash();
 	gen++;
+	fresh_init[a] = false;
 	coat_cache.clear();
 	tail_broken = true;
 	int64_t o = j * g.w + i;
@@ -2690,6 +2974,24 @@ int64_t TerraDerive::open_paint_line(const Dictionary &params, const Variant &su
 	return ttopen::paint_line(p, arr->ptrw(), size_t(arr->size()), bool(params.get("allow_threads", true)));
 }
 
+Dictionary TerraDerive::doc_water_levels_wet() const {
+	Dictionary out;
+	if (g.w < 2 || g.h < 2 || H2.empty() || WL.empty()) {
+		return out;
+	}
+	const int dw = (g.w + 1) / 2;
+	const int dh = (g.h + 1) / 2;
+	const int64_t n = int64_t(dw) * int64_t(dh);
+	PackedFloat32Array levels;
+	PackedByteArray wet;
+	levels.resize(n);
+	wet.resize(n);
+	ttopen::derived_water_levels_wet(g, H2.data(), WL.data(), dw, dh, levels.ptrw(), wet.ptrw());
+	out["levels"] = levels;
+	out["wet"] = wet;
+	return out;
+}
+
 void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("river_course", "kind", "data"), &TerraDerive::river_course);
 	ClassDB::bind_method(D_METHOD("snap_preview", "pts", "hw"), &TerraDerive::snap_preview);
@@ -2744,6 +3046,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("write_doc", "name", "rect", "target"), &TerraDerive::write_doc);
 	ClassDB::bind_method(D_METHOD("doc_moved", "rect", "columns", "heights", "snapped", "eps"), &TerraDerive::doc_moved);
 	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
+	ClassDB::bind_method(D_METHOD("doc_water_levels_wet"), &TerraDerive::doc_water_levels_wet);
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);

@@ -481,10 +481,229 @@ static void bench_512m() {
 			zone_ms);
 }
 
+static void test_perf10_compose_and_rules_bit_exact() {
+	// 1. KIND_LEVEL: 200 overlapping flatten dabs (triggers 64x64 suffix proof) + tier run + hostile NaN/Inf/neg sec.
+	terra::Grid g;
+	g.init(160, 160, 20.0, 20.0);
+	const size_t n = size_t(g.w) * size_t(g.h);
+	std::vector<float> h_ref(n), h_fast(n);
+	uint32_t rng = 987654u;
+	for (size_t i = 0; i < n; i++) {
+		const float v = -8.0f + 16.0f * (float(lcg(rng) & 0xffffu) / 65535.0f);
+		h_ref[i] = v;
+		h_fast[i] = v;
+	}
+	terra::Prim lp;
+	lp.id = 3;
+	lp.type = 17;
+	// 160 overlapping flatten dabs with gradual slope & flat head (exercises suffix + eq-skip + fallback).
+	for (int d = 0; d < 160; d++) {
+		const float ax = -8.0f + float(d) * 0.1f;
+		const float az = -6.0f + float(d) * 0.08f;
+		const float bx = ax + 0.1f;
+		const float bz = az + 0.08f;
+		const float rad = 9.5f;
+		const float ty = d < 40 ? -3.25f : (-3.25f + float(d - 40) * 0.01f);
+		const float sec = (d == 159) ? 12.0f : 1.0f; // last dab has k_scale < -36 (tests scalar fallback)
+		lp.d.insert(lp.d.end(), { ax, az, bx, bz, rad, ty, sec, 0.0f });
+	}
+	// Tier up run + tier cut run.
+	for (int d = 0; d < 12; d++) {
+		lp.d.insert(lp.d.end(), { -4.0f + d * 0.5f, 3.0f, -3.5f + d * 0.5f, 3.5f, 2.5f, 4.5f, 1.0f, 1.0f });
+	}
+	for (int d = 0; d < 8; d++) {
+		lp.d.insert(lp.d.end(), { 1.0f + d * 0.4f, -3.0f, 1.4f + d * 0.4f, -2.5f, 2.0f, -4.0f, 1.0f, 2.0f });
+	}
+	// Reference level evaluation (mirrors terra_kind_level.cpp).
+	auto ref_flatten = [&](size_t k, std::vector<float> &H) {
+		const double ax = lp.d[k], az = lp.d[k + 1], bx = lp.d[k + 2], bz = lp.d[k + 3];
+		const double rad = lp.d[k + 4], target = lp.d[k + 5], sec = lp.d[k + 6];
+		const terra::Rect b =
+				g.rect_world(std::min(ax, bx) - rad, std::min(az, bz) - rad, std::max(ax, bx) + rad,
+						std::max(az, bz) + rad);
+		for (int j = b.y0; j < b.y1; j++) {
+			for (int i = b.x0; i < b.x1; i++) {
+				const double sx = bx - ax, sz = bz - az;
+				const double px = g.wx(i) - ax, pz = g.wz(j) - az;
+				const double l2 = sx * sx + sz * sz;
+				const double t = l2 > 0.0 ? std::clamp((px * sx + pz * sz) / l2, 0.0, 1.0) : 0.0;
+				const double dx = px - sx * t, dz = pz - sz * t;
+				const double t2 = (dx * dx + dz * dz) / (rad * rad);
+				if (t2 >= 1.0) {
+					continue;
+				}
+				const double w = (1.0 - t2) * (1.0 - t2);
+				const double a = 1.0 - terra::det_exp(-4.0 * w * sec);
+				float &h = H[size_t(j) * g.w + i];
+				h = float(h + (target - h) * a);
+			}
+		}
+	};
+	for (int d = 0; d < 160; d++) {
+		ref_flatten(size_t(d) * 8, h_ref);
+	}
+	PreparedLevel pl_flat;
+	terra::Prim lp_flat = lp;
+	lp_flat.d.resize(160 * 8);
+	prepare_level(lp_flat, pl_flat);
+	compose_level_rect(pl_flat, g, g.all(), h_fast.data(), 0, 0, 0);
+	for (size_t i = 0; i < n; i++) {
+		check(std::memcmp(&h_ref[i], &h_fast[i], 4) == 0, "compose_level_rect flatten bit-exact");
+	}
+	// Check tiled (128x128) compose_level_rect matches whole-map bit-for-bit including tier runs.
+	std::vector<float> h_whole = h_ref;
+	std::vector<float> h_tiled = h_ref;
+	PreparedLevel pl_all;
+	prepare_level(lp, pl_all);
+	compose_level_rect(pl_all, g, g.all(), h_whole.data(), 0, 0, 0);
+	for (int t = 0; t < g.ntiles(); t++) {
+		compose_level_rect(pl_all, g, g.tile_rect(t), h_tiled.data(), 0, 0, 0);
+	}
+	for (size_t i = 0; i < n; i++) {
+		check(std::memcmp(&h_whole[i], &h_tiled[i], 4) == 0, "compose_level_rect tile-seam bit-exact");
+	}
+
+	// Hostile NaN/Inf/huge floats in KIND_LEVEL must never UB or crash.
+	terra::Prim hostile;
+	hostile.id = 99;
+	hostile.type = 17;
+	const float qnan = std::numeric_limits<float>::quiet_NaN();
+	const float pinf = std::numeric_limits<float>::infinity();
+	hostile.d = { qnan, 0.0f, 1.0f, 1.0f, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1e20f, -1e20f, pinf, 1.0f, -5.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
+	PreparedLevel pl_hostile;
+	prepare_level(hostile, pl_hostile);
+	std::vector<float> h_hostile(n, 1.0f);
+	compose_level_rect(pl_hostile, g, g.all(), h_hostile.data(), 0, 0, 0);
+
+	// 2. KIND_HILL bit-exact (prof=2.3, prof=2.0, prof=1.0, prof=-1.0 mesa, prof=-2.0 crater).
+	for (float prof : { 2.3f, 2.0f, 1.0f, 0.0f, -1.0f, -2.0f }) {
+		terra::Prim hp;
+		hp.id = 1;
+		hp.type = 1;
+		hp.d = { 1.25f, -0.75f, 6.5f, 7.2f, prof };
+		std::vector<float> a(n, -1.5f), b(n, -1.5f);
+		compose_hill_rect(hp, g, g.all(), a.data(), 0, 0, 0);
+		for (int j = 0; j < g.h; j++) {
+			for (int i = 0; i < g.w; i++) {
+				const double dx = g.wx(i) - double(hp.d[0]), dz = g.wz(j) - double(hp.d[1]);
+				const double t2 = (dx * dx + dz * dz) / (double(hp.d[3]) * double(hp.d[3]));
+				if (t2 >= 1.0) {
+					continue;
+				}
+				double pr = 0.0;
+				if (prof >= 0.0f) {
+					pr = terra::det_pow(1.0 - t2, double(prof));
+				} else {
+					const double t = std::sqrt(std::max(0.0, t2));
+					if (prof > -1.5f) {
+						pr = t <= 0.55 ? 1.0 : (t < 0.85 ? 1.0 - 0.88 * terra::smoothstep(0.55, 0.85, t) :
+														   0.12 * (1.0 - (t - 0.85) / 0.15) * (1.0 - (t - 0.85) / 0.15));
+					} else {
+						pr = t < 0.72 ? (-1.0 + 1.32 * terra::smoothstep(0.0, 1.0, (t / 0.72) * (t / 0.72))) :
+										(0.32 * (1.0 - terra::smoothstep(0.0, 1.0, (t - 0.72) / 0.28)));
+					}
+				}
+				float &hv = b[size_t(j) * g.w + i];
+				hv = float(hv + double(hp.d[2]) * pr);
+			}
+		}
+		for (size_t i = 0; i < n; i++) {
+			check(std::memcmp(&a[i], &b[i], 4) == 0, "compose_hill_rect bit-exact");
+		}
+	}
+
+	// 3. KIND_RIDGE bit-exact (prof=2.0 valley trough, prof=2.3).
+	for (float prof : { 2.0f, 2.3f }) {
+		terra::Prim rp;
+		rp.id = 2;
+		rp.type = 2;
+		rp.d = { -5.0f, 6.5f, prof, -7.0f, -4.0f, 0.5f, 1.0f, 7.5f, 5.0f };
+		std::vector<float> a(n, 2.0f), b(n, 2.0f);
+		compose_ridge_rect(rp, g, g.all(), a.data(), 0, 0, 0);
+		terra::Line l;
+		l.x = { -7.0, 0.5, 7.5 };
+		l.z = { -4.0, 1.0, 5.0 };
+		for (int j = 0; j < g.h; j++) {
+			for (int i = 0; i < g.w; i++) {
+				double best = 1e30, t;
+				for (int s = 0; s < 2; s++) {
+					best = std::min(best, terra::seg_d2(l, s, g.wx(i), g.wz(j), t));
+				}
+				const double t2 = best / (6.5 * 6.5);
+				if (t2 >= 1.0) {
+					continue;
+				}
+				float &hv = b[size_t(j) * g.w + i];
+				hv = float(hv + (-5.0) * terra::det_pow(1.0 - t2, double(prof)));
+			}
+		}
+		for (size_t i = 0; i < n; i++) {
+			check(std::memcmp(&a[i], &b[i], 4) == 0, "compose_ridge_rect bit-exact");
+		}
+	}
+
+	// 4. rules_rect_fast bit-exact + derived_water_levels_wet.
+	std::vector<float> H2(n), WL(n), SL(n), DW(n), DP(n, 3.0f), DF(n, 3.0f), CV(n, 0.0f), LN(n, terra::NO_LEVEL);
+	std::vector<uint8_t> PI(n * 4, 2), PW(n * 4, 0), PM(n, 0);
+	const float cap_f = float(double(terra::DIST_CAP_WATER) * g.step_min());
+	for (size_t i = 0; i < n; i++) {
+		H2[i] = float(int(i % 20) - 10) * 0.25f;
+		WL[i] = (i % 7 == 0) ? (H2[i] + 0.5f) : (H2[i] - 1.0f);
+		SL[i] = float(i % 60);
+		DW[i] = (i % 5 == 0) ? float(i % 6) * 0.5f : cap_f;
+		PW[i * 4] = uint8_t((i % 11 == 0) ? 200 : 0);
+	}
+	std::vector<terra::Rule> rules;
+	{
+		terra::Rule r0;
+		r0.cls = 0;
+		rules.push_back(r0);
+		terra::Rule r1;
+		r1.cls = 3;
+		r1.terms.push_back(terra::Term{ terra::F_SLOPE, 30.0f, 1e9f, 4.0f });
+		rules.push_back(r1);
+		terra::Rule r2;
+		r2.cls = 5;
+		r2.wet = terra::WET_SHORE;
+		r2.terms.push_back(terra::Term{ terra::F_BANK, -1e9f, 1.5f, 0.4f });
+		rules.push_back(r2);
+		terra::Rule r3;
+		r3.cls = -1;
+		r3.terms.push_back(terra::Term{ terra::F_PAINT, 0.1f, 1e9f, 0.05f });
+		rules.push_back(r3);
+	}
+	terra::FieldInputs fin{ H2.data(), WL.data(), SL.data(), DW.data(), DP.data(), DF.data(), PW.data(), PM.data(),
+		PI.data(), CV.data(), LN.data() };
+	std::vector<uint8_t> ct_fast(n * 4, 0), ct_tiled(n * 4, 0);
+	rules_rect_fast(rules, g, g.all(), fin, ct_fast.data());
+	for (int t = 0; t < g.ntiles(); t++) {
+		rules_rect_fast(rules, g, g.tile_rect(t), fin, ct_tiled.data());
+	}
+	check(ct_fast == ct_tiled, "rules_rect_fast tile parity");
+
+	const int dw = (g.w + 1) / 2, dh = (g.h + 1) / 2;
+	std::vector<float> dlev(size_t(dw) * dh);
+	std::vector<uint8_t> dwet(size_t(dw) * dh);
+	derived_water_levels_wet(g, H2.data(), WL.data(), dw, dh, dlev.data(), dwet.data());
+	for (int b = 0; b < dh; b++) {
+		for (int a = 0; a < dw; a++) {
+			const int64_t o = int64_t(2 * b) * g.w + 2 * a;
+			const size_t idx = size_t(b) * dw + a;
+			if (WL[o] > H2[o]) {
+				check(dwet[idx] == 1 && dlev[idx] == WL[o], "derived_water_levels_wet wet");
+			} else {
+				check(dwet[idx] == 0 && std::isinf(dlev[idx]) && dlev[idx] < 0.0f, "derived_water_levels_wet dry");
+			}
+		}
+	}
+}
+
 int main() {
 	test_zones_partial_and_mt_parity();
 	test_cover_sparse_open_line_mt_parity();
 	test_hostile_safety();
+	test_perf10_compose_and_rules_bit_exact();
 	bench_512m();
 	std::printf("terra_open_core_test: ALL PASSED\n");
 	return 0;

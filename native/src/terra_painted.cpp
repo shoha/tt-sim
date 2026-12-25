@@ -366,6 +366,7 @@ bool TerraDerive::set_painted_plan(const Dictionary &plan) {
 	pplan = p;
 	// Kept when the grid is the same, so the next derive's diff is the real change; the maps a plan
 	// leaves out are zero.
+	const bool first_alloc = SHB.empty();
 	const size_t n = size_t(p.w) * p.h;
 	for (std::vector<float> *a : { &SHB, &SHS, &SHT }) {
 		a->resize(n, 0.0f);
@@ -376,11 +377,19 @@ bool TerraDerive::set_painted_plan(const Dictionary &plan) {
 	SHD.resize(n * 8, 0);
 	ZN.resize(n * 4, 0);
 	ZC.resize(n, 0);
+	if (first_alloc) {
+		for (int a : { int(A_SHB), int(A_SHS), int(A_SHG), int(A_SHT), int(A_SHD), int(A_RF), int(A_WD), int(A_ZN),
+					 int(A_ZC) }) {
+			fresh_init[a] = true;
+		}
+	}
 	if (!p.zone) {
 		std::fill(ZN.begin(), ZN.end(), 0);
+		fresh_init[A_ZN] = false;
 	}
 	if (!p.zone || !p.char_any) {
 		std::fill(ZC.begin(), ZC.end(), 0);
+		fresh_init[A_ZC] = false;
 	}
 	const size_t loop = size_t(skirt_count(p)) * (SKIRT_RINGS + 1);
 	sk_pos.resize(loop * 3, 0.0f);
