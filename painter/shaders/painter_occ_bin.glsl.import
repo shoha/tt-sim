@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ds8vpbt4vnbcd"
+path="res://.godot/imported/painter_occ_bin.glsl-9828a2fe728280d0795b3738272fea6b.res"
+
+[deps]
+
+source_file="res://painter/shaders/painter_occ_bin.glsl"
+dest_files=["res://.godot/imported/painter_occ_bin.glsl-9828a2fe728280d0795b3738272fea6b.res"]
+
+[params]
+

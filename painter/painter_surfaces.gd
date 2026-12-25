@@ -153,6 +153,8 @@ var _path_presence := PainterPathPresence.new()
 var _paint_version := 0
 ## Compact RF waterline height texture shared with structures & props for 0.35 m wet-bank darkening.
 var _water_level_tex: ImageTexture = null
+var _water_level_cache: Dictionary = {}
+var _water_level_doc_id: int = 0
 ## Monotonic water revision and cached bind keys so scrubs/non-water rebuilds skip _bind_wet().
 var _wet_rev := 0
 var _wet_key: Array = []
@@ -181,14 +183,13 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	var same_map := map != null and map == _map
 	if not same_map:
 		release()
-	var sheet := PainterSheet.load_sheet(str(state.get("sheet", "")))
-	if map == null or not sheet.has(str(state.get("mood", ""))):
+	var raw_sheet_id := str(state.get("sheet", ""))
+	var sheet := PainterSheet.load_sheet(raw_sheet_id)
+	var mood := str(state.get("mood", ""))
+	if map == null or not sheet.has(mood):
 		return false
-	applied = {
-		"sheet": str(state["sheet"]),
-		"mood": str(state["mood"]),
-		"elevation": float(state.get("elevation", 45.0))
-	}
+	var elevation := float(state.get("elevation", 45.0))
+	applied = {"sheet": raw_sheet_id, "mood": mood, "elevation": elevation}
 	if _map == null:
 		_map = map
 		_bind()
@@ -197,18 +198,21 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	# The map's own sheet: on a stated floor its loose stones take the floor's stone
 	# (PainterSheet.floor_id), for every painter this one hands `applied` to.
 	if is_instance_valid(_terrain) and _terrain.document != null:
-		applied["sheet"] = PainterSheet.floor_id(applied["sheet"], _terrain.document.base_surface)
+		var floor_sheet := PainterSheet.floor_id(raw_sheet_id, _terrain.document.base_surface)
+		if floor_sheet != raw_sheet_id:
+			applied["sheet"] = floor_sheet
+			sheet = PainterSheet.load_sheet(floor_sheet)
 	var species_count := _species_count()
 	if not same_map or species_count != _species_seen:
 		_paint_species()
 		_species_seen = species_count
-	_retone()
+	_retone(sheet)
+	var is_bare := PainterSheet.number(sheet, mood, "leaf-keep", elevation) < 0.999
 	if same_map and _trees != null and _trees.is_active():
-		_trees.retone(
-			PainterSheet.load_sheet(applied["sheet"]), applied["mood"], applied["elevation"]
-		)
+		_field.retone_trees(_trees, applied["sheet"], sheet, mood, elevation, is_bare)
 	else:
 		_paint_trees()
+		_field.note_tree_tone_key(applied["sheet"], mood, is_bare)
 	_marks.sync(self)
 	if not same_map or _glb == null:
 		_glb = _glb if _glb != null else PainterGlbMap.new()
@@ -216,10 +220,9 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	else:
 		_glb.applied = applied
 	_buildings = _buildings if _buildings != null else PainterBuildings.new()
-	_buildings.paint(_map, applied)
 	_village = _village if _village != null else PainterVillage.new()
-	_village.paint(_map, applied)
-	_ground_occlusion(not same_map)
+	_field.paint_aux(_buildings, _village, _map, applied, same_map)
+	_ground_occlusion(not same_map, sheet)
 	_water = _water if _water != null else PainterWater.new()
 	_water.paint(_map, applied)
 	_water.set_storm_darkness(_storm_darkness)
@@ -267,6 +270,8 @@ func release() -> void:
 		if host != null:
 			host.call(&"release")
 	_set_water_field(null)
+	_field.cancel_tree_tone()
+	_field.cancel_scrub_aux()
 	_clear_wet_bindings()
 	set_contour_overlay(0, 1.5)
 	_glb_ground.clear()
@@ -306,6 +311,8 @@ func release() -> void:
 	_path_held_dirty = Rect2i()
 	_path_whole = true
 	_water_level_tex = null
+	_water_level_cache.clear()
+	_water_level_doc_id = 0
 	applied = {}
 
 
@@ -514,14 +521,14 @@ func _on_species_added(_materials: Array[ShaderMaterial]) -> void:
 
 ## Starts (or re-tones) the contact occlusion host (PainterOcclusion) and follows what changes its
 ## footprints: the painted trees' installs, the structures coming and going.
-func _ground_occlusion(bind_now: bool = true) -> void:
+func _ground_occlusion(bind_now: bool = true, sheet: Dictionary = {}) -> void:
 	if _occlusion == null:
 		_occlusion = PainterOcclusion.new()
 		bind_now = true
 	if bind_now:
 		_occlusion.bind(self, _map)
-	var sheet := PainterSheet.load_sheet(applied["sheet"])
-	_occlusion.retone(sheet, applied["mood"], applied["elevation"])
+	var use_sheet := sheet if not sheet.is_empty() else PainterSheet.load_sheet(applied["sheet"])
+	_occlusion.retone(use_sheet, applied["mood"], applied["elevation"])
 	if _trees != null and not _trees.changed.is_connected(_queue_occlusion):
 		_trees.changed.connect(_queue_occlusion)
 	var structures: Node = _buildings._structures if _buildings != null else null
@@ -950,6 +957,8 @@ func _bind_wet() -> void:
 ## so switching from a wet map to a dry authored or dry GLB map never leaks stale wet textures.
 func _clear_wet_bindings() -> void:
 	_water_level_tex = null
+	_water_level_cache.clear()
+	_water_level_doc_id = 0
 	_wet_key = []
 	_wet_bind_key = []
 	_wet_rev += 1
@@ -997,23 +1006,27 @@ func _on_water_field_updated() -> void:
 		_bind_wet()
 
 
-## Builds a compact (<= 256 px) nearest-filtered FORMAT_RF texture storing local waterline Y meters
-## (dilated over the bank apron so piers/walls beside water read exact waterline height; -1000 dry).
-@warning_ignore("integer_division")
+## Builds or incrementally updates the compact (<= 256 px) FORMAT_RF waterline height texture
+## using PainterGroundField.update_water_level_grid()'s sparse frontier dilation and dirty-rect
+## fast path.
 func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture:
 	var sx := doc.samples_x()
 	var sz := doc.samples_z()
 	var n := sx * sz
 	if not has_wet or sx < 2 or sz < 2:
 		_water_level_tex = null
+		_water_level_cache.clear()
 		return null
 	var levels := PackedFloat32Array()
 	var wf_w := PackedFloat32Array()
+	var dirty_rect := Rect2i()
 	if _water != null and _water.field() != null and _water.field().field != null:
-		var wf: WaterField = _water.field().field
+		var pwf := _water.field()
+		var wf: WaterField = pwf.field
 		if wf.ew.size() == n and wf.w.size() == n:
 			levels = wf.ew
 			wf_w = wf.w
+			dirty_rect = pwf.last_changed_rect
 	if levels.size() != n and is_instance_valid(_map):
 		var aw := _map.get_node_or_null(NodePath(AuthoredWater.NODE_NAME)) as AuthoredWater
 		if aw != null and aw.levels.size() == n:
@@ -1022,54 +1035,22 @@ func _build_water_level_texture(doc: MapDocument, has_wet: bool) -> ImageTexture
 		levels = WaterGeometry.levels(doc)
 	if levels.size() != n:
 		_water_level_tex = null
+		_water_level_cache.clear()
 		return null
-	var stride := maxi(1, ceili(float(maxi(sx, sz)) / 256.0))
-	var nx := maxi(2, ceili(float(sx) / float(stride)))
-	var nz := maxi(2, ceili(float(sz) / float(stride)))
-	var grid := PackedFloat32Array()
-	grid.resize(nx * nz)
-	grid.fill(-1000.0)
-	var heights := doc.heights
-	var has_h := heights.size() == n
-	var has_wf_w := wf_w.size() == n
-	var dry_cut := WaterGeometry.DRY * 0.5
-	var any := false
-	for j in nz:
-		var src_row := mini(j * stride, sz - 1) * sx
-		var dst_row := j * nx
-		for i in nx:
-			var at := src_row + mini(i * stride, sx - 1)
-			if (wf_w[at] if has_wf_w else levels[at]) > dry_cut:
-				var lv := levels[at]
-				if not has_h or lv > heights[at] - 0.05:
-					grid[dst_row + i] = lv
-					any = true
-	if not any:
+	var doc_id := doc.get_instance_id()
+	if doc_id != _water_level_doc_id:
+		_water_level_cache.clear()
+		_water_level_doc_id = doc_id
+		dirty_rect = Rect2i()
+	var res := PainterGroundField.update_water_level_grid(
+		_water_level_cache, sx, sz, doc.sample_step(), levels, wf_w, doc.heights, dirty_rect
+	)
+	if not bool(res.get("any", false)):
 		_water_level_tex = null
 		return null
-	# Dilate waterline height across the full 1.5 m bank apron so nearest-filtered samples on any
-	# structure/prop texel with water_weights.a > 0.15 always read a valid waterline Y.
-	var step := doc.sample_step()
-	var dilate_passes := maxi(4, ceili(1.5 / maxf(minf(step.x, step.y) * float(stride), 0.25)))
-	var tmp := grid.duplicate()
-	for _pass in dilate_passes:
-		for j in nz:
-			var row := j * nx
-			for i in nx:
-				var best := grid[row + i]
-				if best <= -900.0:
-					var nb := maxf(grid[row + maxi(i - 1, 0)], grid[row + mini(i + 1, nx - 1)])
-					best = maxf(best, nb)
-				tmp[row + i] = best
-		for j in nz:
-			var row := j * nx
-			for i in nx:
-				var best := tmp[row + i]
-				if best <= -900.0:
-					var ua := tmp[maxi(j - 1, 0) * nx + i]
-					var ub := tmp[mini(j + 1, nz - 1) * nx + i]
-					best = maxf(best, maxf(ua, ub))
-				grid[row + i] = best
+	var nx: int = res["nx"]
+	var nz: int = res["nz"]
+	var grid: PackedFloat32Array = res["grid"]
 	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, grid.to_byte_array())
 	var t := _water_level_tex
 	var reuse := t != null and t.get_width() == nx and t.get_height() == nz
@@ -1236,25 +1217,28 @@ static func stand_in_of(original: Material, entry: Dictionary, height: float) ->
 # ---------------------------------------------------------------- tones
 
 
-func _retone() -> void:
+func _retone(sheet_in: Dictionary = {}) -> void:
 	if applied.is_empty():
 		return
-	var sheet := PainterSheet.load_sheet(applied["sheet"])
+	var sheet := sheet_in if not sheet_in.is_empty() else PainterSheet.load_sheet(applied["sheet"])
 	var mood: String = applied["mood"]
 	var elevation: float = applied["elevation"]
 	_tone_ground(sheet, mood, elevation)
-	for swap: Array in _swapped:
-		PainterPlantTone.tone(swap[3], swap[4], sheet, mood, elevation)
+	PainterGroundField.retone_plants(_swapped, sheet, mood, elevation)
 	if _glb != null:
 		_glb.retone(sheet, mood, elevation)
+
+
+## Lands any in-flight async tree-tone worker bake synchronously (tests & probes).
+func finish_tree_tone() -> bool:
+	return _field.finish_tree_tone()
 
 
 func _tone_new(added: Array) -> void:
 	if applied.is_empty() or added.is_empty():
 		return
 	var sheet := PainterSheet.load_sheet(applied["sheet"])
-	for swap: Array in added:
-		PainterPlantTone.tone(swap[3], swap[4], sheet, applied["mood"], applied["elevation"])
+	PainterGroundField.retone_plants(added, sheet, applied["mood"], applied["elevation"])
 
 
 func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
@@ -1267,7 +1251,6 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		if GroundRoles.DERIVED.has(role):
 			base = PainterTones.derived(sheet, mood, role, elevation)
 		elif role == "rock":
-			# The cliff stone (PainterGroundPaths): its own tone and a lighter, less pulled shade.
 			base = PainterGroundPaths.cliff_tone(sheet, mood, elevation, _cliff_surface)
 			pull = PainterSheet.number(sheet, mood, "cliff-pull", elevation)
 			shade_lift = PainterSheet.number(sheet, mood, "cliff-shade-lift", elevation)
@@ -1280,34 +1263,45 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 			colors.append(GroundRoles.char_of(c) if role == "char" else c)
 		lit.append_array([colors[0], colors[1]])
 		shade.append_array([colors[2], colors[3]])
-	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)
-	var tone := func(role: String) -> Vector3:
-		return PainterTones.linear(PainterSheet.tone(sheet, mood, role, elevation))
+	var cliff_edge := PainterSheet.number(sheet, mood, "cliff-edge", elevation)
+	var cliff_strata := PainterSheet.number(sheet, mood, "cliff-strata", elevation)
+	var litter_col := PainterTones.linear(PainterSheet.tone(sheet, mood, "litter", elevation))
+	var drift_col := PainterTones.linear(PainterSheet.tone(sheet, mood, "drift", elevation))
+	var drift := PainterSheet.number(sheet, mood, "drift-marks", elevation)
+	var litter := PainterSheet.number(sheet, mood, "litter-marks", elevation)
+	var patches := PainterSheet.number(sheet, mood, "patches", elevation)
+	var marks := PainterSheet.number(sheet, mood, "marks", elevation)
+	var mark_thin := PainterSheet.number(sheet, mood, "mark-thin", elevation)
+	var mark_px := Vector2(
+		PainterSheet.number(sheet, mood, "mark-px-lo", elevation),
+		PainterSheet.number(sheet, mood, "mark-px-hi", elevation)
+	)
+	var cut_amp := PainterSheet.number(sheet, mood, "cut", elevation)
+	var key_lit := PainterScene.key_lit_in(sheet, mood, elevation)
+	var bank_warm := PainterBankMap.warmth(elevation)
+	var sdir := _stroke_dir()
+	var foot_col := PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))
 	var grounds := ground_materials()
 	var paths := PainterGroundPaths.tones(sheet, mood, elevation, _path_ids)
 	for material: ShaderMaterial in grounds:
 		material.set_shader_parameter(&"g_lit", lit)
 		material.set_shader_parameter(&"g_shd", shade)
 		PainterGroundPaths.set_tones(material, paths)
-		material.set_shader_parameter(&"cliff_edge", num.call("cliff-edge"))
-		material.set_shader_parameter(&"cliff_strata", num.call("cliff-strata"))
-		material.set_shader_parameter(&"litter_col", tone.call("litter"))
-		material.set_shader_parameter(&"drift_col", tone.call("drift"))
-		material.set_shader_parameter(&"drift", num.call("drift-marks"))
-		material.set_shader_parameter(&"litter", num.call("litter-marks"))
-		material.set_shader_parameter(&"patches", num.call("patches"))
-		material.set_shader_parameter(&"marks", num.call("marks"))
-		material.set_shader_parameter(&"mark_thin", num.call("mark-thin"))
-		material.set_shader_parameter(
-			&"mark_px", Vector2(num.call("mark-px-lo"), num.call("mark-px-hi"))
-		)
-		material.set_shader_parameter(&"cut_amp", num.call("cut"))
-		material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
-		material.set_shader_parameter(&"bank_warm", PainterBankMap.warmth(elevation))
-		material.set_shader_parameter(&"stroke_dir", _stroke_dir())
-		material.set_shader_parameter(
-			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))
-		)
+		material.set_shader_parameter(&"cliff_edge", cliff_edge)
+		material.set_shader_parameter(&"cliff_strata", cliff_strata)
+		material.set_shader_parameter(&"litter_col", litter_col)
+		material.set_shader_parameter(&"drift_col", drift_col)
+		material.set_shader_parameter(&"drift", drift)
+		material.set_shader_parameter(&"litter", litter)
+		material.set_shader_parameter(&"patches", patches)
+		material.set_shader_parameter(&"marks", marks)
+		material.set_shader_parameter(&"mark_thin", mark_thin)
+		material.set_shader_parameter(&"mark_px", mark_px)
+		material.set_shader_parameter(&"cut_amp", cut_amp)
+		material.set_shader_parameter(&"key_lit", key_lit)
+		material.set_shader_parameter(&"bank_warm", bank_warm)
+		material.set_shader_parameter(&"stroke_dir", sdir)
+		material.set_shader_parameter(&"foot_col", foot_col)
 		material.set_shader_parameter(&"contour_overlay_mode", _contour_mode)
 		material.set_shader_parameter(&"contour_step_m", _contour_step_m)
 	_paint_version += 1

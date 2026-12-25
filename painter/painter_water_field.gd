@@ -142,6 +142,8 @@ var arrival := PainterWaterArrival.new()
 var flow_bytes := PackedByteArray()
 var flow_size := Vector2i.ZERO
 var flow_revision := 0
+## Sample-space dirty rect of the update currently emitting `field_updated` (empty for whole).
+var last_changed_rect := Rect2i()
 
 var _map: Node3D = null
 var _terrain: AuthoredTerrain = null
@@ -282,6 +284,7 @@ func detach() -> void:
 	_rects.clear()
 	_pond_mask = PackedByteArray()
 	_dirty = Rect2i()
+	last_changed_rect = Rect2i()
 	_map = null
 	_terrain = null
 	_water = null
@@ -482,12 +485,14 @@ func _build_mesh() -> void:
 	var built := WaterFieldMesh.build(field)
 	if not _install_mesh(built, t0):
 		_clear_flow()
+		last_changed_rect = Rect2i()
 		flow_revision += 1
 		field_updated.emit()
 		return
 	var t1 := Time.get_ticks_usec()
 	_pack.take(PainterWaterPack.pack(field, DEPTH_FLOOR), field, _material, true)
 	_sync_document_flow(_terrain.document)
+	last_changed_rect = Rect2i()
 	flow_revision += 1
 	field_updated.emit()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
@@ -837,8 +842,10 @@ func _install_job(job: Dictionary) -> void:
 		_sync_document_flow(_terrain.document)
 	else:
 		_clear_flow()
+	last_changed_rect = changed if drawn else Rect2i()
 	flow_revision += 1
 	field_updated.emit()
+	last_changed_rect = Rect2i()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 
@@ -1225,8 +1232,10 @@ func _install_source_job(job: Dictionary) -> void:
 				_clear_flow()
 		else:
 			_clear_flow()
+		last_changed_rect = changed if any else Rect2i()
 		flow_revision += 1
 		field_updated.emit()
+		last_changed_rect = Rect2i()
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 	TerraBridge.note("water", int(job.get("sample", -1)))

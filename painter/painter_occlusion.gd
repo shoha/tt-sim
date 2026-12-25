@@ -125,10 +125,6 @@ const BASE := "base-dark"
 const TOKEN_CONTACT := "pool-token-contact"
 const TOKEN_CAST := "pool-token-cast"
 const TOKEN_SEAT := "token-seat"
-const _SCATTER_SIGS: Array[StringName] = [
-	&"cells_applied", &"species_added", &"child_entered_tree", &"child_exiting_tree"
-]
-const _STRUCT_SIGS: Array[StringName] = [&"child_entered_tree", &"child_exiting_tree"]
 
 ## Abandoned async bake tasks reaped once completed (main thread never blocks on dropped work).
 static var _abandoned: PackedInt64Array = PackedInt64Array()
@@ -147,6 +143,7 @@ var _map: Node3D = null
 var _origin := Vector2.ZERO
 var _size := Vector2i.ZERO
 var _tex: ImageTexture = null
+var _gpu: PainterOcclusionGpu = null
 var _queued := false
 var _tokens := PackedVector4Array()
 ## The tokens' cast shadows under the pools (PoolTokenShadows), in _tokens' order.
@@ -159,13 +156,6 @@ var _token_bounds: Dictionary = {}
 var _watching := false
 var _numbers: Dictionary = {}
 var _count := 0
-## A scatter mesh's bodies (islands()), by the mesh's instance id.
-var _bodies: Dictionary = {}
-## A scatter mesh's triangles and its small bodies' plan sections (_feet_of), by the same id.
-var _soups: Dictionary = {}
-var _feet: Dictionary = {}
-## A scatter tree mesh's trunk (trunk_of), by the mesh's instance id.
-var _trunks: Dictionary = {}
 ## The field's floats (CHANNELS a texel), the sorted marks it was baked from, and the texel window
 ## the rasterizers may write (the whole field, or one dirty rect).
 var _data := PackedFloat32Array()
@@ -176,15 +166,26 @@ var _win := Rect2i()
 ## The small stones' dabs (their meshes) and the sites the last rebuild found.
 var _dabs := PainterDabs.new()
 var _site_count := 0
-## A scatter multimesh's marks by its node's id. A multimesh nothing moved in is not walked again.
-var _held: Dictionary = {}
+## Dirty-cell solid-node spatial index, per-tree cache, and mesh body/foot caches.
+var _collector := PainterOcclusionCollector.new()
+## Back-compat accessors for tests & probes that inspect or clear _held / _solids_check_buffers.
+var _held: Dictionary:
+	get:
+		return _collector.held
+	set(v):
+		_collector.held = v
+var _solids_check_buffers: bool:
+	get:
+		return _collector.check_buffers
+	set(v):
+		_collector.check_buffers = v
 ## Revision counters & contributor watchers so no-op rebuilds skip find_children & mm.buffer reads.
 var _rev_trees := 0
 var _rev_solids := 0
 var _rev_structs := 0
 var _queue_gen := 0
 var _dabs_dirty := true
-var _solids_check_buffers := true
+var _dabs_synced := false
 var _last_sig: Array = []
 var _watched_nodes: Dictionary = {}
 var _watched_trees: WeakRef = null
@@ -216,6 +217,10 @@ func release() -> void:
 	_queue_gen += 1
 	_cancel_task()
 	_unwatch_contributors()
+	_clear_ground()
+	if _gpu != null:
+		_gpu.release()
+		_gpu = null
 	_map = null
 	_tex = null
 	_tokens = PackedVector4Array()
@@ -224,22 +229,27 @@ func release() -> void:
 	_tok_grid_tex = null
 	_tok_data_tex = null
 	_token_bounds.clear()
-	_bodies.clear()
-	_soups.clear()
-	_feet.clear()
-	_trunks.clear()
-	_held.clear()
+	_collector.clear()
 	_marks = []
 	_marks_flat = PackedFloat32Array()
 	_last_rgbah = PackedByteArray()
 	_data = PackedFloat32Array()
 	_last_sig = []
 	_dabs_dirty = true
-	_solids_check_buffers = true
+	_dabs_synced = false
 	_site_count = 0
 	_dabs.clear()
-	_clear_ground()
 	_surfaces = null
+
+
+## True while the contact occlusion texture is backed by Main-RD GPU compute (Texture2DRD).
+func uses_gpu() -> bool:
+	return _gpu != null and _gpu.is_ready()
+
+
+## The dirty-cell contributor collector (tests and probes).
+func collector() -> PainterOcclusionCollector:
+	return _collector
 
 
 ## The number of footprints in the last field (tests and the notes).
@@ -253,12 +263,12 @@ func dabs() -> PainterDabs:
 
 
 ## An edit of the terrain's samples in `rect` (none: a new terrain): the dabs standing there are
-## laid on the ground again at the next rebuild.
+## laid on the ground again at the next rebuild, and only solid cells overlapping `rect` recheck.
 func ground_edited(rect: Rect2i) -> void:
 	_dabs.mark(rect)
 	_dabs_dirty = true
-	_solids_check_buffers = true
 	_rev_solids += 1
+	_collector.mark_ground_edited(_map, _surfaces.scatters() if _surfaces != null else [], rect)
 
 
 ## The last rebuild (tests, the notes and the edit-cost probe): `texels` rewritten (0: no footprint
@@ -360,6 +370,7 @@ func _clear_ground() -> void:
 	zero.resize(LEGACY_MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_present", false)
+		material.set_shader_parameter(&"occ_map", null)
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 		material.set_shader_parameter(&"tok_cast", zero)
@@ -370,6 +381,7 @@ func _clear_ground() -> void:
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_present", false)
+		yard.set_shader_parameter(&"occ_map", null)
 	for material: ShaderMaterial in _surfaces.base_materials():
 		material.set_shader_parameter(&"base_dark", 0.0)
 
@@ -439,7 +451,16 @@ func _rebuild_impl(use_worker: bool) -> void:
 	var sites_mode := terrain != null
 	var moving := _scatter_moving()
 	var sig := _contributor_sig(extent, sites_mode)
-	if _tex != null and _task < 0 and not _dabs_dirty and not moving and sig == _last_sig:
+	var has_field := _tex != null or (_gpu != null and _gpu.is_ready())
+	var held_wiped := _collector.registered_solid_count() > 0 and _held.is_empty()
+	if (
+		has_field
+		and _task < 0
+		and not _dabs_dirty
+		and not moving
+		and not held_wiped
+		and sig == _last_sig
+	):
 		@warning_ignore("integer_division")
 		var mn := _marks_flat.size() / 12 if not _marks_flat.is_empty() else _marks.size()
 		_set_last(0, false, mn, 0, (Time.get_ticks_usec() - t0) / 1000.0, 0.0, 0.0, 0.0)
@@ -449,21 +470,47 @@ func _rebuild_impl(use_worker: bool) -> void:
 	_follow_pools(layout, step)
 	_count = 0
 	var marks: Array = []
+	var struct_marks: Array = []
 	var sites: Array = []
 	if all_sites != sites_mode:
 		all_sites = sites_mode
-		_held.clear()
+		_collector.reset_for_mode_change()
+	_collector.begin_pass()
 	_add_trees(marks, sites)
 	_add_solids(marks, sites)
-	_add_structures(marks)
+	_add_structures(struct_marks)
+	if not struct_marks.is_empty():
+		marks.append_array(struct_marks)
 	_solids_check_buffers = false
+	_collector.finish_pass()
 	var t1 := Time.get_ticks_usec()
 	var size := Vector2i(roundi(layout.size.x), roundi(layout.size.y))
 	var dabs_t0 := Time.get_ticks_usec()
 	_site_count = sites.size()
-	var built := _dabs.sync(_map, terrain, _surfaces.dab_material(), sites)
+	var built := 0
+	if _dabs_dirty or _collector.sites_changed or not _dabs_synced:
+		built = _dabs.sync(_map, terrain, _surfaces.dab_material(), sites)
+		_dabs_synced = true
 	var dabs_ms := (Time.get_ticks_usec() - dabs_t0) / 1000.0
 	_dabs_dirty = false
+	if PainterOcclusionGpu.available():
+		if _rebuild_gpu(
+			layout.position,
+			size,
+			step,
+			marks.size(),
+			_collector.packed_marks(struct_marks),
+			sig,
+			(t1 - t0) / 1000.0,
+			built,
+			dabs_ms,
+			moving
+		):
+			return
+	elif _gpu != null:
+		_clear_ground()
+		_gpu.release()
+		_gpu = null
 	if use_worker and WaterBodiesNative.occlusion_active():
 		_start_bake_task(
 			layout.position, size, step, marks, sig, (t1 - t0) / 1000.0, built, dabs_ms
@@ -489,6 +536,63 @@ func _rebuild_impl(use_worker: bool) -> void:
 	)
 	if moving:
 		queue()
+
+
+func _rebuild_gpu(
+	origin: Vector2,
+	size: Vector2i,
+	step: float,
+	mark_count: int,
+	flat: PackedFloat32Array,
+	sig: Array,
+	collect_ms: float,
+	built: int,
+	dabs_ms: float,
+	moving: bool
+) -> bool:
+	var t_b0 := Time.get_ticks_usec()
+	var eff_step := maxf(step, TEXEL_M)
+	var same_field := (
+		_gpu != null
+		and _gpu.is_ready()
+		and _origin == origin
+		and _size == size
+		and is_equal_approx(texel_m, eff_step)
+		and flat == _marks_flat
+	)
+	var texels := 0
+	if not same_field:
+		if _gpu == null:
+			_gpu = PainterOcclusionGpu.new()
+		if not _gpu.dispatch(origin, size, eff_step, flat):
+			_gpu.release()
+			_gpu = null
+			return false
+		_tex = null
+		_data = PackedFloat32Array()
+		_last_rgbah = PackedByteArray()
+		lay_out(origin, size, eff_step)
+		_marks_flat = flat
+		_marks = []
+		texels = size.x * size.y
+	var t_b1 := Time.get_ticks_usec()
+	_hand_over()
+	_apply()
+	var t_b2 := Time.get_ticks_usec()
+	_last_sig = sig
+	_set_last(
+		texels,
+		texels == size.x * size.y,
+		mark_count,
+		built,
+		collect_ms,
+		(t_b1 - t_b0) / 1000.0,
+		(t_b2 - t_b1) / 1000.0,
+		dabs_ms
+	)
+	if moving:
+		queue()
+	return true
 
 
 func _bake_args(
@@ -628,9 +732,25 @@ static func _reap_abandoned() -> void:
 			tree.process_frame.disconnect(PainterOcclusion._reap_abandoned)
 
 
-func _on_solids_dirty(_a: Variant = null) -> void:
-	_solids_check_buffers = true
+func _on_scatter_cells_applied(cells: Variant, scatter: Node) -> void:
 	_rev_solids += 1
+	_collector.on_cells_applied(cells, scatter)
+
+
+func _on_scatter_species_added(_materials: Variant = null) -> void:
+	_collector.mark_index_dirty()
+	_rev_solids += 1
+
+
+func _on_scatter_child_entered(node: Node, scatter: Node) -> void:
+	_rev_solids += 1
+	if _surfaces != null:
+		_collector.on_child_entered(scatter, node, _surfaces.solid_meshes())
+
+
+func _on_scatter_child_exiting(node: Node, scatter: Node) -> void:
+	_rev_solids += 1
+	_collector.on_child_exiting(scatter, node)
 
 
 func _on_trees_dirty() -> void:
@@ -641,14 +761,16 @@ func _on_structs_dirty(_node: Node = null) -> void:
 	_rev_structs += 1
 
 
-static func _wire_sigs(node: Node, sigs: Array[StringName], cb: Callable, on: bool) -> void:
-	for s in sigs:
-		if not node.has_signal(s):
+static func _wire_pairs(node: Node, pairs: Array, on: bool) -> void:
+	for pair: Array in pairs:
+		var sig: StringName = pair[0]
+		var cb: Callable = pair[1]
+		if not node.has_signal(sig):
 			continue
-		if on and not node.is_connected(s, cb):
-			node.connect(s, cb)
-		elif not on and node.is_connected(s, cb):
-			node.disconnect(s, cb)
+		if on and not node.is_connected(sig, cb):
+			node.connect(sig, cb)
+		elif not on and node.is_connected(sig, cb):
+			node.disconnect(sig, cb)
 
 
 func _watch_contributors() -> void:
@@ -665,10 +787,15 @@ func _watch_contributors() -> void:
 		_rev_trees += 1
 	for scatter: Node in _surfaces.scatters():
 		if is_instance_valid(scatter) and not _watched_nodes.has(scatter.get_instance_id()):
-			_watched_nodes[scatter.get_instance_id()] = [
-				weakref(scatter), _SCATTER_SIGS, _on_solids_dirty
+			var pairs: Array = [
+				[&"cells_applied", _on_scatter_cells_applied.bind(scatter)],
+				[&"species_added", _on_scatter_species_added],
+				[&"child_entered_tree", _on_scatter_child_entered.bind(scatter)],
+				[&"child_exiting_tree", _on_scatter_child_exiting.bind(scatter)],
 			]
-			_wire_sigs(scatter, _SCATTER_SIGS, _on_solids_dirty, true)
+			_watched_nodes[scatter.get_instance_id()] = [weakref(scatter), pairs]
+			_wire_pairs(scatter, pairs, true)
+			_collector.mark_index_dirty()
 			_rev_solids += 1
 	var bhost := _surfaces.buildings()
 	var structs: Node = bhost._structures if bhost != null else null
@@ -677,10 +804,12 @@ func _watch_contributors() -> void:
 		and is_instance_valid(structs)
 		and not _watched_nodes.has(structs.get_instance_id())
 	):
-		_watched_nodes[structs.get_instance_id()] = [
-			weakref(structs), _STRUCT_SIGS, _on_structs_dirty
+		var spairs: Array = [
+			[&"child_entered_tree", _on_structs_dirty],
+			[&"child_exiting_tree", _on_structs_dirty],
 		]
-		_wire_sigs(structs, _STRUCT_SIGS, _on_structs_dirty, true)
+		_watched_nodes[structs.get_instance_id()] = [weakref(structs), spairs]
+		_wire_pairs(structs, spairs, true)
 		_rev_structs += 1
 
 
@@ -692,7 +821,7 @@ func _unwatch_contributors() -> void:
 	for entry: Array in _watched_nodes.values():
 		var node := (entry[0] as WeakRef).get_ref() as Node
 		if node != null:
-			_wire_sigs(node, entry[1], entry[2], false)
+			_wire_pairs(node, entry[1], false)
 	_watched_nodes.clear()
 
 
@@ -847,15 +976,18 @@ func _upload() -> void:
 
 ## Hands the field to the ground's materials and the yard's (also one made since the last bake).
 func _hand_over() -> void:
+	var field_tex: Texture2D = _tex
+	if _gpu != null and _gpu.is_ready():
+		field_tex = _gpu.texture()
 	var targets := _surfaces.ground_materials()
 	var yard := _yard_material()
 	if yard != null:
 		targets.append(yard)
 	for material: ShaderMaterial in targets:
-		material.set_shader_parameter(&"occ_map", _tex)
+		material.set_shader_parameter(&"occ_map", field_tex)
 		material.set_shader_parameter(&"occ_origin", _origin)
 		material.set_shader_parameter(&"occ_step", texel_m)
-		material.set_shader_parameter(&"occ_present", true)
+		material.set_shader_parameter(&"occ_present", field_tex != null)
 
 
 ## World meters per field texel for a map `extent` meters across: `TEXEL_M` up to `MAX_SIDE`
@@ -879,161 +1011,16 @@ static func field_layout(extent: Vector2) -> Rect2:
 	return Rect2(-extent * 0.5 - pad, cells)
 
 
-## The painted trees and bushes: a pool under the crown's projection (center halfway from the
-## trunk to the crown's middle), and the trunk's foot (a site on an authored terrain, `_tree`).
-## A bush is `_bush`: nothing on an authored terrain.
+## The painted trees and bushes (delegated to PainterOcclusionCollector's per-tree cache).
 func _add_trees(marks: Array, sites: Array) -> void:
-	var host := _surfaces.trees()
-	if host == null:
-		return
-	var trees: Dictionary = host.trees
-	for key: Vector3i in trees:
-		var t: Dictionary = trees[key]
-		var p: Vector3 = t["pos"]
-		var basis: Basis = t.get("basis", Basis.IDENTITY)
-		var inst_scale := basis.x.length()
-		var box: AABB = (t["d"] as Dictionary)["aabb"]
-		var half := maxf(box.size.x, box.size.z) * 0.5 * inst_scale
-		var mid := basis * box.get_center()
-		_count += 1
-		if bool(t["bush"]):
-			_bush(marks, p.x + mid.x, p.z + mid.z, half)
-			continue
-		# The trunk's foot and radius from the stem's first point (PainterTreePack's "foot").
-		var foot: Vector3 = (t["d"] as Dictionary).get("foot", Vector3.ZERO)
-		var foot_off := basis * Vector3(foot.x, 0.0, foot.y)
-		_tree(
-			marks,
-			sites,
-			Vector3(p.x + foot_off.x, p.y, p.z + foot_off.z),
-			Vector3(p.x + mid.x, p.y, p.z + mid.z),
-			half,
-			box.size.y * inst_scale,
-			foot.z * inst_scale
-		)
+	_count += _collector.collect_trees(_surfaces.trees(), _rev_trees, all_sites, marks, sites)
 
 
-## Rocks, logs and stumps of the scatter: each body of the mesh (`islands`) a box rounded by its
-## narrower half (a stone round, a log a capsule), a pool round it and a seam at its foot, neither
-## wider than the body (`solid_reach`), shown only near the height of its foot. A tree the painter
-## does not grow (its mesh carries a leaf surface beside its bark, or it is tall and slender:
-## TREE_M) gets a crown's disc.
+## Rocks, logs and stumps of the scatter (delegated to PainterOcclusionCollector's spatial index).
 func _add_solids(marks: Array, sites: Array) -> void:
-	var meshes := _surfaces.solid_meshes()
-	var held := {}
-	if not meshes.is_empty():
-		var check_buf := _solids_check_buffers or _scatter_moving()
-		for scatter: Node in _surfaces.scatters():
-			if not is_instance_valid(scatter):
-				continue
-			_collect_solid_nodes(scatter, meshes, check_buf, held, marks, sites)
-	_held = held
-
-
-func _collect_solid_nodes(
-	parent: Node, meshes: Dictionary, check_buf: bool, held: Dictionary, marks: Array, sites: Array
-) -> void:
-	for child: Node in parent.get_children():
-		if child is MultiMeshInstance3D:
-			var mmi := child as MultiMeshInstance3D
-			var mm := mmi.multimesh
-			if mm == null or mm.mesh == null or not meshes.has(mm.mesh.get_instance_id()):
-				continue
-			var id := mm.mesh.get_instance_id()
-			var mm_id := mm.get_instance_id()
-			var inst_n := mm.instance_count
-			var to_world := mmi.global_transform
-			var nid := mmi.get_instance_id()
-			var was: Array = _held.get(nid, [])
-			var same: bool = (
-				not was.is_empty()
-				and was[0] == to_world
-				and was[1] == mm_id
-				and was[2] == id
-				and int(was[4]) == inst_n
-			)
-			var buffer := PackedFloat32Array()
-			if same and check_buf:
-				buffer = mm.buffer
-				same = not (was[6] as PackedFloat32Array).is_empty() and was[6] == buffer
-			if not same:
-				if buffer.is_empty() and check_buf:
-					buffer = mm.buffer
-				var own_sites: Array = []
-				var own := _solids_of(mm, to_world, bool(meshes[id]), own_sites)
-				was = [to_world, mm_id, id, own, inst_n, own_sites, buffer]
-			held[nid] = was
-			marks.append_array(was[3])
-			sites.append_array(was[5])
-			_count += int(was[4])
-		elif child.get_child_count() > 0:
-			_collect_solid_nodes(child, meshes, check_buf, held, marks, sites)
-
-
-## The marks of one scatter multimesh whose node stands at `to_world`; its small stones go to
-## `sites` (PainterSites.site()).
-func _solids_of(mm: MultiMesh, to_world: Transform3D, leafy: bool, sites: Array) -> Array:
-	var out: Array = []
-	var id := mm.mesh.get_instance_id()
-	var box := mm.mesh.get_aabb()
-	if not _bodies.has(id):
-		_bodies[id] = PainterBodies.islands(mm.mesh)
-	var bodies: Array[AABB] = _bodies[id]
-	for i in mm.instance_count:
-		var xf := to_world * mm.get_instance_transform(i)
-		var scale := Vector3(xf.basis.x.length(), xf.basis.y.length(), xf.basis.z.length())
-		var whole := Vector2(box.size.x * scale.x, box.size.z * scale.z) * 0.5
-		var height := box.size.y * scale.y
-		if leafy or (height > TREE_M and height > TREE_SLENDER * maxf(whole.x, whole.y)):
-			if not _trunks.has(id):
-				_trunks[id] = PainterBodies.trunk_of(mm.mesh)
-			var ring: Vector3 = _trunks[id]
-			var at := xf * Vector3(ring.x, box.position.y, ring.y)
-			var r := ring.z * sqrt(scale.x * scale.z)
-			_tree(out, sites, at, xf * box.get_center(), maxf(whole.x, whole.y), height, r)
-			continue
-		var yaw := atan2(xf.basis.x.z, xf.basis.x.x)
-		var upright := xf.basis.y.y > 0.98 * scale.y
-		for b in bodies.size():
-			var body := bodies[b]
-			var half3 := body.size * scale * 0.5
-			var foot := PackedFloat32Array()
-			if PainterSites.site_radius(Vector2(half3.x, half3.z), all_sites) > 0.0:
-				foot = _feet_of(mm.mesh, b, body)
-			_solid(
-				out,
-				sites,
-				xf * body.get_center(),
-				yaw,
-				half3,
-				foot,
-				Vector2(sqrt(scale.x * scale.z), 1.0 if upright else 0.0)
-			)
-	return out
-
-
-## The plan sections of body `b` (`body`, one of islands()) of a scatter mesh (PainterSites.feet),
-## made the first time a stone that small is seen: the mesh's triangles whose middle lies in the
-## body's box, cut at a few heights.
-func _feet_of(mesh: Mesh, b: int, body: AABB) -> PackedFloat32Array:
-	var id := mesh.get_instance_id()
-	if not _feet.has(id):
-		_feet[id] = {}
-	var known: Dictionary = _feet[id]
-	if known.has(b):
-		return known[b]
-	if not _soups.has(id):
-		_soups[id] = PainterBodies.soup(mesh)
-	var soup: PackedVector3Array = _soups[id]
-	var inside := body.grow(0.01)
-	var own := PackedVector3Array()
-	for t in range(0, soup.size() - 2, 3):
-		if inside.has_point((soup[t] + soup[t + 1] + soup[t + 2]) / 3.0):
-			own.append(soup[t])
-			own.append(soup[t + 1])
-			own.append(soup[t + 2])
-	known[b] = PainterSites.feet(own, body)
-	return known[b]
+	_count += _collector.collect_solids(
+		_surfaces.scatters(), _surfaces.solid_meshes(), all_sites, _scatter_moving(), marks, sites
+	)
 
 
 ## One body of a scatter solid: its middle `c` (world), its turn and its half size (meters). On an
@@ -1049,29 +1036,7 @@ func _solid(
 	sections := PackedFloat32Array(),
 	stand := Vector2.ONE
 ) -> void:
-	var half := Vector2(half3.x, half3.z)
-	var corner := minf(half.x, half.y)
-	if all_sites or PainterSites.holds(half):
-		# Its own mark, as geometry (PainterDabs), from its own foot.
-		var r := PainterSites.site_radius(half, all_sites)
-		if r > 0.0:
-			var plain := PainterSites.site(c.x, c.z, r, c.y - 0.5 * half3.y, half3.y)
-			if sections.is_empty():
-				sites.append(plain)
-			else:
-				sites.append(
-					PainterSites.measured(plain, half3.y, yaw, stand.x, stand.y > 0.5, sections)
-				)
-		return
-	var reach := solid_reach(half)
-	if corner + reach.x < 0.5 * TEXEL_M:
-		return
-	# The ground a bedded stone stands on lies between its underside and about its middle: the
-	# mark shows within half the body's height and its seam's reach of that. (With the body's
-	# width added it would still run half a meter down the wall under stones on a ledge.)
-	var up := 0.5 * half3.y + reach.x
-	var foot := Vector2((c.y - 0.5 * half3.y) / up, 1.0 / up)
-	marks.append(box(c.x, c.z, yaw, half, Vector2(reach.y, reach.x), corner, foot))
+	PainterOcclusionCollector.append_solid(marks, sites, all_sites, c, yaw, half3, sections, stand)
 
 
 ## A scatter solid's reaches (meters past a body of half size `half`): x the seam's, y the pool's.
@@ -1084,14 +1049,7 @@ static func solid_reach(half: Vector2) -> Vector2:
 	)
 
 
-## A tree, as the painted trees' (_add_trees), its trunk's foot at `foot` of radius `trunk_r`
-## (meters; 0 when unknown), its crown's middle at `crown`. On an authored terrain the foot is a
-## site under the one contact rule (PainterSites.trunk: the trunk's disc grown by a sliver, a third
-## of it away from the sun) and the tree writes NOTHING into the field: the cast shadow grounds
-## the tree, and a crown pool would show only as a deeper oval inside the shade, detached from the
-## trunk under a low sun. On a GLB map, which has no heightfield to lay a dab on, it keeps the
-## field's pool (a disc under the crown's projection, centered halfway from the foot to the
-## crown's middle) and the seam disc at the foot.
+## A tree, as the painted trees' (_add_trees), its trunk's foot at `foot` of radius `trunk_r`.
 func _tree(
 	marks: Array,
 	sites: Array,
@@ -1101,37 +1059,14 @@ func _tree(
 	height: float,
 	trunk_r: float
 ) -> void:
-	if all_sites:
-		var r := trunk_r if trunk_r > 0.0 else TRUNK_SHARE * height
-		sites.append(PainterSites.trunk(foot.x, foot.z, r, foot.y))
-		if half >= CANOPY_POOL_MIN_HALF_M and height >= CANOPY_POOL_MIN_HEIGHT_M:
-			var dome_r := minf(half * CANOPY_POOL_RADIUS_SCALE + 0.35, CANOPY_POOL_MAX_RADIUS_M)
-			marks.append(
-				disc(
-					POOL_CH,
-					(foot.x + crown.x) * 0.5,
-					(foot.z + crown.z) * 0.5,
-					dome_r,
-					CANOPY_POOL_WEIGHT
-				)
-			)
-		return
-	marks.append(
-		disc(POOL_CH, (foot.x + crown.x) * 0.5, (foot.z + crown.z) * 0.5, half * 0.5 + 0.5)
+	PainterOcclusionCollector.append_tree(
+		marks, sites, all_sites, foot, crown, half, height, trunk_r
 	)
-	marks.append(disc(CORE_CH, foot.x, foot.z, trunk_seam(height)))
 
 
-## A painted bush whose plan's middle is at world (x, z), `half` meters across its wider half. On an
-## authored terrain it writes NOTHING into the field and is no site (a pool, its own disc grown a
-## third, would read as a ring round the bush in its shade, and the bush has no stem to mark; its
-## own cast shadow grounds it, as a boulder's and a tree's do). On a GLB map
-## it keeps that pool and a seam disc just inside its plan.
+## A painted bush whose plan's middle is at world (x, z), `half` meters across its wider half.
 func _bush(marks: Array, x: float, z: float, half: float) -> void:
-	if all_sites:
-		return
-	marks.append(disc(POOL_CH, x, z, half * 1.35))
-	marks.append(disc(CORE_CH, x, z, half * 0.95))
+	PainterOcclusionCollector.append_bush(marks, all_sites, x, z, half)
 
 
 ## The nominal radius (meters) of the seam at the foot of a trunk `height` meters tall.

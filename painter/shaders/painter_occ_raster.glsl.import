@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c2l2wavpt0fo5"
+path="res://.godot/imported/painter_occ_raster.glsl-c49a75c5f4062ab24b7e91014f458fb1.res"
+
+[deps]
+
+source_file="res://painter/shaders/painter_occ_raster.glsl"
+dest_files=["res://.godot/imported/painter_occ_raster.glsl-c49a75c5f4062ab24b7e91014f458fb1.res"]
+
+[params]
+
