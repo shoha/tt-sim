@@ -251,7 +251,7 @@ const FACE_STYLES: Array[Dictionary] = [
 	{
 		"id": "minimal_mini",
 		"label": "Minimalist",
-		"description": "Crisp walnut-oval zero-sclera tabletop mini eyes and geometric brows.",
+		"description": "Hand-painted tapered walnut-oval mini eyes, gouache brows, and warm smile.",
 		"layer": 0,
 		"atlas": "res://assets/materials/face_atlas_2d.png",
 		"mask": "res://assets/materials/face_atlas_2d_mask.png",
@@ -259,7 +259,7 @@ const FACE_STYLES: Array[Dictionary] = [
 	{
 		"id": "graphic_cel",
 		"label": "Graphic Cel",
-		"description": "Bold ink-tapered winged lashes, faceted cel irises, and nose-shadow tick.",
+		"description": "Calligraphic winged lashes, multi-layered painted irises, and wedge nose.",
 		"layer": 1,
 		"atlas": "res://assets/materials/face_atlas_2d_graphic_cel.png",
 		"mask": "res://assets/materials/face_atlas_2d_graphic_cel_mask.png",
@@ -267,7 +267,7 @@ const FACE_STYLES: Array[Dictionary] = [
 	{
 		"id": "sculpted_iconic",
 		"label": "Iconic",
-		"description": "Serene velvety warm-umber orbital gouache wash and minimal accents.",
+		"description": "Hand-inked storybook woodblock eyes in velvety warm-umber orbital sockets.",
 		"layer": 2,
 		"atlas": "res://assets/materials/face_atlas_2d_sculpted_iconic.png",
 		"mask": "res://assets/materials/face_atlas_2d_sculpted_iconic_mask.png",

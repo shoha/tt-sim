@@ -6,9 +6,9 @@
 
 | Layer | Style ID & Name | Atlas (`2048×1024` RGBA) | Tint Mask (`2048×1024` RGBA, `A=255`) | Art Direction |
 |---:|---|---|---|---|
-| **`0` (Default)** | **`minimal_mini`** — Minimalist | `assets/materials/face_atlas_2d.png` | `assets/materials/face_atlas_2d_mask.png` | *For The King / Tunic*: crisp zero-sclera walnut-oval eyes with warm cream glint & subtle lower eye-color glaze, clean geometric brows, minimal mouths, zero painted nose clutter. |
-| **`1`** | **`graphic_cel`** — Graphic Cel | `assets/materials/face_atlas_2d_graphic_cel.png` | `assets/materials/face_atlas_2d_graphic_cel_mask.png` | *Hades / Fire Emblem / BotW*: bold ink-tapered winged lashes, angular brows, sharp nose-shadow wedge & tick, faceted jewel cel iris (`R` mask), crisp cel mouths. |
-| **`2`** | **`sculpted_iconic`** — Iconic | `assets/materials/face_atlas_2d_sculpted_iconic.png` | `assets/materials/face_atlas_2d_sculpted_iconic_mask.png` | *Ashen / Monument Valley / DorfRomantik*: serene velvety warm-umber orbital gouache washes beneath H4's carved brow ridge, sculpted brows (`G` mask), nose wedge, and minimal serene mouths (`R=0`). |
+| **`0` (Default)** | **`minimal_mini`** — Minimalist | `assets/materials/face_atlas_2d.png` | `assets/materials/face_atlas_2d_mask.png` | *For The King / Tunic*: hand-painted tapered walnut-oval zero-sclera eyes with soft upper-lash cap, warm cream gouache glint & subtle lower eye-color sheen, tapered gouache brush brows, warm upturned Neutral smile, subtle nose warmth. |
+| **`1`** | **`graphic_cel`** — Graphic Cel | `assets/materials/face_atlas_2d_graphic_cel.png` | `assets/materials/face_atlas_2d_graphic_cel_mask.png` | *Hades / Fire Emblem / BotW*: calligraphic thick-to-thin winged lashes, warm parchment sclera with upper-lid cast shadow, multi-layered painted jewel irises (`R` mask), bold tapered brows, triangular nose-base shadow, charismatic hand-inked lips. |
+| **`2`** | **`sculpted_iconic`** — Iconic | `assets/materials/face_atlas_2d_sculpted_iconic.png` | `assets/materials/face_atlas_2d_sculpted_iconic_mask.png` | *Tunic / Pentiment / Carved Woodblock Mini*: crisp hand-inked dark almond/crescent eye silhouettes with subtle warm matte iris tint (`R` mask) & warm micro-glint inside velvety warm-umber orbital socket washes, calligraphic brows (`G` mask), carved nose accent, radiant `CAST` glow. |
 
 Additional face files:
 
@@ -56,7 +56,7 @@ Paint on a pure black (`#000000`, `alpha = 255`) canvas using pure RGB channels:
 - **Red (`R`, `#FF0000`) — Iris Tint (`face_eye_color`):** Neutral grayscale pixels where `mask.r > 0` are multiplied by the player's **Eyes** swatch (`× 1.68`, slight saturation lift).
   - On `minimal_mini`, keep `R` concentrated in the subtle lower iris glaze crescent so dark walnut-oval zero-sclera eyes stay iconic while still reflecting Eye Color swatches up close.
   - On `graphic_cel`, paint `R` across the faceted jewel iris (leaving pupils, sclera, lashes, and catchlight at `R = 0`).
-  - On `sculpted_iconic`, leave `R = 0` everywhere to preserve the serene faceless orbital gouache aesthetic.
+  - On `sculpted_iconic`, paint subtle `R` inside the dark woodblock almond eyes (and bright `R` + `B` on `CAST`) so Eye Color swatches lend refined dark-matte tint without breaking the hand-inked storybook aesthetic.
 - **Green (`G`, `#00FF00`) — Eyebrow Tint (`face_brow_color`):** Neutral light-warm brush strokes where `mask.g > 0` are multiplied by the player's contrast-floored **Hair & Brows** swatch (`× 1.32`). Keep `R` and `G` cleanly separated (`>= 16 px` gap) so BC7 compression never bleeds tint across eye/brow borders.
 - **Blue (`B`, `#0000FF`) — Arcane Eye Glow (`EMISSION`):** Active **only** on **`(3,0) Cast / Mystic Focus`** during `cast_spell` (`× 0.52` unlit `face_eye_color`). Keep `B = 0` on all other 7 tiles.
 

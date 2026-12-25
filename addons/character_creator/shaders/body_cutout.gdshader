@@ -206,14 +206,14 @@ void fragment() {
 		cheek_blush_scale = 0.84;
 		nose_blush_scale = 0.82;
 		warm_shadow_mix = 0.72;
-		face_band_soft = 0.15;
+		face_band_soft = 0.13;
 		face_cast_amount = 0.15;
 		style_band_edges = vec2(0.07, 0.52);
-		style_sat = 1.04;
+		style_sat = 1.05;
 		style_knee = 0.81;
 		sss_strength = 0.074;
 		face_shade_lift = 0.72;
-		face_grain_amt = 0.22;
+		face_grain_amt = 0.15;
 	}
 
 	bool in_face_uv2 = face_atlas_enabled
@@ -288,9 +288,10 @@ void fragment() {
 			vec3 tinted_brow = art_col * face_brow_color.rgb * 1.32;
 			art_col = mix(art_col, tinted_brow, clamp(mask_px.g, 0.0, 1.0));
 		}
-		// B channel: subtle unlit arcane eye luminescence ONLY during cast_spell.
+		// B channel: radiant unlit arcane eye luminescence ONLY during cast_spell.
 		if (mask_px.b > 0.01 && face_arcane_glow > 0.001) {
-			emit_col = face_eye_color.rgb * mask_px.b * face_arcane_glow * face_px.a * 0.52;
+			vec3 glow_hue = max(face_eye_color.rgb, vec3(0.08)) + vec3(0.18, 0.22, 0.28) * 0.35;
+			emit_col = glow_hue * mask_px.b * face_arcane_glow * max(face_px.a, 0.35) * 0.88;
 		}
 
 		albedo = mix(albedo, art_col, face_px.a);

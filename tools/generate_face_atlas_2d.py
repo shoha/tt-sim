@@ -3,23 +3,31 @@
 Reads exact H4 Planar Tabletop UV2 landmarks from tools/artist_guides/h4_face_uv2_landmarks.json
 and outputs 3 artist-editable 2048x1024 RGBA (4x2 grid of 512x512 tiles) atlas/mask pairs:
 
-  Layer 0 — minimal_mini (DEFAULT — Style 3: Minimalist Tabletop Mini, For The King / Tunic):
+  Layer 0 — minimal_mini (DEFAULT — Minimalist Tabletop Mini, For The King / Tunic):
     - assets/materials/face_atlas_2d.png
     - assets/materials/face_atlas_2d_mask.png
-    Crisp zero-sclera dark walnut-oval eyes with warm cream glint + subtle lower eye-color glaze,
-    clean geometric board-game mini brows, charming minimal mouths, zero painted nose clutter.
+    Hand-painted subtly tapered dark espresso/walnut ovals with soft upper-lash cap, warm subtle
+    lower-rim eye_color sheen (zero white sclera), warm cream gouache catchlight dab, tapered
+    gouache brush-stroke brows, warm softly upturned Neutral smile with delicate under-lip tint,
+    subtle nose warmth, and lively personality across all 8 expressions.
 
-  Layer 1 — graphic_cel (Style 6: Graphic Painterly Cel, Hades / Fire Emblem / BotW):
+  Layer 1 — graphic_cel (Graphic Painterly Cel, Hades / Fire Emblem / BotW):
     - assets/materials/face_atlas_2d_graphic_cel.png
     - assets/materials/face_atlas_2d_graphic_cel_mask.png
-    Bold ink-tapered winged lashes, angular graphic brows, sharp nose-shadow wedge & tick,
-    faceted jewel cel irises with rich Eye Color tinting, crisp cel mouths.
+    Calligraphic thick-to-thin winged upper lash lines, warm parchment sclera with soft upper-lid
+    cast shadow band, lush multi-layered painted irises (limbal ring, rich eye_color mid-iris,
+    upper-lid shadow, luminous lower crescent, crisp pupil, warm gouache dab), delicate lower-lash
+    suggestion, bold tapered illustrated brows, refined triangular painterly nose-base shadow
+    aligned to H4's wedge nose, and charismatic hand-inked lips across all 8 expressions.
 
-  Layer 2 — sculpted_iconic (Style 8: Sculpted Iconic, Ashen / Monument Valley / DorfRomantik):
+  Layer 2 — sculpted_iconic (Hand-Inked Carved Figurine / Storybook Woodblock Mini):
     - assets/materials/face_atlas_2d_sculpted_iconic.png
     - assets/materials/face_atlas_2d_sculpted_iconic_mask.png
-    Serene velvety warm-umber orbital gouache washes beneath H4's carved brow ridge,
-    expressive sculpted brows, nose shadow wedge, and minimal serene mouth planes.
+    Crisp hand-inked dark expressive almond/crescent eye silhouettes with subtle warm matte iris
+    tint & tiny warm upper-corner glint nestled inside a velvety sculpted warm-umber orbital
+    socket shadow (rich & legible on Fair, #6b412a Deep Brown, & #9bb4a0 Cool Sage), confident
+    calligraphic tapered brows, crisp carved nose-base ink accent, serene expressive mouth,
+    unmistakable radiant glowing CAST eyes, and crystal-clear 8-expression storytelling.
 
 Production tile layout (col, row) matching Mpfb2ExpressionController:
   (0,0) Idle / Neutral        (1,0) Combat / Determined
@@ -76,19 +84,19 @@ STYLE_OUTPUTS = [
     ),
     (
         "sculpted_iconic",
-        "Sculpted Iconic (H4)",
+        "Hand-Inked Carved Figurine (H4)",
         os.path.join(MATERIALS_DIR, "face_atlas_2d_sculpted_iconic.png"),
         os.path.join(MATERIALS_DIR, "face_atlas_2d_sculpted_iconic_mask.png"),
     ),
 ]
 
-# Warm parchment glint & sclera (kept comfortably below pure #FFFFFF so eye highlights read matte).
-WARM_GLINT_RGB = np.array([250.0, 240.0, 222.0], dtype=np.float32)
-SCLERA_CEL_LIT = (242, 236, 224)
-SCLERA_CEL_SHD = (164, 140, 134)
-IVORY_TEETH = (238, 228, 208, 255)
-MOUTH_INTERIOR = (74, 30, 32, 255)
-MOUTH_TONGUE = (164, 76, 70, 255)
+# Warm parchment cream glint & sclera (strictly below pure #FFFFFF so highlights read matte gouache).
+WARM_GLINT_RGB = np.array([248.0, 237.0, 216.0], dtype=np.float32)
+SCLERA_CEL_LIT = (242, 234, 220)
+SCLERA_CEL_SHD = (158, 128, 122)
+IVORY_TEETH = (238, 227, 206, 255)
+MOUTH_INTERIOR = (68, 26, 28, 255)
+MOUTH_TONGUE = (162, 72, 66, 255)
 
 
 def parse_args():
@@ -186,7 +194,7 @@ def sample_curve(pts, steps=110):
     sampled = []
     for k in range(len(pts) - 1):
         a, b = pts[k], pts[k + 1]
-        sub = max(int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5), 2)
+        sub = max(int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.4), 2)
         for s in range(sub):
             f = s / float(sub)
             sampled.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
@@ -245,6 +253,7 @@ def downsample_atlas_clean(full_rgba: Image.Image, out_w: int, out_h: int) -> Im
 def downsample_mask_clean(full_mask: Image.Image, out_w: int, out_h: int) -> Image.Image:
     small = full_mask.resize((out_w, out_h), Image.Resampling.LANCZOS)
     arr = np.asarray(small, dtype=np.uint8).copy()
+    # Strictly enforce zero R/G cross-bleed after downsampling (keeps BC7 blocks 100% clean).
     both = (arr[..., 0] > 0) & (arr[..., 1] > 0)
     if np.any(both):
         r_dom = arr[..., 0] >= arr[..., 1]
@@ -261,8 +270,8 @@ def draw_stroke(
     color_rgba,
     steps=110,
     dry_brush=0.14,
-    softness=1.4,
-    wobble=0.03,
+    softness=1.3,
+    wobble=0.028,
 ):
     tmp = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
     d = ImageDraw.Draw(tmp)
@@ -275,7 +284,7 @@ def draw_stroke(
         frac = pos - idx
         w = widths[idx] * (1.0 - frac) + widths[idx + 1] * frac
         w *= 1.0 + wobble * math.sin(t * 15.0 + x * 0.02)
-        r = max(w * 0.5, 0.8)
+        r = max(w * 0.5, 0.7)
         d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255))
     if softness > 0.2:
         tmp = tmp.filter(ImageFilter.GaussianBlur(radius=softness))
@@ -284,7 +293,7 @@ def draw_stroke(
         support = smoothstep(0.02, 0.16, mask)
         edge = smoothstep(0.10, 0.76, mask + (TILE_GRAIN - 0.5) * dry_brush)
         mask = np.clip(
-            support * edge * (1.0 - dry_brush * 0.16 + dry_brush * 0.30 * TILE_GRAIN), 0.0, 1.0
+            support * edge * (1.0 - dry_brush * 0.14 + dry_brush * 0.28 * TILE_GRAIN), 0.0, 1.0
         )
     col = np.array(color_rgba[:3], dtype=np.float32)
     rgb = np.clip(col[None, None, :] * (0.94 + 0.12 * TILE_GRAIN[..., None]), 0.0, 255.0)
@@ -295,7 +304,7 @@ def draw_stroke(
     layer_rgba.alpha_composite(Image.fromarray(patch, "RGBA"))
 
 
-def draw_polygon_filled(layer_rgba: Image.Image, poly_pts, color_rgba, softness=1.2, dry_brush=0.10):
+def draw_polygon_filled(layer_rgba: Image.Image, poly_pts, color_rgba, softness=1.1, dry_brush=0.09):
     tmp = Image.new("L", (TS, TS), 0)
     d = ImageDraw.Draw(tmp)
     d.polygon(poly_pts, fill=255)
@@ -314,7 +323,7 @@ def draw_polygon_filled(layer_rgba: Image.Image, poly_pts, color_rgba, softness=
     layer_rgba.alpha_composite(Image.fromarray(patch, "RGBA"))
 
 
-def draw_mask_polygon(mask_rgba: Image.Image, poly_pts, channel: int, softness=1.8):
+def draw_mask_polygon(mask_rgba: Image.Image, poly_pts, channel: int, softness=1.6):
     tmp = Image.new("L", (TS, TS), 0)
     d = ImageDraw.Draw(tmp)
     d.polygon(poly_pts, fill=255)
@@ -327,7 +336,7 @@ def draw_mask_polygon(mask_rgba: Image.Image, poly_pts, channel: int, softness=1
     mask_rgba.paste(Image.fromarray(m_arr, "RGBA"))
 
 
-def draw_mask_stroke(mask_rgba: Image.Image, pts, widths, channel: int, steps=110, softness=1.8):
+def draw_mask_stroke(mask_rgba: Image.Image, pts, widths, channel: int, steps=110, softness=1.6):
     tmp = Image.new("L", (TS, TS), 0)
     d = ImageDraw.Draw(tmp)
     sampled = sample_curve(pts, steps)
@@ -414,43 +423,112 @@ def paint_mask_wash(
 
 
 def paint_tapered_brow_pair(
-    tile, mask, left_pts, widths, shadow_alpha=0.06, dry_brush=0.10, softness=1.0
+    tile: Image.Image,
+    mask: Image.Image,
+    left_pts_outer_to_inner,
+    widths_outer_to_inner,
+    shadow_alpha=0.10,
+    dry_brush=0.11,
+    softness=1.0,
+    under_ink_alpha=0.0,
 ):
-    right_pts = mirror_pts(left_pts)
+    """Paints symmetrical gouache tapered brows (left_pts run outer tail -> arch -> full inner head)."""
+    right_pts = mirror_pts(left_pts_outer_to_inner)
     if shadow_alpha > 0.005:
-        for pts in (left_pts, right_pts):
+        for pts in (left_pts_outer_to_inner, right_pts):
             draw_stroke(
                 tile,
-                [(x, y + 7.5) for (x, y) in pts],
-                [w * 1.18 for w in widths],
-                (112, 60, 48, int(255 * shadow_alpha)),
-                steps=80,
+                [(x, y + 6.5) for (x, y) in pts],
+                [w * 1.15 for w in widths_outer_to_inner],
+                (64, 30, 24, int(255 * shadow_alpha)),
+                steps=84,
                 dry_brush=0.14,
-                softness=7.5,
+                softness=6.0,
                 wobble=0.02,
             )
-    for pts in (left_pts, right_pts):
+    if under_ink_alpha > 0.005:
+        for pts in (left_pts_outer_to_inner, right_pts):
+            draw_stroke(
+                tile,
+                [(x, y + 3.8) for (x, y) in pts],
+                [w * 0.92 for w in widths_outer_to_inner],
+                (28, 14, 12, int(255 * under_ink_alpha)),
+                steps=96,
+                dry_brush=0.08,
+                softness=0.9,
+                wobble=0.02,
+            )
+    for pts in (left_pts_outer_to_inner, right_pts):
+        # Main gouache brushstroke body (tinted via G mask by recipe hair/brow color)
         draw_stroke(
             tile,
             pts,
-            widths,
-            (226, 220, 212, 250),
-            steps=100,
+            widths_outer_to_inner,
+            (226, 218, 208, 252),
+            steps=104,
             dry_brush=dry_brush,
             softness=softness,
-            wobble=0.024,
+            wobble=0.026,
         )
+        # Subtle sunlit upper-edge gouache bristle lift for organic painted sheen
         draw_stroke(
             tile,
-            [(x, y - 2.0) for (x, y) in pts],
-            [w * 0.48 for w in widths],
-            (244, 238, 230, 175),
-            steps=100,
+            [(x, y - 2.4) for (x, y) in pts],
+            [w * 0.44 for w in widths_outer_to_inner],
+            (244, 236, 226, 165),
+            steps=104,
             dry_brush=dry_brush,
             softness=softness,
             wobble=0.018,
         )
-        draw_mask_stroke(mask, pts, [w * 1.24 for w in widths], 1, steps=100, softness=1.8)
+        draw_mask_stroke(
+            mask, pts, [w * 1.22 for w in widths_outer_to_inner], 1, steps=104, softness=1.6
+        )
+
+
+def paint_curved_brow_polygon_pair(
+    tile: Image.Image,
+    mask: Image.Image,
+    upper_pts_l,
+    lower_pts_l,
+    furrow: bool = False,
+    shadow_alpha: float = 0.14,
+):
+    """Paints calligraphic curved-edge hero brows (smooth Bezier top/bottom -> sharp tapered outer tail)."""
+    top_l = sample_curve(upper_pts_l, 40)
+    bot_l = list(reversed(sample_curve(lower_pts_l, 40)))
+    poly_l = top_l + bot_l
+    poly_r = mirror_pts(poly_l)
+    for bp in (poly_l, poly_r):
+        if shadow_alpha > 0.005:
+            draw_polygon_filled(
+                tile,
+                [(x, y + 6.5) for (x, y) in bp],
+                (62, 28, 24, int(255 * shadow_alpha)),
+                softness=5.0,
+                dry_brush=0.10,
+            )
+        # Crisp dark ink underside grounding line (gives Hades / Fire Emblem graphic bite)
+        draw_polygon_filled(
+            tile,
+            [(x, y + 3.4) for (x, y) in bp],
+            (26, 13, 12, 210),
+            softness=0.8,
+            dry_brush=0.05,
+        )
+        draw_polygon_filled(tile, bp, (228, 221, 212, 253), softness=0.85, dry_brush=0.08)
+        draw_mask_polygon(mask, bp, 1, softness=1.2)
+    if furrow:
+        for sx in (-16, 16):
+            draw_stroke(
+                tile,
+                [(TS * 0.5 + sx, TS * 0.252), (TS * 0.5 + sx * 0.78, TS * 0.296)],
+                [3.2, 8.2, 2.2],
+                (38, 18, 15, 215),
+                steps=28,
+                dry_brush=0.07,
+                softness=0.8,
+            )
 
 
 def finalize_tile(tile: Image.Image) -> Image.Image:
@@ -468,152 +546,295 @@ def _paint_minimal_oval_eye(
     cx: float,
     ey: float,
     side_sign: int,
-    rx: float = 58.0,
-    ry: float = 72.0,
+    rx: float = 64.0,
+    ry: float = 78.0,
     top_trim: float = 0.0,
     fierce_slant: float = 0.0,
     arcane_glow: bool = False,
 ):
-    """Crisp zero-sclera dark walnut-oval eye with warm glint & subtle lower eye-color glaze."""
-    pad = int(max(rx, ry) * 1.60)
+    """Hand-painted subtly tapered dark espresso/walnut oval with a snug velvety upper-lash cap,
+    warm lower-rim eye_color sheen (zero white sclera), and juicy warm-cream gouache catchlight."""
+    # Whisper-soft skin-integration shadow cradling the painted miniature eye.
+    paint_soft_wash(
+        tile, cx, ey + ry * 0.26, rx * 1.36, ry * 0.90, (66, 30, 24), 0.12, falloff_pow=2.0
+    )
+
+    pad = int(max(rx, ry) * 1.75)
     x0, y0 = max(0, int(cx - pad)), max(0, int(ey - pad))
     x1, y1 = min(TS, int(cx + pad)), min(TS, int(ey + pad))
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    dx = (xx - cx) / rx
-    dy = (yy - ey) / ry
-    u_out = dx * float(side_sign)  # -1 = inner bridge, +1 = outer temple
-    r = np.sqrt(dx * dx + dy * dy)
-    g = TILE_GRAIN[y0:y1, x0:x1]
+    dx_raw = (xx - cx) / rx
+    dy_raw = (yy - ey) / ry
 
-    eye_m = smoothstep(1.03, 0.87, r)
+    # Organic hand-painted taper: slightly fuller upper-outer crown, gently tapered lower cheek edge,
+    # and subtle ~3.5 deg warm natural tilt so neutral eyes feel charming & alive, not rigid pills!
+    tilt = 0.060 * float(side_sign)
+    dx = dx_raw * math.cos(tilt) - dy_raw * math.sin(tilt)
+    dy = dx_raw * math.sin(tilt) + dy_raw * math.cos(tilt)
+    u_out = dx * float(side_sign)
+
+    taper_x = 1.0 - 0.10 * np.clip(dy, -0.5, 1.0) + 0.04 * u_out * (1.0 - np.abs(dy))
+    dx_t = dx / np.maximum(taper_x, 0.74)
+    g = TILE_GRAIN[y0:y1, x0:x1]
+    r = np.sqrt(dx_t * dx_t + dy * dy) + (g - 0.5) * 0.020
+
+    eye_m = smoothstep(1.03, 0.85, r)
     if top_trim > 0.01 or abs(fierce_slant) > 0.01:
         lid_cut = -1.0 + top_trim - fierce_slant * u_out
         eye_m = eye_m * smoothstep(lid_cut - 0.10, lid_cut + 0.08, dy)
 
-    base_col = np.array([38.0, 24.0, 20.0], dtype=np.float32)
-    top_dark = np.array([22.0, 14.0, 12.0], dtype=np.float32)
-    t_top = smoothstep(0.35, -0.60, dy)
-    rgb = base_col * (1.0 - t_top[..., None]) + top_dark * t_top[..., None]
+    # Rich hand-painted walnut-to-espresso depth (darker velvety upper cap -> warm walnut lower body)
+    walnut_low = np.array([52.0, 30.0, 22.0], dtype=np.float32)
+    espresso_mid = np.array([28.0, 16.0, 14.0], dtype=np.float32)
+    cap_deep = np.array([15.0, 8.0, 8.0], dtype=np.float32)
+    t_mid = smoothstep(0.58, -0.14, dy)
+    t_cap = smoothstep(-0.06, -0.66, dy)
+    rgb = walnut_low * (1.0 - t_mid[..., None]) + espresso_mid * t_mid[..., None]
+    rgb = rgb * (1.0 - t_cap[..., None]) + cap_deep * t_cap[..., None]
 
-    # Subtle lower deep-walnut eye-color glaze (Eye Color swatches add warm dark character
-    # without ever breaking the zero-sclera For The King / Tunic tabletop charm).
-    r_inner = np.sqrt((dx / 0.80) ** 2 + ((dy - 0.24) / 0.62) ** 2)
-    r_pup = np.sqrt((dx / 0.50) ** 2 + ((dy + 0.08) / 0.50) ** 2)
-    iris_glaze = (
-        smoothstep(1.02, 0.68, r_inner)
-        * smoothstep(0.72, 1.05, r_pup)
-        * smoothstep(0.06, 0.46, dy)
-        * eye_m
-    )
-    glaze_lum = 136.0 if arcane_glow else 124.0
+    # Warm subtle lower-rim eye_color sheen nestled inside the dark oval (ZERO white sclera!).
+    if arcane_glow:
+        r_glow = np.sqrt((dx_t / 0.86) ** 2 + ((dy - 0.05) / 0.80) ** 2)
+        iris_glaze = smoothstep(1.02, 0.48, r_glow) * eye_m
+        glaze_lum = 204.0
+        glaze_blend = 0.86
+    else:
+        r_inner = np.sqrt((dx_t / 0.86) ** 2 + ((dy - 0.28) / 0.62) ** 2)
+        r_core = np.sqrt((dx_t / 0.48) ** 2 + ((dy + 0.12) / 0.50) ** 2)
+        iris_glaze = (
+            smoothstep(1.02, 0.58, r_inner)
+            * smoothstep(0.66, 1.04, r_core)
+            * smoothstep(0.06, 0.52, dy)
+            * eye_m
+        )
+        glaze_lum = 166.0
+        glaze_blend = 0.78
+
     rgb = (
-        rgb * (1.0 - iris_glaze[..., None] * (0.70 if arcane_glow else 0.64))
+        rgb * (1.0 - iris_glaze[..., None] * glaze_blend)
         + np.array([glaze_lum, glaze_lum * 0.97, glaze_lum * 0.94])
-        * (iris_glaze[..., None] * (0.70 if arcane_glow else 0.64))
+        * (iris_glaze[..., None] * glaze_blend)
     )
 
-    # Crisp warm-cream pinprick glint (kept below pure #FFFFFF).
-    g1 = np.sqrt(((dx + 0.26) / 0.24) ** 2 + ((dy + 0.28 - top_trim * 0.30) / 0.22) ** 2)
-    glint1 = smoothstep(1.0, 0.30, g1) * 0.94 * eye_m
+    # Juicy off-center warm-cream gouache catchlight dab (slightly angled hand-painted oval dab!)
+    gx = (dx + 0.24) * 0.92 + (dy + 0.27 - top_trim * 0.30) * 0.38
+    gy = -(dx + 0.24) * 0.38 + (dy + 0.27 - top_trim * 0.30) * 0.92
+    g1 = np.sqrt((gx / 0.31) ** 2 + (gy / 0.24) ** 2)
+    glint1 = smoothstep(1.0, 0.24, g1) * 0.96 * eye_m
     rgb = rgb * (1.0 - glint1[..., None]) + WARM_GLINT_RGB * glint1[..., None]
 
+    # Tiny warm bounce micro-fleck opposite the main catchlight for glazed miniature luster
+    g2 = np.sqrt(((dx - 0.26) / 0.14) ** 2 + ((dy - 0.36) / 0.12) ** 2)
+    glint2 = smoothstep(1.0, 0.24, g2) * 0.42 * eye_m
+    rgb = rgb * (1.0 - glint2[..., None]) + WARM_GLINT_RGB * glint2[..., None]
+
     patch = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
-    patch[..., :3] = np.clip(rgb * (0.97 + 0.06 * g[..., None]), 0, 255).astype(np.uint8)
+    patch[..., :3] = np.clip(rgb * (0.96 + 0.08 * g[..., None]), 0, 255).astype(np.uint8)
     patch[..., 3] = np.clip(eye_m * 255.0, 0, 255).astype(np.uint8)
     tile.alpha_composite(Image.fromarray(patch, "RGBA"), dest=(x0, y0))
 
+    # Snug velvety upper-lash cap hugging the top dome of the oval cleanly (NO protruding wing,
+    # preserving pure For The King / Tunic tabletop mini charm!).
+    lid_y_base = ey - ry * (0.86 - top_trim * 0.72)
+    cap_pts = [
+        (cx - side_sign * rx * 0.84, lid_y_base + ry * (0.34 + fierce_slant * 0.36)),
+        (cx - side_sign * rx * 0.10, lid_y_base - ry * 0.06),
+        (cx + side_sign * rx * 0.86, lid_y_base + ry * (0.28 - fierce_slant * 0.30)),
+    ]
+    draw_stroke(
+        tile,
+        cap_pts,
+        [5.0, 15.0, 18.0, 14.0, 4.5],
+        (20, 11, 10, 244),
+        steps=60,
+        dry_brush=0.08,
+        softness=0.95,
+        wobble=0.018,
+    )
+
     m_arr = np.asarray(mask, dtype=np.uint8).copy()
-    iris_w = iris_glaze * (1.0 - glint1 * 0.94) * 0.88
+    iris_w = iris_glaze * (1.0 - glint1 * 0.96) * (0.92 if arcane_glow else 0.86)
     m_arr[y0:y1, x0:x1, 0] = np.maximum(
         m_arr[y0:y1, x0:x1, 0], np.clip(iris_w * 255.0, 0, 255).astype(np.uint8)
     )
     if arcane_glow:
-        glow_ring = smoothstep(0.95, 0.45, r) * eye_m * (1.0 - glint1 * 0.5) * 0.78
+        glow_core = smoothstep(0.96, 0.34, r) * eye_m * (1.0 - glint1 * 0.35) * 0.96
+        glow_halo = smoothstep(1.42, 0.78, r) * 0.42
+        glow_b = np.maximum(glow_core, glow_halo)
         m_arr[y0:y1, x0:x1, 2] = np.maximum(
-            m_arr[y0:y1, x0:x1, 2], np.clip(glow_ring * 255.0, 0, 255).astype(np.uint8)
+            m_arr[y0:y1, x0:x1, 2], np.clip(glow_b * 255.0, 0, 255).astype(np.uint8)
         )
     m_arr[y0:y1, x0:x1, 3] = 255
     mask.paste(Image.fromarray(m_arr, "RGBA"))
 
 
+def _paint_minimal_nose_accent(tile: Image.Image, ny_tip: float, ny_base: float):
+    """Subtle painterly miniature nose warmth & delicate underside shadow (zero line clutter)."""
+    mx = TS * 0.500
+    # Whisper-soft warm umber underside shadow grounding H4's planar nose on all skin tones
+    paint_soft_wash(tile, mx, ny_base - 6.0, 40.0, 14.0, (78, 36, 28), 0.16, falloff_pow=1.8)
+    # Delicate warm cream-apricot gouache nose-tip catchlight (very subtle so deep skin stays rich)
+    paint_soft_wash(tile, mx - 4.0, ny_tip - 8.0, 26.0, 14.0, (246, 224, 198), 0.11, falloff_pow=1.9)
+
+
 def _paint_minimal_mouth(tile: Image.Image, expr_id: str, my: float):
     mx = TS * 0.500
-    ink = (66, 34, 28, 242)
+    ink = (56, 27, 22, 246)
     if expr_id in ("idle", "blink_wave"):
-        hw = 78.0
-        pts = [(mx - hw, my - 7.0), (mx, my + 18.0), (mx + hw, my - 7.0)]
-        draw_stroke(tile, pts, [7.5, 13.0, 13.5, 13.0, 7.5], ink, steps=64, dry_brush=0.10, softness=1.1)
+        # Warm, softly upturned hand-inked miniature smile with delicate skin-harmonizing under-lip tint
+        hw = 88.0
+        paint_soft_wash(tile, mx, my + 12.0, 68.0, 16.0, (124, 58, 48), 0.16, falloff_pow=1.8)
+        pts = [
+            (mx - hw, my - 13.0),
+            (mx - hw * 0.34, my + 16.0),
+            (mx + hw * 0.34, my + 16.0),
+            (mx + hw, my - 13.0),
+        ]
+        draw_stroke(
+            tile, pts, [5.0, 12.5, 14.5, 12.5, 5.0], ink, steps=72, dry_brush=0.09, softness=1.0
+        )
+        # Soft under-lip miniature chin dimple warmth
+        paint_soft_wash(tile, mx, my + 34.0, 44.0, 11.0, (72, 34, 28), 0.20, falloff_pow=1.7)
     elif expr_id == "combat":
-        hw = 72.0
-        pts = [(mx - hw, my + 4.0), (mx, my - 4.0), (mx + hw, my + 4.0)]
-        draw_stroke(tile, pts, [7.0, 13.0, 13.0, 13.0, 7.0], ink, steps=60, dry_brush=0.10, softness=1.0)
+        hw = 76.0
+        paint_soft_wash(tile, mx, my + 10.0, 62.0, 14.0, (132, 60, 52), 0.18, falloff_pow=1.7)
+        pts = [(mx - hw, my + 7.0), (mx, my - 6.0), (mx + hw, my + 7.0)]
+        draw_stroke(
+            tile, pts, [5.5, 13.5, 14.0, 13.5, 5.5], ink, steps=64, dry_brush=0.09, softness=0.95
+        )
+        paint_soft_wash(tile, mx, my + 30.0, 48.0, 12.0, (74, 34, 28), 0.22, falloff_pow=1.6)
     elif expr_id == "attack":
-        hw, hh = 96.0, 62.0
+        hw, hh = 102.0, 66.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        top_pts = [eval_quad((mx - hw, my + 4), (mx, my - hh * 0.65), (mx + hw, my + 4), i / 24.0) for i in range(25)]
-        bot_pts = [eval_quad((mx + hw, my + 4), (mx, my + hh * 0.92), (mx - hw, my + 4), i / 24.0) for i in range(25)]
+        top_pts = [
+            eval_quad((mx - hw, my + 5), (mx, my - hh * 0.68), (mx + hw, my + 5), i / 28.0)
+            for i in range(29)
+        ]
+        bot_pts = [
+            eval_quad((mx + hw, my + 5), (mx, my + hh * 0.96), (mx - hw, my + 5), i / 28.0)
+            for i in range(29)
+        ]
         poly = top_pts + bot_pts
         d.polygon(poly, fill=MOUTH_INTERIOR)
         clip = Image.new("L", (TS, TS), 0)
         ImageDraw.Draw(clip).polygon(poly, fill=255)
         inner = Image.new("RGBA", (TS, TS), MOUTH_INTERIOR)
         idraw = ImageDraw.Draw(inner)
-        idraw.rectangle((mx - hw, my - hh * 0.56, mx + hw, my - hh * 0.16), fill=IVORY_TEETH)
-        idraw.ellipse((mx - hw * 0.52, my + hh * 0.18, mx + hw * 0.52, my + hh * 0.95), fill=MOUTH_TONGUE)
+        idraw.rectangle((mx - hw, my - hh * 0.60, mx + hw, my - hh * 0.15), fill=IVORY_TEETH)
+        idraw.ellipse(
+            (mx - hw * 0.54, my + hh * 0.18, mx + hw * 0.54, my + hh * 0.98), fill=MOUTH_TONGUE
+        )
         layer.paste(inner, (0, 0), clip)
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
         tile.alpha_composite(layer)
-        draw_stroke(tile, [(mx - hw, my + 4), (mx, my - hh * 0.65), (mx + hw, my + 4)], [6.5, 12.0, 6.5], ink, steps=72, dry_brush=0.09, softness=1.0)
-        draw_stroke(tile, [(mx - hw, my + 4), (mx, my + hh * 0.92), (mx + hw, my + 4)], [5.5, 10.0, 5.5], ink, steps=72, dry_brush=0.09, softness=1.0)
+        draw_stroke(
+            tile,
+            [(mx - hw - 3, my + 5), (mx, my - hh * 0.68), (mx + hw + 3, my + 5)],
+            [5.5, 13.5, 5.5],
+            ink,
+            steps=76,
+            dry_brush=0.08,
+            softness=0.95,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 5), (mx, my + hh * 0.96), (mx + hw, my + 5)],
+            [4.8, 10.5, 4.8],
+            ink,
+            steps=76,
+            dry_brush=0.08,
+            softness=0.95,
+        )
     elif expr_id == "cast":
-        rx, ry = 40.0, 26.0
+        rx, ry = 42.0, 29.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         d.ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=MOUTH_INTERIOR)
-        d.ellipse((mx - rx * 0.50, my + ry * 0.18, mx + rx * 0.50, my + ry * 0.88), fill=(150, 72, 68, 220))
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        d.ellipse(
+            (mx - rx * 0.52, my + ry * 0.18, mx + rx * 0.52, my + ry * 0.90),
+            fill=(154, 70, 66, 224),
+        )
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
         tile.alpha_composite(layer)
-        oval = [(mx + rx * math.cos(a), my + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 37)]
-        draw_stroke(tile, oval, [6.5, 9.0, 6.5, 9.0, 6.5], ink, steps=52, dry_brush=0.09, softness=1.0)
-    elif expr_id == "hurt":
-        hw = 78.0
-        pts = [
-            (mx - hw, my + 12.0),
-            (mx - hw * 0.35, my - 10.0),
-            (mx, my + 4.0),
-            (mx + hw * 0.35, my - 10.0),
-            (mx + hw, my + 12.0),
+        oval = [
+            (mx + rx * math.cos(a), my + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 37)
         ]
-        draw_stroke(tile, pts, [7.0, 12.5, 12.0, 12.5, 7.0], ink, steps=64, dry_brush=0.10, softness=1.0)
+        draw_stroke(
+            tile, oval, [6.0, 9.5, 6.0, 9.5, 6.0], ink, steps=56, dry_brush=0.08, softness=0.95
+        )
+    elif expr_id == "hurt":
+        hw = 86.0
+        pts = [
+            (mx - hw, my + 14.0),
+            (mx - hw * 0.36, my - 12.0),
+            (mx, my + 6.0),
+            (mx + hw * 0.36, my - 12.0),
+            (mx + hw, my + 14.0),
+        ]
+        draw_stroke(
+            tile, pts, [5.5, 13.5, 12.5, 13.5, 5.5], ink, steps=68, dry_brush=0.09, softness=0.95
+        )
     elif expr_id == "ko":
-        rx, ry = 36.0, 16.0
-        mx_k, my_k = mx + 2.0, my + 4.0
-        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
-        ImageDraw.Draw(layer).ellipse((mx_k - rx, my_k - ry, mx_k + rx, my_k + ry), fill=MOUTH_INTERIOR)
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
-        tile.alpha_composite(layer)
-        oval = [(mx_k + rx * math.cos(a), my_k + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 33)]
-        draw_stroke(tile, oval, [5.5, 8.0, 5.5], ink, steps=48, dry_brush=0.10, softness=1.1)
-    elif expr_id == "victory":
-        hw, hh = 92.0, 50.0
+        rx, ry = 44.0, 22.0
+        mx_k, my_k = mx + 6.0, my + 6.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        top_pts = [eval_quad((mx - hw, my - 12), (mx, my + 2), (mx + hw, my - 12), i / 24.0) for i in range(25)]
-        bot_pts = [eval_quad((mx + hw, my - 12), (mx, my + hh * 1.15), (mx - hw, my - 12), i / 24.0) for i in range(25)]
+        d.ellipse((mx_k - rx, my_k - ry, mx_k + rx, my_k + ry), fill=MOUTH_INTERIOR)
+        d.ellipse(
+            (mx_k - rx * 0.45, my_k + ry * 0.20, mx_k + rx * 0.45, my_k + ry * 0.88),
+            fill=(146, 68, 66, 210),
+        )
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
+        tile.alpha_composite(layer)
+        oval = [
+            (mx_k + rx * math.cos(a), my_k + ry * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, 33)
+        ]
+        draw_stroke(tile, oval, [5.5, 9.0, 5.5], ink, steps=48, dry_brush=0.09, softness=1.0)
+    elif expr_id == "victory":
+        hw, hh = 102.0, 58.0
+        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        top_pts = [
+            eval_quad((mx - hw, my - 15), (mx, my + 4), (mx + hw, my - 15), i / 28.0)
+            for i in range(29)
+        ]
+        bot_pts = [
+            eval_quad((mx + hw, my - 15), (mx, my + hh * 1.18), (mx - hw, my - 15), i / 28.0)
+            for i in range(29)
+        ]
         poly = top_pts + bot_pts
         d.polygon(poly, fill=MOUTH_INTERIOR)
         clip = Image.new("L", (TS, TS), 0)
         ImageDraw.Draw(clip).polygon(poly, fill=255)
         inner = Image.new("RGBA", (TS, TS), MOUTH_INTERIOR)
         idraw = ImageDraw.Draw(inner)
-        idraw.rectangle((mx - hw, my - 18, mx + hw, my + 10), fill=IVORY_TEETH)
-        idraw.ellipse((mx - hw * 0.54, my + hh * 0.34, mx + hw * 0.54, my + hh * 1.10), fill=MOUTH_TONGUE)
+        idraw.rectangle((mx - hw, my - 22, mx + hw, my + 12), fill=IVORY_TEETH)
+        idraw.ellipse(
+            (mx - hw * 0.56, my + hh * 0.34, mx + hw * 0.56, my + hh * 1.14), fill=MOUTH_TONGUE
+        )
         layer.paste(inner, (0, 0), clip)
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
         tile.alpha_composite(layer)
-        draw_stroke(tile, [(mx - hw - 3, my - 12), (mx, my + 2), (mx + hw + 3, my - 12)], [6.5, 11.5, 6.5], ink, steps=72, dry_brush=0.09, softness=1.0)
-        draw_stroke(tile, [(mx - hw, my - 10), (mx, my + hh * 1.15), (mx + hw, my - 10)], [5.5, 9.5, 5.5], ink, steps=72, dry_brush=0.09, softness=1.0)
+        draw_stroke(
+            tile,
+            [(mx - hw - 4, my - 15), (mx, my + 4), (mx + hw + 4, my - 15)],
+            [5.5, 12.5, 5.5],
+            ink,
+            steps=76,
+            dry_brush=0.08,
+            softness=0.95,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my - 13), (mx, my + hh * 1.18), (mx + hw, my - 13)],
+            [4.8, 10.0, 4.8],
+            ink,
+            steps=76,
+            dry_brush=0.08,
+            softness=0.95,
+        )
 
 
 def build_minimal_mini_tile(lm: dict, expr_id: str):
@@ -622,93 +843,126 @@ def build_minimal_mini_tile(lm: dict, expr_id: str):
     elx = TS * lm["eye_u_left"]
     erx = TS * lm["eye_u_right"]
     ey = TS * (lm["eye_v"] + 0.008)
-    by = TS * (lm["brow_v"] + 0.018)
-    my = TS * (lm["mouth_v"] - 0.006)
-    eye_ink = (36, 22, 18, 250)
+    by = TS * (lm["brow_v"] + 0.015)
+    ny_tip = TS * lm["nose_tip_v"]
+    ny_base = TS * lm["nose_base_v"]
+    my = TS * (lm["mouth_v"] - 0.005)
+    eye_ink = (30, 17, 14, 252)
 
+    _paint_minimal_nose_accent(tile, ny_tip, ny_base)
+
+    # Note: left_pts run OUTER temple (elx - dx) -> arch -> FULL inner head (elx + dx)
+    # so widths run delicate outer tip (9..11) -> graceful mid (26..34) -> fuller inner head (34..36)!
     if expr_id == "idle":
         for cx, s in ((elx, -1), (erx, 1)):
             _paint_minimal_oval_eye(tile, mask, cx, ey, s)
-        brow_l = [(elx - 90, by + 6), (elx + 2, by - 13), (elx + 92, by + 4)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (22.0, 34.0, 32.0, 22.0))
+        brow_l = [(elx - 100, by + 11), (elx - 12, by - 16), (elx + 88, by + 2)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (11.5, 26.0, 36.0, 35.0))
 
     elif expr_id == "combat":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_minimal_oval_eye(tile, mask, cx, ey + 4, s, rx=58.0, ry=68.0, top_trim=0.30, fierce_slant=0.22)
-        brow_l = [(elx - 94, by - 10), (elx + 4, by - 2), (elx + 96, by + 24)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (22.0, 35.0, 34.0, 24.0))
+            _paint_minimal_oval_eye(
+                tile, mask, cx, ey + 4, s, rx=64.0, ry=72.0, top_trim=0.32, fierce_slant=0.26
+            )
+        brow_l = [(elx - 104, by - 12), (elx - 4, by - 6), (elx + 94, by + 24)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (12.0, 28.0, 38.0, 37.0), under_ink_alpha=0.28)
 
     elif expr_id == "attack":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_minimal_oval_eye(tile, mask, cx, ey + 6, s, rx=60.0, ry=64.0, top_trim=0.40, fierce_slant=0.32)
-        brow_l = [(elx - 96, by - 18), (elx + 6, by + 2), (elx + 98, by + 32)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (24.0, 36.0, 36.0, 26.0))
+            _paint_minimal_oval_eye(
+                tile, mask, cx, ey + 6, s, rx=66.0, ry=69.0, top_trim=0.40, fierce_slant=0.35
+            )
+        brow_l = [(elx - 108, by - 22), (elx - 2, by - 2), (elx + 96, by + 34)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (12.5, 30.0, 40.0, 38.0), under_ink_alpha=0.36)
 
     elif expr_id == "cast":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_minimal_oval_eye(tile, mask, cx, ey - 3, s, rx=60.0, ry=76.0, arcane_glow=True)
-        brow_l = [(elx - 90, by - 4), (elx, by - 28), (elx + 90, by - 6)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (20.0, 32.0, 30.0, 20.0))
+            _paint_minimal_oval_eye(tile, mask, cx, ey - 3, s, rx=66.0, ry=82.0, arcane_glow=True)
+        brow_l = [(elx - 100, by), (elx - 12, by - 32), (elx + 86, by - 6)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (11.0, 25.0, 34.0, 33.0))
 
     elif expr_id == "hurt":
-        # Clean geometric squeezed wince arcs (crisp tabletop mini language).
+        # Punchy hand-inked curved wince strokes with crisp inner corner pinch.
         for cx, s in ((elx, -1), (erx, 1)):
+            paint_soft_wash(tile, cx, ey + 4, 96, 44, (86, 40, 34), 0.16)
             draw_stroke(
                 tile,
-                [(cx + s * 54, ey - 34), (cx - s * 46, ey + 2), (cx + s * 54, ey + 34)],
-                [12.0, 22.0, 24.0, 22.0, 12.0],
+                [(cx + s * 62, ey - 36), (cx - s * 44, ey + 2), (cx + s * 62, ey + 34)],
+                [7.0, 22.0, 26.0, 22.0, 7.0],
                 eye_ink,
-                steps=56,
+                steps=64,
                 dry_brush=0.08,
-                softness=1.0,
+                softness=0.95,
             )
-        brow_l = [(elx - 90, by + 20), (elx, by - 4), (elx + 92, by - 18)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (20.0, 32.0, 30.0, 20.0))
+        brow_l = [(elx - 100, by + 26), (elx - 6, by - 2), (elx + 88, by - 22)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (8.0, 24.0, 34.0, 32.0))
 
     elif expr_id == "ko":
-        # Serene drowsy downward closed arcs (matches charming board-game pawn aesthetic).
+        # Charming tabletop-miniature hand-inked brush 'X' eyes — unmistakable vs BLINK at any zoom!
         for cx, s in ((elx, -1), (erx, 1)):
+            paint_soft_wash(tile, cx, ey + 6, 102, 56, (68, 34, 38), 0.22)
+            # Two organic slightly curved tapered brush strokes crossing cleanly at eye center
             draw_stroke(
                 tile,
-                [(cx - s * 56, ey - 10), (cx, ey + 28), (cx + s * 56, ey - 8)],
-                [12.0, 22.0, 24.0, 22.0, 12.0],
+                [(cx - 50, ey - 36), (cx - 2, ey + 2), (cx + 50, ey + 36)],
+                [7.0, 21.0, 24.0, 20.0, 7.0],
                 eye_ink,
-                steps=56,
-                dry_brush=0.10,
-                softness=1.1,
+                steps=48,
+                dry_brush=0.09,
+                softness=0.95,
             )
-        brow_l = [(elx - 88, by + 22), (elx, by + 6), (elx + 88, by - 2)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (18.0, 28.0, 26.0, 18.0))
+            draw_stroke(
+                tile,
+                [(cx + 50, ey - 36), (cx + 2, ey + 2), (cx - 50, ey + 36)],
+                [7.0, 20.0, 23.0, 20.0, 7.0],
+                eye_ink,
+                steps=48,
+                dry_brush=0.09,
+                softness=0.95,
+            )
+        brow_l = [(elx - 98, by + 28), (elx - 10, by + 8), (elx + 86, by - 4)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (7.5, 22.0, 31.0, 28.0))
 
     elif expr_id == "victory":
-        # Joyful clean upward happy eye arcs.
+        # Joyful curved laughing eye arcs with tapered outer smile flicks & cozy rosy cheek lift.
         for cx, s in ((elx, -1), (erx, 1)):
+            paint_soft_wash(tile, cx + s * 10, ey + 56, 94, 42, (194, 82, 68), 0.24)
             draw_stroke(
                 tile,
-                [(cx - s * 58, ey + 14), (cx, ey - 38), (cx + s * 58, ey + 14)],
-                [12.0, 22.0, 24.0, 22.0, 12.0],
+                [
+                    (cx - s * 64, ey + 14),
+                    (cx, ey - 42),
+                    (cx + s * 62, ey + 12),
+                    (cx + s * 78, ey + 2),
+                ],
+                [6.0, 21.0, 25.0, 19.0, 5.5],
                 eye_ink,
-                steps=56,
+                steps=64,
                 dry_brush=0.08,
-                softness=1.0,
+                softness=0.95,
             )
-        brow_l = [(elx - 90, by - 4), (elx, by - 26), (elx + 90, by - 6)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (20.0, 32.0, 30.0, 20.0))
+        brow_l = [(elx - 100, by + 2), (elx - 14, by - 32), (elx + 86, by - 8)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (8.0, 23.0, 33.0, 31.0))
 
     elif expr_id == "blink_wave":
-        # Smooth relaxed closed blink arcs matching Neutral brows & mouth.
+        # Serene gently curved resting eyelashes matching Neutral brows & warm smile.
         for cx, s in ((elx, -1), (erx, 1)):
             draw_stroke(
                 tile,
-                [(cx - s * 56, ey - 4), (cx, ey + 26), (cx + s * 56, ey - 4)],
-                [11.0, 20.0, 22.0, 20.0, 11.0],
+                [
+                    (cx - s * 60, ey - 6),
+                    (cx, ey + 26),
+                    (cx + s * 60, ey - 8),
+                    (cx + s * 74, ey - 16),
+                ],
+                [5.5, 18.0, 22.0, 16.0, 4.5],
                 eye_ink,
-                steps=56,
-                dry_brush=0.09,
-                softness=1.0,
+                steps=64,
+                dry_brush=0.08,
+                softness=0.95,
             )
-        brow_l = [(elx - 90, by + 6), (elx + 2, by - 13), (elx + 92, by + 4)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (22.0, 34.0, 32.0, 22.0))
+        brow_l = [(elx - 100, by + 11), (elx - 12, by - 16), (elx + 88, by + 2)]
+        paint_tapered_brow_pair(tile, mask, brow_l, (11.5, 26.0, 36.0, 35.0))
 
     _paint_minimal_mouth(tile, expr_id, my)
     return finalize_tile(tile), mask
@@ -723,85 +977,133 @@ def _paint_cel_eye(
     cx: float,
     ey: float,
     side_sign: int,
-    rx: float = 122.0,
-    ry: float = 74.0,
-    arch_height: float = 0.88,
-    bot_depth: float = 0.62,
-    outer_lift: float = 0.22,
-    iris_r_ratio: float = 0.82,
-    iris_y_off: float = -0.12,
+    rx: float = 128.0,
+    ry: float = 82.0,
+    arch_height: float = 0.90,
+    bot_depth: float = 0.64,
+    outer_lift: float = 0.24,
+    iris_r_ratio: float = 0.84,
+    iris_y_off: float = -0.10,
     fierce_tilt: float = 0.0,
     arcane_glow: bool = False,
 ):
+    """Studio-illustrated Hades / Fire Emblem / BotW eye:
+    calligraphic thick-to-thin winged upper lash, warm parchment sclera with soft upper-lid
+    cast shadow band, lush multi-layered painted iris, delicate lower-lash suggestion."""
+    # Soft warm sculpted lid-socket wash above upper crease (instant depth on skin)
     paint_soft_wash(
-        tile, cx - side_sign * 4.0, ey - ry * 0.44, rx * 1.10, ry * 0.56, (124, 66, 52), 0.12, angle_deg=-side_sign * 5.0
+        tile,
+        cx - side_sign * 6.0,
+        ey - ry * 0.56,
+        rx * 1.16,
+        ry * 0.58,
+        (74, 34, 28),
+        0.18,
+        angle_deg=-side_sign * 6.0,
+        falloff_pow=1.75,
     )
 
-    pad = int(max(rx, ry) * 1.75)
+    pad = int(max(rx, ry) * 1.85)
     x0, y0 = max(0, int(cx - pad)), max(0, int(ey - pad))
     x1, y1 = min(TS, int(cx + pad)), min(TS, int(ey + pad))
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
     dx = (xx - cx) / rx
     dy = (yy - ey) / ry
-    u_out = dx * float(side_sign)
+    u_out = dx * float(side_sign)  # -1 = inner bridge, +1 = outer wing
     g = TILE_GRAIN[y0:y1, x0:x1]
 
     def corner_line(u):
-        return -(outer_lift + fierce_tilt * 0.22) * u + 0.07 * (1.0 - u)
+        return -(outer_lift + fierce_tilt * 0.22) * u + 0.06 * (1.0 - u)
 
     def top_y(u):
-        env = np.maximum(1.0 - u * u, 0.0) ** 0.68
-        return corner_line(u) - arch_height * env * (1.0 + 0.12 * u) + fierce_tilt * (0.28 * (1.0 - u))
+        # Asymmetric calligraphic almond arch peaking subtly toward the outer third
+        env = np.maximum(1.0 - u * u, 0.0) ** 0.64
+        return (
+            corner_line(u)
+            - arch_height * env * (1.0 + 0.16 * u)
+            + fierce_tilt * (0.30 * (1.0 - u))
+        )
 
     def bot_y(u):
-        env = np.maximum(1.0 - u * u, 0.0) ** 0.76
-        return corner_line(u) + bot_depth * env * (1.0 - 0.08 * u)
+        env = np.maximum(1.0 - u * u, 0.0) ** 0.78
+        return corner_line(u) + bot_depth * env * (1.0 - 0.10 * u)
 
     tc = top_y(u_out)
     bc = bot_y(u_out)
     inside_u = smoothstep(1.01, 0.94, np.abs(u_out))
-    eye_open = inside_u * smoothstep(tc - 0.07, tc + 0.05, dy) * smoothstep(bc + 0.07, bc - 0.05, dy)
+    eye_open = (
+        inside_u
+        * smoothstep(tc - 0.06, tc + 0.04, dy)
+        * smoothstep(bc + 0.06, bc - 0.04, dy)
+    )
 
+    # Warm parchment ivory sclera with rich soft upper-lid cast shadow band across top ~28%
     lid_dist = np.maximum(dy - tc, 0.0)
-    lid_shd = smoothstep(0.46, 0.24, lid_dist)
-    inner_pink = smoothstep(-0.32, -0.95, u_out)
-    outer_warm = smoothstep(0.48, 0.98, u_out)
+    lid_cast = smoothstep(0.54, 0.14, lid_dist)
+    inner_tear = smoothstep(-0.34, -0.96, u_out)
+    outer_shd = smoothstep(0.46, 0.98, u_out)
 
     s_lit = np.array(SCLERA_CEL_LIT, dtype=np.float32)
     s_shd = np.array(SCLERA_CEL_SHD, dtype=np.float32)
-    s_tear = np.array([214.0, 160.0, 146.0], dtype=np.float32)
+    s_tear = np.array([212.0, 152.0, 138.0], dtype=np.float32)
 
-    rgb = s_lit * (1.0 - 0.58 * lid_shd[..., None]) + s_shd * (0.58 * lid_shd[..., None])
-    rgb = rgb * (1.0 - 0.38 * inner_pink[..., None]) + s_tear * (0.38 * inner_pink[..., None])
-    rgb = rgb * (1.0 - 0.20 * outer_warm[..., None]) + s_shd * (0.20 * outer_warm[..., None])
+    rgb = s_lit * (1.0 - 0.66 * lid_cast[..., None]) + s_shd * (0.66 * lid_cast[..., None])
+    rgb = rgb * (1.0 - 0.36 * inner_tear[..., None]) + s_tear * (0.36 * inner_tear[..., None])
+    rgb = rgb * (1.0 - 0.22 * outer_shd[..., None]) + s_shd * (0.22 * outer_shd[..., None])
 
-    # Faceted jewel cel iris
+    # Lush multi-layered painted iris (slightly vertically elongated oval 0.92:1.0 for hero appeal):
+    #   1) Crisp dark limbal outer ring -> 2) rich eye_color mid-iris ->
+    #   3) soft upper-lid cast shadow gradient -> 4) warm luminous lower bounce crescent ->
+    #   5) crisp deep pupil -> 6) warm cream gouache catchlight dab
     iris_cx = cx - side_sign * 4.0
     iris_cy = ey + ry * iris_y_off
-    iris_r = ry * iris_r_ratio
-    ix = (xx - iris_cx) / iris_r
-    iy = (yy - iris_cy) / iris_r
-    ir = np.sqrt(ix * ix + iy * iy) + (g - 0.5) * 0.012
-    iris_m = smoothstep(1.02, 0.89, ir) * eye_open
+    iris_rx = ry * iris_r_ratio * 0.93
+    iris_ry = ry * iris_r_ratio * 1.02
+    ix = (xx - iris_cx) / iris_rx
+    iy = (yy - iris_cy) / iris_ry
+    ang_i = np.arctan2(iy, ix)
+    radial_tex = 0.03 * np.sin(ang_i * 14.0 + g * 4.0)
+    ir = np.sqrt(ix * ix + iy * iy) + (g - 0.5) * 0.014
+    iris_m = smoothstep(1.02, 0.88, ir) * eye_open
 
-    limbal = smoothstep(0.66, 0.88, ir)
-    lower_jewel = smoothstep(0.02, 0.24, iy) * (1.0 - limbal)
-    top_cut = smoothstep(0.08, -0.18, iy)
-    iris_lum = (0.34 + 0.44 * lower_jewel) * (1.0 - 0.50 * top_cut) * (1.0 - 0.72 * limbal)
+    limbal = smoothstep(0.68, 0.92, ir)
+    upper_shd = smoothstep(0.14, -0.46, iy)
+    # Warm luminous lower-crescent bounce light (signature Fire Emblem / Hades painted jewel glow!)
+    cres_r = np.sqrt((ix / 0.78) ** 2 + ((iy - 0.32) / 0.54) ** 2)
+    lower_crescent = smoothstep(1.0, 0.24, cres_r) * smoothstep(-0.02, 0.42, iy) * (1.0 - limbal)
+
+    iris_lum = (
+        (0.42 + 0.44 * lower_crescent + radial_tex)
+        * (1.0 - 0.54 * upper_shd)
+        * (1.0 - 0.76 * limbal)
+    )
     if arcane_glow:
-        iris_lum = np.clip(iris_lum + 0.22 * (1.0 - limbal), 0.0, 0.88)
-    iris_rgb = np.stack([iris_lum * 255.0, iris_lum * 246.0, iris_lum * 238.0], axis=-1)
+        iris_lum = np.clip(iris_lum + 0.34 * (1.0 - limbal * 0.7), 0.0, 0.94)
+    # Warm lower bounce slightly lifts red/green warmth while upper lid cools subtly
+    iris_r_c = np.clip(iris_lum * (1.04 + 0.08 * lower_crescent) * 255.0, 0, 248)
+    iris_g_c = np.clip(iris_lum * (0.99 + 0.04 * lower_crescent) * 255.0, 0, 242)
+    iris_b_c = np.clip(iris_lum * (0.95 - 0.03 * lower_crescent) * 255.0, 0, 236)
+    iris_rgb = np.stack([iris_r_c, iris_g_c, iris_b_c], axis=-1)
+    # Ground limbal outer ring in deep espresso-slate so iris reads razor-clean
+    limbal_col = np.array([26.0, 16.0, 18.0], dtype=np.float32)
+    iris_rgb = iris_rgb * (1.0 - 0.72 * limbal[..., None]) + limbal_col * (0.72 * limbal[..., None])
     rgb = rgb * (1.0 - iris_m[..., None]) + iris_rgb * iris_m[..., None]
 
-    # Pupil
-    pr = ir / 0.44
-    pupil_m = smoothstep(1.03, 0.82, pr) * iris_m
-    rgb = rgb * (1.0 - pupil_m[..., None]) + np.array([24.0, 14.0, 14.0]) * pupil_m[..., None]
+    # Crisp deep-espresso pupil slightly nestled beneath the upper shadow
+    pr = np.sqrt((ix / 0.43) ** 2 + ((iy + 0.04) / 0.45) ** 2)
+    pupil_m = smoothstep(1.04, 0.78, pr) * iris_m
+    rgb = rgb * (1.0 - pupil_m[..., None]) + np.array([20.0, 11.0, 12.0]) * pupil_m[..., None]
 
-    # Crisp single cel catchlight (warm cream, never #FFFFFF)
-    g1 = np.sqrt(((ix + 0.34) / 0.21) ** 2 + ((iy + 0.28) / (0.21 * 0.85)) ** 2)
-    glint1 = smoothstep(1.0, 0.25, g1) * 0.96 * eye_open
+    # Clean off-center warm cream gouache catchlight dab + subtle lower micro-fleck
+    gx = (ix + 0.34) * 0.90 + (iy + 0.28) * 0.42
+    gy = -(ix + 0.34) * 0.42 + (iy + 0.28) * 0.90
+    g1 = np.sqrt((gx / 0.24) ** 2 + (gy / 0.19) ** 2)
+    glint1 = smoothstep(1.0, 0.22, g1) * 0.96 * eye_open
     rgb = rgb * (1.0 - glint1[..., None]) + WARM_GLINT_RGB * glint1[..., None]
+
+    g2 = np.sqrt(((ix - 0.30) / 0.10) ** 2 + ((iy - 0.34) / 0.09) ** 2)
+    glint2 = smoothstep(1.0, 0.25, g2) * 0.48 * iris_m
+    rgb = rgb * (1.0 - glint2[..., None]) + WARM_GLINT_RGB * glint2[..., None]
 
     rgb = np.clip(rgb * (0.98 + 0.04 * g[..., None]), 0, 255)
     patch = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
@@ -809,188 +1111,348 @@ def _paint_cel_eye(
     patch[..., 3] = np.clip(eye_open * 255.0, 0, 255).astype(np.uint8)
     tile.alpha_composite(Image.fromarray(patch, "RGBA"), dest=(x0, y0))
 
-    # Write R iris tint mask + optional B Cast glow
-    iris_w = iris_m * (1.0 - pupil_m) * (1.0 - glint1 * 0.96) * (1.0 - 0.55 * limbal) * 0.90
+    # Write R iris tint mask + optional vivid B Cast arcane glow
+    iris_w = (
+        iris_m
+        * (1.0 - pupil_m * 0.92)
+        * (1.0 - glint1 * 0.96)
+        * (1.0 - 0.65 * limbal)
+        * 0.94
+    )
     m_arr = np.asarray(mask, dtype=np.uint8).copy()
     m_arr[y0:y1, x0:x1, 0] = np.maximum(
         m_arr[y0:y1, x0:x1, 0], np.clip(iris_w * 255.0, 0, 255).astype(np.uint8)
     )
     if arcane_glow:
-        glow_w = iris_m * (1.0 - pupil_m) * 0.80
+        glow_core = iris_m * (1.0 - pupil_m * 0.45) * 0.98
+        glow_halo = smoothstep(1.45, 0.80, ir) * eye_open * 0.55
+        glow_w = np.maximum(glow_core, glow_halo)
         m_arr[y0:y1, x0:x1, 2] = np.maximum(
             m_arr[y0:y1, x0:x1, 2], np.clip(glow_w * 255.0, 0, 255).astype(np.uint8)
         )
     m_arr[y0:y1, x0:x1, 3] = 255
     mask.paste(Image.fromarray(m_arr, "RGBA"))
 
-    # Bold ink-tapered winged upper lash
-    us = np.linspace(-0.98, 1.02, 37)
+    # True calligraphic thick-to-thin winged upper lash line (graceful swell -> sharp wing flick!)
+    us = np.linspace(-0.98, 1.02, 41)
     upper_pts = [
         (cx + float(u) * side_sign * rx, ey + float(top_y(np.clip(u, -1.0, 1.0))) * ry + 1.0)
         for u in us
     ]
     last_x, last_y = upper_pts[-1]
-    upper_pts.append((last_x + side_sign * 0.14 * rx, last_y - 0.14 * ry * 0.55))
+    upper_pts.append((last_x + side_sign * 0.14 * rx, last_y - 0.14 * ry * 0.48))
+    upper_pts.append((last_x + side_sign * 0.23 * rx, last_y - 0.24 * ry * 0.56))
     draw_stroke(
         tile,
         upper_pts,
-        [8.0, 26.0, 36.0, 32.0, 18.0, 5.0],
-        (24, 13, 12, 255),
-        steps=96,
-        dry_brush=0.06,
-        softness=0.8,
+        [6.5, 19.0, 34.0, 41.0, 36.0, 21.0, 9.0, 3.0],
+        (22, 11, 11, 255),
+        steps=108,
+        dry_brush=0.05,
+        softness=0.75,
+        wobble=0.015,
     )
-
-    # Sharp cel upper-lid crease
-    cu = np.linspace(-0.68, 0.78, 23)
-    crease_pts = [
-        (cx + float(u) * side_sign * rx, ey + (float(top_y(u)) - 0.34) * ry) for u in cu
-    ]
-    draw_stroke(tile, crease_pts, [2.0, 5.5, 6.5, 2.0], (72, 36, 28, 178), steps=52, dry_brush=0.08, softness=1.0)
-
-    # Crisp lower-lid rim
-    lu = np.linspace(-0.24, 0.96, 21)
-    lower_pts = [(cx + float(u) * side_sign * rx, ey + float(bot_y(u)) * ry + 1.5) for u in lu]
-    draw_stroke(tile, lower_pts, [2.0, 5.5, 6.0, 2.5], (58, 30, 24, 185), steps=42, dry_brush=0.08, softness=1.0)
-
-
-def _paint_cel_brow_pair(tile: Image.Image, mask: Image.Image, brow_poly_l, furrow: bool = False):
-    brow_poly_r = mirror_pts(brow_poly_l)
-    for bp in (brow_poly_l, brow_poly_r):
-        draw_polygon_filled(tile, [(x, y + 4.0) for (x, y) in bp], (30, 16, 14, 185), softness=0.8, dry_brush=0.04)
-        draw_polygon_filled(tile, bp, (226, 220, 212, 252), softness=0.9, dry_brush=0.08)
-        draw_mask_polygon(mask, bp, 1, softness=1.2)
-    if furrow:
-        for sx in (-16, 16):
-            draw_stroke(
-                tile,
-                [(TS * 0.5 + sx, TS * 0.258), (TS * 0.5 + sx * 0.85, TS * 0.295)],
-                [3.0, 7.5, 2.5],
-                (44, 20, 18, 205),
-                steps=24,
-                dry_brush=0.06,
-                softness=0.8,
-            )
-
-
-def _paint_cel_nose_tick(tile: Image.Image, ny_tip: float, ny_base: float):
-    nose_poly = [
-        (TS * 0.514, ny_tip - 46.0),
-        (TS * 0.538, ny_tip + 10.0),
-        (TS * 0.528, ny_base - 4.0),
-        (TS * 0.486, ny_base + 2.0),
-        (TS * 0.480, ny_base - 10.0),
-        (TS * 0.510, ny_tip + 12.0),
-    ]
-    draw_polygon_filled(tile, nose_poly, (98, 46, 36, 132), softness=2.0, dry_brush=0.06)
+    # Refined subtle secondary upper-outer lash accent flick for Fire Emblem / Hades polish
+    flick_x, flick_y = upper_pts[-4]
     draw_stroke(
         tile,
-        [(TS * 0.486, ny_base - 6.0), (TS * 0.508, ny_base + 1.0), (TS * 0.528, ny_base - 10.0)],
-        [2.5, 6.8, 2.5],
-        (46, 22, 18, 210),
-        steps=36,
+        [
+            (flick_x, flick_y - 3.0),
+            (flick_x + side_sign * 0.15 * rx, flick_y - 0.18 * ry),
+            (flick_x + side_sign * 0.22 * rx, flick_y - 0.28 * ry),
+        ],
+        [10.0, 5.5, 2.0],
+        (24, 12, 12, 232),
+        steps=28,
         dry_brush=0.05,
-        softness=0.8,
+        softness=0.7,
+        wobble=0.01,
+    )
+
+    # Crisp calligraphic upper-lid double-fold crease arc
+    cu = np.linspace(-0.72, 0.80, 25)
+    crease_pts = [
+        (cx + float(u) * side_sign * rx, ey + (float(top_y(u)) - 0.35) * ry) for u in cu
+    ]
+    draw_stroke(
+        tile,
+        crease_pts,
+        [2.0, 6.2, 7.2, 4.5, 1.8],
+        (64, 30, 24, 186),
+        steps=56,
+        dry_brush=0.07,
+        softness=0.9,
+    )
+
+    # Delicate broken lower-lash suggestion hugging outer 62% of lower lid (never heavy harsh ring)
+    lu = np.linspace(-0.18, 0.96, 23)
+    lower_pts = [
+        (cx + float(u) * side_sign * rx, ey + float(bot_y(u)) * ry + 1.8) for u in lu
+    ]
+    draw_stroke(
+        tile,
+        lower_pts,
+        [1.8, 5.2, 6.8, 5.8, 2.2],
+        (52, 24, 20, 178),
+        steps=48,
+        dry_brush=0.08,
+        softness=0.9,
+    )
+
+
+def _paint_cel_nose_wedge(tile: Image.Image, ny_tip: float, ny_base: float):
+    """Refined triangular painterly nose-base shadow aligned cleanly to H4's 3-plane wedge nose."""
+    mx = TS * 0.500
+    # Crisp directional warm-umber triangular underside shadow cast by H4's carved planar nose
+    tri_shadow = [
+        (mx - 42.0, ny_base - 9.0),
+        (mx + 8.0, ny_tip - 2.0),
+        (mx + 48.0, ny_base - 15.0),
+        (mx + 16.0, ny_base + 14.0),
+        (mx - 20.0, ny_base + 7.0),
+    ]
+    draw_polygon_filled(tile, tri_shadow, (68, 28, 22, 158), softness=3.2, dry_brush=0.08)
+    # Subtle soft side-plane shade along right slope of wedge nose
+    paint_soft_wash(
+        tile, mx + 24.0, (ny_tip + ny_base) * 0.5 - 12.0, 18.0, 42.0, (74, 34, 26), 0.17, angle_deg=12.0
+    )
+    # Crisp calligraphic nose-base & nostril ink accent (tiny, refined, zero stick clutter)
+    draw_stroke(
+        tile,
+        [(mx - 28.0, ny_base - 5.0), (mx + 2.0, ny_base + 5.0), (mx + 34.0, ny_base - 10.0)],
+        [2.5, 8.2, 6.2, 2.2],
+        (34, 15, 13, 224),
+        steps=38,
+        dry_brush=0.06,
+        softness=0.75,
     )
 
 
 def _paint_cel_mouth(tile: Image.Image, expr_id: str, my: float):
     mx = TS * 0.500
-    ink = (32, 16, 15, 250)
+    ink = (28, 13, 12, 252)
     if expr_id in ("idle", "blink_wave"):
-        hw = 118.0
+        # Charismatic hand-inked illustrated hero smile: subtle natural lip warmth + sculpted chin notch
+        hw = 112.0
         ulip = [
-            (mx - hw * 0.88, my - 5.0),
-            (mx - hw * 0.25, my - 16.0),
-            (mx, my - 10.0),
-            (mx + hw * 0.25, my - 16.0),
-            (mx + hw * 0.88, my - 5.0),
-            (mx, my + 8.0),
+            (mx - hw * 0.88, my - 9.0),
+            (mx - hw * 0.28, my - 18.0),
+            (mx, my - 11.0),
+            (mx + hw * 0.28, my - 18.0),
+            (mx + hw * 0.88, my - 9.0),
+            (mx, my + 9.0),
         ]
-        draw_polygon_filled(tile, ulip, (124, 52, 46, 138), softness=1.2, dry_brush=0.06)
+        draw_polygon_filled(tile, ulip, (112, 48, 40, 108), softness=1.8, dry_brush=0.07)
+        # Subtle warm lower-lip fullness tint + gentle sunlit center highlight
+        paint_soft_wash(tile, mx, my + 18.0, 70.0, 17.0, (132, 62, 52), 0.18, falloff_pow=1.7)
+        paint_soft_wash(tile, mx, my + 16.0, 32.0, 7.0, (242, 220, 202), 0.13, falloff_pow=1.8)
         mouth_pts = [
-            (mx - hw, my - 7.0),
-            (mx - hw * 0.35, my + 9.0),
-            (mx, my + 5.0),
-            (mx + hw * 0.35, my + 9.0),
-            (mx + hw, my - 7.0),
+            (mx - hw, my - 12.0),
+            (mx - hw * 0.36, my + 11.0),
+            (mx, my + 6.0),
+            (mx + hw * 0.36, my + 11.0),
+            (mx + hw, my - 12.0),
         ]
-        draw_stroke(tile, mouth_pts, [5.5, 11.5, 10.0, 11.5, 5.5], ink, steps=72, dry_brush=0.06, softness=0.8)
-        draw_stroke(tile, [(mx - 38.0, my + 34.0), (mx, my + 40.0), (mx + 38.0, my + 34.0)], [3.0, 10.0, 3.0], (78, 36, 30, 175), steps=36, dry_brush=0.06, softness=1.2)
+        draw_stroke(
+            tile, mouth_pts, [4.6, 11.5, 10.0, 11.5, 4.6], ink, steps=76, dry_brush=0.05, softness=0.75
+        )
+        # Crisp sculpted under-lip shadow notch
+        draw_stroke(
+            tile,
+            [(mx - 36.0, my + 38.0), (mx, my + 43.0), (mx + 36.0, my + 38.0)],
+            [2.6, 9.8, 2.6],
+            (62, 28, 22, 184),
+            steps=36,
+            dry_brush=0.06,
+            softness=1.1,
+        )
     elif expr_id == "combat":
         hw = 108.0
-        mouth_pts = [(mx - hw, my + 6.0), (mx - hw * 0.28, my - 4.0), (mx + hw * 0.28, my - 4.0), (mx + hw, my + 6.0)]
-        draw_stroke(tile, mouth_pts, [5.5, 12.0, 11.5, 5.5], ink, steps=64, dry_brush=0.06, softness=0.8)
-        draw_stroke(tile, [(mx - 40.0, my + 32.0), (mx, my + 36.0), (mx + 40.0, my + 32.0)], [3.5, 11.0, 3.5], (72, 32, 28, 190), steps=36, dry_brush=0.05, softness=1.0)
+        paint_soft_wash(tile, mx, my + 14.0, 70.0, 14.0, (132, 58, 50), 0.18, falloff_pow=1.7)
+        mouth_pts = [
+            (mx - hw, my + 8.0),
+            (mx - hw * 0.28, my - 5.0),
+            (mx + hw * 0.28, my - 5.0),
+            (mx + hw, my + 8.0),
+        ]
+        draw_stroke(
+            tile, mouth_pts, [5.0, 12.8, 12.0, 5.0], ink, steps=68, dry_brush=0.05, softness=0.75
+        )
+        draw_stroke(
+            tile,
+            [(mx - 42.0, my + 34.0), (mx, my + 39.0), (mx + 42.0, my + 34.0)],
+            [3.0, 11.0, 3.0],
+            (62, 28, 24, 196),
+            steps=36,
+            dry_brush=0.05,
+            softness=1.0,
+        )
     elif expr_id == "attack":
-        hw, hh = 128.0, 86.0
+        hw, hh = 132.0, 90.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        top_pts = [eval_quad((mx - hw, my + 8), (mx, my - hh * 0.72), (mx + hw, my + 8), i / 28.0) for i in range(29)]
-        bot_pts = [eval_quad((mx + hw, my + 8), (mx, my + hh * 1.00), (mx - hw, my + 8), i / 28.0) for i in range(29)]
+        top_pts = [
+            eval_quad((mx - hw, my + 8), (mx, my - hh * 0.74), (mx + hw, my + 8), i / 28.0)
+            for i in range(29)
+        ]
+        bot_pts = [
+            eval_quad((mx + hw, my + 8), (mx, my + hh * 1.02), (mx - hw, my + 8), i / 28.0)
+            for i in range(29)
+        ]
         poly = top_pts + bot_pts
         d.polygon(poly, fill=MOUTH_INTERIOR)
         clip = Image.new("L", (TS, TS), 0)
         ImageDraw.Draw(clip).polygon(poly, fill=255)
         inner = Image.new("RGBA", (TS, TS), MOUTH_INTERIOR)
         idraw = ImageDraw.Draw(inner)
-        idraw.rectangle((mx - hw, my - hh * 0.65, mx + hw, my - hh * 0.18), fill=IVORY_TEETH)
-        idraw.ellipse((mx - hw * 0.56, my + hh * 0.18, mx + hw * 0.56, my + hh * 1.00), fill=MOUTH_TONGUE)
+        idraw.rectangle((mx - hw, my - hh * 0.68, mx + hw, my - hh * 0.16), fill=IVORY_TEETH)
+        idraw.ellipse(
+            (mx - hw * 0.58, my + hh * 0.18, mx + hw * 0.58, my + hh * 1.02), fill=MOUTH_TONGUE
+        )
         layer.paste(inner, (0, 0), clip)
         layer = layer.filter(ImageFilter.GaussianBlur(radius=0.8))
         tile.alpha_composite(layer)
-        draw_stroke(tile, [(mx - hw - 4, my + 8), (mx, my - hh * 0.72), (mx + hw + 4, my + 8)], [6.5, 14.0, 6.5], ink, steps=80, dry_brush=0.05, softness=0.8)
-        draw_stroke(tile, [(mx - hw, my + 8), (mx, my + hh * 1.00), (mx + hw, my + 8)], [5.5, 11.5, 5.5], ink, steps=80, dry_brush=0.05, softness=0.8)
+        draw_stroke(
+            tile,
+            [(mx - hw - 4, my + 8), (mx, my - hh * 0.74), (mx + hw + 4, my + 8)],
+            [6.0, 14.5, 6.0],
+            ink,
+            steps=84,
+            dry_brush=0.05,
+            softness=0.75,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 8), (mx, my + hh * 1.02), (mx + hw, my + 8)],
+            [5.0, 11.5, 5.0],
+            ink,
+            steps=84,
+            dry_brush=0.05,
+            softness=0.75,
+        )
     elif expr_id == "cast":
-        rx, ry = 54.0, 22.0
+        rx, ry = 56.0, 26.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         d.ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=MOUTH_INTERIOR)
-        d.ellipse((mx - rx * 0.50, my + ry * 0.16, mx + rx * 0.50, my + ry * 0.88), fill=(148, 66, 66, 220))
+        d.ellipse(
+            (mx - rx * 0.52, my + ry * 0.18, mx + rx * 0.52, my + ry * 0.90),
+            fill=(152, 68, 66, 224),
+        )
         layer = layer.filter(ImageFilter.GaussianBlur(radius=0.8))
         tile.alpha_composite(layer)
-        oval = [(mx + rx * math.cos(a), my + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)]
-        draw_stroke(tile, oval, [5.5, 9.5, 5.5, 9.5, 5.5], ink, steps=56, dry_brush=0.05, softness=0.8)
+        oval = [
+            (mx + rx * math.cos(a), my + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)
+        ]
+        draw_stroke(
+            tile, oval, [5.0, 9.8, 5.0, 9.8, 5.0], ink, steps=56, dry_brush=0.05, softness=0.75
+        )
     elif expr_id == "hurt":
-        hw, hh = 104.0, 32.0
+        hw, hh = 108.0, 34.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        top_pts = [eval_cubic((mx - hw, my + 6), (mx - 38, my - 22), (mx + 38, my - 22), (mx + hw, my + 6), i / 28.0) for i in range(29)]
-        bot_pts = [eval_cubic((mx + hw, my + 6), (mx + 42, my + hh), (mx - 42, my + hh), (mx - hw, my + 6), i / 28.0) for i in range(29)]
+        top_pts = [
+            eval_cubic(
+                (mx - hw, my + 6), (mx - 40, my - 24), (mx + 40, my - 24), (mx + hw, my + 6), i / 28.0
+            )
+            for i in range(29)
+        ]
+        bot_pts = [
+            eval_cubic(
+                (mx + hw, my + 6), (mx + 44, my + hh), (mx - 44, my + hh), (mx - hw, my + 6), i / 28.0
+            )
+            for i in range(29)
+        ]
         d.polygon(top_pts + bot_pts, fill=IVORY_TEETH)
         layer = layer.filter(ImageFilter.GaussianBlur(radius=0.8))
         tile.alpha_composite(layer)
-        draw_stroke(tile, [(mx - hw * 0.80, my + 4), (mx, my - 2), (mx + hw * 0.80, my + 4)], [3.0, 5.5, 3.0], (86, 48, 44, 185), steps=40, dry_brush=0.06, softness=0.8)
-        draw_stroke(tile, [(mx - hw, my + 6), (mx - 38, my - 22), (mx + 38, my - 22), (mx + hw, my + 6)], [6.0, 12.0, 12.0, 6.0], ink, steps=60, dry_brush=0.05, softness=0.8)
-        draw_stroke(tile, [(mx - hw, my + 6), (mx - 42, my + hh), (mx + 42, my + hh), (mx + hw, my + 6)], [5.5, 10.5, 10.5, 5.5], ink, steps=60, dry_brush=0.05, softness=0.8)
+        draw_stroke(
+            tile,
+            [(mx - hw * 0.80, my + 4), (mx, my - 2), (mx + hw * 0.80, my + 4)],
+            [3.0, 5.5, 3.0],
+            (84, 46, 42, 188),
+            steps=40,
+            dry_brush=0.06,
+            softness=0.8,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 6), (mx - 40, my - 24), (mx + 40, my - 24), (mx + hw, my + 6)],
+            [5.8, 12.5, 12.5, 5.8],
+            ink,
+            steps=64,
+            dry_brush=0.05,
+            softness=0.75,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 6), (mx - 44, my + hh), (mx + 44, my + hh), (mx + hw, my + 6)],
+            [5.2, 10.5, 10.5, 5.2],
+            ink,
+            steps=64,
+            dry_brush=0.05,
+            softness=0.75,
+        )
     elif expr_id == "ko":
-        rx, ry = 54.0, 18.0
-        mx_k, my_k = mx + 2.0, my + 5.0
-        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
-        ImageDraw.Draw(layer).ellipse((mx_k - rx, my_k - ry, mx_k + rx, my_k + ry), fill=MOUTH_INTERIOR)
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
-        tile.alpha_composite(layer)
-        oval = [(mx_k + rx * math.cos(a), my_k + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 37)]
-        draw_stroke(tile, oval, [5.0, 8.5, 5.0], ink, steps=48, dry_brush=0.06, softness=0.9)
-    elif expr_id == "victory":
-        hw, hh = 122.0, 68.0
+        rx, ry = 58.0, 24.0
+        mx_k, my_k = mx + 5.0, my + 7.0
         layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        top_lip = [eval_quad((mx - hw, my - 12), (mx, my + 4), (mx + hw, my - 12), i / 28.0) for i in range(29)]
-        bot_lip = [eval_quad((mx + hw, my - 12), (mx, my + hh * 1.28), (mx - hw, my - 12), i / 28.0) for i in range(29)]
+        d.ellipse((mx_k - rx, my_k - ry, mx_k + rx, my_k + ry), fill=MOUTH_INTERIOR)
+        d.ellipse(
+            (mx_k - rx * 0.45, my_k + ry * 0.24, mx_k + rx * 0.45, my_k + ry * 0.90),
+            fill=(140, 66, 66, 200),
+        )
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
+        tile.alpha_composite(layer)
+        oval = [
+            (mx_k + rx * math.cos(a), my_k + ry * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, 37)
+        ]
+        draw_stroke(tile, oval, [5.0, 9.0, 5.0], ink, steps=48, dry_brush=0.06, softness=0.85)
+    elif expr_id == "victory":
+        hw, hh = 126.0, 72.0
+        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        top_lip = [
+            eval_quad((mx - hw, my - 14), (mx, my + 4), (mx + hw, my - 14), i / 28.0)
+            for i in range(29)
+        ]
+        bot_lip = [
+            eval_quad((mx + hw, my - 14), (mx, my + hh * 1.28), (mx - hw, my - 14), i / 28.0)
+            for i in range(29)
+        ]
         poly = top_lip + bot_lip
         d.polygon(poly, fill=MOUTH_INTERIOR)
         clip = Image.new("L", (TS, TS), 0)
         ImageDraw.Draw(clip).polygon(poly, fill=255)
         inner = Image.new("RGBA", (TS, TS), MOUTH_INTERIOR)
         idraw = ImageDraw.Draw(inner)
-        idraw.rectangle((mx - hw, my - 20, mx + hw, my + 14), fill=IVORY_TEETH)
-        idraw.ellipse((mx - hw * 0.58, my + hh * 0.34, mx + hw * 0.58, my + hh * 1.24), fill=MOUTH_TONGUE)
+        idraw.rectangle((mx - hw, my - 22, mx + hw, my + 14), fill=IVORY_TEETH)
+        idraw.ellipse(
+            (mx - hw * 0.58, my + hh * 0.34, mx + hw * 0.58, my + hh * 1.24), fill=MOUTH_TONGUE
+        )
         layer.paste(inner, (0, 0), clip)
         layer = layer.filter(ImageFilter.GaussianBlur(radius=0.8))
         tile.alpha_composite(layer)
-        draw_stroke(tile, [(mx - hw - 4, my - 12), (mx, my + 4), (mx + hw + 4, my - 12)], [6.5, 13.0, 6.5], ink, steps=80, dry_brush=0.05, softness=0.8)
-        draw_stroke(tile, [(mx - hw, my - 10), (mx, my + hh * 1.28), (mx + hw, my - 10)], [5.5, 10.0, 5.5], (72, 34, 30, 235), steps=80, dry_brush=0.05, softness=0.8)
+        draw_stroke(
+            tile,
+            [(mx - hw - 4, my - 14), (mx, my + 4), (mx + hw + 4, my - 14)],
+            [6.0, 13.5, 6.0],
+            ink,
+            steps=84,
+            dry_brush=0.05,
+            softness=0.75,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my - 12), (mx, my + hh * 1.28), (mx + hw, my - 12)],
+            [5.0, 10.5, 5.0],
+            (66, 30, 26, 238),
+            steps=84,
+            dry_brush=0.05,
+            softness=0.75,
+        )
 
 
 def build_graphic_cel_tile(lm: dict, expr_id: str):
@@ -999,260 +1461,738 @@ def build_graphic_cel_tile(lm: dict, expr_id: str):
     elx = TS * lm["eye_u_left"]
     erx = TS * lm["eye_u_right"]
     ey = TS * lm["eye_v"]
-    by = TS * (lm["brow_v"] + 0.015)
+    by = TS * (lm["brow_v"] + 0.012)
     ny_tip = TS * lm["nose_tip_v"]
     ny_base = TS * lm["nose_base_v"]
     my = TS * lm["mouth_v"]
-    lash_ink = (24, 13, 12, 255)
+    lash_ink = (22, 11, 11, 255)
 
-    _paint_cel_nose_tick(tile, ny_tip, ny_base)
+    _paint_cel_nose_wedge(tile, ny_tip, ny_base)
 
     if expr_id == "idle":
         for cx, s in ((elx, -1), (erx, 1)):
             _paint_cel_eye(tile, mask, cx, ey, s)
-        brow_l = [
-            (elx - 130, by + 20),
-            (elx - 42, by - 26),
-            (elx + 108, by - 2),
-            (elx + 116, by + 32),
-            (elx - 36, by + 4),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l)
+        # Bold tapered calligraphic Fire Emblem / BotW hero brows
+        top_l = [(elx - 142, by + 16), (elx - 42, by - 32), (elx + 106, by - 10)]
+        bot_l = [(elx - 142, by + 16), (elx - 32, by - 4), (elx + 110, by + 26)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l)
 
     elif expr_id == "combat":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_cel_eye(tile, mask, cx, ey + 6, s, ry=64.0, arch_height=0.78, bot_depth=0.58, fierce_tilt=0.45)
-        brow_l = [
-            (elx - 130, by - 6),
-            (elx - 32, by - 24),
-            (elx + 114, by + 10),
-            (elx + 110, by + 38),
-            (elx - 30, by + 4),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l, furrow=True)
+            _paint_cel_eye(
+                tile, mask, cx, ey + 5, s, ry=70.0, arch_height=0.80, bot_depth=0.58, fierce_tilt=0.46
+            )
+        top_l = [(elx - 142, by - 14), (elx - 32, by - 26), (elx + 114, by + 8)]
+        bot_l = [(elx - 142, by - 14), (elx - 24, by + 2), (elx + 108, by + 40)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l, furrow=True)
 
     elif expr_id == "attack":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_cel_eye(tile, mask, cx, ey + 6, s, ry=65.0, arch_height=0.78, bot_depth=0.60, fierce_tilt=0.52)
-        brow_l = [
-            (elx - 132, by - 16),
-            (elx - 28, by - 28),
-            (elx + 116, by + 18),
-            (elx + 112, by + 44),
-            (elx - 26, by + 2),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l, furrow=True)
+            _paint_cel_eye(
+                tile, mask, cx, ey + 6, s, ry=68.0, arch_height=0.78, bot_depth=0.58, fierce_tilt=0.60
+            )
+        top_l = [(elx - 144, by - 26), (elx - 24, by - 28), (elx + 118, by + 22)]
+        bot_l = [(elx - 144, by - 26), (elx - 16, by + 4), (elx + 112, by + 54)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l, furrow=True)
 
     elif expr_id == "cast":
         for cx, s in ((elx, -1), (erx, 1)):
-            _paint_cel_eye(tile, mask, cx, ey - 2, s, ry=78.0, arch_height=0.92, bot_depth=0.66, arcane_glow=True)
-        brow_l = [
-            (elx - 128, by + 6),
-            (elx - 34, by - 42),
-            (elx + 106, by - 14),
-            (elx + 112, by + 16),
-            (elx - 30, by - 12),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l)
+            _paint_cel_eye(
+                tile, mask, cx, ey - 2, s, ry=86.0, arch_height=0.94, bot_depth=0.68, arcane_glow=True
+            )
+        top_l = [(elx - 140, by + 2), (elx - 34, by - 46), (elx + 106, by - 20)]
+        bot_l = [(elx - 140, by + 2), (elx - 26, by - 18), (elx + 108, by + 12)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l)
 
     elif expr_id == "hurt":
-        # Taut squeezed graphic cel eyelids with crisp outer crow's-feet ticks (Hades / Fire Emblem).
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx, ey + 2, 110, 44, (112, 60, 48), 0.18)
+            paint_soft_wash(tile, cx, ey + 2, 118, 48, (88, 42, 34), 0.22)
             draw_stroke(
                 tile,
-                [(cx - s * 86, ey + 10), (cx - s * 10, ey - 14), (cx + s * 96, ey + 6)],
-                [9.0, 22.0, 26.0, 18.0, 8.0],
+                [(cx - s * 92, ey + 12), (cx - s * 10, ey - 16), (cx + s * 102, ey + 6)],
+                [8.0, 24.0, 28.0, 18.0, 6.5],
                 lash_ink,
-                steps=64,
+                steps=68,
                 dry_brush=0.06,
-                softness=0.8,
+                softness=0.75,
             )
             draw_stroke(
                 tile,
-                [(cx - s * 64, ey - 20), (cx, ey - 28), (cx + s * 74, ey - 14)],
-                [3.0, 7.5, 3.0],
-                (72, 36, 28, 170),
+                [(cx - s * 68, ey - 24), (cx, ey - 32), (cx + s * 78, ey - 16)],
+                [2.5, 7.5, 2.5],
+                (64, 30, 24, 178),
                 steps=44,
                 dry_brush=0.08,
-                softness=1.2,
+                softness=1.1,
             )
-            draw_stroke(tile, [(cx + s * 80, ey + 2), (cx + s * 116, ey - 12)], [3.5, 6.5, 2.0], (56, 26, 22, 200), steps=20, dry_brush=0.06, softness=0.8)
-            draw_stroke(tile, [(cx + s * 78, ey + 14), (cx + s * 114, ey + 26)], [3.0, 5.5, 2.0], (56, 26, 22, 185), steps=20, dry_brush=0.06, softness=0.8)
-        brow_l = [
-            (elx - 124, by + 30),
-            (elx - 24, by - 8),
-            (elx + 110, by - 28),
-            (elx + 114, by + 2),
-            (elx - 20, by + 18),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l, furrow=True)
-
-    elif expr_id == "ko":
-        for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx, ey + 8, 106, 44, (104, 58, 56), 0.24)
             draw_stroke(
                 tile,
-                [(cx - s * 96, ey - 8), (cx, ey + 26), (cx + s * 106, ey - 10)],
-                [10.0, 24.0, 28.0, 22.0, 8.0],
-                lash_ink,
-                steps=64,
-                dry_brush=0.07,
-                softness=0.9,
+                [(cx + s * 86, ey + 2), (cx + s * 124, ey - 14)],
+                [3.5, 7.0, 2.0],
+                (48, 22, 18, 210),
+                steps=22,
+                dry_brush=0.06,
+                softness=0.75,
             )
-        brow_l = [
-            (elx - 124, by + 34),
-            (elx - 32, by + 4),
-            (elx + 106, by - 8),
-            (elx + 110, by + 18),
-            (elx - 28, by + 26),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l)
+            draw_stroke(
+                tile,
+                [(cx + s * 84, ey + 16), (cx + s * 122, ey + 28)],
+                [3.0, 6.0, 2.0],
+                (48, 22, 18, 195),
+                steps=22,
+                dry_brush=0.06,
+                softness=0.75,
+            )
+        top_l = [(elx - 134, by + 30), (elx - 24, by - 12), (elx + 110, by - 32)]
+        bot_l = [(elx - 134, by + 30), (elx - 16, by + 16), (elx + 112, by)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l, furrow=True)
+
+    elif expr_id == "ko":
+        # Heavy weary shadowed closed lids + cool-plum under-eye exhaustion (clearly distinct from BLINK)
+        for cx, s in ((elx, -1), (erx, 1)):
+            paint_soft_wash(tile, cx, ey + 14, 124, 62, (56, 28, 36), 0.44, falloff_pow=1.60)
+            draw_stroke(
+                tile,
+                [
+                    (cx - s * 102, ey + 10),
+                    (cx - s * 10, ey + 38),
+                    (cx + s * 36, ey + 36),
+                    (cx + s * 112, ey + 14),
+                ],
+                [9.5, 26.0, 31.0, 23.0, 8.5],
+                lash_ink,
+                steps=68,
+                dry_brush=0.07,
+                softness=0.85,
+            )
+            # Exhausted heavy upper lid fold sagging down
+            draw_stroke(
+                tile,
+                [(cx - s * 78, ey - 6), (cx, ey + 10), (cx + s * 82, ey - 4)],
+                [2.5, 7.0, 2.5],
+                (48, 22, 26, 185),
+                steps=40,
+                dry_brush=0.08,
+                softness=1.1,
+            )
+        top_l = [(elx - 134, by + 44), (elx - 30, by + 4), (elx + 106, by - 16)]
+        bot_l = [(elx - 134, by + 44), (elx - 22, by + 30), (elx + 108, by + 12)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l)
 
     elif expr_id == "victory":
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx, ey + 10, 100, 36, (132, 70, 56), 0.16)
+            paint_soft_wash(tile, cx + s * 8, ey + 44, 108, 42, (192, 82, 68), 0.22)
             pts = [
-                (cx - s * 98, ey + 14),
-                (cx - s * 12, ey - 42),
-                (cx + s * 32, ey - 40),
-                (cx + s * 106, ey + 8),
-                (cx + s * 124, ey - 6),
+                (cx - s * 104, ey + 14),
+                (cx - s * 12, ey - 46),
+                (cx + s * 36, ey - 44),
+                (cx + s * 112, ey + 8),
+                (cx + s * 134, ey - 8),
             ]
-            draw_stroke(tile, pts, [9.0, 24.0, 30.0, 24.0, 10.0], lash_ink, steps=68, dry_brush=0.06, softness=0.8)
-            draw_stroke(tile, [(cx - s * 62, ey + 26), (cx, ey + 16), (cx + s * 66, ey + 24)], [2.5, 6.0, 2.5], (88, 46, 36, 150), steps=36, dry_brush=0.08, softness=1.2)
-        brow_l = [
-            (elx - 128, by + 4),
-            (elx - 36, by - 40),
-            (elx + 106, by - 14),
-            (elx + 112, by + 16),
-            (elx - 32, by - 10),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l)
+            draw_stroke(
+                tile,
+                pts,
+                [8.0, 24.0, 34.0, 28.0, 12.0, 4.0],
+                lash_ink,
+                steps=72,
+                dry_brush=0.05,
+                softness=0.75,
+            )
+            draw_stroke(
+                tile,
+                [(cx - s * 68, ey + 28), (cx, ey + 16), (cx + s * 70, ey + 26)],
+                [2.5, 6.5, 2.5],
+                (78, 38, 30, 160),
+                steps=36,
+                dry_brush=0.08,
+                softness=1.1,
+            )
+        top_l = [(elx - 140, by), (elx - 36, by - 46), (elx + 106, by - 18)]
+        bot_l = [(elx - 140, by), (elx - 28, by - 16), (elx + 108, by + 14)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l)
 
     elif expr_id == "blink_wave":
         for cx, s in ((elx, -1), (erx, 1)):
             pts = [
-                (cx - s * 96, ey - 6),
-                (cx - s * 10, ey + 30),
-                (cx + s * 30, ey + 26),
-                (cx + s * 108, ey - 10),
-                (cx + s * 124, ey - 18),
+                (cx - s * 100, ey - 8),
+                (cx - s * 10, ey + 26),
+                (cx + s * 34, ey + 22),
+                (cx + s * 112, ey - 14),
+                (cx + s * 132, ey - 24),
             ]
-            draw_stroke(tile, pts, [8.0, 22.0, 28.0, 20.0, 7.0], lash_ink, steps=68, dry_brush=0.06, softness=0.8)
-        brow_l = [
-            (elx - 130, by + 20),
-            (elx - 42, by - 26),
-            (elx + 108, by - 2),
-            (elx + 116, by + 32),
-            (elx - 36, by + 4),
-        ]
-        _paint_cel_brow_pair(tile, mask, brow_l)
+            draw_stroke(
+                tile,
+                pts,
+                [7.0, 22.0, 30.0, 22.0, 9.0, 3.5],
+                lash_ink,
+                steps=72,
+                dry_brush=0.05,
+                softness=0.75,
+            )
+        top_l = [(elx - 142, by + 16), (elx - 42, by - 32), (elx + 106, by - 10)]
+        bot_l = [(elx - 142, by + 16), (elx - 32, by - 4), (elx + 110, by + 26)]
+        paint_curved_brow_polygon_pair(tile, mask, top_l, bot_l)
 
     _paint_cel_mouth(tile, expr_id, my)
     return finalize_tile(tile), mask
 
 
 # =============================================================================
-# STYLE 2 — Sculpted Iconic (Ashen / Monument Valley / DorfRomantik) on H4
+# STYLE 2 — Hand-Inked Storybook Figurine / Carved Woodblock Mini (sculpted_iconic)
 # =============================================================================
+def _paint_iconic_orbital_socket(
+    tile: Image.Image,
+    cx: float,
+    ey: float,
+    side_sign: int,
+    depth_scale: float = 1.0,
+    tilt_deg: float = -7.0,
+):
+    """Sumptuous velvety deep warm-umber carved orbital wash that sculpts real figurine
+    brow-ridge & nasal-bridge depth across Fair (#e0ae88), Deep Brown (#6b412a), & Cool Sage (#9bb4a0)."""
+    # Broad velvety carved orbital concavity wrapping beneath brow ridge & inner nasal bridge
+    paint_soft_wash(
+        tile,
+        cx - side_sign * 16.0,
+        ey - 8.0,
+        152.0,
+        104.0,
+        (46, 18, 14),
+        min(0.56, 0.44 * depth_scale),
+        angle_deg=side_sign * tilt_deg,
+        falloff_pow=1.70,
+    )
+    # Deep upper-socket brow-overhang pocket directly beneath the sculpted brow ridge
+    paint_soft_wash(
+        tile,
+        cx - side_sign * 20.0,
+        ey - 44.0,
+        118.0,
+        52.0,
+        (28, 11, 10),
+        min(0.66, 0.50 * depth_scale),
+        angle_deg=side_sign * (tilt_deg * 0.75),
+        falloff_pow=1.55,
+    )
+    # Delicate inner-bridge carved nose-to-brow shadow linking socket into H4's carved nose plane
+    paint_soft_wash(
+        tile,
+        cx - side_sign * 94.0,
+        ey + 18.0,
+        40.0,
+        74.0,
+        (48, 20, 16),
+        min(0.34, 0.24 * depth_scale),
+        angle_deg=side_sign * 14.0,
+        falloff_pow=1.80,
+    )
+
+
+def _paint_iconic_woodblock_eye(
+    tile: Image.Image,
+    mask: Image.Image,
+    cx: float,
+    ey: float,
+    side_sign: int,
+    rx: float = 96.0,
+    ry: float = 64.0,
+    arch_height: float = 0.88,
+    outer_lift: float = 0.16,
+    fierce_tilt: float = 0.0,
+    arcane_glow: bool = False,
+):
+    """Hand-inked Storybook Figurine / Carved Woodblock Mini eye (Pentiment / hand-inked resin mini):
+    bold calligraphic upper-lid ink arch framing a soulful dark-ink carved iris silhouette nestled
+    inside a velvety warm-umber orbital socket (letting sculpted socket skin breathe at corners —
+    ZERO spooky black sclera, ZERO missing-eyes smudge, 100% distinct from Minimalist & Graphic Cel!)."""
+    pad = int(max(rx, ry) * 1.95)
+    x0, y0 = max(0, int(cx - pad)), max(0, int(ey - pad))
+    x1, y1 = min(TS, int(cx + pad)), min(TS, int(ey + pad))
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    dx = (xx - cx) / rx
+    dy = (yy - ey) / ry
+    u_out = dx * float(side_sign)  # -1 = inner bridge, +1 = outer corner
+    g = TILE_GRAIN[y0:y1, x0:x1]
+
+    def corner_line(u):
+        return -(outer_lift + fierce_tilt * 0.24) * u + 0.05 * (1.0 - u)
+
+    def top_y(u):
+        env = np.maximum(1.0 - u * u, 0.0) ** 0.62
+        return (
+            corner_line(u)
+            - arch_height * env * (1.0 + 0.14 * u)
+            + fierce_tilt * (0.44 * (1.0 - u))
+        )
+
+    def bot_y(u):
+        env = np.maximum(1.0 - u * u, 0.0) ** 0.72
+        return corner_line(u) + 0.68 * env * (1.0 - 0.06 * u)
+
+    tc = top_y(u_out)
+    bc = bot_y(u_out)
+
+    # Subtle velvety inner-eye orbital shadow directly under the upper-lid arch (soft carved plane,
+    # NOT solid black sclera — lets warm skin & socket tone breathe naturally at left/right corners!)
+    inside_lid = (
+        smoothstep(0.98, 0.72, np.abs(u_out))
+        * smoothstep(tc - 0.04, tc + 0.10, dy)
+        * smoothstep(bc + 0.14, bc - 0.12, dy)
+    )
+    under_lash_shd = smoothstep(0.75, 0.05, np.maximum(dy - tc, 0.0)) * inside_lid
+    shd_patch = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
+    shd_patch[..., :3] = np.array([34, 15, 13], dtype=np.uint8)
+    shd_patch[..., 3] = np.clip(under_lash_shd * (0.34 if not arcane_glow else 0.26) * 255.0, 0, 255).astype(np.uint8)
+    tile.alpha_composite(Image.fromarray(shd_patch, "RGBA"), dest=(x0, y0))
+
+    # Soulful carved dark-ink iris silhouette nestled cleanly under the calligraphic upper lid arch!
+    iris_cx = cx - side_sign * 4.0
+    iris_cy = ey + ry * (0.04 if not arcane_glow else 0.0)
+    iris_rx = 52.0 if not arcane_glow else 62.0
+    iris_ry = 58.0 if not arcane_glow else 64.0
+    ix = (xx - iris_cx) / iris_rx
+    iy = (yy - iris_cy) / iris_ry
+    ir = np.sqrt(ix * ix + iy * iy) + (g - 0.5) * 0.018
+
+    # Clip iris cleanly beneath the calligraphic upper lid curve & gently at lower cheek contour
+    lid_clip = smoothstep(tc - 0.05, tc + 0.07, dy) * smoothstep(bc + 0.14, bc - 0.04, dy)
+    iris_sil = smoothstep(1.03, 0.84, ir) * lid_clip
+
+    # Deep rich carved woodblock ink body (velvety charcoal-espresso top -> warm dark walnut lower rim)
+    ink_top = np.array([16.0, 9.0, 9.0], dtype=np.float32)
+    ink_bot = np.array([38.0, 21.0, 17.0], dtype=np.float32)
+    t_bot = smoothstep(-0.30, 0.65, iy)
+    rgb = ink_top * (1.0 - t_bot[..., None]) + ink_bot * t_bot[..., None]
+
+    if arcane_glow:
+        # Radiant glowing mystic woodblock iris on CAST (3,0)!
+        iris_tint = smoothstep(1.05, 0.26, ir) * iris_sil
+        core_l = 178.0 + 72.0 * smoothstep(0.75, 0.05, ir)
+        iris_col = np.stack([core_l, core_l * 0.96, core_l * 0.92], axis=-1)
+        rgb = rgb * (1.0 - iris_tint[..., None] * 0.94) + iris_col * (iris_tint[..., None] * 0.94)
+    else:
+        # Subtle warm matte tinted iris richness inside the lower half of the dark ink silhouette
+        # (gives noble, subdued Eye Color depth without turning cartoonish or hollow-ringed!)
+        outer_rim = smoothstep(0.72, 0.94, ir)
+        center_pupil = smoothstep(0.46, 0.22, ir)
+        lower_glaze = (
+            smoothstep(0.94, 0.42, ir)
+            * smoothstep(-0.08, 0.56, iy)
+            * (1.0 - outer_rim * 0.70)
+            * (1.0 - center_pupil * 0.72)
+            * iris_sil
+        )
+        iris_tint = lower_glaze
+        matte_l = 162.0
+        iris_col = np.array([matte_l, matte_l * 0.96, matte_l * 0.92], dtype=np.float32)
+        rgb = rgb * (1.0 - iris_tint[..., None] * 0.76) + iris_col * (iris_tint[..., None] * 0.76)
+
+    # Crisp warm parchment upper-left gouache catchlight glint (keeps eyes alive & unmistakable on
+    # Fair, #6b412a Deep Brown, AND #9bb4a0 Cool Sage at portrait AND Home Ortho 13.85!)
+    gx = (ix + 0.30) * 0.90 + (iy + 0.28) * 0.42
+    gy = -(ix + 0.30) * 0.42 + (iy + 0.28) * 0.90
+    g1 = np.sqrt((gx / 0.30) ** 2 + (gy / 0.24) ** 2)
+    glint1 = smoothstep(1.0, 0.20, g1) * (0.98 if arcane_glow else 0.95) * iris_sil
+    rgb = rgb * (1.0 - glint1[..., None]) + WARM_GLINT_RGB * glint1[..., None]
+
+    # Whisper-tiny warm opposite catchlight pip for sculpted glazed figurine charm
+    g2 = np.sqrt(((ix - 0.28) / 0.13) ** 2 + ((iy - 0.34) / 0.11) ** 2)
+    glint2 = smoothstep(1.0, 0.24, g2) * 0.36 * iris_sil
+    rgb = rgb * (1.0 - glint2[..., None]) + WARM_GLINT_RGB * glint2[..., None]
+
+    patch = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
+    patch[..., :3] = np.clip(rgb * (0.96 + 0.08 * g[..., None]), 0, 255).astype(np.uint8)
+    patch[..., 3] = np.clip(iris_sil * 255.0, 0, 255).astype(np.uint8)
+    tile.alpha_composite(Image.fromarray(patch, "RGBA"), dest=(x0, y0))
+
+    # Write R iris tint mask + unmistakable radiant B Cast glow!
+    m_arr = np.asarray(mask, dtype=np.uint8).copy()
+    iris_w = iris_tint * (1.0 - glint1 * 0.95) * (0.92 if arcane_glow else 0.84)
+    m_arr[y0:y1, x0:x1, 0] = np.maximum(
+        m_arr[y0:y1, x0:x1, 0], np.clip(iris_w * 255.0, 0, 255).astype(np.uint8)
+    )
+    if arcane_glow:
+        glow_core = iris_sil * 1.0
+        glow_halo = smoothstep(1.75, 0.45, ir) * 0.66
+        glow_w = np.maximum(glow_core, glow_halo)
+        m_arr[y0:y1, x0:x1, 2] = np.maximum(
+            m_arr[y0:y1, x0:x1, 2], np.clip(glow_w * 255.0, 0, 255).astype(np.uint8)
+        )
+    m_arr[y0:y1, x0:x1, 3] = 255
+    mask.paste(Image.fromarray(m_arr, "RGBA"))
+
+    # Confident calligraphic woodblock upper eye-arch sweeping gracefully over the iris!
+    us = np.linspace(-0.96, 1.00, 39)
+    upper_pts = [
+        (cx + float(u) * side_sign * rx, ey + float(top_y(np.clip(u, -1.0, 1.0))) * ry + 1.0)
+        for u in us
+    ]
+    lx, ly = upper_pts[-1]
+    upper_pts.append((lx + side_sign * 0.12 * rx, ly - 0.08 * ry))
+    draw_stroke(
+        tile,
+        upper_pts,
+        [5.0, 18.0, 28.0, 26.0, 15.0, 3.5],
+        (18, 9, 9, 255),
+        steps=92,
+        dry_brush=0.08,
+        softness=0.85,
+        wobble=0.018,
+    )
+    # Subtle carved woodcut upper-lid fold echoing the brow-socket concavity
+    cu = np.linspace(-0.74, 0.72, 23)
+    crease_pts = [
+        (cx + float(u) * side_sign * rx, ey + (float(top_y(u)) - 0.34) * ry) for u in cu
+    ]
+    draw_stroke(
+        tile,
+        crease_pts,
+        [1.8, 5.8, 6.6, 4.0, 1.6],
+        (46, 20, 16, 178),
+        steps=52,
+        dry_brush=0.10,
+        softness=1.0,
+    )
+    # Delicate open outer-lower lid hint (gives carved definition without boxing the eye!)
+    lu = np.linspace(-0.10, 0.78, 19)
+    lower_pts = [
+        (cx + float(u) * side_sign * rx, ey + float(bot_y(u)) * ry + 2.0) for u in lu
+    ]
+    draw_stroke(
+        tile,
+        lower_pts,
+        [1.5, 4.8, 5.2, 3.5, 1.5],
+        (44, 20, 16, 148),
+        steps=40,
+        dry_brush=0.10,
+        softness=1.0,
+    )
+
+
+def _paint_iconic_nose_accent(tile: Image.Image, ny_tip: float, ny_base: float):
+    """Crisp carved woodblock nose-base shadow & calligraphic ink accent (legible on ALL skin tones)."""
+    mx = TS * 0.500
+    # Rich velvety warm-umber carved under-nose wedge
+    paint_soft_wash(tile, mx, ny_base - 6.0, 48.0, 18.0, (48, 20, 16), 0.42, falloff_pow=1.55)
+    paint_soft_wash(
+        tile,
+        TS * 0.524,
+        (ny_tip + ny_base) * 0.5 - 24.0,
+        15.0,
+        52.0,
+        (56, 25, 20),
+        0.18,
+        angle_deg=8.0,
+        falloff_pow=1.7,
+    )
+    # Crisp carved woodcut nose-base ink stroke
+    draw_stroke(
+        tile,
+        [(mx - 28.0, ny_base - 6.0), (mx, ny_base + 5.0), (mx + 28.0, ny_base - 8.0)],
+        [3.0, 8.8, 7.2, 3.0],
+        (30, 14, 12, 226),
+        steps=40,
+        dry_brush=0.08,
+        softness=0.85,
+    )
+
+
+def _paint_iconic_mouth(tile: Image.Image, expr_id: str, my: float):
+    mx = TS * 0.500
+    ink = (30, 14, 12, 248)
+    if expr_id in ("idle", "blink_wave"):
+        # Serene expressive storybook hand-inked smile + carved under-lip shadow crescent
+        hw = 92.0
+        paint_soft_wash(tile, mx, my + 8.0, 84.0, 16.0, (148, 66, 54), 0.22, falloff_pow=1.7)
+        draw_stroke(
+            tile,
+            [
+                (mx - hw, my - 10.0),
+                (mx - hw * 0.34, my + 12.0),
+                (mx + hw * 0.34, my + 12.0),
+                (mx + hw, my - 10.0),
+            ],
+            [4.5, 11.0, 12.5, 11.0, 4.5],
+            ink,
+            steps=72,
+            dry_brush=0.10,
+            softness=0.95,
+        )
+        paint_soft_wash(tile, mx, my + 36.0, 56.0, 13.0, (48, 22, 18), 0.32, falloff_pow=1.6)
+    elif expr_id == "combat":
+        hw = 82.0
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 6.0), (mx, my - 5.0), (mx + hw, my + 6.0)],
+            [5.0, 12.5, 13.0, 12.5, 5.0],
+            ink,
+            steps=64,
+            dry_brush=0.10,
+            softness=0.95,
+        )
+        paint_soft_wash(tile, mx, my + 34.0, 58.0, 14.0, (46, 20, 16), 0.36, falloff_pow=1.55)
+    elif expr_id == "attack":
+        # Dramatic carved woodblock war-cry mouth (rich dark ink cavity + subtle upper lip line)
+        hw, hh = 104.0, 62.0
+        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        top_pts = [
+            eval_quad((mx - hw, my + 6), (mx, my - hh * 0.64), (mx + hw, my + 6), i / 28.0)
+            for i in range(29)
+        ]
+        bot_pts = [
+            eval_quad((mx + hw, my + 6), (mx, my + hh * 0.90), (mx - hw, my + 6), i / 28.0)
+            for i in range(29)
+        ]
+        d.polygon(top_pts + bot_pts, fill=(44, 18, 18, 248))
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        tile.alpha_composite(layer)
+        draw_stroke(
+            tile,
+            [(mx - hw - 4, my + 6), (mx, my - hh * 0.64), (mx + hw + 4, my + 6)],
+            [5.5, 14.0, 5.5],
+            ink,
+            steps=76,
+            dry_brush=0.09,
+            softness=0.9,
+        )
+        draw_stroke(
+            tile,
+            [(mx - hw, my + 6), (mx, my + hh * 0.90), (mx + hw, my + 6)],
+            [4.5, 10.5, 4.5],
+            ink,
+            steps=76,
+            dry_brush=0.09,
+            softness=0.9,
+        )
+        paint_soft_wash(tile, mx, my + 56.0, 62.0, 14.0, (46, 20, 16), 0.30, falloff_pow=1.6)
+    elif expr_id == "cast":
+        rx, ry = 48.0, 28.0
+        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=(48, 20, 22, 242))
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        tile.alpha_composite(layer)
+        oval = [
+            (mx + rx * math.cos(a), my + ry * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 37)
+        ]
+        draw_stroke(
+            tile, oval, [5.5, 10.0, 5.5, 10.0, 5.5], ink, steps=56, dry_brush=0.09, softness=0.95
+        )
+    elif expr_id == "hurt":
+        hw = 88.0
+        pts = [
+            (mx - hw, my + 13.0),
+            (mx - hw * 0.34, my - 11.0),
+            (mx, my + 6.0),
+            (mx + hw * 0.34, my - 11.0),
+            (mx + hw, my + 13.0),
+        ]
+        draw_stroke(
+            tile, pts, [5.0, 13.0, 12.0, 13.0, 5.0], ink, steps=64, dry_brush=0.10, softness=0.95
+        )
+        paint_soft_wash(tile, mx, my + 36.0, 56.0, 13.0, (48, 22, 18), 0.28, falloff_pow=1.65)
+    elif expr_id == "ko":
+        rx, ry = 48.0, 22.0
+        mx_k, my_k = mx + 5.0, my + 6.0
+        layer = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).ellipse(
+            (mx_k - rx, my_k - ry, mx_k + rx, my_k + ry), fill=(46, 20, 22, 238)
+        )
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+        tile.alpha_composite(layer)
+        oval = [
+            (mx_k + rx * math.cos(a), my_k + ry * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, 33)
+        ]
+        draw_stroke(tile, oval, [5.0, 9.0, 5.0], ink, steps=48, dry_brush=0.10, softness=1.0)
+    elif expr_id == "victory":
+        hw = 104.0
+        paint_soft_wash(tile, mx, my + 10.0, 98.0, 22.0, (166, 74, 62), 0.28, falloff_pow=1.6)
+        draw_stroke(
+            tile,
+            [(mx - hw, my - 16.0), (mx, my + 28.0), (mx + hw, my - 16.0)],
+            [5.0, 13.0, 15.0, 13.0, 5.0],
+            ink,
+            steps=72,
+            dry_brush=0.09,
+            softness=0.9,
+        )
+        paint_soft_wash(tile, mx, my + 44.0, 58.0, 13.0, (48, 22, 18), 0.26, falloff_pow=1.65)
+
+
 def build_sculpted_iconic_tile(lm: dict, expr_id: str):
     tile = Image.new("RGBA", (TS, TS), (0, 0, 0, 0))
     mask = Image.new("RGBA", (TS, TS), (0, 0, 0, 255))
     elx = TS * lm["eye_u_left"]
     erx = TS * lm["eye_u_right"]
-    ey = TS * lm["eye_v"]
-    by = TS * (lm["brow_v"] + 0.016)
+    ey = TS * (lm["eye_v"] + 0.004)
+    by = TS * (lm["brow_v"] + 0.014)
     ny_tip = TS * lm["nose_tip_v"]
     ny_base = TS * lm["nose_base_v"]
     my = TS * lm["mouth_v"]
     mx = TS * 0.500
+    wood_ink = (20, 10, 9, 254)
 
-    # Sculpted nose shadow wedge reinforcing H4's carved planar nose across all 8 expressions
-    paint_soft_wash(tile, mx, ny_base - 6.0, 46.0, 18.0, (96, 50, 40), 0.36, falloff_pow=1.5)
-    paint_soft_wash(tile, TS * 0.526, (ey + ny_tip) * 0.5 + 20.0, 16.0, 56.0, (112, 62, 50), 0.14, angle_deg=7.0, falloff_pow=1.7)
+    _paint_iconic_nose_accent(tile, ny_tip, ny_base)
 
-    # Velvety orbital gouache washes + expressive serene brow posture & mouth planes
     if expr_id == "idle":
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey + 2.0, 152.0, 102.0, (98, 50, 42), 0.38, angle_deg=-s * 7.0, falloff_pow=1.85)
-            paint_soft_wash(tile, cx - s * 20.0, ey - 38.0, 106.0, 50.0, (74, 36, 30), 0.32, angle_deg=-s * 5.0, falloff_pow=1.70)
-        brow_l = [(elx - 104, by + 15), (elx - 12, by - 12), (elx + 98, by + 10)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (13.0, 28.0, 30.0, 20.0), shadow_alpha=0.12, dry_brush=0.16, softness=2.0)
-        paint_soft_wash(tile, mx, my + 4.0, 94.0, 16.0, (158, 80, 68), 0.22, falloff_pow=1.7)
-        draw_stroke(tile, [(mx - 68.0, my - 3.0), (mx, my + 10.0), (mx + 68.0, my - 3.0)], [2.5, 5.5, 6.0, 5.5, 2.5], (102, 52, 44, 130), steps=56, dry_brush=0.20, softness=2.8)
-        paint_soft_wash(tile, mx, my + 36.0, 62.0, 15.0, (92, 48, 40), 0.26, falloff_pow=1.6)
+            _paint_iconic_orbital_socket(tile, cx, ey, s, depth_scale=1.08, tilt_deg=-7.0)
+            _paint_iconic_woodblock_eye(tile, mask, cx, ey, s)
+        brow_l = [(elx - 122, by + 16), (elx - 18, by - 20), (elx + 98, by + 4)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (9.0, 27.0, 38.0, 36.0), shadow_alpha=0.18, under_ink_alpha=0.46
+        )
 
     elif expr_id == "combat":
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey + 2.0, 154.0, 96.0, (86, 42, 36), 0.46, angle_deg=-s * 10.0, falloff_pow=1.75)
-            paint_soft_wash(tile, cx - s * 18.0, ey - 32.0, 112.0, 48.0, (60, 28, 24), 0.44, angle_deg=-s * 12.0, falloff_pow=1.60)
-        paint_soft_wash(tile, mx, by + 44.0, 38.0, 32.0, (86, 42, 34), 0.26, falloff_pow=1.6)
-        brow_l = [(elx - 106, by - 4), (elx - 6, by - 4), (elx + 104, by + 26)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (15.0, 30.0, 32.0, 22.0), shadow_alpha=0.14, dry_brush=0.16, softness=1.9)
-        paint_soft_wash(tile, mx, my + 4.0, 88.0, 14.0, (142, 70, 60), 0.24, falloff_pow=1.7)
-        draw_stroke(tile, [(mx - 64.0, my + 4.0), (mx, my - 2.0), (mx + 64.0, my + 4.0)], [3.0, 6.5, 6.5, 6.5, 3.0], (90, 44, 38, 155), steps=56, dry_brush=0.18, softness=2.4)
-        paint_soft_wash(tile, mx, my + 34.0, 64.0, 16.0, (86, 42, 36), 0.30, falloff_pow=1.55)
+            _paint_iconic_orbital_socket(tile, cx, ey + 2, s, depth_scale=1.22, tilt_deg=-10.0)
+            _paint_iconic_woodblock_eye(
+                tile, mask, cx, ey + 4, s, rx=96.0, ry=56.0, arch_height=0.76, fierce_tilt=0.46
+            )
+        paint_soft_wash(tile, mx, by + 40.0, 36.0, 30.0, (40, 16, 14), 0.34, falloff_pow=1.6)
+        brow_l = [(elx - 124, by - 12), (elx - 8, by - 10), (elx + 104, by + 26)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (10.0, 30.0, 41.0, 39.0), shadow_alpha=0.20, under_ink_alpha=0.56
+        )
 
     elif expr_id == "attack":
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey + 2.0, 156.0, 94.0, (78, 36, 32), 0.50, angle_deg=-s * 12.0, falloff_pow=1.70)
-            paint_soft_wash(tile, cx - s * 18.0, ey - 30.0, 114.0, 50.0, (54, 24, 22), 0.48, angle_deg=-s * 14.0, falloff_pow=1.55)
-        paint_soft_wash(tile, mx, by + 48.0, 42.0, 34.0, (76, 36, 30), 0.32, falloff_pow=1.55)
-        brow_l = [(elx - 108, by - 14), (elx - 4, by + 2), (elx + 106, by + 34)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (16.0, 32.0, 34.0, 24.0), shadow_alpha=0.16, dry_brush=0.16, softness=1.9)
-        # Sculpted open war-cry shadow plane (feathered gouache arc, zero cartoon teeth)
-        paint_soft_wash(tile, mx, my + 8.0, 88.0, 38.0, (66, 30, 28), 0.66, falloff_pow=1.55)
-        draw_stroke(tile, [(mx - 74.0, my + 2.0), (mx, my - 18.0), (mx + 74.0, my + 2.0)], [3.0, 7.0, 3.0], (78, 36, 32, 165), steps=48, dry_brush=0.18, softness=2.6)
-        paint_soft_wash(tile, mx, my + 46.0, 64.0, 15.0, (84, 42, 36), 0.28, falloff_pow=1.6)
+            _paint_iconic_orbital_socket(tile, cx, ey + 2, s, depth_scale=1.32, tilt_deg=-12.0)
+            _paint_iconic_woodblock_eye(
+                tile, mask, cx, ey + 4, s, rx=98.0, ry=54.0, arch_height=0.74, fierce_tilt=0.58
+            )
+        for sx in (-16, 16):
+            draw_stroke(
+                tile,
+                [(mx + sx, by + 10), (mx + sx * 0.78, by + 56)],
+                [3.0, 8.5, 2.5],
+                (34, 15, 13, 215),
+                steps=24,
+                dry_brush=0.08,
+                softness=0.9,
+            )
+        brow_l = [(elx - 126, by - 22), (elx - 4, by - 4), (elx + 106, by + 36)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (10.5, 32.0, 43.0, 40.0), shadow_alpha=0.22, under_ink_alpha=0.60
+        )
 
     elif expr_id == "cast":
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey, 150.0, 104.0, (92, 48, 44), 0.36, angle_deg=-s * 6.0, falloff_pow=1.80)
-            paint_soft_wash(tile, cx - s * 16.0, ey - 24.0, 92.0, 46.0, (196, 188, 180), 0.26, angle_deg=-s * 4.0, falloff_pow=1.70)
-            # Subtle mystical orbital B-channel arcane glow ONLY on Cast tile (3,0)!
-            paint_mask_wash(mask, cx - s * 12.0, ey - 10.0, 82.0, 46.0, 2, peak=0.72, falloff_pow=1.7)
-        brow_l = [(elx - 104, by + 2), (elx - 10, by - 28), (elx + 98, by - 4)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (13.0, 27.0, 28.0, 19.0), shadow_alpha=0.10, dry_brush=0.16, softness=2.0)
-        paint_soft_wash(tile, mx, my + 4.0, 52.0, 26.0, (76, 36, 34), 0.50, falloff_pow=1.55)
-        paint_soft_wash(tile, mx, my + 38.0, 58.0, 14.0, (92, 48, 40), 0.22, falloff_pow=1.65)
+            _paint_iconic_orbital_socket(tile, cx, ey - 2, s, depth_scale=1.14, tilt_deg=-5.0)
+            _paint_iconic_woodblock_eye(
+                tile, mask, cx, ey - 2, s, rx=100.0, ry=72.0, arch_height=0.96, arcane_glow=True
+            )
+            # Soft outer mystical halo in B-channel ONLY on Cast tile (3,0)!
+            paint_mask_wash(mask, cx, ey - 2.0, 128.0, 84.0, 2, peak=0.84, falloff_pow=1.7)
+        brow_l = [(elx - 120, by), (elx - 16, by - 36), (elx + 98, by - 10)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (9.0, 26.0, 36.0, 34.0), shadow_alpha=0.16, under_ink_alpha=0.44
+        )
 
     elif expr_id == "hurt":
+        # Crisp hand-inked '> <' woodblock wince creases tucked in deep sculpted sockets
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 10.0, ey + 4.0, 138.0, 74.0, (90, 44, 38), 0.48, angle_deg=s * 8.0, falloff_pow=1.65)
-            draw_stroke(tile, [(cx - s * 62, ey + 8), (cx, ey - 8), (cx + s * 66, ey + 10)], [3.0, 8.0, 3.0], (86, 42, 36, 150), steps=44, dry_brush=0.22, softness=3.2)
-        brow_l = [(elx - 102, by + 26), (elx - 6, by + 2), (elx + 100, by - 14)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (14.0, 28.0, 30.0, 20.0), shadow_alpha=0.12, dry_brush=0.18, softness=2.0)
-        draw_stroke(tile, [(mx - 68.0, my + 10.0), (mx - 22.0, my - 6.0), (mx + 22.0, my - 6.0), (mx + 68.0, my + 10.0)], [3.0, 7.0, 7.0, 3.0], (94, 48, 42, 165), steps=56, dry_brush=0.20, softness=2.6)
-        paint_soft_wash(tile, mx, my + 36.0, 62.0, 14.0, (90, 46, 38), 0.24, falloff_pow=1.65)
+            _paint_iconic_orbital_socket(tile, cx, ey + 4, s, depth_scale=1.22, tilt_deg=8.0)
+            draw_stroke(
+                tile,
+                [(cx + s * 74, ey - 32), (cx - s * 48, ey + 4), (cx + s * 74, ey + 34)],
+                [6.5, 22.0, 27.0, 21.0, 6.5],
+                wood_ink,
+                steps=64,
+                dry_brush=0.09,
+                softness=0.9,
+            )
+            # Crisp carved outer tension crease
+            draw_stroke(
+                tile,
+                [(cx + s * 66, ey + 2), (cx + s * 102, ey - 10)],
+                [3.0, 6.5, 2.0],
+                (36, 16, 14, 195),
+                steps=22,
+                dry_brush=0.09,
+                softness=0.85,
+            )
+        brow_l = [(elx - 114, by + 28), (elx - 8, by - 2), (elx + 100, by - 20)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (7.5, 26.0, 36.0, 34.0), shadow_alpha=0.14, under_ink_alpha=0.46
+        )
 
     elif expr_id == "ko":
+        # Unmistakable hand-inked carved 'X' woodblock eyes tucked in deepened tired sockets!
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 12.0, ey + 10.0, 150.0, 96.0, (82, 44, 48), 0.48, angle_deg=s * 6.0, falloff_pow=1.75)
-        brow_l = [(elx - 100, by + 26), (elx - 8, by + 8), (elx + 96, by)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (12.0, 25.0, 26.0, 18.0), shadow_alpha=0.10, dry_brush=0.18, softness=2.2)
-        paint_soft_wash(tile, mx + 2.0, my + 6.0, 50.0, 22.0, (78, 40, 40), 0.46, falloff_pow=1.55)
+            _paint_iconic_orbital_socket(tile, cx, ey + 8, s, depth_scale=1.28, tilt_deg=6.0)
+            draw_stroke(
+                tile,
+                [(cx - 60, ey - 34), (cx - 2, ey + 2), (cx + 60, ey + 34)],
+                [6.5, 21.0, 25.0, 21.0, 6.5],
+                wood_ink,
+                steps=52,
+                dry_brush=0.09,
+                softness=0.9,
+            )
+            draw_stroke(
+                tile,
+                [(cx + 60, ey - 34), (cx + 2, ey + 2), (cx - 60, ey + 34)],
+                [6.5, 20.0, 24.0, 20.0, 6.5],
+                wood_ink,
+                steps=52,
+                dry_brush=0.09,
+                softness=0.9,
+            )
+        brow_l = [(elx - 112, by + 30), (elx - 10, by + 8), (elx + 96, by - 4)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (6.5, 23.0, 32.0, 30.0), shadow_alpha=0.12, under_ink_alpha=0.38
+        )
 
     elif expr_id == "victory":
+        # Joyful sweeping upturned calligraphic ink-arcs nestled in warm lifted sockets
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey - 8.0, 146.0, 86.0, (104, 54, 44), 0.32, angle_deg=-s * 6.0, falloff_pow=1.85)
-            paint_soft_wash(tile, cx - s * 8.0, ey + 64.0, 98.0, 44.0, (186, 88, 72), 0.22, falloff_pow=1.75)
-        brow_l = [(elx - 104, by + 2), (elx - 12, by - 26), (elx + 98, by - 4)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (13.0, 27.0, 28.0, 19.0), shadow_alpha=0.10, dry_brush=0.16, softness=2.0)
-        paint_soft_wash(tile, mx, my + 6.0, 102.0, 22.0, (168, 82, 70), 0.30, falloff_pow=1.60)
-        draw_stroke(tile, [(mx - 84.0, my - 10.0), (mx, my + 24.0), (mx + 84.0, my - 10.0)], [3.0, 7.0, 7.5, 7.0, 3.0], (96, 48, 40, 155), steps=60, dry_brush=0.18, softness=2.5)
-        paint_soft_wash(tile, mx, my + 42.0, 62.0, 14.0, (92, 48, 40), 0.22, falloff_pow=1.65)
+            _paint_iconic_orbital_socket(tile, cx, ey - 10, s, depth_scale=0.86, tilt_deg=-6.0)
+            paint_soft_wash(tile, cx + s * 6.0, ey + 56.0, 96.0, 42.0, (186, 80, 66), 0.24, falloff_pow=1.7)
+            draw_stroke(
+                tile,
+                [
+                    (cx - s * 78, ey + 14),
+                    (cx - s * 6, ey - 40),
+                    (cx + s * 76, ey + 10),
+                    (cx + s * 96, ey - 4),
+                ],
+                [6.5, 22.0, 28.0, 21.0, 6.0],
+                wood_ink,
+                steps=68,
+                dry_brush=0.08,
+                softness=0.85,
+            )
+        brow_l = [(elx - 116, by + 2), (elx - 16, by - 32), (elx + 98, by - 8)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (7.0, 24.0, 34.0, 32.0), shadow_alpha=0.12, under_ink_alpha=0.40
+        )
 
     elif expr_id == "blink_wave":
+        # Peaceful graceful downward carved ink-lash arcs with serene Neutral smile & brows
         for cx, s in ((elx, -1), (erx, 1)):
-            paint_soft_wash(tile, cx - s * 14.0, ey + 6.0, 152.0, 102.0, (96, 48, 40), 0.42, angle_deg=-s * 7.0, falloff_pow=1.80)
-            paint_soft_wash(tile, cx - s * 16.0, ey + 14.0, 96.0, 36.0, (78, 38, 32), 0.24, angle_deg=-s * 4.0, falloff_pow=1.70)
-        brow_l = [(elx - 104, by + 15), (elx - 12, by - 12), (elx + 98, by + 10)]
-        paint_tapered_brow_pair(tile, mask, brow_l, (13.0, 28.0, 30.0, 20.0), shadow_alpha=0.12, dry_brush=0.16, softness=2.0)
-        paint_soft_wash(tile, mx, my + 4.0, 94.0, 16.0, (158, 80, 68), 0.22, falloff_pow=1.7)
-        draw_stroke(tile, [(mx - 68.0, my - 3.0), (mx, my + 10.0), (mx + 68.0, my - 3.0)], [2.5, 5.5, 6.0, 5.5, 2.5], (102, 52, 44, 130), steps=56, dry_brush=0.20, softness=2.8)
-        paint_soft_wash(tile, mx, my + 36.0, 62.0, 15.0, (92, 48, 40), 0.26, falloff_pow=1.6)
+            _paint_iconic_orbital_socket(tile, cx, ey + 2, s, depth_scale=1.04, tilt_deg=-6.0)
+            draw_stroke(
+                tile,
+                [
+                    (cx - s * 78, ey - 8),
+                    (cx, ey + 28),
+                    (cx + s * 78, ey - 10),
+                    (cx + s * 96, ey - 18),
+                ],
+                [5.5, 20.0, 26.0, 18.0, 5.0],
+                wood_ink,
+                steps=68,
+                dry_brush=0.08,
+                softness=0.85,
+            )
+        brow_l = [(elx - 122, by + 16), (elx - 18, by - 20), (elx + 98, by + 4)]
+        paint_tapered_brow_pair(
+            tile, mask, brow_l, (9.0, 27.0, 38.0, 36.0), shadow_alpha=0.18, under_ink_alpha=0.46
+        )
 
+    _paint_iconic_mouth(tile, expr_id, my)
     return finalize_tile(tile), mask
 
 
@@ -1274,7 +2214,6 @@ def _lin_to_srgb(c: np.ndarray) -> np.ndarray:
 
 def save_preview(atlas_small: Image.Image, mask_small: Image.Image, preview_path: str, label: str):
     os.makedirs(os.path.dirname(os.path.abspath(preview_path)), exist_ok=True)
-    out_w, out_h = atlas_small.size
     a_np = np.asarray(atlas_small, dtype=np.float32) / 255.0
     m_np = np.asarray(mask_small, dtype=np.float32) / 255.0
     skin_lin = _srgb_to_lin(np.array([0.878, 0.682, 0.533], dtype=np.float32))
@@ -1291,7 +2230,8 @@ def save_preview(atlas_small: Image.Image, mask_small: Image.Image, preview_path
     art = art * (1.0 - gm) + (art * brow_lin * 1.32) * gm
     alpha = a_np[..., 3:4]
     comp = skin_lin * (1.0 - alpha) + art * alpha
-    comp = comp + eye_lin * bm * 0.85 * alpha * 0.52
+    glow_hue = np.maximum(eye_lin, 0.08) + np.array([0.18, 0.22, 0.28], dtype=np.float32) * 0.35
+    comp = comp + glow_hue * bm * 0.95 * np.maximum(alpha, 0.35) * 0.88
 
     prev_img = Image.fromarray(
         np.clip(_lin_to_srgb(comp) * 255.0, 0, 255).astype(np.uint8), "RGB"
@@ -1303,7 +2243,7 @@ def save_preview(atlas_small: Image.Image, mask_small: Image.Image, preview_path
     pd.line([(0, ch), (cw * 4, ch)], fill=(90, 70, 60), width=2)
     for expr_id, col, row in LAYOUT:
         x0, y0 = col * cw + 10, row * ch + 8
-        pd.rectangle((x0 - 4, y0 - 2, x0 + 240, y0 + 22), fill=(32, 24, 22))
+        pd.rectangle((x0 - 4, y0 - 2, x0 + 250, y0 + 22), fill=(32, 24, 22))
         pd.text((x0, y0), f"({col},{row}) {expr_id.upper()} | {label}", fill=(246, 238, 224))
     prev_img.save(preview_path, "JPEG", quality=86)
     print(f"[atlas] Saved preview {preview_path} ({os.path.getsize(preview_path) // 1024} KB)")

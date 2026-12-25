@@ -252,10 +252,8 @@ func test_face_atlas_and_tint_mask_load_at_2048x1024_with_valid_channels() -> vo
 				var st := _sample_tile_stats(sai, smi, col, row)
 				assert_gt(int(st.opaque), 50, "%s (%d,%d) has painted artwork" % [sid, col, row])
 				assert_gt(int(st.brow), 10, "%s (%d,%d) has brow tint mask" % [sid, col, row])
-				if sid != "sculpted_iconic" and row == 0:
+				if row == 0:
 					assert_gt(int(st.iris), 10, "%s (%d,%d) has iris tint mask" % [sid, col, row])
-				if sid == "sculpted_iconic":
-					assert_eq(int(st.iris), 0, "sculpted_iconic (%d,%d) has zero iris" % [col, row])
 				if col == 3 and row == 0:
 					assert_gt(int(st.glow), 10, "%s Cast (3,0) has B arcane glow" % sid)
 				else:
