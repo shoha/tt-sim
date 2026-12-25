@@ -53,6 +53,7 @@ CORE_HEADERS=(
 	"$SRC_DIR/tree_tables_core.h"
 	"$SCRIPT_DIR/fire_core.h"
 	"$SCRIPT_DIR/terra_open_core.h"
+	"$SCRIPT_DIR/occlusion_core.h"
 )
 
 CORE_SRCS=(
@@ -88,6 +89,7 @@ CORE_SRCS=(
 	"$SRC_DIR/tree_tables_core.cpp"
 	"$SCRIPT_DIR/fire_core.cpp"
 	"$SCRIPT_DIR/terra_open_core.cpp"
+	"$SCRIPT_DIR/occlusion_core.cpp"
 )
 
 # Guardrail: fail immediately if any pure core source or header includes godot_cpp/gdextension.
@@ -146,9 +148,9 @@ fi
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_map_codec_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_map_codec_core"
 "$BUILD_DIR/test_map_codec_core"
 
-# Verify zero arm64 FMA instructions in fire_core.o and terra_open_core.o when building on arm64.
+# Verify zero arm64 FMA instructions in fire_core.o, terra_open_core.o, and occlusion_core.o on arm64.
 if [[ "$(uname -m)" == "arm64" || "$(uname -m)" == "aarch64" ]] && command -v objdump >/dev/null 2>&1; then
-	for obj_name in fire_core.o terra_open_core.o; do
+	for obj_name in fire_core.o terra_open_core.o occlusion_core.o; do
 		FMA_COUNT="$(objdump -d "$BUILD_DIR/$obj_name" | grep -cE '\b(fmadd|fmsub|fnmadd|fnmsub|fmla|fmls)\b' || true)"
 		if [[ "$FMA_COUNT" != "0" ]]; then
 			echo "ERROR: $obj_name emitted $FMA_COUNT arm64 FMA instructions (-ffp-contract=off required)" >&2
@@ -164,7 +166,10 @@ fi
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/tests/terra_open_core_test.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/terra_open_core_test"
 "$BUILD_DIR/terra_open_core_test"
 
-# Run fire_core_test and terra_open_core_test under ASan + UBSan (+ libc++ extensive hardening when supported).
+"$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/tests/occlusion_core_test.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/occlusion_core_test"
+"$BUILD_DIR/occlusion_core_test"
+
+# Run fire_core_test, terra_open_core_test, and occlusion_core_test under ASan + UBSan (+ libc++ extensive hardening when supported).
 SAN_FLAGS=(-std=c++17 -O1 -g -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -I"$SRC_DIR" -I"$SCRIPT_DIR" -I"$TP_DIR")
 if "$CXX" -std=c++17 -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE -x c++ -fsyntax-only /dev/null 2>/dev/null; then
 	SAN_FLAGS+=(-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
@@ -185,3 +190,6 @@ else
 fi
 "$CXX" "${OPEN_SAN_FLAGS[@]}" "$SCRIPT_DIR/terra_open_core.cpp" "$SCRIPT_DIR/tests/terra_open_core_test.cpp" -lpthread -o "$BUILD_DIR/terra_open_core_test_san"
 "$BUILD_DIR/terra_open_core_test_san"
+
+"$CXX" "${SAN_FLAGS[@]}" "$SCRIPT_DIR/occlusion_core.cpp" "$SCRIPT_DIR/tests/occlusion_core_test.cpp" -lpthread -o "$BUILD_DIR/occlusion_core_test_san"
+"$BUILD_DIR/occlusion_core_test_san"

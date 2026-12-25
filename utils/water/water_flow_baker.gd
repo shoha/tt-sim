@@ -48,6 +48,121 @@ static func resolution_for(extent: Vector2) -> Vector2i:
 	)
 
 
+## Target resolution for a live flow texture sourced from a `grid_size` sample grid: preserves exact
+## 1:1 grid size up to MAX_BAKE_TEXELS (512) and caps larger grids (e.g. 512 m 2049x2049 -> 512x512)
+## so live river wrapping & GPU upload stay <= 1 MB instead of 16.8 MB.
+static func live_flow_size(grid_size: Vector2i) -> Vector2i:
+	if grid_size.x <= 0 or grid_size.y <= 0:
+		return Vector2i.ZERO
+	if grid_size.x <= MAX_BAKE_TEXELS and grid_size.y <= MAX_BAKE_TEXELS:
+		return grid_size
+	var scale := float(MAX_BAKE_TEXELS) / float(maxi(grid_size.x, grid_size.y))
+	return Vector2i(
+		clampi(roundi(float(grid_size.x) * scale), MIN_TEXELS, MAX_BAKE_TEXELS),
+		clampi(roundi(float(grid_size.y) * scale), MIN_TEXELS, MAX_BAKE_TEXELS)
+	)
+
+
+## Area-averages RG8 water flow down to `dst_size` (native C++17 when active, clean GDScript
+## fallback). Returns `rg_flow` directly when `src_size == dst_size`.
+static func downsample_flow_rg8(
+	rg_flow: PackedByteArray, src_size: Vector2i, dst_size: Vector2i
+) -> PackedByteArray:
+	if src_size.x <= 0 or src_size.y <= 0 or dst_size.x <= 0 or dst_size.y <= 0:
+		return PackedByteArray()
+	if src_size == dst_size:
+		return rg_flow
+	if rg_flow.size() < src_size.x * src_size.y * 2:
+		return PackedByteArray()
+	var native := WaterBodiesNative.downsample_flow_rg8(rg_flow, src_size, dst_size)
+	if native.size() == dst_size.x * dst_size.y * 2:
+		return native
+	var out := PackedByteArray()
+	out.resize(dst_size.x * dst_size.y * 2)
+	var sx_scale := float(src_size.x) / float(dst_size.x)
+	var sz_scale := float(src_size.y) / float(dst_size.y)
+	for j in dst_size.y:
+		var z0 := clampi(floori(j * sz_scale), 0, src_size.y - 1)
+		var z1 := clampi(ceili((j + 1) * sz_scale), z0 + 1, src_size.y)
+		for i in dst_size.x:
+			var x0 := clampi(floori(i * sx_scale), 0, src_size.x - 1)
+			var x1 := clampi(ceili((i + 1) * sx_scale), x0 + 1, src_size.x)
+			var sr := 0
+			var sg := 0
+			var moving := 0
+			for sz in range(z0, z1):
+				var row := sz * src_size.x
+				for sx in range(x0, x1):
+					var k := (row + sx) * 2
+					var rb := int(rg_flow[k])
+					var gb := int(rg_flow[k + 1])
+					if rb != STILL or gb != STILL:
+						sr += rb
+						sg += gb
+						moving += 1
+			var dk := (j * dst_size.x + i) * 2
+			if moving > 0:
+				@warning_ignore("integer_division")
+				out[dk] = (sr + (moving >> 1)) / moving
+				@warning_ignore("integer_division")
+				out[dk + 1] = (sg + (moving >> 1)) / moving
+			else:
+				out[dk] = STILL
+				out[dk + 1] = STILL
+	return out
+
+
+## Downsamples shore SDF (max per block so narrow channels stay wet) for capped live obstacle wrap.
+static func downsample_shore_sdf(
+	shore: PackedFloat32Array, src_size: Vector2i, dst_size: Vector2i
+) -> PackedFloat32Array:
+	if src_size.x <= 0 or src_size.y <= 0 or dst_size.x <= 0 or dst_size.y <= 0:
+		return PackedFloat32Array()
+	if src_size == dst_size:
+		return shore
+	if shore.size() < src_size.x * src_size.y:
+		return PackedFloat32Array()
+	var native := WaterBodiesNative.downsample_shore_sdf(shore, src_size, dst_size)
+	if native.size() == dst_size.x * dst_size.y:
+		return native
+	var out := PackedFloat32Array()
+	out.resize(dst_size.x * dst_size.y)
+	var sx_scale := float(src_size.x) / float(dst_size.x)
+	var sz_scale := float(src_size.y) / float(dst_size.y)
+	for j in dst_size.y:
+		var z0 := clampi(floori(j * sz_scale), 0, src_size.y - 1)
+		var z1 := clampi(ceili((j + 1) * sz_scale), z0 + 1, src_size.y)
+		for i in dst_size.x:
+			var x0 := clampi(floori(i * sx_scale), 0, src_size.x - 1)
+			var x1 := clampi(ceili((i + 1) * sx_scale), x0 + 1, src_size.x)
+			var best := -INF
+			for sz in range(z0, z1):
+				var row := sz * src_size.x
+				for sx in range(x0, x1):
+					var v := shore[row + sx]
+					if v > best:
+						best = v
+			out[j * dst_size.x + i] = best
+	return out
+
+
+## World-space XZ bounding rects of every river body in `doc`, grown by `margin_m` past bank reach.
+static func river_bounds(doc: MapDocument, margin_m: float = 10.0) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if doc == null:
+		return out
+	for body in doc.water_bodies:
+		if not body.is_river() or body.points.is_empty():
+			continue
+		var widest := WaterBody.MIN_HALF_WIDTH_M
+		for hw in body.half_widths:
+			widest = maxf(widest, hw)
+		out.append(
+			WaterGeometry.bounds(body.points, widest + WaterGeometry.RIVER_BANK_M + margin_m)
+		)
+	return out
+
+
 ## Bank-fade pass count scaled by the longer axis.
 static func bank_fade_passes(size: Vector2i) -> int:
 	return maxi(1, roundi(BANK_FADE_PASSES_AT_512 * maxi(size.x, size.y) / 512.0))
@@ -66,11 +181,13 @@ static func pack_obb(
 
 
 ## Collects static river obstacles (bridge piers/stepping stones, structure footprints, solid rock
-## props) from `doc` as flat OBSTACLE_STRIDE floats. Pure and thread-safe (reads only MapDocument).
-static func collect_obstacles(doc: MapDocument) -> PackedFloat32Array:
+## props) from `doc` as flat OBSTACLE_STRIDE floats. When `region` has area, skips obstacles whose
+## XZ footprint misses `region`. Pure and thread-safe (reads only MapDocument).
+static func collect_obstacles(doc: MapDocument, region: Rect2 = Rect2()) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if doc == null:
 		return out
+	var filter := region.has_area()
 	# Crossings: stepping stones, plank bridge pile bents, and stone arch abutments.
 	for crossing in doc.crossings:
 		if crossing == null:
@@ -78,6 +195,12 @@ static func collect_obstacles(doc: MapDocument) -> PackedFloat32Array:
 		var span := crossing.span_m()
 		if span <= 0.0:
 			continue
+		if filter:
+			var cbox := Rect2(crossing.start, Vector2.ZERO).expand(crossing.end).grow(
+				maxf(crossing.width_m, 2.0)
+			)
+			if not cbox.intersects(region, true):
+				continue
 		var d := crossing.direction()
 		var left := Vector2(-d.y, d.x)
 		if crossing.kind == Crossing.Kind.STONES:
@@ -128,6 +251,12 @@ static func collect_obstacles(doc: MapDocument) -> PackedFloat32Array:
 		var rx := maxf((max_u - min_u) * 0.5, 0.2)
 		var rz := maxf((max_v - min_v) * 0.5, 0.2)
 		var c := ax * ((min_u + max_u) * 0.5) + ay * ((min_v + max_v) * 0.5)
+		if filter:
+			var rmax := sqrt(rx * rx + rz * rz)
+			if not Rect2(c - Vector2(rmax, rmax), Vector2(rmax * 2.0, rmax * 2.0)).intersects(
+				region, true
+			):
+				continue
 		out.append_array(PackedFloat32Array([1.0, c.x, c.y, rx, rz, ax.x, ax.y]))
 	# Hand-placed solid river props (boulders, rocks, pillars, docks, stumps).
 	var stride := MapDocument.ROW_STRIDE
@@ -141,10 +270,20 @@ static func collect_obstacles(doc: MapDocument) -> PackedFloat32Array:
 		var count := int(rows.size() / stride)
 		for k in count:
 			var off := k * stride
+			var px := rows[off]
+			var pz := rows[off + 2]
 			var sx := absf(rows[off + 7])
 			var sz := absf(rows[off + 9])
 			var r := clampf(maxf(sx, sz) * 0.55, 0.25, 3.0)
-			out.append_array(pack_circle(rows[off], rows[off + 2], r))
+			if filter:
+				if (
+					px + r < region.position.x
+					or px - r > region.end.x
+					or pz + r < region.position.y
+					or pz - r > region.end.y
+				):
+					continue
+			out.append_array(pack_circle(px, pz, r))
 	return out
 
 

@@ -13,8 +13,11 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/rect2i.hpp>
 #include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
@@ -69,6 +72,39 @@ public:
 	Vector2 debris_particle_xz(int32_t handle, int32_t index) const;
 	void debris_destroy(int32_t handle) const;
 	Dictionary solve_spring_basin(const Dictionary &args) const;
+	Dictionary bake_occlusion(const Dictionary &args, const Variant &data_target) const;
+	Dictionary merge_water_tile_arrays(const Array &member_arrays) const;
+	bool blit_rect_f32(
+			const Variant &dst,
+			const Vector2i &dst_size,
+			const PackedFloat32Array &src,
+			const Vector2i &src_size,
+			const Rect2i &dst_rect,
+			const Vector2i &src_pos,
+			int32_t stride = 1) const;
+	PackedFloat32Array crop_rect_f32(
+			const PackedFloat32Array &src,
+			const Vector2i &src_size,
+			const Rect2i &rect) const;
+	PackedByteArray crop_rect_u8(
+			const PackedByteArray &src,
+			const Vector2i &src_size,
+			const Rect2i &rect) const;
+	bool copy_field_rect(
+			const Variant &src,
+			const Variant &dst,
+			const Vector2i &grid,
+			const Rect2i &rect,
+			int32_t stride = 1) const;
+	PackedByteArray downsample_flow_rg8(
+			const PackedByteArray &rg_flow,
+			const Vector2i &src_size,
+			const Vector2i &dst_size) const;
+	PackedFloat32Array downsample_shore_sdf(
+			const PackedFloat32Array &shore,
+			const Vector2i &src_size,
+			const Vector2i &dst_size) const;
+	bool water_shore_inplace(const Dictionary &args, const Variant &shore_target) const;
 };
 
 } // namespace godot

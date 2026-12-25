@@ -9,6 +9,10 @@ extends RefCounted
 ## drag records as one undoable `"Move"` entry on AuthoringHistory; Escape/RMB mid-drag cancels
 ## cleanly and restores every touched cell.
 
+## World-meter influence margin around rivers for Bridson obstacle wrap & V-wake (max w_wrap 3 m +
+## max wake_len 8.5 m). Moved obstacle props outside river bounds + margin skip flow rebake.
+const OBSTACLE_WATER_MARGIN_M := 10.0
+
 var _owner: WeakRef = null
 ## cell: Vector2i -> deep copy of cell rows before the drag began.
 var _before_cells: Dictionary = {}
@@ -155,7 +159,7 @@ func commit() -> void:
 			)
 		)
 
-	if obstacle_changed:
+	if obstacle_changed and touches_river(editor.document, changed_before, changed_after):
 		_refresh_water_obstacles(editor)
 	editor.edited.emit()
 
@@ -178,16 +182,93 @@ func apply_cells(cells: Dictionary) -> void:
 	if editor == null or not is_instance_valid(editor.props):
 		return
 	var obstacle_changed := false
+	var before_cells := {}
 	var payload := {}
 	for cell: Vector2i in cells:
 		var before := _cell_rows(editor, cell)
 		var after: Dictionary = (cells[cell] as Dictionary).duplicate(true)
+		before_cells[cell] = before
 		payload[cell] = after
 		if WaterEditor.has_obstacle_prop_diff(before, after):
 			obstacle_changed = true
 	editor.props.set_cells(payload, true)
-	if obstacle_changed:
+	if obstacle_changed and touches_river(editor.document, before_cells, payload):
 		_refresh_water_obstacles(editor)
+
+
+## True when any obstacle prop row that changed between `before_cells` and `after_cells` sits
+## within `OBSTACLE_WATER_MARGIN_M` of any river body in `doc`. Pure and fast (skips hashing
+## 16.8 MB heights and rebuilding map-wide flow for off-river prop drags).
+static func touches_river(
+	doc: MapDocument, before_cells: Dictionary, after_cells: Dictionary
+) -> bool:
+	if doc == null or not WaterFlowBaker.has_river(doc):
+		return false
+	var river_boxes := WaterFlowBaker.river_bounds(doc, OBSTACLE_WATER_MARGIN_M)
+	if river_boxes.is_empty():
+		return false
+	var seen_cells := {}
+	for cell: Vector2i in before_cells:
+		seen_cells[cell] = true
+	for cell: Vector2i in after_cells:
+		seen_cells[cell] = true
+	for cell: Vector2i in seen_cells:
+		var before: Dictionary = before_cells.get(cell, {})
+		var after: Dictionary = after_cells.get(cell, {})
+		var asset_ids := {}
+		for asset_id: String in before:
+			if WaterFlowBaker.is_obstacle_asset(asset_id):
+				asset_ids[asset_id] = true
+		for asset_id: String in after:
+			if WaterFlowBaker.is_obstacle_asset(asset_id):
+				asset_ids[asset_id] = true
+		for asset_id: String in asset_ids:
+			var a: PackedFloat32Array = before.get(asset_id, PackedFloat32Array())
+			var b: PackedFloat32Array = after.get(asset_id, PackedFloat32Array())
+			if a == b:
+				continue
+			if _diff_rows_hit_boxes(a, b, river_boxes) or _diff_rows_hit_boxes(b, a, river_boxes):
+				return true
+	return false
+
+
+static func _diff_rows_hit_boxes(
+	rows: PackedFloat32Array, other: PackedFloat32Array, river_boxes: Array[Rect2]
+) -> bool:
+	var stride := MapDocument.ROW_STRIDE
+	@warning_ignore("integer_division")
+	var count := rows.size() / stride
+	@warning_ignore("integer_division")
+	var other_count := other.size() / stride
+	for k in count:
+		var off := k * stride
+		var px := rows[off]
+		var pz := rows[off + 2]
+		var sx := absf(rows[off + 7])
+		var sz := absf(rows[off + 9])
+		if _row_present(other, other_count, stride, rows, off):
+			continue
+		var r := clampf(maxf(sx, sz) * 0.55, 0.25, 3.0)
+		var box := Rect2(Vector2(px - r, pz - r), Vector2(r * 2.0, r * 2.0))
+		for rb: Rect2 in river_boxes:
+			if box.intersects(rb, true):
+				return true
+	return false
+
+
+static func _row_present(
+	other: PackedFloat32Array, other_count: int, stride: int, rows: PackedFloat32Array, off: int
+) -> bool:
+	for j in other_count:
+		var o := j * stride
+		var same := true
+		for m in stride:
+			if other[o + m] != rows[off + m]:
+				same = false
+				break
+		if same:
+			return true
+	return false
 
 
 static func _cell_rows(editor: AuthoringEditor, cell: Vector2i) -> Dictionary:
