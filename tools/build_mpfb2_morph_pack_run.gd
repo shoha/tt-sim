@@ -26,12 +26,14 @@ func run() -> int:
 
 	var base_path := CharacterAssembler.DEFAULT_BASE_BODY_PATH
 	var garment_by_glb: Dictionary = {}
+	var manifest_by_glb: Dictionary = {}
 	for g_v in cat.get_all_garments():
 		var g := g_v as Dictionary
 		var gp := String(g.get("glb_path", "")).strip_edges()
 		var gid := String(g.get("id", "")).strip_edges()
 		if not gp.is_empty():
 			garment_by_glb[gp] = gid
+			manifest_by_glb[gp] = g
 	var garment_glbs: Array = garment_by_glb.keys()
 	garment_glbs.sort()
 
@@ -53,7 +55,7 @@ func run() -> int:
 	for gp_v in garment_glbs:
 		var gp := String(gp_v)
 		var gid := String(garment_by_glb[gp])
-		var g_entry := _build_garment_entry(gp, gid)
+		var g_entry := _build_garment_entry(gp, gid, manifest_by_glb.get(gp, {}) as Dictionary)
 		if g_entry.is_empty():
 			push_error("build_mpfb2_morph_pack: failed to extract garment %s (%s)" % [gid, gp])
 			return 1
@@ -236,7 +238,7 @@ func _build_base_entry(base_path: String) -> Dictionary:
 	}
 
 
-func _build_garment_entry(glb_path: String, gid: String) -> Dictionary:
+func _build_garment_entry(glb_path: String, gid: String, manifest: Dictionary = {}) -> Dictionary:
 	var tpl := Mpfb2AssetCache.get_garment_template(glb_path, true)
 	if tpl.is_empty():
 		return {}
@@ -245,18 +247,14 @@ func _build_garment_entry(glb_path: String, gid: String) -> Dictionary:
 	var proxy_topos: Dictionary = {}
 
 	var tpl_meshes: Array = tpl["meshes"]
+	var target_tris := Mpfb2MeshOptimizer.proxy_silhouette_target(gid, manifest)
 	for mi_idx in tpl_meshes.size():
 		var e := tpl_meshes[mi_idx] as Dictionary
 		var src_mesh := e["mesh"] as Mesh
 		var mat_specs := _extract_material_specs(e["materials"] as Array)
 		var surfaces := _extract_surfaces(src_mesh, mi_idx, surf_blobs)
 
-		if (
-			mi_idx == 0
-			and Mpfb2MeshOptimizer.PROXY_SILHOUETTE_GARMENTS.has(gid)
-			and not surfaces.is_empty()
-		):
-			var target_tris := int(Mpfb2MeshOptimizer.PROXY_SILHOUETTE_GARMENTS[gid])
+		if mi_idx == 0 and target_tris > 0 and not surfaces.is_empty():
 			var topo_key := "g|%s|0|0|%d" % [glb_path, target_tris]
 			var base_arr: Array = (surfaces[0] as Dictionary)["arrays"]
 			proxy_topos[topo_key] = Mpfb2MeshOptimizer.build_proxy_topology_from_arrays(

@@ -184,19 +184,24 @@ func test_prop_catalog_discovers_pilot_props_and_material_library_loads_8_layers
 	var slots_with_items := CharacterCreatorRecipe.prop_slots_with_items(cat)
 	assert_gte(slots_with_items.size(), 5, "prop_slots_with_items returns modular prop slots")
 
-	# Verify 8-layer Texture2DArray for merged garments/props (wood=6, fur=7, visor_glass=8).
+	# Verify 9-layer Texture2DArray (wood=6, fur=7, hair=8, visor_glass=9).
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_WOOD_GRAIN), 6)
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_FUR_PELT), 7)
-	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_HAIR), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 9)
 	var alb_arr := MaterialLibrary.get_merged_albedo_array()
 	var nrm_arr := MaterialLibrary.get_merged_normal_array()
-	assert_not_null(alb_arr, "8-layer merged_albedo_array builds cleanly")
-	assert_not_null(nrm_arr, "8-layer merged_normal_array builds cleanly")
+	assert_not_null(alb_arr, "9-layer merged_albedo_array builds cleanly")
+	assert_not_null(nrm_arr, "9-layer merged_normal_array builds cleanly")
 	assert_eq(
-		alb_arr.get_layers(), 8, "merged_albedo_array has 8 layers (incl. wood_grain & fur_pelt)"
+		alb_arr.get_layers(),
+		9,
+		"merged_albedo_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 	assert_eq(
-		nrm_arr.get_layers(), 8, "merged_normal_array has 8 layers (incl. wood_grain & fur_pelt)"
+		nrm_arr.get_layers(),
+		9,
+		"merged_normal_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 
 
@@ -333,19 +338,19 @@ func test_creator_live_preview_mounts_props_with_dynamic_back_offset_and_zero_or
 
 
 func test_face_marks_atlas_shader_slot_and_expression_controller_preservation() -> void:
-	# Verify face_marks_atlas.png dimensions, VRAM compression, mipmaps, and 8 non-empty tiles.
+	# Verify face_marks_atlas.png dimensions, VRAM compression, mipmaps, and 16 non-empty tiles.
 	var tex := ResourceLoader.load(FACE_MARKS_ATLAS_PATH) as Texture2D
 	assert_not_null(tex, "face_marks_atlas.png loads as Texture2D")
 	var img := tex.get_image()
 	assert_not_null(img)
 	assert_eq(img.get_width(), 1024, "face_marks_atlas width == 1024")
-	assert_eq(img.get_height(), 512, "face_marks_atlas height == 512")
+	assert_eq(img.get_height(), 1024, "face_marks_atlas height == 1024 (4x4 grid)")
 	assert_true(img.is_compressed(), "face_marks_atlas is VRAM compressed")
 	assert_true(img.has_mipmaps(), "face_marks_atlas has mipmaps")
 
 	var raw_img := Image.load_from_file(ProjectSettings.globalize_path(FACE_MARKS_ATLAS_PATH))
 	assert_not_null(raw_img)
-	for idx in 8:
+	for idx in 16:
 		var col := idx % 4
 		var row := idx / 4
 		var opaque_px := 0
@@ -614,9 +619,9 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 		assert_true(resolved.has(pid), "prop %s resolves live semantic tints" % pid)
 		assert_gt((resolved[pid] as Dictionary).size(), 0, "prop %s tints >= 1 material" % pid)
 
-	# Verify all 8 face marks map 1..8 cleanly.
-	assert_eq(CharacterCreatorRecipe.FACE_MARK_DEFS.size(), 8, "8 UV2 face marks defined")
-	for idx in 8:
+	# Verify all 16 face marks map 1..16 cleanly.
+	assert_eq(CharacterCreatorRecipe.FACE_MARK_DEFS.size(), 16, "16 UV2 face marks defined")
+	for idx in 16:
 		var mdef := CharacterCreatorRecipe.FACE_MARK_DEFS[idx]
 		assert_eq(
 			CharacterCreatorRecipe.face_mark_index(String(mdef["id"])),

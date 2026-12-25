@@ -698,13 +698,13 @@ func test_face_styles_share_single_material_rid_and_preserve_marks_across_expres
 		m_min, m_ico, "minimal_mini and sculpted_iconic share 1 immutable ShaderMaterial (+0 draws)"
 	)
 
-	# Packed face_state.w encodes mark_idx (0..8) + style_idx (0..2) * 16 and survives expressions!
+	# Packed face_state.w encodes mark_idx (0..16) + style_idx (0..2) * 32 across expressions!
 	var st_min: Vector4 = v_min.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
 	var st_cel: Vector4 = v_cel.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
 	var st_ico: Vector4 = v_ico.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
-	assert_eq(int(round(st_min.w)), 1 + 0 * 16, "minimal_mini + scar_eye -> packed w=1")
-	assert_eq(int(round(st_cel.w)), 5 + 1 * 16, "graphic_cel + warpaint_stripes -> packed w=21")
-	assert_eq(int(round(st_ico.w)), 3 + 2 * 16, "sculpted_iconic + freckles -> packed w=35")
+	assert_eq(int(round(st_min.w)), 1 + 0 * 32, "minimal_mini + scar_eye -> packed w=1")
+	assert_eq(int(round(st_cel.w)), 5 + 1 * 32, "graphic_cel + warpaint_stripes -> packed w=37")
+	assert_eq(int(round(st_ico.w)), 3 + 2 * 32, "sculpted_iconic + freckles -> packed w=67")
 
 	for clip in [
 		"idle", "combat_idle", "attack_melee", "cast_spell", "damage01", "down01", "victory"
@@ -715,7 +715,7 @@ func test_face_styles_share_single_material_rid_and_preserve_marks_across_expres
 		)
 		assert_eq(
 			int(round(st_after.w)),
-			5 + 1 * 16,
+			5 + 1 * 32,
 			"graphic_cel style + mark preserved across expression '%s'" % clip
 		)
 
@@ -723,4 +723,4 @@ func test_face_styles_share_single_material_rid_and_preserve_marks_across_expres
 	rec_cel["face_style"] = "sculpted_iconic"
 	assert_true(AvatarTokenFactory.set_recipe(t_cel, rec_cel))
 	var st_swapped: Vector4 = v_cel.assembler.body_mesh.get_instance_shader_parameter(&"face_state")
-	assert_eq(int(round(st_swapped.w)), 5 + 2 * 16, "live set_recipe switches face style to Iconic")
+	assert_eq(int(round(st_swapped.w)), 5 + 2 * 32, "live set_recipe switches face style to Iconic")

@@ -74,6 +74,10 @@
   "material_types": {
     "HairSideSwept": "hair"
   },
+  "material_roles": {
+    "HairSideSwept": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "adventure",

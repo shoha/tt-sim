@@ -74,6 +74,10 @@
   "material_types": {
     "HairBobPageboy": "hair"
   },
+  "material_roles": {
+    "HairBobPageboy": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "cozy",

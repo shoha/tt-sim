@@ -74,6 +74,9 @@
   "material_types": {
     "BeardHair": "hair_cards"
   },
+  "material_roles": {
+    "BeardHair": "hair"
+  },
   "aesthetic_tags": [
     "grooming",
     "fantasy",

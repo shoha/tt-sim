@@ -61,7 +61,9 @@ static func compute_prop_anchor_transform(
 	var slot := String(manifest.get("slot", ""))
 	var build := clampf(float(sliders.get("build", 0.0)), -1.0, 1.0)
 	var power := clampf(float(sliders.get("power", 0.25)), 0.0, 1.0)
-	var stout := maxf(0.0, float(sliders.get("lineage", 0.0)))
+	var lineage := clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0)
+	var stout := maxf(0.0, lineage)
+	var elf_t := maxf(0.0, -lineage)
 	var bulk := maxf(0.0, 0.55 * maxf(build, 0.0) + 0.35 * power + 0.45 * stout)
 
 	var has_armor := equipped_garments.has("armor")
@@ -82,14 +84,34 @@ static func compute_prop_anchor_transform(
 		offset = Vector3(offset.x, offset.y + 0.008 * stout, base_z - pad_z)
 	elif bone == "lowerarm_l" and slot == "weapon_offhand":
 		offset = Vector3(offset.x - 0.014 * bulk, offset.y, offset.z)
+	elif (
+		(bone == "lowerarm_r" and slot == "aid_crutch_r")
+		or (bone == "lowerarm_l" and slot == "aid_crutch_l")
+	):
+		# Open forearm crutch cuff radially around bone Y so Heavy/Stout arms stay unclipped
+		# while preserving exact crutch shaft length along bone Y.
+		var cuff_rad := 1.0 + 0.06 * bulk
+		scale_vec = Vector3(cuff_rad, 1.0, cuff_rad)
+	elif bone == "pelvis" and (slot == "aid_body" or slot == "hip_item"):
+		# Clear hip/waist medical & comfort gear cleanly across Heavy, Stout, and Armored builds.
+		var hip_pad := 0.018 * bulk + (0.012 if has_armor else 0.0)
+		if absf(offset.x) > 0.001:
+			offset = Vector3(offset.x + signf(offset.x) * hip_pad, offset.y, offset.z)
+		else:
+			scale_vec = Vector3(
+				1.0 + 0.10 * bulk + (0.06 if has_armor else 0.0), 1.0, 1.0 + 0.08 * bulk
+			)
 	elif bone == "head":
 		# Matches H4 head morph scaling (X: +7.2% stout, Y: -1.5% stout, Z: +4.0% stout) so rigid
-		# hats, eyewear, masks, earrings, and horns stay locked within ~1 mm across all archetypes.
+		# hats, eyewear, masks, earrings, hearing aids, and horns stay locked across all archetypes.
 		scale_vec = Vector3(
 			1.0 + 0.072 * stout + 0.005 * maxf(build, 0.0),
 			1.0 - 0.015 * stout,
 			1.0 + 0.040 * stout + 0.004 * maxf(build, 0.0)
 		)
+		if slot == "ear_accessory" and elf_t > 0.0:
+			# Seat ear accessories slightly down/back at the mastoid root to clear pointed elf pinnae.
+			offset += Vector3(0.0, -0.0025 * elf_t, -0.003 * elf_t)
 
 	var basis := Basis.from_euler(rot_rad, EULER_ORDER_YXZ) * Basis.from_scale(scale_vec)
 	return Transform3D(basis, offset)
@@ -272,9 +294,14 @@ static func resolve_grip_hands(
 		var grip := String(manifest.get("grip_style", ""))
 		if grip == "none" or grip == "forearm_shield":
 			continue
-		if bone == "hand_r" or (bone.is_empty() and String(slot_v) == "weapon_main"):
+		var slot_s := String(slot_v)
+		if (
+			bone == "hand_r"
+			or slot_s == "aid_crutch_r"
+			or (bone.is_empty() and slot_s == "weapon_main")
+		):
 			right_held = true
-		elif bone == "hand_l":
+		elif bone == "hand_l" or slot_s == "aid_crutch_l":
 			left_held = true
 	return {"right": right_held, "left": left_held}
 

@@ -82,10 +82,15 @@
     "TrousersCloth": "cloth_linen",
     "TrousersBelt": "leather"
   },
+  "material_roles": {
+    "TrousersCloth": "secondary",
+    "TrousersBelt": "leather"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",
     "casual",
-    "modern"
+    "modern",
+    "outfits"
   ]
 }

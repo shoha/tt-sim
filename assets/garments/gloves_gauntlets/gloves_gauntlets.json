@@ -90,9 +90,15 @@
     "GauntletLeather": "leather",
     "GauntletTrim": "metal_gold"
   },
+  "material_roles": {
+    "GauntletPlate": "metal",
+    "GauntletLeather": "leather",
+    "GauntletTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "adventure",
-    "armor"
+    "armor",
+    "outfits"
   ]
 }
