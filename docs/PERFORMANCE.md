@@ -88,7 +88,7 @@ export-60fps-probe, 2026-11-19)": the driver caps an exe named `TTSim.exe` at 60
 
 ## Index of the log
 
-The sections this index lists are in `docs/history/performance_log.md`, except `How to measure without fooling yourself`, `Known dead ends -- do not revisit without new evidence`, `Measuring on a real weak GPU`, `512 m Baseline (3d449e2d, Apple M1 Max Metal 4.0 mobile & forward_plus)` and `Cumulative Campaign Scorecard (3d449e2d Baseline -> c03575d4 Post-Campaign)`, which stay in this file after the index.
+The sections this index lists are in `docs/history/performance_log.md`, except `How to measure without fooling yourself`, `Known dead ends -- do not revisit without new evidence`, `Measuring on a real weak GPU`, `512 m Baseline (3d449e2d, Apple M1 Max Metal 4.0 mobile & forward_plus)`, `Cumulative Campaign Scorecard (3d449e2d Baseline -> c03575d4 Post-Campaign)` and `Wave P4 Grand Finale Scorecard (3d449e2d -> c03575d4 -> 3f4c7c66)`, which stay in this file after the index.
 
 Every log section of level two, with its level-three sections indented, grouped by subsystem and
 in file order within each group. Status: `current` (its conclusion still describes the game),
@@ -109,7 +109,8 @@ measured was replaced or removed), `unclear` (the file does not say).
 - "Exported build timing (card export-60fps-probe, 2026-11-19)": the export's 60 fps cap is the NVIDIA driver keyed on the exe name. `current`
 - "Measuring on a real weak GPU": one command and one report file that would replace every weak-GPU estimate. `current`
 - "512 m Baseline (3d449e2d, Apple M1 Max Metal 4.0 mobile & forward_plus)": repeatable 512 m (`336x336` cells) CPU/GPU harness (`tools/bench/perf_512m.gd`), full authoring/play measurements across `18/60/150/320 m`, in-run GPU ablations, and top 10 ranked bottlenecks. `superseded by "Cumulative Campaign Scorecard (3d449e2d Baseline -> c03575d4 Post-Campaign)"`
-- "Cumulative Campaign Scorecard (3d449e2d Baseline -> c03575d4 Post-Campaign)": post-campaign (`PERF-0` through `PERF-7`, PRs #52–#62) side-by-side 512 m Metal 4.0 `mobile` and `forward_plus` scorecard, steady-state memory & teardown hygiene, create/open and live-edit timings, overview ablations/inventory, and remaining bottlenecks > 3 ms. `current`
+- "Cumulative Campaign Scorecard (3d449e2d Baseline -> c03575d4 Post-Campaign)": post-campaign (`PERF-0` through `PERF-7`, PRs #52–#62) side-by-side 512 m Metal 4.0 `mobile` and `forward_plus` scorecard, steady-state memory & teardown hygiene, create/open and live-edit timings, overview ablations/inventory, and remaining bottlenecks > 3 ms. `superseded by "Wave P4 Grand Finale Scorecard (3d449e2d -> c03575d4 -> 3f4c7c66)"`
+- "Wave P4 Grand Finale Scorecard (3d449e2d -> c03575d4 -> 3f4c7c66)": final post-Wave-P4 (`PERF-8` #66, `PERF-9` #67, `PERF-10` #68) 3-stage 512 m Metal 4.0 `mobile` and `forward_plus` scorecard across all 4 zoom levels, steady-state VRAM/RAM, create/open, live edits, and post-P4 ablations. `current`
 
 ### Rendering, shadows and looks
 
@@ -906,5 +907,143 @@ Every item below exceeds `3 ms` on the post-campaign `c03575d4` 512 m Metal 4.0 
    - **Held paint stroke**: `4.5–4.7 ms` med, `11.4–13.4 ms` first dab, `17.7–22.4 ms` `end_stroke_ms`,
      `308–329 ms` settle.
    - **Obstacle prop move**: `8.4–9.3 ms` total (`commit_ms` `6.7–7.3 ms` prop-table copy).
+
+## Wave P4 Grand Finale Scorecard (`3d449e2d` -> `c03575d4` -> `3f4c7c66`)
+
+Final 512 m Metal 4.0 scorecard on `origin/main` (`3f4c7c66`) after merging all three Wave P4
+tracks on top of Wave P1–P3 (`c03575d4`): **`PERF-8`** (`b644a117` #66 — tactical/tabletop shadow
+diet), **`PERF-9`** (`14bcef57` #67 — Main-RD GPU `occ_map` compute, dirty-cell collect,
+incremental `water_level`, fast atmosphere scrub), and **`PERF-10`** (`3f4c7c66` #68 — bit-exact
+C++17 `compose`/`rules` acceleration & lean `open_sheet`/`play_load`).
+
+### Machine, Scene & Procedure
+
+- **Hardware / Engine**: Identical Apple M1 Max (`Apple7`), macOS, Godot `4.7.2-stable`, fresh
+  worktree GDExtension (`python3 tools/native_sync.py --build`, `sha256=5e8aa8b713de`, all 8 native
+  classes passing `tests/unit/test_native_versions.gd`), commit `3f4c7c66`.
+- **Exact Harness & Flags**: Unchanged `tools/bench/perf_512m.gd` scene (`1,680 ft` = `336x336`
+  cells = `512.06 m`, `temperate_forest_summer_s1` Valley `seed=1234`, `474,063` scatter rows
+  across 26 species + river + pond + 24 m hamlet + 4 cottages + 6 dusk lights at `19.2 h` + rain
+  `0.7` / wind `0.4`), pinned `1920x1080` `world_viewport`, vsync off, `Engine.max_fps=0`,
+  `--gpu-frames=20 --settle=8` on both Metal 4.0 `mobile` and `forward_plus` (warm shader cache per
+  renderer; see `open_sheet_ms` footnote for renderer-switch warm-up cost).
+- **Grand Finale Headlines (`3d449e2d` -> `3f4c7c66`)**:
+  - **Inverted zoom curve eliminated**: on `mobile`, every zoom level from `18 m` to `320 m` now
+    runs at **`53.5–68.3 FPS`** (`table_18m` `16.92 / 16.54 ms`, `tactical_60m` `18.70 / 18.62 ms`,
+    `wide_150m` `14.67 / 14.64 ms`, `overview_320m` `16.15 / 15.73 ms`); on `forward_plus`,
+    `tactical_60m` dropped **2.4–2.7x** (`69.2 / 60.2 -> 25.7 / 25.4 ms`) and `table_18m` dropped
+    **1.6–2.2x** (`58.2 / 46.6 -> 26.7 / 29.0 ms`).
+  - **Create / Open**: `total_open_ms` dropped **14.4–15.6x** (`5.4–5.7 min -> 21.9–22.6 s` warm),
+    `new_map_ms` **52.0–56.8x** (`69.9–70.6 s -> 1.24–1.34 s`), `terra_derive_full_ms` **6.0–6.8x**
+    (`4.39–5.12 s -> 734–751 ms`; `compose` `9.6–10.9x` to `381 ms`), and `play_load_ms` **3.0–3.1x**
+    (`30.3–33.2 s -> 10.2–10.7 s`).
+  - **Live Edits**: `atmosphere_scrub` **57.2–58.6x** (`420 -> 7.16–7.35 ms`, `136–140 FPS`),
+    `flow_upload_ms` **132–145x** (`78.6–84.5 -> 0.58–0.59 ms`), `held_sculpt` **7.2x** median
+    (`68.6–68.8 -> 9.47–9.59 ms`, **p95 `14.3–15.2 ms`**, zero `> 17 ms` spikes), and
+    `painter_occlusion` Main-RD GPU compute bake **`0.012–0.053 ms`** (`upload` `0.08–0.09 ms`,
+    no-op `0.065–0.067 ms`).
+  - **Memory**: Play VRAM **`1,950–2,024 MB`** (`mobile`, `-522 to -592 MB`) / **`2,212–2,296 MB`**
+    (`forward_plus`, `-518 to -609 MB`); Play Static RAM **`1,784–1,790 MB`** (`mobile`,
+    `-573 to -593 MB`) / **`1,819–1,825 MB`** (`forward_plus`, `-541 to -562 MB`).
+
+```
+/Applications/Godot.app/Contents/MacOS/Godot --path . --windowed --resolution 1920x1080 --position 80,60 --rendering-method mobile --script res://tools/bench/perf_512m.gd -- --gpu-frames=20 --settle=8 --out=/tmp/perf_p4_final_mobile.json
+/Applications/Godot.app/Contents/MacOS/Godot --path . --windowed --resolution 1920x1080 --position 80,60 --rendering-method forward_plus --script res://tools/bench/perf_512m.gd -- --gpu-frames=20 --settle=8 --out=/tmp/perf_p4_final_fp.json
+```
+
+### 1. Authoring & Play GPU Sweep (`18 / 60 / 150 / 320 m`, `1920x1080`, vsync off)
+
+#### Metal 4.0 `mobile` (Forward Mobile)
+
+| Mode | Viewpoint | Wall med ms: Base -> P1–P3 -> **P1–P4** (p95) | Post FPS | Total Speedup | Draws (Base -> Post) | Shadow Draws (Base -> Post)\* | Shadow Prims (Base -> Post) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Authoring | Table `18 m` | 49.90 -> 30.85 -> **16.92** (17.14) | **59.1** | **2.9x (-66.1%)** | 390 -> 762 | 0\* -> 372 | 12.81M -> **1.89M (-85.2%)** |
+| Authoring | Tactical `60 m` | 65.70 -> 49.85 -> **18.70** (18.91) | **53.5** | **3.5x (-71.5%)** | 1,653 -> 1,572 | 420 -> 451 | 28.67M -> **2.48M (-91.4%)** |
+| Authoring | Wide `150 m` | 158.36 -> 15.68 -> **14.67** (15.30) | **68.2** | **10.8x (-90.7%)** | 6,576 -> 1,490 | 1,245 -> 650 | 44.65M -> **2.96M (-93.4%)** |
+| Authoring | Overview `320 m` | 227.78 -> 16.27 -> **16.15** (16.55) | **61.9** | **14.1x (-92.9%)** | 13,798 -> 2,204 | 3,219 -> 755 | 59.33M -> **0.26M (-99.6%)** |
+| Play | Table `18 m` | 36.02 -> 31.93 -> **16.54** (16.82) | **60.5** | **2.2x (-54.1%)** | 257 -> 629 | 0\* -> 372 | 12.81M -> **1.90M (-85.2%)** |
+| Play | Tactical `60 m` | 53.41 -> 49.90 -> **18.62** (18.95) | **53.7** | **2.9x (-65.1%)** | 1,520 -> 1,439 | 420 -> 451 | 28.67M -> **2.48M (-91.4%)** |
+| Play | Wide `150 m` | 138.08 -> 15.62 -> **14.64** (14.96) | **68.3** | **9.4x (-89.4%)** | 6,443 -> 1,357 | 1,245 -> 650 | 44.65M -> **2.96M (-93.4%)** |
+| Play | Overview `320 m` | 202.85 -> 15.88 -> **15.73** (16.11) | **63.6** | **12.9x (-92.2%)** | 13,665 -> 2,071 | 3,219 -> 755 | 59.33M -> **0.26M (-99.6%)** |
+
+#### Metal 4.0 `forward_plus` (Forward+)
+
+| Mode | Viewpoint | Wall med ms: Base -> P1–P3 -> **P1–P4** (p95) | Post FPS | Total Speedup | Draws (Base -> Post) | Shadow Draws (Base -> Post) | Shadow Prims (Base -> Post) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Authoring | Table `18 m` | 58.22 -> 42.82 -> **26.68** (27.13) | **37.5** | **2.2x (-54.2%)** | 1,928 -> **863** | 1,486 -> **417** | 12.81M -> **1.89M (-85.2%)** |
+| Authoring | Tactical `60 m` | 69.20 -> 56.62 -> **25.67** (26.20) | **38.9** | **2.7x (-62.9%)** | 5,401 -> **1,694** | 3,768 -> **295** | 28.67M -> **2.48M (-91.4%)** |
+| Authoring | Wide `150 m` | 177.99 -> 20.36 -> **19.32** (19.69) | **51.8** | **9.2x (-89.1%)** | 15,948 -> **673** | 8,581 -> **257** | 44.65M -> **2.96M (-93.4%)** |
+| Authoring | Overview `320 m` | 264.99 -> 20.66 -> **20.83** (21.82) | **48.0** | **12.7x (-92.1%)** | 27,633 -> **673** | 12,858 -> **145** | 59.33M -> **0.26M (-99.6%)** |
+| Play | Table `18 m` | 46.61 -> 43.12 -> **29.03** (29.84) | **34.4** | **1.6x (-37.7%)** | 1,795 -> **731** | 1,486 -> **416** | 12.81M -> **1.90M (-85.2%)** |
+| Play | Tactical `60 m` | 60.16 -> 56.25 -> **25.43** (26.02) | **39.3** | **2.4x (-57.7%)** | 5,268 -> **1,561** | 3,768 -> **295** | 28.67M -> **2.48M (-91.4%)** |
+| Play | Wide `150 m` | 162.39 -> 20.10 -> **19.18** (19.87) | **52.1** | **8.5x (-88.2%)** | 15,815 -> **540** | 8,581 -> **257** | 44.65M -> **2.96M (-93.4%)** |
+| Play | Overview `320 m` | 257.42 -> 20.39 -> **20.63** (21.98) | **48.5** | **12.5x (-92.0%)** | 27,500 -> **540** | 12,858 -> **145** | 59.33M -> **0.26M (-99.6%)** |
+
+*\*On Forward Mobile, Godot's `VIEWPORT_RENDER_INFO_TYPE_SHADOW` draw-call counter reported `0` at `18 m` under 4-split PSSM (`3d449e2d` and `c03575d4`); switching to `PERF-8`'s single-cascade `SHADOW_ORTHOGONAL` reports the real `372` orthogonal shadow draws while cutting `18 m` shadow primitives by `-85.2%` (`12.81M -> 1.89–1.90M`). Total primitives post-P4 (identical across renderers): `table_18m` `4.10M / 4.09M` (`2.19M` vis), `tactical_60m` `9.68M / 9.67M` (`7.19M` vis), `wide_150m` `4.85M / 4.84M` (`1.87M` vis), `overview_320m` `2.24M / 2.22M` (`1.96M` vis). Render CPU stays `0.62–1.12 ms` (`mobile`) / `0.72–1.46 ms` (`forward_plus`).*
+
+### 2. Steady-State Memory (VRAM & Static RAM) & Teardown Hygiene
+
+| Renderer & Mode | Viewpoint | VRAM MB: Base -> P1–P3 -> **P1–P4** (Total Delta) | Buffer MB: Base -> Post | Static RAM MB: Base -> **P1–P4** (Total Delta) | Nodes: Base -> Post |
+|---|---|---:|---:|---:|---:|
+| `mobile` Authoring | `18 m` / `320 m` | 2,339.8 / 2,389.3 -> 1,970.7 / 2,060.8 -> **1,978.1 / 2,047.8** (`-362 / -342 MB`) | 378 / 385 -> **192 / 197** | 2,494 / 2,546 -> **2,226 / 2,296** (`-268 / -250 MB`) | 19,138 / 19,221 -> **17,631 / 17,842** |
+| `mobile` Play | `18 m` / `320 m` | 2,541.9 / 2,545.6 -> 1,936.9 / 2,010.9 -> **1,949.6 / 2,023.7** (**`-592 / -522 MB`**) | 399 / 403 -> **185 / 190** | 2,377 / 2,363 -> **1,784 / 1,790** (**`-593 / -573 MB`**) | 21,826 / 17,799 -> **16,126 / 16,337** |
+| `forward_plus` Authoring | `18 m` / `320 m` | 2,610.5 / 2,658.8 -> 2,276.4 / 2,346.0 -> **2,283.1 / 2,352.7** (`-327 / -306 MB`) | 400 / 406 -> **225 / 231** | 2,492 / 2,550 -> **2,224 / 2,294** (`-268 / -256 MB`) | 19,138 / 19,221 -> **17,631 / 17,842** |
+| `forward_plus` Play | `18 m` / `320 m` | 2,820.1 / 2,813.8 -> 2,205.4 / 2,289.3 -> **2,211.6 / 2,295.5** (**`-609 / -518 MB`**) | 422 / 420 -> **217 / 228** | 2,381 / 2,366 -> **1,819 / 1,825** (**`-562 / -541 MB`**) | 21,826 / 17,799 -> **16,126 / 16,337** |
+
+- **Peak Static RAM**: `2,789.0 MB` (`mobile`) / `2,780.8 MB` (`forward_plus`). `PERF-9`'s zero-readback Main-RD `occ_map` dropped Play Static RAM by another `-48 MB` on `mobile` (`1,832–1,837 -> 1,784–1,790 MB`) and `-10 MB` on `forward_plus` (`1,829–1,834 -> 1,819–1,825 MB`).
+- **Teardown & Texture Audit**: Clean Play VRAM sits **`-24.1 to -28.5 MB` (`mobile`) / `-57.2 to -71.5 MB` (`forward_plus`) below Authoring** (`-405 to -506 MB` lower Static RAM), confirming `0` Authoring -> Play leak (`exit_code=0`, `0` schema/run errors; `--script` exit logs `7` static `Texture` RIDs and `1–2` `RefCounted` `ObjectDB` caches not listed in `_shutdown_caches()`). Overview `GroundGrid` `Texture2DArray`s total **`389.4 MB`** in Authoring (`280.824 + 36.191 + 36.191 + 18.096 + 18.096`) and **`371.3 MB`** in Play (`grid_wd` unbound), plus `96.0 MB` `GroundClipmap` strips, `64.0 MB` `impostor_atlas_a/b`, `16.0 MB` `water_weights`, `8.25 MB` Authoring `wg_layers` (`0 MB` Play), and `8.0 MB` `occ_map`.
+
+### 3. Map Creation & Open Breakdown (`336x336` cells = `512.06 m`)
+
+| Phase / Metric | `mobile`: Base -> P1–P3 -> **P1–P4** | Total | `forward_plus`: Base -> P1–P3 -> **P1–P4** | Total | Key Wave P4 Win |
+|---|---:|---:|---:|---:|---|
+| `starting_landform_ms` | 39,026.2 -> 93.6 -> **98.6 ms** | **395.9x** | 39,183.4 -> 93.2 -> **96.3 ms** | **406.8x** | `PERF-3A` held |
+| `paint_starting_cover_ms` | 8,949.6 -> 67.3 -> **67.3 ms** | **132.9x** | 8,941.6 -> 67.4 -> **67.5 ms** | **132.4x** | `PERF-3A` held |
+| `paint_sparse_ms` | 3,137.9 -> 33.4 -> **33.4 ms** | **94.0x** | 3,116.3 -> 33.5 -> **33.5 ms** | **93.0x** | `PERF-3A` held |
+| **`terra_derive_full_ms`** (`1,350.2 MB` RAM) | 5,123.6 -> 4,147.2 -> **751.3 ms** | **6.8x** | 4,392.6 -> 3,920.7 -> **733.8 ms** | **6.0x** | `PERF-10`: `compose` **`380.8 / 381.0 ms`** (`9.6–10.9x`), `rules` **`87.3 / 85.4 ms`** (`4.0–5.0x`) |
+| **`new_map_ms` (`NewMap.create`)** | 70,649.5 -> 4,443.0 -> **1,243.0 ms** | **56.8x** | 69,879.8 -> 4,586.6 -> **1,344.0 ms** | **52.0x** | `PERF-10` C++17 `compose`/`rules` |
+| `terrain_collision_build_ms` | 420.8 -> 409.5 -> 413.5 ms | 1.0x | 413.3 -> 407.6 -> 410.4 ms | 1.0x | 1,024 Jolt tiles |
+| **`ground_grid_build_ms`** | 1,807.5 -> 263.6 -> **207.8 ms** | **8.7x** | 1,604.0 -> 210.8 -> **210.4 ms** | **7.6x** | `PERF-4` + `PERF-10` bulk `tile_bytes` |
+| **`painter_surfaces_zones_ms`** | 4,813.7 -> 94.5 -> **23.1 ms** | **208.0x** | 4,706.2 -> 76.2 -> **22.8 ms** | **206.4x** | `PERF-3A` + `PERF-9` incremental `water_level` |
+| `water_warm_ms` | 301.5 -> 221.0 -> **170.2 ms** | **1.8x** | 327.8 -> 196.6 -> **167.9 ms** | **2.0x** | `PERF-3B` + `PERF-9` |
+| **`open_sheet_ms`** (warm)\* | 106,983.7 -> 26,349.6 -> **5,170.4 ms** | **20.7x** | 113,269.9 -> 31,938.9 -> **5,189.4 ms** | **21.8x** | `PERF-10` single-pass attach + deferred preload |
+| **`scatter_regen_ms`** (`474k` rows) | 209,407.8 -> 10,470.6 -> **7,911.8 ms** | **26.5x** | 186,930.2 -> 12,234.7 -> **8,143.0 ms** | **23.0x** | `PERF-7` + `PERF-10` less preload contention |
+| `village_lights_rain_ms` | 9,512.5 -> 7,531.4 -> **6,014.6 ms** | **1.6x** | 11,987.0 -> 9,866.5 -> **6,612.5 ms** | **1.8x** | `PERF-9` + `PERF-10` |
+| **`total_open_ms`** (end-to-end, warm)\* | 341,142.7 -> 47,113.6 -> **21,926.2 ms** | **15.6x** | 326,882.0 -> 56,637.5 -> **22,635.4 ms** | **14.4x** | **5.4–5.7 min -> 21.9–22.6 s** |
+| **`play_load_ms`** (`14.1–15.2 MB` `.ttmap`) | 33,195.1 -> 16,972.0 -> **10,734.5 ms** | **3.1x** | 30,267.9 -> 17,277.2 -> **10,241.1 ms** | **3.0x** | `PERF-10` overlapped load + skipped Classic water |
+| **`play_clipmap_settle_ms`** | 10,749.7 -> 5,197.7 -> **4,812.8 ms** | **2.2x** | 9,498.1 -> 5,376.2 -> **5,128.8 ms** | **1.9x** | `PERF-2` held |
+
+*\*Warm same-renderer runs (`open_sheet_ms` `5.17 / 5.19 s`, `total_open_ms` `21.9 / 22.6 s`). Switching `--rendering-method` between `mobile` and `forward_plus` invalidates `GraphicsWarmup`'s renderer-keyed shader stamp once (`open_sheet_ms` `23.0 s` `mobile` / `30.6 s` `forward_plus`, `total_open_ms` `41.8 / 51.1 s`).*
+
+### 4. Live Authoring Edit Latencies (512 m Populated Map)
+
+| Edit Benchmark | `mobile`: Base -> P1–P3 -> **P1–P4** | `forward_plus`: Base -> P1–P3 -> **P1–P4** | Total Win & Wave P4 Notes |
+|---|---:|---:|---|
+| **`held_sculpt`** (20 f Raise) | med 68.59 -> 9.63 -> **9.47 ms** (p95 **14.34**, worst **16.74**); settle 2,350 -> 1,240 -> **1,136 ms** | med 68.77 -> 9.38 -> **9.59 ms** (p95 **15.15**, worst **16.03**); settle 2,374 -> 1,328 -> **1,181 ms** | **7.2x** median, **2.0–2.1x** settle; native held derive **`4.00 / 3.91 ms`** (`rules` `1.00 -> 0.30 ms`), zero 70 ms spikes |
+| `paint_stroke` (15 f surface) | first 50.52 -> 11.36 -> **11.16 ms**, med **3.70**, end **18.0**, settle 1,409 -> 308 -> **301 ms** | first 60.00 -> 13.42 -> **11.30 ms**, med **3.84**, end **16.9**, settle 1,331 -> 329 -> **352 ms** | First dab **4.5–5.3x**, settle **3.8–4.7x** |
+| **`water_stroke`** (live river) | med **0.20**, worst **19.17**; **`flow_upload`** 84.48 -> 57.71 -> **0.58 ms**; **`water_settle`** 16,759 -> 5,799 -> **5,616 ms** | med **0.19**, worst **19.68**; **`flow_upload`** 78.63 -> 59.29 -> **0.59 ms**; **`water_settle`** 17,523 -> 5,917 -> **5,973 ms** | `PERF-9`: **`flow_upload` 132–145x faster** (sub-ms incremental `water_level`); settle **2.9–3.0x** |
+| **`atmosphere_scrub`** (5 ticks) | med 419.74 -> 22.64 -> **7.16 ms** (mean **7.82**, worst **10.55 ms**) | med 420.63 -> 22.80 -> **7.35 ms** (mean **7.54**, worst **9.37 ms**) | `PERF-9`: **57.2–58.6x faster** (`2.4 -> ~136–140 FPS`, all ticks `< 11 ms`) |
+| **`painter_occlusion`** (GPU & dirty-cell) | dirty full 168.44 -> **17.98 ms** (collect **14.52**, dabs **3.29**, GPU bake **0.012**, up **0.085**); **no-op 40.51 -> 0.065 ms** | full `1024x1024` 169.05 -> **49.79 ms** (collect **31.34**, dabs **18.24**, GPU bake **0.053**, up **0.082**, `1,048,576` texels); **no-op 40.25 -> 0.067 ms** | `PERF-9`: Main-RD GPU compute bake **`0.012–0.053 ms`** (separate from `dabs_ms`), SSBO upload **`0.08–0.09 ms`**, dirty-cell collect **`14.5–31.3 ms`** (`2.2–4.7x` vs `69 ms`), no-op **601–623x** |
+| `prop_move_far_from_water` | 10.77 -> 8.37 -> **8.74 ms** (move 2.65, commit 6.09, settle 0.03 ms); `flow_ref=false` | 11.06 -> 9.34 -> **11.02 ms** (move 4.67, commit 6.35, settle 0.03 ms); `flow_ref=false` | Off-river proximity gate held |
+
+### 5. Post-Wave-P4 Ablations (`overview_320m`) & Remaining Landscape
+
+| Ablation (hidden/disabled) | `mobile` Auth / Play delta | `forward_plus` Auth / Play delta | Draws / Prims Saved (`mob` / `fp`) |
+|---|---:|---:|---:|
+| `no_scatter` | **-1.32 / -1.29 ms** | **-0.64 / -0.57 ms** | -128 / -128 dc; -0.02M prims |
+| `no_grass_dabs` | **-0.22 / -0.05 ms** | **-0.15 / -0.25 ms** | 0 / 0 dc; 0.00M prims |
+| `no_trees` | **-1.14 / -1.49 ms** | **-0.55 / -0.96 ms** | -128 / -128 dc; -0.02M prims |
+| `no_shadows` | **-1.31 / -1.08 ms** | **-1.54 / -1.72 ms** | -755 / -145 dc; -0.26M prims |
+| `no_weather` | **-0.12 / -0.24 ms** | **-0.09 / -0.25 ms** | -5 / -2 dc; -0.04M prims |
+
+- **Overview geometry inventory** (identical Authoring & Play, unchanged from Wave P1–P3): `1,393`
+  visible draw nodes (`1.95M` tris, `-98.0%`) and `733` `SHADOWS_ONLY` nodes (`0.226M` tris,
+  `-98.8%`; `669` LOD terrain casters + `64` 8-tri octahedron crown shadow proxy cells), `0` live
+  trees/bushes/grass/dabs (`128` impostor cells / `9,032` instances).
+- **What remains above `16.7 ms` (60 FPS) after Wave P4**:
+  1. **Forward+ screen-space / tabletop floor (`19.2–29.0 ms`)** and **`mobile` `tactical_60m` (`18.6–18.7 ms`, `53.5–53.7 FPS`, `7.19M` visible prims)**: `mobile` hits `>= 59 FPS` at `18 m`, `150 m`, and `320 m` (within `2 ms` of 60 FPS at `60 m`); closing the remaining `~4–12 ms` on `forward_plus` is Forward+ depth prepass / SSAO / clustered lighting fill and `18–60 m` visible foliage overdraw.
+  2. **512 m Warm Open (`21.9–22.6 s`) & Play Load (`10.2–10.7 s` + `4.8–5.1 s` clipmap settle)**: Now dominated by `scatter_regen_ms` (`7.9–8.1 s`), `village_lights_rain_ms` (`6.0–6.6 s`), and `open_sheet_ms` (`5.2 s`).
+  3. **Authoring release/cold paths**: Live river settle (`5.6–6.0 s`, p95 live dab `19.2–19.7 ms`), cold `PainterOcclusion` solid collection + dab sync (`14.5–31.3 ms` collect + `3.3–18.2 ms` dabs; GPU bake itself is `< 0.06 ms`), and `paint_stroke` `end_stroke_ms` (`16.9–18.0 ms`).
+
 
 
