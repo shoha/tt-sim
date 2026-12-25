@@ -70,6 +70,7 @@ static var switches: Array = [
 	[TerraBridge, "handover_cap_usec"],
 	[GroundGrid, "keep_layer_mirrors_for_tests"],
 	[PainterWaterPack, "verify"],
+	[PainterOcclusionGpu, "force_cpu"],
 	[PainterTreeTablesNative, "force_gdscript"],
 	[PainterTreeTablesNative, "version_override_for_tests"],
 	[PainterMannerNative, "force_gdscript"],
