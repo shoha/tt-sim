@@ -352,6 +352,11 @@ func test_async_worker_lod1_is_non_blocking_deduplicates_and_survives_early_free
 func test_sparse_morph_pack_slashes_ram_matches_dense_parity_and_keeps_creator_live() -> void:
 	Mpfb2AssetCache.clear_caches()
 	assert_true(Mpfb2BoardPack.is_available(), "pre-packed sparse mpfb2_board_pack is available")
+	assert_eq(
+		(Mpfb2BoardPack._pack_toc.get("entries", {}) as Dictionary).size(),
+		124,
+		"sparse board pack holds all 124 entries (base_body + 65 garments + 58 props)"
+	)
 
 	# Measure cold first Paladin spawn from the pre-packed sparse board pack.
 	var t0 := Time.get_ticks_usec()

@@ -339,13 +339,20 @@ const HEADGEAR_HAIR_MODES: Dictionary = {
 	"circlet_royal": "keep",
 	"crown_flower": "keep",
 	"hat_wizard": "keep",
+	"hat_kippah": "keep",
 	"hat_wide_brim": "tuck",
 	"hat_tricorn": "tuck",
 	"hat_feathered_cap": "tuck",
+	"hat_kufi": "tuck",
 	"hood_ranger": "hood_front",
 	"cloak_hooded": "hood_front",
 	"helm_open_sallet": "hide",
 	"helm_horned_viking": "hide",
+	"head_hijab": "hide",
+	"head_turban": "hide",
+	"head_dastar": "hide",
+	"head_keffiyeh": "hide",
+	"head_headwrap": "hide",
 }
 
 ## Hairstyles with tall crowns suppressed when headgear declares `hair_mode == "tuck"`.
@@ -354,6 +361,7 @@ const TALL_CROWN_HAIR_IDS: PackedStringArray = [
 	"hair_mohawk",
 	"hair_top_bun",
 	"hair_curly_afro",
+	"hair_afro_puffs",
 ]
 
 ## Fallback flowing garments receiving inertia hem sway & supine down01 floor clamping
@@ -366,6 +374,11 @@ const FLOWING_GARMENT_IDS: PackedStringArray = [
 	"kilt_highland",
 	"coat_tactical",
 	"coat_noble",
+	"torso_kaftan",
+	"torso_kimono",
+	"torso_hanfu",
+	"outer_poncho",
+	"legs_hakama",
 ]
 
 ## Tabletop stances & idle animations exposed in the creator UI.

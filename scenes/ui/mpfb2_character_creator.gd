@@ -97,6 +97,7 @@ var wardrobe_rows: Dictionary = {}
 var prop_rows: Dictionary = {}
 var headgear_tiles: TileRow
 var face_style_pills: SegmentPills
+var hair_filter_pills: SegmentPills
 var face_accessory_tiles: TileRow
 var face_mark_tiles: TileRow
 var clothing_filter_pills: SegmentPills
@@ -695,6 +696,7 @@ func _build_hair_face_tab() -> Control:
 		pick_face_style, pick_garment, pick_prop, pick_face_accessory, pick_face_mark
 	)
 	face_style_pills = built.face_style_pills
+	hair_filter_pills = built.hair_filter_pills
 	for sid in (built.garment_rows as Dictionary).keys():
 		wardrobe_rows[sid] = built.garment_rows[sid]
 	for sid in (built.prop_rows as Dictionary).keys():

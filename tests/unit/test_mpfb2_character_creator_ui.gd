@@ -187,10 +187,10 @@ func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_cont
 func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	var creator: Node = _creator_script.open_for_new(_scene)
 	assert_eq(
-		(creator.get("archetype_buttons") as Dictionary).size(), 12, "all 12 archetype cards built"
+		(creator.get("archetype_buttons") as Dictionary).size(), 16, "all 16 archetype cards built"
 	)
 
-	# Genre filter SegmentPills filters the 12 archetype cards cleanly.
+	# Genre filter SegmentPills filters the 16 archetype cards cleanly.
 	var genre_pills := creator.get("archetype_genre_pills") as SegmentPills
 	assert_not_null(genre_pills, "Archetypes tab exposes Genre SegmentPills")
 	genre_pills.segment(&"scifi").pressed.emit()
@@ -200,6 +200,11 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 			visible_scifi += 1
 	assert_eq(visible_scifi, 1, "Sci-Fi filter shows Sci-Fi Scout")
 	genre_pills.segment(&"all").pressed.emit()
+
+	creator.pick_archetype("silver_sage")
+	assert_eq(String(creator.recipe.archetype), "silver_sage")
+	assert_eq(String(creator.recipe.face_mark), "laugh_lines_age")
+	assert_eq(String(creator.recipe.props.weapon_main), "aid_walking_cane")
 
 	creator.pick_archetype("archmage")
 	assert_eq(String(creator.recipe.archetype), "archmage")
@@ -211,9 +216,22 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_almost_eq(creator.preview.view.assembler.position.y, 0.0, 0.0001)
 	_assert_locked_defaults(creator.recipe, "archmage archetype")
 
-	# Hair & Face tab focuses Portrait and exposes Face Style, Hair, Horns, Face Props & Marks.
+	# Hair & Face tab focuses Portrait: Face Style, Hair filter, Ear & Hearing, & 16 Marks.
 	creator.select_tab(&"hair_face")
 	assert_true(creator.preview.portrait_mode, "Hair & Face tab auto-focuses Portrait")
+	var hair_pills := creator.get("hair_filter_pills") as SegmentPills
+	assert_not_null(hair_pills, "Hair & Face tab exposes Hair sub-filter SegmentPills")
+	assert_not_null(hair_pills.segment(&"coily_braids"), "Hair filter includes Coily & Braids pill")
+	hair_pills.segment(&"coily_braids").pressed.emit()
+	var hair_tiles := (creator.get("wardrobe_rows") as Dictionary)["hair"] as TileRow
+	assert_true(
+		_tile_visible(hair_tiles, "hair_box_braids"), "Coily & Braids shows hair_box_braids"
+	)
+	assert_true(_tile_visible(hair_tiles, "hair_cornrows"), "Coily & Braids shows hair_cornrows")
+	assert_false(
+		_tile_visible(hair_tiles, "hair_short_crop"), "Coily & Braids hides hair_short_crop"
+	)
+	hair_pills.segment(&"all").pressed.emit()
 	var style_pills := creator.get("face_style_pills") as SegmentPills
 	assert_not_null(style_pills, "Hair & Face tab exposes Face Style SegmentPills")
 	assert_eq(
@@ -236,18 +254,44 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_eq(
 		String(creator.recipe.face_style), "minimal_mini", "Face Style pill returns to Minimalist"
 	)
-	creator.pick_garment("hair", "hair_ponytail")
-	assert_eq(String(creator.recipe.garments.hair), "hair_ponytail")
+	creator.pick_garment("hair", "hair_box_braids")
+	assert_eq(String(creator.recipe.garments.hair), "hair_box_braids")
 	creator.pick_prop("head_feature", "horns_tiefling_swept")
 	assert_eq(String(creator.recipe.props.head_feature), "horns_tiefling_swept")
-	creator.pick_face_accessory("glasses_round")
-	assert_eq(String(creator.recipe.props.face_accessory), "glasses_round")
+	creator.pick_face_accessory("glasses_square")
+	assert_eq(String(creator.recipe.props.face_accessory), "glasses_square")
+	creator.pick_prop("ear_accessory", "aid_hearing_aids")
+	assert_eq(String(creator.recipe.props.ear_accessory), "aid_hearing_aids")
+	assert_eq(
+		String(creator.recipe.props.face_accessory),
+		"glasses_square",
+		"glasses and hearing aids combine simultaneously"
+	)
+	var fm_tiles := creator.get("face_mark_tiles") as TileRow
+	assert_true(fm_tiles.has_tile(&"vitiligo_face"), "Face Marks exposes vitiligo_face")
+	assert_true(fm_tiles.has_tile(&"laugh_lines_age"), "Face Marks exposes laugh_lines_age")
 	creator.pick_face_mark("warpaint_arcane")
 	assert_eq(String(creator.recipe.face_mark), "warpaint_arcane")
 
-	# Clothing tab supports unified Headgear (skinned vs rigid mutual exclusion) & sub-filters.
+	# Clothing tab supports World & Folk sub-filter + unified Headgear mutual exclusion.
 	creator.select_tab(&"wardrobe")
-	assert_not_null(creator.get("clothing_filter_pills"), "Clothing tab has sub-filter pills")
+	var cloth_pills := creator.get("clothing_filter_pills") as SegmentPills
+	assert_not_null(cloth_pills, "Clothing tab has sub-filter pills")
+	assert_not_null(
+		cloth_pills.segment(&"world_folk"), "Clothing filter includes World & Folk pill"
+	)
+	cloth_pills.segment(&"world_folk").pressed.emit()
+	var torso_tiles := (creator.get("wardrobe_rows") as Dictionary)["torso"] as TileRow
+	var head_tiles := creator.get("headgear_tiles") as TileRow
+	assert_true(_tile_visible(torso_tiles, "torso_kaftan"), "World & Folk shows torso_kaftan")
+	assert_true(_tile_visible(torso_tiles, "torso_kimono"), "World & Folk shows torso_kimono")
+	assert_true(_tile_visible(head_tiles, "head_hijab"), "World & Folk shows head_hijab")
+	assert_true(_tile_visible(head_tiles, "hat_kippah"), "World & Folk shows hat_kippah")
+	assert_true(_tile_visible(head_tiles, "hat_kufi"), "World & Folk shows hat_kufi")
+	assert_false(_tile_visible(torso_tiles, "flightsuit_scifi"), "World & Folk hides flightsuit")
+	cloth_pills.segment(&"all").pressed.emit()
+	creator.pick_headgear("head_hijab")
+	assert_eq(String(creator.recipe.garments.head), "head_hijab")
 	creator.pick_headgear("helm_open_sallet")
 	assert_eq(String(creator.recipe.props.head), "helm_open_sallet")
 	assert_false(
@@ -257,9 +301,28 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	creator.pick_headgear("")
 	assert_false((creator.recipe.props as Dictionary).has("head"), "optional headgear clears")
 
-	# Gear tab supports 2H off-hand lock/badge and rear-3/4 camera orbit on Back & Packs.
+	# Gear tab supports Mobility & Aids pill, 2H off-hand lock/badge, & rear-3/4 Back Items orbit.
 	creator.select_tab(&"gear")
-	assert_not_null(creator.get("gear_filter_pills"), "Gear tab has sub-filter pills")
+	var gear_pills := creator.get("gear_filter_pills") as SegmentPills
+	assert_not_null(gear_pills, "Gear tab has sub-filter pills")
+	assert_not_null(gear_pills.segment(&"mobility_aids"), "Gear filter includes Mobility & Aids")
+	gear_pills.segment(&"mobility_aids").pressed.emit()
+	var main_tiles := (creator.get("prop_rows") as Dictionary)["weapon_main"] as TileRow
+	var body_aid_tiles := (creator.get("prop_rows") as Dictionary)["aid_body"] as TileRow
+	var crutch_r_tiles := (creator.get("prop_rows") as Dictionary)["aid_crutch_r"] as TileRow
+	var crutch_l_tiles := (creator.get("prop_rows") as Dictionary)["aid_crutch_l"] as TileRow
+	assert_true(_tile_visible(main_tiles, "aid_walking_cane"), "Mobility & Aids shows walking cane")
+	assert_true(_tile_visible(body_aid_tiles, "aid_insulin_pump"), "Mobility & Aids shows pump")
+	assert_true(
+		_tile_visible(crutch_r_tiles, "aid_forearm_crutch_r"), "Mobility & Aids shows R crutch"
+	)
+	assert_true(
+		_tile_visible(crutch_l_tiles, "aid_forearm_crutch_l"), "Mobility & Aids shows L crutch"
+	)
+	assert_false(_tile_visible(main_tiles, "sword_longsword"), "Mobility & Aids hides sword")
+	gear_pills.segment(&"all").pressed.emit()
+	var back_tiles := (creator.get("prop_rows") as Dictionary)["back_item"] as TileRow
+	assert_true(back_tiles.has_tile(&"pack_baby_carrier"), "Back & Packs exposes pack_baby_carrier")
 	creator.pick_prop("weapon_main", "sword_greatsword")
 	assert_true(
 		(creator.get("offhand_badge") as Label).visible, "2H weapon shows Off-Hand disabled badge"
@@ -459,9 +522,35 @@ func test_all_seven_tabs_fit_1280x720_and_1920x1080_with_zero_shadow_violations(
 				)
 			)
 
+			# Also ensure no SegmentPills row overflows its ScrollContainer width horizontally!
+			for pills_v in creator.find_children("*", "HBoxContainer", true, false):
+				var pills := pills_v as Control
+				if not (pills is SegmentPills) or not pills.is_visible_in_tree():
+					continue
+				var clip_ancestor := pills.get_parent()
+				while clip_ancestor != null and not (clip_ancestor is ScrollContainer):
+					clip_ancestor = clip_ancestor.get_parent()
+				if clip_ancestor is ScrollContainer:
+					var sc := clip_ancestor as ScrollContainer
+					var pr := pills.get_global_rect()
+					var sr := sc.get_global_rect()
+					assert_lte(
+						pr.end.x,
+						sr.end.x + SLACK_PX,
+						(
+							"SegmentPills %s on tab %s fits %s without horizontal clip (%.1f <= %.1f)"
+							% [pills.name, tab_id, canvas, pr.end.x, sr.end.x]
+						)
+					)
+
 		for rect in host.find_children("ColorRect", "ColorRect", true, false):
 			UIManager.unregister_overlay(rect as Control)
 		host.free()
+
+
+static func _tile_visible(row: TileRow, tile_id: String) -> bool:
+	var btn := row.get_node_or_null(tile_id) as Control
+	return btn != null and btn.visible
 
 
 func _walk_bounds(root: Node, node: Node, canvas: Rect2, outside: PackedStringArray) -> void:

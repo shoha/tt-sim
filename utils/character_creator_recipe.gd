@@ -743,13 +743,13 @@ static func resolve_colors(recipe: Dictionary) -> Dictionary:
 	return out
 
 
-## Enforces a readable luminance contrast floor between eyebrows and skin so pale or silver
-## hair characters keep legible gouache eyebrows at tabletop zoom.
+## Enforces a readable luminance contrast floor between eyebrows and skin so pale hair on
+## pale skin keeps legible gouache eyebrows while silver hair on deep skin keeps luminous brows.
 static func ensure_brow_contrast(hair_color: Color, skin_color: Color) -> Color:
 	var brow := hair_color.darkened(0.24)
 	var skin_lum := skin_color.get_luminance()
 	var brow_lum := brow.get_luminance()
-	if skin_lum - brow_lum < 0.24:
+	if absf(skin_lum - brow_lum) < 0.24 and skin_lum >= 0.16:
 		var target_lum := maxf(skin_lum * 0.42, 0.08)
 		var scale := target_lum / maxf(brow_lum, 0.05)
 		brow = Color(

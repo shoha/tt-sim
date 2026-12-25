@@ -67,8 +67,14 @@ static func compute_prop_anchor_transform(
 	var bulk := maxf(0.0, 0.55 * maxf(build, 0.0) + 0.35 * power + 0.45 * stout)
 
 	var has_armor := equipped_garments.has("armor")
+	var torso_id := String(equipped_garments.get("torso", ""))
+	var has_flowing_robe := (
+		torso_id in ["robe_archmage", "torso_kaftan", "torso_hanfu", "torso_kimono"]
+	)
 	var outer_id := String(equipped_garments.get("outer", ""))
-	var has_cloak := outer_id == "cloak_traveler" or outer_id.begins_with("cape_")
+	var has_cloak := (
+		outer_id == "cloak_traveler" or outer_id == "outer_poncho" or outer_id.begins_with("cape_")
+	)
 	var has_coat := not outer_id.is_empty() and not has_cloak
 
 	var scale_vec := Vector3.ONE
@@ -93,8 +99,10 @@ static func compute_prop_anchor_transform(
 		var cuff_rad := 1.0 + 0.06 * bulk
 		scale_vec = Vector3(cuff_rad, 1.0, cuff_rad)
 	elif bone == "pelvis" and (slot == "aid_body" or slot == "hip_item"):
-		# Clear hip/waist medical & comfort gear cleanly across Heavy, Stout, and Armored builds.
-		var hip_pad := 0.018 * bulk + (0.012 if has_armor else 0.0)
+		# Clear hip/waist medical & comfort gear cleanly across Heavy, Stout, Robed, and Armored builds.
+		var hip_pad := (
+			0.018 * bulk + (0.012 if has_armor else 0.0) + (0.024 if has_flowing_robe else 0.0)
+		)
 		if absf(offset.x) > 0.001:
 			offset = Vector3(offset.x + signf(offset.x) * hip_pad, offset.y, offset.z)
 		else:
@@ -191,11 +199,15 @@ static func prop_signature(
 	if parts.is_empty():
 		return ""
 	var has_armor := 1 if equipped_garments.has("armor") else 0
+	var torso_id := String(equipped_garments.get("torso", ""))
+	var has_robe := (
+		1 if torso_id in ["robe_archmage", "torso_kaftan", "torso_hanfu", "torso_kimono"] else 0
+	)
 	var outer_id := String(equipped_garments.get("outer", ""))
 	var b := roundi(clampf(float(sliders.get("build", 0.0)), -1.0, 1.0) * 100.0)
 	var p := roundi(clampf(float(sliders.get("power", 0.25)), 0.0, 1.0) * 100.0)
 	var l := roundi(clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0) * 100.0)
-	return "%s|a%d|o%s|s%d,%d,%d" % [";".join(parts), has_armor, outer_id, b, p, l]
+	return "%s|a%d|r%d|o%s|s%d,%d,%d" % [";".join(parts), has_armor, has_robe, outer_id, b, p, l]
 
 
 ## Deterministic tint cache signature for equipped rigid props.

@@ -25,6 +25,12 @@ const ALL_HAIRSTYLES: PackedStringArray = [
 	"hair_curly_afro",
 	"hair_side_swept",
 	"hair_shaved_buzz",
+	"hair_cornrows",
+	"hair_locs_short",
+	"hair_locs_long",
+	"hair_box_braids",
+	"hair_afro_puffs",
+	"hair_receding",
 ]
 
 var _old_scene: Node = null
@@ -203,7 +209,7 @@ func test_hood_front_clips_all_11_hairstyles_with_zero_extra_draws_and_no_poke()
 	assert_lte(asm_bald.get_all_character_meshes().size(), 2, "hooded bald keeps <= 2 surfaces")
 	tok_bald.free()
 
-	# Test ALL 11 hairstyles on baked board tokens + direct geometric containment bounds!
+	# Test ALL 17 hairstyles on baked board tokens + direct geometric containment bounds!
 	var gcat := GarmentCatalog.new()
 	gcat.load_catalog()
 	var hood_m := gcat.get_garment("hood_ranger")

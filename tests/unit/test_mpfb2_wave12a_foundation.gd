@@ -1,11 +1,11 @@
 extends GutTest
 
-## Unit & integration tests for Ticket 72 / Wave 12A-0 Foundation:
-## 1. Manifest-driven lazy GarmentCatalog + backfilled metadata on all 47 existing garments
+## Unit & integration tests for Wave 12A Foundation & Full Integration (Tickets 72 & 76):
+## 1. Manifest-driven lazy GarmentCatalog covering all 65 garments + 58 props (123 3D items)
 ## 2. 16-tile 4x4 UV2 face/skin marks atlas (1024x1024) x all 3 H4 face styles (stride 32, 10/16 IU)
 ## 3. 10 curated skin swatches (porcelain -> deep brown -> ebony + sage/slate-fae) & Colors UI fit
-## 4. Combinable inclusive prop slots (ear_accessory, aid_body, aid_crutch_r/l) + legacy migration
-## 5. 500-iteration Ethical Randomizer test asserting 0/500 assistive aids auto-rolled
+## 4. Combinable inclusive prop slots (ear_accessory, aid_body, aid_crutch_r/l) + aid combos
+## 5. 500-iteration Ethical Randomizer test asserting 0/500 aids across the full 123-item catalog
 
 const FACE_MARKS_ATLAS_PATH := "res://assets/materials/face_marks_atlas.png"
 const BODY_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
@@ -79,13 +79,23 @@ static func _count_instance_uniforms(shader_path: String) -> int:
 
 func test_garment_catalog_backfilled_manifests_and_zero_table_edit_registration() -> void:
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 47, "GarmentCatalog loads all 47 existing garments")
+	assert_eq(gcat.load_catalog(), 65, "GarmentCatalog loads all 65 Wave 12A skinned garments")
 
-	# Verify Ticket 78 hood_ranger hair_mode: "hood_front" and all 47 material_roles preserved.
+	# Verify Ticket 78 hood_ranger hair_mode: "hood_front", Wave 12A flowing cultural garments,
+	# tall_crown coily hairs, and all 65 material_roles preserved.
 	assert_eq(gcat.get_hair_mode("hood_ranger"), "hood_front", "hood_ranger keeps hood_front")
 	assert_eq(gcat.get_proxy_silhouette_tris("hood_ranger"), 220, "hood_ranger proxy tris == 220")
 	assert_true(gcat.is_flowing("cloak_traveler"), "cloak_traveler declares flowing=true")
+	assert_true(gcat.is_flowing("torso_kaftan"), "torso_kaftan declares flowing=true")
+	assert_true(gcat.is_flowing("torso_kimono"), "torso_kimono declares flowing=true")
+	assert_true(gcat.is_flowing("torso_hanfu"), "torso_hanfu declares flowing=true")
+	assert_true(gcat.is_flowing("outer_poncho"), "outer_poncho declares flowing=true")
+	assert_true(gcat.is_flowing("legs_hakama"), "legs_hakama declares flowing=true")
+	assert_eq(gcat.get_hair_mode("head_hijab"), "hide", "head_hijab declares hair_mode=hide")
+	assert_eq(gcat.get_hair_mode("head_keffiyeh"), "hide", "head_keffiyeh declares hair_mode=hide")
 	assert_true(gcat.is_tall_crown("hair_curly_afro"), "hair_curly_afro declares tall_crown=true")
+	assert_true(gcat.is_tall_crown("hair_afro_puffs"), "hair_afro_puffs declares tall_crown=true")
+	assert_false(gcat.is_tall_crown("hair_cornrows"), "hair_cornrows declares tall_crown=false")
 	assert_false(gcat.is_tall_crown("hair_short_crop"), "hair_short_crop declares tall_crown=false")
 
 	for g_v in gcat.get_all_garments():
@@ -448,72 +458,63 @@ func test_ear_accessory_combines_with_face_accessory_and_migrates_legacy_earring
 
 func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() -> void:
 	var pcat := PropCatalog.new()
-	pcat.load_catalog()
-	# Register synthetic Wave 12A assistive props so we exercise full slot & anchor pipelines now.
-	(
-		pcat
-		. register_manifest(
-			{
-				"id": "aid_insulin_pump",
-				"display_name": "Insulin Pump",
-				"slot": "aid_body",
-				"attach_bone": "pelvis",
-				"anchor_offset": [0.16, 0.02, 0.04],
-				"glb_path": "res://assets/props/offhand_lantern/offhand_lantern.glb",
-				"assistive_aid": true,
-			}
-		)
-	)
-	(
-		pcat
-		. register_manifest(
-			{
-				"id": "aid_forearm_crutch_r",
-				"display_name": "Right Forearm Crutch",
-				"slot": "aid_crutch_r",
-				"attach_bone": "lowerarm_r",
-				"grip_style": "one_handed",
-				"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-				"assistive_aid": true,
-			}
-		)
-	)
-	(
-		pcat
-		. register_manifest(
-			{
-				"id": "aid_forearm_crutch_l",
-				"display_name": "Left Forearm Crutch",
-				"slot": "aid_crutch_l",
-				"attach_bone": "lowerarm_l",
-				"grip_style": "one_handed",
-				"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-				"assistive_aid": true,
-			}
-		)
-	)
+	assert_eq(pcat.load_catalog(), 58, "PropCatalog loads all 58 Wave 12A rigid props")
+	for required_aid in [
+		"aid_insulin_pump",
+		"aid_forearm_crutch_r",
+		"aid_forearm_crutch_l",
+		"aid_walking_cane",
+		"aid_white_cane",
+		"aid_arcane_cane",
+		"aid_hearing_aids",
+		"aid_cochlear_implant",
+		"blindfold_silk",
+		"glasses_square",
+		"glasses_sunglasses",
+		"goggles_artificer",
+		"mask_cloth_comfort",
+		"pack_baby_carrier",
+		"hat_kippah",
+		"hat_kufi",
+	]:
+		assert_true(pcat.has_prop(required_aid), "PropCatalog discovers %s" % required_aid)
 
-	# 1. aid_body coexists cleanly with weapons, shield, back pack, glasses, and earrings!
-	var body_aid_rec := CharacterCreatorRecipe.from_archetype("paladin")
+	# 1. aid_body coexists cleanly with weapons, shield, back pack, glasses, and hearing aids!
+	var body_aid_rec := CharacterCreatorRecipe.from_archetype("archivist_scholar")
 	body_aid_rec["props"]["aid_body"] = "aid_insulin_pump"
-	body_aid_rec["props"]["back_item"] = "pack_adventurer_bedroll"
-	body_aid_rec["props"]["face_accessory"] = "glasses_round"
-	body_aid_rec["props"]["ear_accessory"] = "earrings_hoop"
+	body_aid_rec["props"]["ear_accessory"] = "aid_hearing_aids"
+	body_aid_rec["props"]["weapon_main"] = "aid_walking_cane"
 	var nb := CharacterCreatorRecipe.normalized(body_aid_rec, pcat)
 	assert_eq(String(nb["props"]["aid_body"]), "aid_insulin_pump")
-	assert_eq(String(nb["props"]["weapon_main"]), "sword_longsword")
-	assert_eq(String(nb["props"]["weapon_offhand"]), "shield_heater_knight")
-	assert_eq(String(nb["props"]["back_item"]), "pack_adventurer_bedroll")
+	assert_eq(String(nb["props"]["face_accessory"]), "glasses_square")
+	assert_eq(String(nb["props"]["ear_accessory"]), "aid_hearing_aids")
+	assert_eq(String(nb["props"]["weapon_main"]), "aid_walking_cane")
+	assert_eq(String(nb["props"]["back_item"]), "satchel_alchemist")
 
-	# 2. Bilateral crutches (aid_crutch_r + aid_crutch_l) coexist and clear both hand weapons.
-	var bilat := CharacterCreatorRecipe.from_archetype("paladin")
+	# Simultaneous aid combo 1 spawns cleanly on board (+0 extra draw calls, 0 BoneAttachment3D).
+	var tok_combo1 := _spawn_token(nb, "ComboHijabHearingCanePump")
+	var asm1: CharacterAssembler = AvatarTokenFactory.mpfb2_view_of(tok_combo1).assembler
+	assert_lte(asm1.get_all_character_meshes().size(), 3, "combo 1 stays <= 3 draws")
+	tok_combo1.free()
+
+	# 2. Bilateral crutches + cochlear implant + baby carrier coexist and clear both hand weapons.
+	var bilat := CharacterCreatorRecipe.from_archetype("hearthstrider")
 	bilat["props"]["aid_crutch_r"] = "aid_forearm_crutch_r"
 	bilat["props"]["aid_crutch_l"] = "aid_forearm_crutch_l"
+	bilat["props"]["ear_accessory"] = "aid_cochlear_implant"
+	bilat["props"]["back_item"] = "pack_baby_carrier"
 	var n_bilat := CharacterCreatorRecipe.normalized(bilat, pcat)
 	assert_eq(String(n_bilat["props"]["aid_crutch_r"]), "aid_forearm_crutch_r")
 	assert_eq(String(n_bilat["props"]["aid_crutch_l"]), "aid_forearm_crutch_l")
+	assert_eq(String(n_bilat["props"]["ear_accessory"]), "aid_cochlear_implant")
+	assert_eq(String(n_bilat["props"]["back_item"]), "pack_baby_carrier")
 	assert_false((n_bilat["props"] as Dictionary).has("weapon_main"))
 	assert_false((n_bilat["props"] as Dictionary).has("weapon_offhand"))
+
+	var tok_combo2 := _spawn_token(n_bilat, "ComboCrutchesCochlearCarrier")
+	var asm2: CharacterAssembler = AvatarTokenFactory.mpfb2_view_of(tok_combo2).assembler
+	assert_lte(asm2.get_all_character_meshes().size(), 3, "combo 2 stays <= 3 draws")
+	tok_combo2.free()
 
 	# 3. Right crutch coexists cleanly with off-hand item while clearing right weapon_main.
 	var right_crutch := CharacterCreatorRecipe.from_archetype("paladin")
@@ -551,7 +552,7 @@ func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() ->
 		"aid_crutch_l clears conflicting 2H weapon_main (staff_arcane)"
 	)
 
-	# 5. Grip hands & anchor clearance for aid_body and forearm crutches.
+	# 5. Grip hands & anchor clearance for real on-disk aid_body and forearm crutches.
 	var grip_rc := Mpfb2PropAttacher.resolve_grip_hands(n_rc["props"] as Dictionary, pcat)
 	assert_true(bool(grip_rc["right"]), "aid_crutch_r curls right hand grip")
 	var grip_bilat := Mpfb2PropAttacher.resolve_grip_hands(n_bilat["props"] as Dictionary, pcat)
@@ -566,127 +567,51 @@ func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() ->
 		{"armor": "cuirass_plate"}
 	)
 	assert_gt(
-		pump_armored.origin.x,
-		pump_slim.origin.x,
-		"pelvis aid_body clears heavy armored waist outward (+X)"
+		absf(pump_armored.origin.x),
+		absf(pump_slim.origin.x),
+		"pelvis aid_body clears heavy armored waist outward radially"
 	)
 
-	# 6. Empty new slots on disk are tolerated gracefully by Creator UI (no empty boxes / 0 errors).
+	# 6. Creator UI exposes Ear & Hearing, Body & Medical Gear, and bilateral Crutches cleanly.
 	var creator_script: Variant = load(CREATOR_PATH)
 	var creator: Node = creator_script.open_for_new(_scene)
 	creator.select_tab(&"hair_face")
 	var prop_rows: Dictionary = creator.get("prop_rows")
 	assert_true(prop_rows.has("ear_accessory"), "Hair & Face exposes Ear & Hearing slot")
-	creator.pick_face_accessory("glasses_round")
-	creator.pick_prop("ear_accessory", "earrings_hoop")
-	assert_eq(String(creator.recipe.props.face_accessory), "glasses_round")
-	assert_eq(String(creator.recipe.props.ear_accessory), "earrings_hoop")
+	creator.pick_face_accessory("glasses_square")
+	creator.pick_prop("ear_accessory", "aid_hearing_aids")
+	assert_eq(String(creator.recipe.props.face_accessory), "glasses_square")
+	assert_eq(String(creator.recipe.props.ear_accessory), "aid_hearing_aids")
 	creator.select_tab(&"gear")
-	assert_false(
-		(creator.get("prop_rows") as Dictionary).has("aid_body"),
-		"empty aid_body slot omitted cleanly from Gear pane until Wave 12A assets land"
-	)
+	var gear_rows: Dictionary = creator.get("prop_rows")
+	assert_true(gear_rows.has("aid_body"), "Gear pane exposes Body & Medical Gear (aid_body)")
+	assert_true(gear_rows.has("aid_crutch_r"), "Gear pane exposes Right Crutch (aid_crutch_r)")
+	assert_true(gear_rows.has("aid_crutch_l"), "Gear pane exposes Left Crutch (aid_crutch_l)")
 	creator.cancel()
 
 
-# --- 5. 500-Iteration Ethical Randomizer Test (0/500 assistive aids auto-rolled!) ------------
+# --- 5. 500-Iteration Ethical Randomizer Test across FULL 123-Item Catalog -------------------
 
 
 func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iterations() -> void:
 	var moods: Variant = load(MOODS_PATH)
 
-	# Build populated catalogs with synthetic `assistive_aid: true` items across EVERY slot so we
-	# prove the data-driven filter blocks assistive aids even once Wave 12A/12B assets are present!
+	# Exercise the REAL full 123-item Wave 12A catalog (65 garments + 58 props) on disk!
 	var pcat := PropCatalog.new()
-	pcat.load_catalog()
-	var synthetic_aids: Array[Dictionary] = [
-		{
-			"id": "aid_walking_cane",
-			"display_name": "Walking Cane",
-			"slot": "weapon_main",
-			"attach_bone": "hand_r",
-			"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_white_cane",
-			"display_name": "White Mobility Cane",
-			"slot": "weapon_main",
-			"attach_bone": "hand_r",
-			"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "blindfold_silk",
-			"display_name": "Silk Blindfold",
-			"slot": "face_accessory",
-			"attach_bone": "head",
-			"glb_path": "res://assets/props/mask_bandit_domino/mask_bandit_domino.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_hearing_aids",
-			"display_name": "Hearing Aids",
-			"slot": "ear_accessory",
-			"attach_bone": "head",
-			"glb_path": "res://assets/props/earrings_hoop/earrings_hoop.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_cochlear_implant",
-			"display_name": "Cochlear Implant",
-			"slot": "ear_accessory",
-			"attach_bone": "head",
-			"glb_path": "res://assets/props/earrings_hoop/earrings_hoop.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_insulin_pump",
-			"display_name": "Insulin Pump",
-			"slot": "aid_body",
-			"attach_bone": "pelvis",
-			"glb_path": "res://assets/props/offhand_lantern/offhand_lantern.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_forearm_crutch_r",
-			"display_name": "Right Forearm Crutch",
-			"slot": "aid_crutch_r",
-			"attach_bone": "lowerarm_r",
-			"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-			"assistive_aid": true,
-		},
-		{
-			"id": "aid_forearm_crutch_l",
-			"display_name": "Left Forearm Crutch",
-			"slot": "aid_crutch_l",
-			"attach_bone": "lowerarm_l",
-			"glb_path": "res://assets/props/wand_crystal/wand_crystal.glb",
-			"assistive_aid": true,
-		},
-	]
-	var aid_id_set := {}
-	for entry in synthetic_aids:
-		assert_true(pcat.register_manifest(entry))
-		aid_id_set[String(entry["id"])] = true
-
+	assert_eq(pcat.load_catalog(), 58, "full 58-prop catalog loaded for ethical randomizer test")
 	var gcat := GarmentCatalog.new()
-	gcat.load_catalog()
-	assert_true(
-		(
-			gcat
-			. register_manifest(
-				{
-					"id": "prosthetic_arm_r_steel",
-					"display_name": "Forged Steel Prosthetic Arm",
-					"slot": "prosthetic_arm_r",
-					"glb_path": "res://assets/garments/bracers_armored/bracers_armored.glb",
-					"assistive_aid": true,
-				}
-			)
-		)
+	assert_eq(gcat.load_catalog(), 65, "full 65-garment catalog loaded for ethical randomizer test")
+
+	var real_aid_ids := {}
+	for p_v in pcat.get_all_props():
+		var pm := p_v as Dictionary
+		if bool(pm.get("assistive_aid", false)):
+			real_aid_ids[String(pm["id"])] = true
+	assert_gte(
+		real_aid_ids.size(),
+		9,
+		"real catalog declares >= 9 assistive props (canes, crutches, hearing, cochlear, pump, blindfold)"
 	)
-	aid_id_set["prosthetic_arm_r_steel"] = true
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261225
@@ -695,6 +620,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 	var new_marks_seen := {}
 	var saw_glasses := false
 	var saw_earrings := false
+	var saw_coily_hair := false
 
 	for _i in 500:
 		var r: Dictionary = moods.call("surprise_recipe", rng, pcat, gcat)
@@ -707,7 +633,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 			if (
 				CharacterCreatorRecipe.is_assistive_slot(pslot)
 				or CharacterCreatorRecipe.is_assistive_prop(pid, pcat)
-				or aid_id_set.has(pid)
+				or real_aid_ids.has(pid)
 			):
 				assistive_hits += 1
 		for gslot_v in garments.keys():
@@ -716,7 +642,6 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 			if (
 				CharacterCreatorRecipe.is_assistive_slot(gslot)
 				or CharacterCreatorRecipe.is_assistive_garment(gid, gcat)
-				or aid_id_set.has(gid)
 			):
 				assistive_hits += 1
 
@@ -725,15 +650,28 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 		var fm := String(r.get("face_mark", ""))
 		if CharacterCreatorRecipe.face_mark_index(fm) >= 9:
 			new_marks_seen[fm] = true
-		if String(props.get("face_accessory", "")) == "glasses_round":
+		var f_acc := String(props.get("face_accessory", ""))
+		if f_acc == "glasses_round" or f_acc == "glasses_square":
 			saw_glasses = true
 		if String(props.get("ear_accessory", "")) == "earrings_hoop":
 			saw_earrings = true
+		var hid := String(garments.get("hair", ""))
+		if (
+			hid
+			in [
+				"hair_cornrows",
+				"hair_locs_short",
+				"hair_locs_long",
+				"hair_box_braids",
+				"hair_afro_puffs"
+			]
+		):
+			saw_coily_hair = true
 
 	assert_eq(
 		assistive_hits,
 		0,
-		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids"
+		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids across all 123 items"
 	)
 	assert_eq(
 		skin_seen.size(),
@@ -745,6 +683,9 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 		6,
 		"500 surprise_recipe rolls freely sample the new inclusive UV2 face marks"
 	)
-	assert_true(saw_glasses, "surprise_recipe freely samples everyday spectacles (glasses_round)")
+	assert_true(saw_glasses, "surprise_recipe freely samples everyday spectacles")
 	assert_true(saw_earrings, "surprise_recipe freely samples non-aid ear jewelry (earrings_hoop)")
+	assert_true(
+		saw_coily_hair, "surprise_recipe freely samples new Wave 12A coily/protective hairs"
+	)
 	assert_gte(VersionGate.PROTOCOL, 10, "VersionGate.PROTOCOL bumped to >= 10 for Wave 12A")

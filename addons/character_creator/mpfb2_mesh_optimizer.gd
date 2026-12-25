@@ -21,6 +21,11 @@ const FLOWING_GARMENT_IDS: PackedStringArray = [
 	"kilt_highland",
 	"coat_tactical",
 	"coat_noble",
+	"torso_kaftan",
+	"torso_kimono",
+	"torso_hanfu",
+	"outer_poncho",
+	"legs_hakama",
 ]
 ## Outer garments whose shape extends markedly outside BaseBody's watertight silhouette
 ## (fitted tunics, trousers, boots and inner armor are already covered cleanly by the
@@ -37,6 +42,16 @@ const PROXY_SILHOUETTE_GARMENTS: Dictionary = {
 	"hood_ranger": 220,
 	"pauldrons_heroic": 210,
 	"mantle_fur_barbarian": 200,
+	"torso_kaftan": 420,
+	"torso_kimono": 440,
+	"torso_hanfu": 440,
+	"outer_poncho": 340,
+	"legs_hakama": 340,
+	"head_hijab": 240,
+	"head_keffiyeh": 260,
+	"head_turban": 260,
+	"head_dastar": 260,
+	"head_headwrap": 280,
 }
 const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950

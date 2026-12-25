@@ -1,18 +1,51 @@
 extends RefCounted
 
-## Lazy-loaded builders for the Wave 10 Hair & Face, Clothing, and Gear panes of the
+## Lazy-loaded builders for the Hair & Face, Clothing, and Gear panes of the
 ## MPFB2 Character Creator modal:
-## - Hair & Face: Hair (11), Facial Hair (5), Horns & Features (3), Face Accessories (6 + Visor),
-##   and Face Marks (8)
-## - Clothing: SegmentPills sub-filter (All, Outfits, Armor, Cloaks & Boots) over Torso, Bottoms,
-##   Armor, Shoulders, Wrists & Gloves, Cloaks & Coats, unified Headgear (skinned + rigid), Footwear
-## - Gear: SegmentPills sub-filter (All, Melee, Ranged, Arcane, Sci-Fi) over Main Hand (13),
-##   Off-Hand (8, auto-disabled with badge on 2H weapons), and Back & Packs (6)
+## - Hair & Face: Face Style pills, Hair (17) with Short/Long/Coily & Braids filter pills,
+##   Facial Hair (5), Horns & Features (3), Face Accessories (10 + Visor), Ear & Hearing (3),
+##   and Face Marks (16)
+## - Clothing: SegmentPills sub-filter (All, Outfits, World & Folk, Armor, Cloaks & Boots) over
+##   Torso, Bottoms, Armor, Shoulders, Wrists & Gloves, Cloaks & Coats, unified Headgear, Footwear
+## - Gear: SegmentPills sub-filter (All, Melee, Ranged, Arcane, Sci-Fi, Mobility & Aids) over
+##   Main Hand (16), Off-Hand (8, auto-disabled with badge on 2H weapons), Back & Packs (7),
+##   Body & Medical Gear, and bilateral Forearm Crutches
 ##
 ## Loaded lazily by path from mpfb2_character_creator.gd (+0 boot_graph scripts; 0 theme bypasses).
 
 const TILE_COLUMNS := 3
 const COMPACT_TILE_SIZE := Vector2(88, 34)
+
+const HAIR_FILTERS := [
+	[&"all", "All", "Show all hairstyles"],
+	[&"short", "Short", "Show short crops, buzzcuts, bobs, and receding cuts"],
+	[&"long", "Long", "Show long flowing, wavy, braids, ponytails, and buns"],
+	[
+		&"coily_braids",
+		"Coily & Braids",
+		"Show coily, protective, locs, cornrows, and braided styles"
+	],
+]
+
+const HAIR_FILTER_TAGS: Dictionary = {
+	"hair_short_crop": ["short"],
+	"hair_shaved_buzz": ["short"],
+	"hair_bob_pageboy": ["short"],
+	"hair_side_swept": ["short"],
+	"hair_mohawk": ["short"],
+	"hair_receding": ["short"],
+	"hair_long_flowing": ["long"],
+	"hair_wavy_long": ["long"],
+	"hair_ponytail": ["long"],
+	"hair_top_bun": ["long"],
+	"hair_braids_twin": ["long", "coily_braids"],
+	"hair_curly_afro": ["coily_braids"],
+	"hair_cornrows": ["short", "coily_braids"],
+	"hair_locs_short": ["short", "coily_braids"],
+	"hair_locs_long": ["long", "coily_braids"],
+	"hair_box_braids": ["long", "coily_braids"],
+	"hair_afro_puffs": ["coily_braids"],
+}
 
 const CLOTHING_SLOT_ORDER: Array[String] = [
 	"torso",
@@ -28,16 +61,18 @@ const CLOTHING_SLOT_ORDER: Array[String] = [
 const CLOTHING_FILTERS := [
 	[&"all", "All", "Show all clothing, armor, headgear, and footwear"],
 	[&"outfits", "Outfits", "Show tunics, coats, bottoms, and everyday wear"],
+	[&"world_folk", "World & Folk", "Show global cultural, modest, and folk outfits and headwear"],
 	[&"armor", "Armor", "Show plate, mail, brigandine, helms, and gauntlets"],
 	[&"cloaks_boots", "Cloaks & Boots", "Show cloaks, capes, hoods, scarves, and footwear"],
 ]
 
 const GEAR_FILTERS := [
-	[&"all", "All", "Show every weapon, off-hand, and back item"],
+	[&"all", "All", "Show every weapon, off-hand, back item, and mobility aid"],
 	[&"melee", "Melee", "Show swords, axes, polearms, daggers, and shields"],
 	[&"ranged", "Ranged", "Show bows, carbines, and arrow quivers"],
 	[&"arcane", "Arcane", "Show staves, wands, orbs, grimoires, and arcane packs"],
 	[&"scifi", "Sci-Fi", "Show energy sabers and tactical pulse carbines"],
+	[&"mobility_aids", "Mobility & Aids", "Show walking canes, crutches, and medical body gear"],
 ]
 
 const RIGID_HEADGEAR_TAGS: Dictionary = {
@@ -51,8 +86,8 @@ const RIGID_HEADGEAR_TAGS: Dictionary = {
 
 
 ## Builds Tab 3 (Hair & Face): Face Style SegmentPills (Minimalist, Graphic Cel, Iconic),
-## Hair (11), Facial Hair (5), Horns & Features (3), Face Accessories (6 rigid + Sci-Fi Visor),
-## and Face Marks (8).
+## Hair (17) with Short/Long/Coily & Braids filter pills, Facial Hair (5), Horns & Features (3),
+## Face Accessories (10 rigid + Sci-Fi Visor), Ear & Hearing (3), and Face Marks (16).
 static func build_hair_face_pane(
 	on_face_style: Callable,
 	on_garment: Callable,
@@ -62,7 +97,9 @@ static func build_hair_face_pane(
 ) -> Dictionary:
 	var pane := _pane_box("HairFacePane")
 	pane.add_child(_title_row("Hair & Face"))
-	pane.add_child(_caption("Pick a painted face style, hair, horns, face accessories, and marks."))
+	pane.add_child(
+		_caption("Pick a painted face style, hair, horns, eyewear, hearing aids, and marks.")
+	)
 
 	var style_field := VBoxContainer.new()
 	style_field.name = "FaceStyleField"
@@ -95,18 +132,31 @@ static func build_hair_face_pane(
 	var prop_by_slot := _prop_slots_by_id()
 	var garment_rows: Dictionary = {}
 	var prop_rows: Dictionary = {}
+	var hair_filter_pills: SegmentPills = null
 
 	for sid in ["hair", "facial_hair"]:
 		if garment_by_slot.has(sid):
 			var sdef: Dictionary = garment_by_slot[sid]
+			var items: Array = sdef.get("items", []) as Array
 			var built := _build_slot_section(
 				pane,
 				sid,
 				String(sdef.label),
-				sdef.get("items", []) as Array,
+				items,
 				func(id: String) -> void: on_garment.call(sid, id)
 			)
-			garment_rows[sid] = built["tiles"]
+			var tiles := built["tiles"] as TileRow
+			garment_rows[sid] = tiles
+			if sid == "hair":
+				var field := built["field"] as VBoxContainer
+				hair_filter_pills = _filter_pills("HairFilterPills", HAIR_FILTERS)
+				field.add_child(hair_filter_pills)
+				field.move_child(hair_filter_pills, 1)
+				hair_filter_pills.segment_selected.connect(
+					func(fid: StringName) -> void:
+						AudioManager.play(&"tick")
+						_apply_hair_filter(tiles, items, fid)
+				)
 
 	pane.add_child(HSeparator.new())
 
@@ -162,6 +212,7 @@ static func build_hair_face_pane(
 	return {
 		"pane": pane,
 		"face_style_pills": style_pills,
+		"hair_filter_pills": hair_filter_pills,
 		"garment_rows": garment_rows,
 		"prop_rows": prop_rows,
 		"face_accessory_tiles": built_face["tiles"],
@@ -414,11 +465,32 @@ static func _apply_section_filter(
 		field.visible = (key == "all") or (matched > 0)
 
 
+static func _apply_hair_filter(tiles: TileRow, items: Array, filter_id: StringName) -> void:
+	var key := String(filter_id)
+	for item_v in items:
+		var item := item_v as Dictionary
+		var item_id := String(item.get("id", ""))
+		var ok := key == "all" or _hair_matches_filter(item, item_id, key)
+		tiles.set_tile_visible(StringName(item_id), ok)
+	tiles.set_tile_visible(&"", true)
+
+
+static func _hair_matches_filter(item: Dictionary, item_id: String, filter_key: String) -> bool:
+	var tags: Array = item.get("aesthetic_tags", []) as Array
+	if tags.has(filter_key):
+		return true
+	if HAIR_FILTER_TAGS.has(item_id):
+		return (HAIR_FILTER_TAGS[item_id] as Array).has(filter_key)
+	return false
+
+
 static func _item_matches_filter(item: Dictionary, filter_key: String, is_gear: bool) -> bool:
 	var tags: Array = item.get("aesthetic_tags", []) as Array
 	if tags.has(filter_key):
 		return true
 	if not is_gear:
+		if filter_key == "world_folk":
+			return tags.has("world") or tags.has("folk")
 		return false
 	match filter_key:
 		"melee":
@@ -428,6 +500,13 @@ static func _item_matches_filter(item: Dictionary, filter_key: String, is_gear: 
 		"arcane":
 			return (
 				tags.has("mage") or tags.has("alchemist") or tags.has("warlock") or tags.has("fey")
+			)
+		"mobility_aids":
+			return (
+				tags.has("mobility_aids")
+				or tags.has("medical")
+				or tags.has("aid_body")
+				or bool(item.get("assistive_aid", false))
 			)
 		_:
 			return false
