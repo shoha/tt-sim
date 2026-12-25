@@ -649,3 +649,112 @@ func test_batched_plant_retone_bit_exact_and_async_tree_scrub_settles_and_cleans
 		"mood switch paints buildings synchronously"
 	)
 	surfaces.release()
+
+
+func test_animated_grow_in_merge_refreshes_settled_sibling_solid() -> void:
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "perf9_grow_merge", 37)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+	var scatter := AuthoredScatter.create()
+	scatter.name = MapSourceLoader.SCATTER_NODE
+	map.add_child(scatter)
+
+	var solid_mesh := BoxMesh.new()
+	solid_mesh.size = Vector3(1.6, 0.8, 1.6)
+	var settled := MultiMeshInstance3D.new()
+	settled.name = "Boulder_MultiMesh_c2_3"
+	var mm_one := MultiMesh.new()
+	mm_one.transform_format = MultiMesh.TRANSFORM_3D
+	mm_one.mesh = solid_mesh
+	mm_one.instance_count = 1
+	mm_one.buffer = PackedFloat32Array([1.0, 0.0, 0.0, 2.0, 0.0, 1.0, 0.0, 0.4, 0.0, 0.0, 1.0, 3.0])
+	settled.multimesh = mm_one
+	scatter.add_child(settled)
+
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, STATE))
+	surfaces._swapped.append(
+		[
+			solid_mesh,
+			0,
+			null,
+			ShaderMaterial.new(),
+			{"kind": PainterPlantRoles.KIND_SOLID, "role": "stone"}
+		]
+	)
+	var occ := surfaces.occlusion()
+	occ.rebuild()
+	assert_eq(occ.footprints(), 1, "initial settled boulder counted")
+	assert_eq(int(occ.stats().get("sites", 0)), 1, "initial settled boulder site counted")
+
+	# Simulate animated grow-in: a temporary _grow0 sibling enters the same cell.
+	var growing := MultiMeshInstance3D.new()
+	growing.name = "Boulder_MultiMesh_c2_3_grow0"
+	var mm_grow := MultiMesh.new()
+	mm_grow.transform_format = MultiMesh.TRANSFORM_3D
+	mm_grow.mesh = solid_mesh
+	mm_grow.instance_count = 1
+	mm_grow.buffer = PackedFloat32Array(
+		[1.0, 0.0, 0.0, 5.0, 0.0, 1.0, 0.0, 0.4, 0.0, 0.0, 1.0, 6.0]
+	)
+	growing.multimesh = mm_grow
+	scatter.add_child(growing)
+	occ.rebuild()
+	assert_eq(occ.footprints(), 2, "settled + growing sibling both counted")
+
+	# Simulate AuthoredScatter._finish_growth(): replace settled.multimesh with the merged 2-instance
+	# MultiMesh and remove/free the temporary _grow0 node (child_exiting_tree, no cells_applied).
+	var mm_merged := MultiMesh.new()
+	mm_merged.transform_format = MultiMesh.TRANSFORM_3D
+	mm_merged.mesh = solid_mesh
+	mm_merged.instance_count = 2
+	mm_merged.buffer = PackedFloat32Array(
+		[
+			1.0,
+			0.0,
+			0.0,
+			2.0,
+			0.0,
+			1.0,
+			0.0,
+			0.4,
+			0.0,
+			0.0,
+			1.0,
+			3.0,
+			1.0,
+			0.0,
+			0.0,
+			5.0,
+			0.0,
+			1.0,
+			0.0,
+			0.4,
+			0.0,
+			0.0,
+			1.0,
+			6.0,
+		]
+	)
+	settled.multimesh = mm_merged
+	scatter.remove_child(growing)
+	growing.free()
+
+	assert_eq(
+		occ.collector().dirty_solid_count(),
+		1,
+		"exiting _grow0 marks remaining settled sibling in cell (2,3) dirty"
+	)
+	occ.rebuild()
+	assert_eq(occ.footprints(), 2, "merged settled node preserves both boulders after grow-in")
+	assert_eq(
+		int(occ.stats().get("sites", 0)), 2, "merged settled node preserves both boulder sites"
+	)
+	assert_eq(
+		int((occ._held[settled.get_instance_id()] as Array)[4]),
+		2,
+		"held cache for settled sibling updated to merged instance count"
+	)
+	surfaces.release()

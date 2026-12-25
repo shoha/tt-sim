@@ -19,12 +19,14 @@ const FIELD_KEYS: Array[String] = [
 
 
 func before_each() -> void:
+	PainterOcclusionGpu.force_cpu = false
 	WaterBodiesNative.force_gdscript = false
 	WaterBodiesNative.expected_version = WaterBodiesNative.EXPECTED_VERSION
 	WaterBodiesNative.reset_cache()
 
 
 func after_each() -> void:
+	PainterOcclusionGpu.force_cpu = false
 	WaterBodiesNative.force_gdscript = false
 	WaterBodiesNative.expected_version = WaterBodiesNative.EXPECTED_VERSION
 	WaterBodiesNative.reset_cache()
@@ -613,6 +615,7 @@ func test_painter_occlusion_revision_noop_async_worker_and_512m_budget() -> void
 
 	# Async rebuild path: dirty contributor revision, launch worker, wait for completion, verify.
 	if WaterBodiesNative.occlusion_active():
+		PainterOcclusionGpu.force_cpu = true
 		scatter.cells_applied.emit([] as Array[Vector2i])
 		var t_disp := Time.get_ticks_usec()
 		occ.rebuild_async()
@@ -625,6 +628,7 @@ func test_painter_occlusion_revision_noop_async_worker_and_512m_budget() -> void
 			await get_tree().process_frame
 		if occ.is_updating():
 			occ.finish_rebuild()
+		PainterOcclusionGpu.force_cpu = false
 		assert_false(occ.is_updating(), "async worker bake landed")
 		assert_false(occ.is_queued(), "is_queued() clears after landing")
 		gut.p(

@@ -773,7 +773,7 @@ static func apply_tree_scrub_scalars(
 	var all: Array = trees.call(&"_all_materials")
 	for m: ShaderMaterial in all:
 		for kv: Array in pairs:
-			m.set_shader_parameter(kv[0], kv[1])
+			PainterTreeSettle.set_param(m, kv[0], kv[1])
 	return true
 
 
@@ -934,6 +934,7 @@ static func land_tree_tone_images(trees: PainterTrees, baked: Dictionary) -> voi
 	if not (ttex is Array) or (ttex as Array).size() < 2:
 		return
 	var imgs: Array[Image] = [baked["palette"], baked["params"]]
+	var recreated := false
 	for k in 2:
 		var t: ImageTexture = (ttex as Array)[k]
 		var im := imgs[k]
@@ -945,3 +946,8 @@ static func land_tree_tone_images(trees: PainterTrees, baked: Dictionary) -> voi
 			t.update(im)
 		else:
 			(ttex as Array)[k] = ImageTexture.create_from_image(im)
+			recreated = true
+	if recreated and trees.has_method(&"_all_materials"):
+		for m: ShaderMaterial in trees.call(&"_all_materials"):
+			PainterTreeSettle.set_param(m, &"palette", (ttex as Array)[0])
+			PainterTreeSettle.set_param(m, &"role_params", (ttex as Array)[1])

@@ -405,15 +405,25 @@ func _index_solid_subtree(sid: int, node: Node, meshes: Dictionary, mark_dirty: 
 func _unindex_solid_subtree(sid: int, node: Node) -> void:
 	if node is MultiMeshInstance3D:
 		var nid := node.get_instance_id()
+		var was_indexed := false
 		if _solid_nodes.has(sid):
-			(_solid_nodes[sid] as Dictionary).erase(nid)
+			was_indexed = (_solid_nodes[sid] as Dictionary).erase(nid)
 		if _solid_unkeyed.has(sid):
 			(_solid_unkeyed[sid] as Dictionary).erase(nid)
-		var cell: Variant = cell_from_name(String(node.name))
+		var name_str := String(node.name)
+		var is_growing := name_str.contains(AuthoredScatter.GROWING_INFIX)
+		var cell: Variant = cell_from_name(name_str)
 		if cell is Vector2i and _solid_cells.has(sid):
 			var cmap: Dictionary = _solid_cells[sid]
 			if cmap.has(cell):
-				(cmap[cell] as Dictionary).erase(nid)
+				var bucket: Dictionary = cmap[cell]
+				var had_in_cell := bucket.erase(nid)
+				if had_in_cell or is_growing:
+					for sib_id: int in bucket:
+						_dirty_solid_nids[sib_id] = true
+		elif (was_indexed or is_growing) and _solid_unkeyed.has(sid):
+			for sib_id: int in _solid_unkeyed[sid]:
+				_dirty_solid_nids[sib_id] = true
 		_dirty_solid_nids.erase(nid)
 		if held.erase(nid):
 			_solids_cache_valid = false

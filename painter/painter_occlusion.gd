@@ -565,6 +565,7 @@ func _rebuild_gpu(
 		if _gpu == null:
 			_gpu = PainterOcclusionGpu.new()
 		if not _gpu.dispatch(origin, size, eff_step, flat):
+			_clear_ground()
 			_gpu.release()
 			_gpu = null
 			return false
