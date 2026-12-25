@@ -117,6 +117,22 @@ func test_atmosphere_scrub_skips_wet_tree_sync_occlusion_and_reuses_textures() -
 	assert_not_null(pal_before, "PainterTrees builds initial palette texture")
 	assert_not_null(prm_before, "PainterTrees builds initial role_params texture")
 
+	# Verify _wet_key and _wet_bind_key store full 64-bit int ObjectIDs (never truncated Vector*i).
+	assert_eq(typeof(surfaces._wet_key[0]), TYPE_INT, "_wet_key stores 64-bit int doc ID")
+	assert_eq(surfaces._wet_key[0], doc.get_instance_id(), "doc ObjectID matches full 64-bit value")
+	assert_eq(typeof(surfaces._wet_key[1]), TYPE_INT, "_wet_key stores 64-bit int wet tex ID")
+	assert_eq(
+		surfaces._wet_key[1],
+		terrain.get_water_texture().get_instance_id(),
+		"wet texture ObjectID matches full 64-bit value"
+	)
+	assert_eq(typeof(surfaces._wet_bind_key[1]), TYPE_INT, "_wet_bind_key stores 64-bit wl tex ID")
+	assert_eq(
+		surfaces._wet_bind_key[1],
+		wl_before.get_instance_id(),
+		"water_level_tex ObjectID matches full 64-bit value"
+	)
+
 	var lit_before: PackedVector3Array = surfaces.ground_material().get_shader_parameter(&"g_lit")
 	var tree_haze_before: Variant = surfaces.trees().materials()[0].get_shader_parameter(
 		&"haze_col17"
@@ -407,6 +423,34 @@ func test_ground_grid_shade_changed_opens_clip_hole_and_flat_bound_skips_steep_e
 	grid.pour_changed.emit(true, Vector2(3.0, -3.0), 2.0)
 	assert_true(cm._has_dirty, "GroundGrid.pour_changed opens clip_hole over reveal disc")
 
+	# Live held water stroke wet-shore apron: prime_wet() (empty rect) leaves clip_hole closed,
+	# while dirty GroundGrid.upload_wet(rect, derive) emits wet_changed and opens clip_hole.
+	cm._clear_edit()
+	assert_false(cm._has_dirty, "clip_hole closed before prime_wet")
+	grid.prime_wet(derive)
+	assert_false(cm._has_dirty, "prime_wet(empty rect) does not falsely open clip_hole")
+	var wet_emitted: Array[Rect2i] = []
+	grid.wet_changed.connect(func(r: Rect2i) -> void: wet_emitted.append(r))
+	var wet_rect := Rect2i(roundi(center_s.x) - 2, roundi(center_s.y) - 2, 5, 5)
+	assert_gt(grid.upload_wet(wet_rect, derive), 0, "upload_wet uploads dirty wet tile layers")
+	assert_eq(wet_emitted, [wet_rect] as Array[Rect2i], "upload_wet emits wet_changed(rect)")
+	assert_true(cm._has_dirty, "wet_changed opens clip_hole immediately for non-carving water")
+	assert_gt(
+		cm.chunk_routing_stats()["combined"], 0, "wet-shore tile drops to combined mid-stroke"
+	)
+
+	# Height snapshot isolation: GroundClipmapStrips.snapshot_heights() detaches from doc.heights
+	# so in-place native TerraDerive.write_doc("H2", ..., doc.heights) never races worker reads.
+	_raise_cliff_quadrant(doc, 4.0)
+	var snap := GroundClipmapStrips.snapshot_heights(doc)
+	var cliff_idx := (doc.samples_z() / 2 + 6) * doc.samples_x() + (doc.samples_x() / 2 + 6)
+	assert_almost_eq(snap[cliff_idx], 4.0, 1e-4, "snapshot captures raised cliff height")
+	derive.write_doc("H2", Rect2i(0, 0, doc.samples_x(), doc.samples_z()), doc.heights)
+	assert_almost_eq(doc.heights[cliff_idx], 0.0, 1e-4, "native write_doc mutated doc.heights")
+	assert_almost_eq(
+		snap[cliff_idx], 4.0, 1e-4, "detached worker snapshot stays isolated from in-place writes"
+	)
+
 	terrain.stroke_held = false
 	surfaces.release()
 
@@ -512,3 +556,44 @@ func test_plan_pure_helpers_cover_eviction_and_lean_band() -> void:
 		"stale generation writes 0 entries"
 	)
 	assert_false(dest.has("stale"), "stale worker result never written to cache")
+
+
+func test_stale_steep_worker_discard_redirties_chunk_routing_without_stalling() -> void:
+	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass_meadow", "stale_redirty", 47)
+	_raise_cliff_quadrant(doc, 4.0)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
+	map.add_child(terrain)
+
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, STATE))
+	var cm := GroundClipmap.new()
+	cm.terrain = terrain
+	cm.forced = true
+	terrain.add_child(cm)
+	cm._ensure_nodes()
+	cm._chunk_steep.clear()
+
+	# Dispatch a worker steepness job, then bump _steep_gen while it is in flight (concurrent edit).
+	var all_idx: Array[int] = []
+	for i in cm._node_keys.size():
+		all_idx.append(i)
+	cm._steep_job = GroundClipmapStrips.start_steep_task(
+		terrain, cm._node_keys, cm._node_rects, all_idx, cm._steep_gen
+	)
+	assert_false(cm._steep_job.is_empty(), "worker steepness job dispatched")
+	cm._steep_gen += 1
+	cm._chunks_dirty = false
+	var evals_before := cm.steep_evals
+	cm._poll_steep_task(true)
+	assert_true(cm._steep_job.is_empty(), "stale worker job joined and cleared")
+	assert_eq(cm.steep_evals, evals_before, "stale worker result does not advance steep_evals")
+	assert_true(cm._chunk_steep.is_empty(), "stale worker result does not populate _chunk_steep")
+	assert_true(
+		cm._chunks_dirty,
+		"stale worker discard re-marks _chunks_dirty so lean routing re-dispatches"
+	)
+
+	surfaces.release()

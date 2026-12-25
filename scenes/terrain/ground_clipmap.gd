@@ -309,7 +309,8 @@ func _on_terrain_child_changed(node: Node) -> void:
 func _wire_grid(grid: GroundGrid) -> void:
 	if grid == _grid_connected:
 		return
-	var pairs := [[&"shade_changed", _on_grid_shade], [&"pour_changed", _on_grid_pour]]
+	var pairs := [[&"shade_changed", _on_grid_shade], [&"wet_changed", _on_edited]]
+	pairs.append([&"pour_changed", _on_grid_pour])
 	if _grid_connected != null and is_instance_valid(_grid_connected):
 		for p: Array in pairs:
 			if _grid_connected.is_connected(p[0], p[1]):
@@ -1311,6 +1312,6 @@ func _dispatch_steep(indices: Array[int]) -> void:
 
 func _poll_steep_task(blocking: bool) -> void:
 	var n := GroundClipmapPlan.poll_steep_task(_steep_job, blocking, _steep_gen, _chunk_steep)
-	if n > 0:
+	if n >= 0:
 		steep_evals += n
 		_chunks_dirty = true

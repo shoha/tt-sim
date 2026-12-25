@@ -207,6 +207,12 @@ static func collect_steep_pending(
 	return pending
 
 
+## Returns a detached height-buffer snapshot safe for WorkerThreadPool reads even if native
+## TerraDerive.write_doc() mutates doc.heights in place on the main thread.
+static func snapshot_heights(doc: MapDocument) -> PackedFloat32Array:
+	return TerrainMeshBuilder.collision_heights(doc).duplicate()
+
+
 ## Dispatches a background WorkerThreadPool steepness task for `indices` of `terrain`'s document.
 static func start_steep_task(
 	terrain: AuthoredTerrain,
@@ -230,9 +236,7 @@ static func start_steep_task(
 		"span": TerrainMeshBuilder.NORMAL_SPAN,
 		"eps": TerrainMeshBuilder.EDGE_EPSILON_SAMPLES,
 	}
-	return GroundClipmapPlan.start_steep_task(
-		TerrainMeshBuilder.collision_heights(doc), cfg, keys, rects, gen
-	)
+	return GroundClipmapPlan.start_steep_task(snapshot_heights(doc), cfg, keys, rects, gen)
 
 
 ## Pass `p` of the `kind` strip, as the windows' sprites read it.

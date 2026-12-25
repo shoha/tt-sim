@@ -436,8 +436,8 @@ static func _steep_job(
 	)
 
 
-## Polls (or blocks on) a task from start_steep_task(). Returns true once joined and cleared;
-## writes results into `dest` when task generation matches `current_gen`.
+## Polls (or blocks on) a task from start_steep_task(). Returns -1 while idle or still running,
+## 0 when joined and discarded as stale, or the count of entries written into `dest`.
 static func poll_steep_task(
 	state: Dictionary, blocking: bool, current_gen: int, dest: Dictionary
 ) -> int:

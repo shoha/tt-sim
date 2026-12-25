@@ -223,7 +223,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	_water = _water if _water != null else PainterWater.new()
 	_water.paint(_map, applied)
 	_water.set_storm_darkness(_storm_darkness)
-	_connect_water_field()
+	_set_water_field(_water.field())
 	# Propagate wet-bank bindings after buildings, village props, and water field are active.
 	_bind_wet()
 	# An enclosed place ends at the board's edge, in the void: no ground runs on past it, so the
@@ -266,7 +266,7 @@ func release() -> void:
 	for host: Object in [_occlusion, _trees, _buildings, _village, _water, _glb]:
 		if host != null:
 			host.call(&"release")
-	_disconnect_water_field()
+	_set_water_field(null)
 	_clear_wet_bindings()
 	set_contour_overlay(0, 1.5)
 	_glb_ground.clear()
@@ -277,9 +277,8 @@ func release() -> void:
 	_path_presence.slot_map.cancel()
 	_unbind()
 	if _ground != null:
-		FireLook.unmirror_glow(_ground)
-		FireLook.unmirror_glow(_dab)
-		FireLook.unmirror_glow(_ground_fast)
+		for m: ShaderMaterial in [_ground, _dab, _ground_fast]:
+			FireLook.unmirror_glow(m)
 	for id: int in _overrides:
 		var pair: Array = _overrides[id]
 		if is_instance_valid(pair[0]):
@@ -426,12 +425,13 @@ func _unbind() -> void:
 	if is_instance_valid(_map) and _map.child_entered_tree.is_connected(_on_map_child):
 		_map.child_entered_tree.disconnect(_on_map_child)
 	if is_instance_valid(_terrain):
-		if _terrain.child_entered_tree.is_connected(_on_terrain_child):
-			_terrain.child_entered_tree.disconnect(_on_terrain_child)
-		if _terrain.ground_edited.is_connected(_on_ground_edited):
-			_terrain.ground_edited.disconnect(_on_ground_edited)
-		if _terrain.held_surfaces_written.is_connected(_on_held_surfaces_written):
-			_terrain.held_surfaces_written.disconnect(_on_held_surfaces_written)
+		for p: Array in [
+			[_terrain.child_entered_tree, _on_terrain_child],
+			[_terrain.ground_edited, _on_ground_edited],
+			[_terrain.held_surfaces_written, _on_held_surfaces_written],
+		]:
+			if (p[0] as Signal).is_connected(p[1]):
+				(p[0] as Signal).disconnect(p[1])
 	for scatter in _scatters:
 		if not is_instance_valid(scatter):
 			continue
@@ -926,10 +926,8 @@ func _bind_wet() -> void:
 	var bldg_id: int = id_of.call(_buildings)
 	var vill_id: int = id_of.call(_village)
 	var wet_id: int = id_of.call(wet)
-	var key := [
-		Vector4i(doc.get_instance_id(), wet_id, id_of.call(wf), doc.water_bodies.size()),
-		Vector4i(_wet_rev, bldg_id, vill_id, _glb_ground.size()),
-	]
+	var key: Array = [doc.get_instance_id(), wet_id, id_of.call(wf), doc.water_bodies.size()]
+	key.append_array([_wet_rev, bldg_id, vill_id, _glb_ground.size()])
 	if key == _wet_key:
 		return
 	_wet_key = key
@@ -940,13 +938,8 @@ func _bind_wet() -> void:
 	var step := doc.sample_step()
 	var wl_tex := _build_water_level_texture(doc, wet != null)
 	var has_wet := wet != null and wl_tex != null
-	var wl_id := wl_tex.get_instance_id() if has_wet else 0
-	var bind_key := [
-		Vector3i(wet_id if has_wet else 0, wl_id, int(has_wet)),
-		Vector2i(bldg_id, vill_id),
-		extent,
-		step,
-	]
+	var bind_key: Array = [wet_id if has_wet else 0, id_of.call(wl_tex) if has_wet else 0, has_wet]
+	bind_key.append_array([bldg_id, vill_id, extent, step])
 	if bind_key == _wet_bind_key:
 		return
 	_wet_bind_key = bind_key
@@ -987,21 +980,15 @@ func _set_wet_targets(
 		_village.set_wet_binding(params)
 
 
-func _connect_water_field() -> void:
-	var wf: PainterWaterField = _water.field() if _water != null else null
+func _set_water_field(wf: PainterWaterField) -> void:
 	if wf == _water_field_bound:
 		return
-	_disconnect_water_field()
-	if wf != null and not wf.field_updated.is_connected(_on_water_field_updated):
-		wf.field_updated.connect(_on_water_field_updated)
-		_water_field_bound = wf
-
-
-func _disconnect_water_field() -> void:
 	if _water_field_bound != null and is_instance_valid(_water_field_bound):
 		if _water_field_bound.field_updated.is_connected(_on_water_field_updated):
 			_water_field_bound.field_updated.disconnect(_on_water_field_updated)
-	_water_field_bound = null
+	_water_field_bound = wf
+	if wf != null and not wf.field_updated.is_connected(_on_water_field_updated):
+		wf.field_updated.connect(_on_water_field_updated)
 
 
 func _on_water_field_updated() -> void:

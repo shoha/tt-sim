@@ -30,6 +30,8 @@ extends Node3D
 
 ## The derive's shade texels changed over a document rect (shade(); read `derive` only in the call).
 signal shade_changed(rect: Rect2i, derive: TerraDeriveFace)
+## The live wet dressing layers changed over document rect `rect` (upload_wet() during water edits).
+signal wet_changed(rect: Rect2i)
 ## A pouring fall's carve reveal began (reveal() with gr_on true: `xz` its record, `r` its region)
 ## or ended (`on` false). PainterGroundField lights the unrevealed ground from its form before the
 ## carve.
@@ -220,10 +222,14 @@ func upload_wet(rect: Rect2i, derive: TerraDeriveFace) -> int:
 		for m in _wet_bound:
 			m.set_shader_parameter(&"grid_wd", _wet)
 		_bind_plant_wet()
+		if rect.has_area():
+			wet_changed.emit(rect)
 		return images.size()
 	var tiles := _tiles_in(rect.grow(1) if rect.has_area() else rect, TILE / 2)
 	for t in tiles:
 		_wet.update_layer(_wet_image(derive, t), t)
+	if rect.has_area() and not tiles.is_empty():
+		wet_changed.emit(rect)
 	return tiles.size()
 
 
