@@ -293,6 +293,7 @@ func _get_active_level_data() -> LevelData:
 ## Forwards to LevelPlayLoader -- kept as a same-named method here since
 ## scenes/root.gd and tests call this directly on the LevelPlayController instance.
 func play_level(level_data: LevelData) -> bool:
+	MapSourceLoader.warm_painter_ahead()
 	return _level_loader.play_level(level_data)
 
 

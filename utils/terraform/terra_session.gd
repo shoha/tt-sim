@@ -192,9 +192,10 @@ static func stash_prepared_derive(
 
 ## Attaches the session to `map_doc`, whose terrain document is not null, and adopts a matching
 ## prepared derive when present (one-shot handoff from LandformPrims), else starts the load-time
-## derive and check on a worker. False, and nothing started, without a terrain document or the
-## native library.
-func attach(map_doc: MapDocument) -> bool:
+## derive and check on a worker (when `painted_plan` is supplied, enables the Painted stages inside
+## the same worker derive so set_painted_async() adopts immediately without a second pass). False,
+## and nothing started, without a terrain document or the native library.
+func attach(map_doc: MapDocument, painted_plan: Dictionary = {}) -> bool:
 	if map_doc == null or map_doc.terra == null or not TerraCore.native_available():
 		return false
 	doc = map_doc
@@ -207,7 +208,12 @@ func attach(map_doc: MapDocument) -> bool:
 			set_process(false)
 			return true
 	# A copy: an edit made on the main thread meanwhile never reaches the worker (it is queued).
-	_job = {"terra": terra.duplicate(), "doc": doc, "result": {}}
+	_job = {
+		"terra": terra.duplicate(),
+		"doc": doc,
+		"painted_plan": painted_plan.duplicate(true) if not painted_plan.is_empty() else {},
+		"result": {},
+	}
 	var run := TerraSession._run_attach.bind(_job)
 	_task = WorkerThreadPool.add_task(run, false, "TerraSession.attach")
 	terra.before_save = capture_for_save
@@ -567,6 +573,7 @@ func set_painted() -> bool:
 	if not is_ready():
 		return false
 	var plan := TerraCore.painted_plan(doc)
+	var had_prepared := not _painted and not _prepared_painted_plan.is_empty()
 	if _try_adopt_prepared_painted(plan):
 		return true
 	if _painted and _painted_plans_equivalent(_painted_plan, plan) and _derive.has_intermediates():
@@ -577,6 +584,8 @@ func set_painted() -> bool:
 	_painted_plan = plan
 	_prepared_painted_plan = {}
 	_note(_derive.derive())
+	if had_prepared:
+		_mark_all_painted_changed()
 	return true
 
 
@@ -587,6 +596,7 @@ func set_painted_async() -> bool:
 	if not is_ready():
 		return false
 	var plan := TerraCore.painted_plan(doc)
+	var had_prepared := not _painted and not _prepared_painted_plan.is_empty()
 	if _try_adopt_prepared_painted(plan):
 		return true
 	if _painted and _painted_plans_equivalent(_painted_plan, plan) and _derive.has_intermediates():
@@ -596,9 +606,21 @@ func set_painted_async() -> bool:
 	_painted = true
 	_painted_plan = plan
 	_prepared_painted_plan = {}
+	if had_prepared:
+		_mark_all_painted_changed()
 	_painted_async = true
 	_start()
 	return true
+
+
+func _mark_all_painted_changed() -> void:
+	var doc_grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	_fields_changed = doc_grid
+	_shade_changed = doc_grid
+	_zone_changed = doc_grid
+	_char_changed = doc_grid
+	_wet_changed = doc_grid
+	_live_wd = doc_grid
 
 
 ## As take_fields_changed(), for the wet dressing (WD, the derive's wet stage): what TerraBridge
@@ -645,6 +667,16 @@ func settled_derive() -> TerraDeriveFace:
 	return _derive if is_ready() else null
 
 
+## Fast native document-grid water levels (-inf where dry) and wet mask (0/1) directly from H2/WL:
+## {"levels": PackedFloat32Array, "wet": PackedByteArray}, or {} while not is_ready().
+func water_levels_wet() -> Dictionary:
+	if not is_ready() or _derive._d == null:
+		return {}
+	if _derive._d.has_method(&"doc_water_levels_wet"):
+		return _derive._d.call(&"doc_water_levels_wet")
+	return {}
+
+
 ## True while the attach's load-time derive runs (the loader waits for it).
 func attaching() -> bool:
 	return _task >= 0
@@ -676,10 +708,26 @@ static func parked_count() -> int:
 	return _parked.size()
 
 
-## The attach task's body: the load-time check on the job's copy (TerraCache.derive_and_check).
+## The attach task's body: the load-time check on the job's copy (TerraCache.derive_and_check),
+## optionally enabling Painted stages in the same derive_full() pass when `painted_plan` is given.
 ## Static, so the task never calls into a session that was freed meanwhile.
 static func _run_attach(job: Dictionary) -> void:
-	job["result"] = TerraCache.derive_and_check(job["terra"], job["doc"])
+	var plan: Dictionary = job.get("painted_plan", {})
+	if plan.is_empty():
+		job["result"] = TerraCache.derive_and_check(job["terra"], job["doc"])
+		return
+	var td: TerraDoc = job["terra"]
+	var md: MapDocument = job["doc"]
+	var derive := TerraCache.prepare(td, md)
+	var out := {"status": TerraCache.NONE, "reason": "", "arrays": PackedStringArray()}
+	var p_ok := false
+	if derive != null:
+		p_ok = derive.set_painted_plan(plan)
+		derive.derive_full()
+		out = TerraCache.check(td.derived, td, md, derive)
+	out["derive"] = derive
+	out["painted_plan"] = plan if p_ok else {}
+	job["result"] = out
 
 
 func _in_flight() -> bool:
@@ -698,6 +746,8 @@ func _poll() -> void:
 		_job = {}
 		_derive = result.get("derive")
 		result.erase("derive")
+		var attached_plan: Variant = result.get("painted_plan", {})
+		result.erase("painted_plan")
 		check = result
 		derives_landed += 1
 		# A record that matched is the record of this derive, unless an edit came meanwhile.
@@ -706,6 +756,8 @@ func _poll() -> void:
 			_queued.clear()
 			_stages.clear()
 		else:
+			if attached_plan is Dictionary and not (attached_plan as Dictionary).is_empty():
+				_prepared_painted_plan = attached_plan as Dictionary
 			var grid: Dictionary = _derive.grid()
 			_changed = Rect2i(0, 0, int(grid["w"]), int(grid["h"]))
 			_grid_changed = _changed

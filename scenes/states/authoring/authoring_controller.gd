@@ -369,13 +369,15 @@ func _open_async(
 	loading_progress.emit(0.1, NewMap.opening_status(spec))
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
+	loader.defer_water_mesh = true
 	loader.library_choice = MapLibraryGate.ask_dialog
 	loader.light_intensity_scale = opened.light_intensity_scale
 	loader.foliage_overrides = opened.foliage.to_dict()
 	loader.is_superseded = func() -> bool: return _superseded(generation)
 	var glb := opened.get_absolute_map_path() if opened.map_path != "" else ""
 	var root: Node3D = null
-	# The Paint swatches and the Structure pane's pictures decode on workers while the map builds.
+	# The Paint swatches, Structure pictures and Painted shaders warm on workers while the map builds.
+	MapSourceLoader.warm_painter_ahead()
 	panel.start_paint_swatches()
 	StructureTool.warm_ahead()
 	if reopen:
@@ -426,10 +428,6 @@ func _open_async(
 	await tokens.spawn_async(level, func() -> bool: return _superseded(generation))
 	if _superseded(generation):
 		return
-	loading_progress.emit(0.9, "Preparing the palette...")
-	for biome in PaletteLibrary.biomes(scatter.palette_root):
-		scatter.prepare_biome(String(biome.get("id", "")))
-	BootTrace.mark("open: biomes prepared")
 	# Paint swatches and Structure pictures decode on workers here, not on the first click.
 	await StructureTool.collect_ahead_async(get_tree(), loader.is_superseded)
 	await panel.warm_paint_swatches_async(
@@ -440,9 +438,15 @@ func _open_async(
 	BootTrace.mark("open: paint swatches warmed")
 	panel.ensure_paint_tiles()
 	LevelThumbnail.capture_settled(_game_map, level, _superseded.bind(generation), _environment)
-	await _await_palette_warm(generation)
+	# Finish PainterWarmup before queueing all palette GLBs onto ResourceLoader so background
+	# species loads never stall shader/script compilation behind the loading sheet.
 	if not await hold_for_painter(get_tree(), _environment, _superseded.bind(generation)):
 		return
+	loading_progress.emit(0.9, "Preparing the palette...")
+	for biome in PaletteLibrary.biomes(scatter.palette_root):
+		scatter.prepare_biome(String(biome.get("id", "")))
+	BootTrace.mark("open: biomes prepared")
+	await _await_palette_warm(generation)
 	# A map opened without a missing library's plants differs from its file until saved, so
 	# leaving it asks first (MapLibraryGate).
 	var left_out: bool = not (loader.library_gate.get("dropped", {}) as Dictionary).is_empty()

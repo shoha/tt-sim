@@ -114,6 +114,9 @@ class TerraDerive : public RefCounted {
 	// True after release_intermediates() freed sculpting-only arrays in Play mode; lazily
 	// re-allocated and re-seeded on the next derive/edit.
 	bool intermediates_released = false;
+	// True while per-sample array `a` still holds its initial setup()/ensure_intermediates() fill
+	// (0 bytes, or NO_LEVEL for A_LN), letting the first full derive diff without snapshotting.
+	bool fresh_init[terra::A_COUNT] = {};
 	void ensure_intermediates();
 	// derive() without starting the hash thread (the async derive hashes on its own thread).
 	Dictionary derive_now();
@@ -316,6 +319,9 @@ public:
 	Rect2i doc_moved(const Rect2i &rect, int64_t columns, const Variant &heights, const Variant &snapped, double eps) const;
 	/// The water level WL at the document's samples (as doc_heights() for H2), the whole array.
 	PackedFloat32Array doc_water() const;
+	/// Document-grid water levels (-inf where dry) and wet mask (0/1) directly from H2 and WL:
+	/// {"levels": PackedFloat32Array, "wet": PackedByteArray}, empty before setup/derive.
+	Dictionary doc_water_levels_wet() const;
 	/// The water field's inputs from the derive (terra_water_field.cpp; card terraform-p3-water):
 	/// over document rect `rect` (clipped), each sample's surface (WL where it stands over the ground,
 	/// a river's own line where the river holds the sample, WaterGeometry.DRY elsewhere), owner, flow
