@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bjbol773dptyx"
+path="res://.godot/imported/spike_shd_pack.glsl-8940622d1278cd63fca0a1a6a34c0fea.res"
+
+[deps]
+
+source_file="res://tools/bench/shaders/spike_shd_pack.glsl"
+dest_files=["res://.godot/imported/spike_shd_pack.glsl-8940622d1278cd63fca0a1a6a34c0fea.res"]
+
+[params]
+
