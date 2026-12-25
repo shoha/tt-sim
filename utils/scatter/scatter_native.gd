@@ -131,6 +131,48 @@ static func run_biome(
 	return out.rows
 
 
+## Runs `buckets` (ScatterRegen._parity_buckets) for one biome sharing a single pack() (plan,
+## noise, source grids), returning Array of {"rows": Dictionary, "anchors": Dictionary} per bucket,
+## or null when the biome must fall back to GDScript.
+static func run_biome_buckets(
+	snapshot: MapDocument, biome_id: String, entry: Dictionary, buckets: Array[Dictionary]
+) -> Variant:
+	var species: Array[Dictionary] = []
+	species.assign(entry.species)
+	var cropped := snapshot.has_meta(ScatterRegen.SCATTER_CROP_META)
+	var reason := _refusal(species, cropped)
+	if reason != "":
+		_count(reason)
+		return null
+	var job := pack(
+		snapshot,
+		biome_id,
+		species,
+		entry.cells_by_species,
+		entry.window,
+		entry.get("built", PackedStringArray()),
+		entry.get("cliff", PackedStringArray()),
+		entry.get("blockers", PackedFloat32Array())
+	)
+	if job.is_empty():
+		_count("native")
+		var empty_out: Array[Dictionary] = []
+		for _b in buckets:
+			empty_out.append({"rows": {}, "anchors": {}})
+		return empty_out
+	var inst := _instance()
+	var results: Array[Dictionary] = []
+	for bucket: Dictionary in buckets:
+		job["cells_by_species"] = bucket["cells_by_species"]
+		var out: Dictionary = inst.call("generate", job)
+		if out.has("error"):
+			_count(String(out.error))
+			return null
+		results.append({"rows": out.rows, "anchors": out.anchors})
+	_count("native")
+	return results
+
+
 ## Why jobs cannot run natively ("" when they can). Every branch generation has is ported;
 ## a branch added later is refused here until it is. Terrain response (a rule's slope_min_deg or
 ## response curves) runs in GDScript unless the loaded library reports the "curves"

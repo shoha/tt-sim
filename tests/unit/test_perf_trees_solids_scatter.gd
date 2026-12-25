@@ -439,45 +439,109 @@ func test_macro_batched_scatter_regen_and_parallel_foliage_regen_parity() -> voi
 	r9.request_region(r9.bounds)
 
 	var snap := ScatterRegen.snapshot(doc)
-	var rows_1 := {}
+	var cells_1 := {}
+	var anchors_1 := {}
 	var jobs_1 := 0
 	while r1.has_pending():
 		var job := r1.take_job(1)
 		jobs_1 += 1
 		var res := ScatterRegen.run(snap, job["work"])
-		for c in res["rows_by_cell"]:
-			for aid: String in res["rows_by_cell"][c]:
-				var acc: PackedFloat32Array = rows_1.get(aid, PackedFloat32Array())
-				acc.append_array(res["rows_by_cell"][c][aid])
-				rows_1[aid] = acc
+		anchors_1.merge(res["anchors"], true)
+		for c in job["cells"]:
+			cells_1[c] = ScatterRegen.merge_cell(
+				cells_1.get(c, {}), job["regenerated"][c], res["rows_by_cell"].get(c, {})
+			)
 
-	var rows_9 := {}
+	var cells_9 := {}
+	var anchors_9 := {}
 	var jobs_9 := 0
 	while r9.has_pending():
 		var job := r9.take_job(9, -1, 3)
 		jobs_9 += 1
 		var res := ScatterRegen.run(snap, job["work"])
-		for c in res["rows_by_cell"]:
-			for aid: String in res["rows_by_cell"][c]:
-				var acc: PackedFloat32Array = rows_9.get(aid, PackedFloat32Array())
-				acc.append_array(res["rows_by_cell"][c][aid])
-				rows_9[aid] = acc
+		anchors_9.merge(res["anchors"], true)
+		for c in job["cells"]:
+			cells_9[c] = ScatterRegen.merge_cell(
+				cells_9.get(c, {}), job["regenerated"][c], res["rows_by_cell"].get(c, {})
+			)
 
 	assert_lt(jobs_9, jobs_1, "macro grouping dispatches substantially fewer jobs than 1-cell")
-	assert_eq(rows_9.size(), rows_1.size(), "exact same generated asset set")
-	for aid: String in rows_1:
-		assert_has(rows_9, aid)
-		var k1 := AuthoredScatter.row_keys(
-			(rows_1[aid] as PackedFloat32Array).to_byte_array().to_int32_array()
-		)
-		var k9 := AuthoredScatter.row_keys(
-			(rows_9[aid] as PackedFloat32Array).to_byte_array().to_int32_array()
-		)
-		k1.sort()
-		k9.sort()
-		assert_eq(
-			k9, k1, "bit-exact generated row set for %s across 1-cell vs 3x3 macro jobs" % aid
-		)
+	assert_eq(cells_9.size(), cells_1.size(), "exact same cell set")
+	for c in cells_1:
+		assert_has(cells_9, c)
+		var a: Dictionary = cells_1[c]
+		var b: Dictionary = cells_9[c]
+		assert_eq(b.size(), a.size(), "exact same asset count in cell %s" % str(c))
+		for aid: String in a:
+			assert_eq(
+				b.get(aid, PackedFloat32Array()),
+				a[aid],
+				"cell-by-cell bit-exact parity for %s in %s" % [aid, str(c)]
+			)
+	assert_eq(anchors_9, anchors_1, "anchors match bit-exact across 1-cell vs 3x3 macro jobs")
+
+	# Boundary-snap regression (grassland_meadow seed 11 has rows within 0.5*ROW_STEP of x=+-10 m):
+	# 1-cell, 4-cell and 16-cell jobs must yield identical per-cell rows (zero boundary bleed).
+	var mdoc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 11)
+	var meadow := "grassland_meadow_summer_s1"
+	mdoc.biome_ids = PackedStringArray([meadow])
+	var mn := mdoc.sample_count()
+	mdoc.biome_slots = PackedByteArray()
+	mdoc.biome_slots.resize(mn)
+	mdoc.biome_slots.fill(1)
+	mdoc.biome_density = PackedByteArray()
+	mdoc.biome_density.resize(mn)
+	mdoc.biome_density.fill(255)
+	var mrules := PaletteLibrary.species(meadow)
+	var msnap := ScatterRegen.snapshot(mdoc)
+	var mc1 := {}
+	var mr1 := ScatterRegen.for_document(mdoc)
+	mr1.set_biome(meadow, mrules)
+	mr1.request_region(mr1.bounds)
+	while mr1.has_pending():
+		var j := mr1.take_job(1)
+		var r := ScatterRegen.run(msnap, j["work"])
+		for c in j["cells"]:
+			mc1[c] = r["rows_by_cell"].get(c, {})
+	for batch_n: int in [4, 16]:
+		var mrb := ScatterRegen.for_document(mdoc)
+		mrb.set_biome(meadow, mrules)
+		mrb.request_region(mrb.bounds)
+		var mcb := {}
+		while mrb.has_pending():
+			var j := mrb.take_job(batch_n)
+			var r := ScatterRegen.run(msnap, j["work"])
+			for c in j["cells"]:
+				mcb[c] = r["rows_by_cell"].get(c, {})
+		for c in mc1:
+			assert_eq(
+				mcb.get(c, {}),
+				mc1[c],
+				"meadow boundary cell %s identical for batch=%d vs batch=1" % [str(c), batch_n]
+			)
+
+	# Blocker isolation: cells requested with distinct blocker snapshots never merge into one job.
+	var bstate := {"v": PackedFloat32Array()}
+	var breg := ScatterRegen.for_document(doc)
+	breg.set_biome(BIOME, rules)
+	breg.blocker_reader = func() -> PackedFloat32Array: return bstate["v"]
+	breg.request_region(Rect2(-19.0, -19.0, 8.0, 8.0))
+	bstate["v"] = PackedFloat32Array([0.0, 0.0, 2.5])
+	breg.request_region(Rect2(1.0, 1.0, 8.0, 8.0))
+	var bjobs := 0
+	while breg.has_pending():
+		var bj := breg.take_job(9, -1, 3)
+		if bj.is_empty():
+			break
+		bjobs += 1
+		var expected_b: PackedFloat32Array = bj["blockers"]
+		for c in bj["cells"]:
+			assert_eq(
+				breg.get("_blockers").get(c, PackedFloat32Array()),
+				expected_b,
+				"cell %s never inherits a sibling's different blocker snapshot" % str(c)
+			)
+	assert_gte(bjobs, 2, "distinct blocker snapshots split into separate jobs")
 
 	# Parallel FoliageScatterRegen.regenerate_sync matches serial _run_all bit-for-bit.
 	var doc_serial := ScatterRegen.snapshot(doc)
