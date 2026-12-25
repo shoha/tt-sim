@@ -1,0 +1,63 @@
+{
+  "id": "aid_insulin_pump",
+  "display_name": "Insulin Pump",
+  "slot": "aid_body",
+  "attach_bone": "pelvis",
+  "anchor_offset": [
+    -0.204,
+    0.036,
+    0.028
+  ],
+  "anchor_rot_deg": [
+    22.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_insulin_pump/aid_insulin_pump.glb",
+  "tint_materials": [
+    "InsulinPumpBody",
+    "InsulinPumpScreen",
+    "InsulinPumpClip"
+  ],
+  "material_types": {
+    "InsulinPumpBody": "scifi_tech",
+    "InsulinPumpScreen": "visor_glass",
+    "InsulinPumpClip": "metal_steel"
+  },
+  "material_roles": {
+    "InsulinPumpBody": "accent",
+    "InsulinPumpClip": "metal"
+  },
+  "default_colors": {
+    "InsulinPumpBody": [
+      0.34,
+      0.66,
+      0.82,
+      1.0
+    ],
+    "InsulinPumpScreen": [
+      0.24,
+      0.76,
+      0.78,
+      1.0
+    ],
+    "InsulinPumpClip": [
+      0.72,
+      0.76,
+      0.82,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "medical",
+    "everyday",
+    "aid_body"
+  ],
+  "visual_tris": 294,
+  "proxy_tris": 0
+}

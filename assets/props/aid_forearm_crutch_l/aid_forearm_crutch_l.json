@@ -1,0 +1,63 @@
+{
+  "id": "aid_forearm_crutch_l",
+  "display_name": "Left Forearm Crutch",
+  "slot": "aid_crutch_l",
+  "attach_bone": "lowerarm_l",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_forearm_crutch_l/aid_forearm_crutch_l.glb",
+  "tint_materials": [
+    "CrutchShaft",
+    "CrutchCuff",
+    "CrutchGrip"
+  ],
+  "material_types": {
+    "CrutchShaft": "metal_steel",
+    "CrutchCuff": "scifi_tech",
+    "CrutchGrip": "leather"
+  },
+  "material_roles": {
+    "CrutchShaft": "metal",
+    "CrutchCuff": "accent",
+    "CrutchGrip": "leather"
+  },
+  "default_colors": {
+    "CrutchShaft": [
+      0.72,
+      0.76,
+      0.82,
+      1.0
+    ],
+    "CrutchCuff": [
+      0.24,
+      0.48,
+      0.78,
+      1.0
+    ],
+    "CrutchGrip": [
+      0.22,
+      0.2,
+      0.22,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "everyday"
+  ],
+  "visual_tris": 444,
+  "proxy_tris": 92
+}
