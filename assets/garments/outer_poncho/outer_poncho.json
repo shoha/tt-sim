@@ -1,0 +1,112 @@
+{
+  "id": "outer_poncho",
+  "display_name": "Woven Poncho",
+  "slot": "outer",
+  "layer": 2,
+  "mask_mode": "none",
+  "fit_mode": "cloak",
+  "bind_target": "ArmorRigidCage",
+  "glb_path": "res://assets/garments/outer_poncho/outer_poncho.glb",
+  "mask_path": "res://assets/garments/outer_poncho/outer_poncho_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "PonchoCloth",
+    "PonchoCollar",
+    "PonchoTrim"
+  ],
+  "default_colors": {
+    "PonchoCloth": [
+      0.66,
+      0.22,
+      0.18,
+      1.0
+    ],
+    "PonchoCollar": [
+      0.2,
+      0.22,
+      0.3,
+      1.0
+    ],
+    "PonchoTrim": [
+      0.88,
+      0.68,
+      0.24,
+      1.0
+    ]
+  },
+  "material_types": {
+    "PonchoCloth": "cloth_linen",
+    "PonchoCollar": "cloth_velvet",
+    "PonchoTrim": "cloth_linen"
+  },
+  "material_roles": {
+    "PonchoCloth": "primary",
+    "PonchoCollar": "secondary",
+    "PonchoTrim": "accent"
+  },
+  "aesthetic_tags": [
+    "world",
+    "folk",
+    "outfits",
+    "cloaks_boots",
+    "loose"
+  ],
+  "hair_mode": "keep",
+  "tall_crown": false,
+  "flowing": true,
+  "proxy_silhouette": true,
+  "assistive_aid": false,
+  "visual_tris": 2288,
+  "proxy_silhouette_tris": 340
+}
