@@ -267,3 +267,192 @@ static func valid_rect_m(l: int, valid: Rect2i, bounds: Rect2) -> Vector4:
 		if r.size.x <= 0.0 or r.size.y <= 0.0:
 			return Vector4(1.0e9, 1.0e9, -1.0e9, -1.0e9)
 	return Vector4(r.position.x, r.position.y, r.end.x, r.end.y)
+
+
+## Picks the non-wanted held level to evict immediately so resident VRAM stays within cap:
+## highest unused_s first, tie-broken by farthest from `finest`. `levels` holds entries with
+## `unused_s` (or null). Pure.
+static func pick_eviction(levels: Array, wanted: PackedInt32Array, finest: int) -> int:
+	var best := -1
+	var best_unused := -1.0
+	var best_dist := -1
+	for l in CLIP_LEVELS:
+		var lv: Variant = levels[l]
+		if lv == null or wanted.has(l):
+			continue
+		var unused := float(lv.unused_s)
+		var dist := absi(l - finest)
+		if (
+			best < 0
+			or unused > best_unused
+			or (is_equal_approx(unused, best_unused) and dist > best_dist)
+		):
+			best = l
+			best_unused = unused
+			best_dist = dist
+	return best
+
+
+## True when screen density `px_per_m` sits inside the lean clipmap band (neither past `near_px`
+## close zoom, more than 1 octave below `finest`, nor below `far_factor` of `top` density). Pure.
+static func view_allows_lean(
+	px_per_m: float, finest: int, top: int, near_px: float, far_factor: float
+) -> bool:
+	if px_per_m <= 0.0 or px_per_m >= near_px:
+		return false
+	if finest > finest_level(px_per_m, top) + 1:
+		return false
+	return px_per_m > density(top) * far_factor
+
+
+## True when baked level `l` (`levels[l]` holding `valid`, `target`, `is_static`) safely covers
+## world XZ rectangle `rect` within map `bounds` with edge-fade margin. Pure.
+static func level_covers_rect(levels: Array, l: int, rect: Rect2, bounds: Rect2) -> bool:
+	if l < 0 or l >= levels.size():
+		return false
+	var lv: Variant = levels[l]
+	if lv == null or lv.valid.size.x <= 0 or lv.valid.size.y <= 0:
+		return false
+	var v4 := valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2())
+	if v4.x >= v4.z or v4.y >= v4.w:
+		return false
+	var vr := Rect2(v4.x, v4.y, v4.z - v4.x, v4.w - v4.y)
+	if lv.is_static and lv.valid == lv.target:
+		return vr.grow(0.02).encloses(rect)
+	var texel := 1.0 / density(l)
+	var margin := 2.0 * texel + (texel if lv.is_static else tile_m(l) * 0.5)
+	var safe := vr.grow(-margin)
+	return safe.has_area() and safe.encloses(rect)
+
+
+## True when world XZ rectangle `rect` is covered by the finest target level enclosing it (or a
+## coarser fallback level once ready to crossfade). Pure.
+static func chunk_covered(levels: Array, finest: int, top: int, rect: Rect2, bounds: Rect2) -> bool:
+	var want := top
+	for l in range(finest, top + 1):
+		var lv: Variant = levels[l]
+		if lv == null or lv.target.size.x <= 0:
+			continue
+		var t4 := valid_rect_m(l, lv.target, bounds if lv.is_static else Rect2())
+		if t4.x < t4.z and Rect2(t4.x, t4.y, t4.z - t4.x, t4.w - t4.y).grow(0.02).encloses(rect):
+			want = l
+			break
+	if level_covers_rect(levels, want, rect, bounds):
+		return true
+	var want_lv: Variant = levels[want] if want < levels.size() else null
+	var fade_to_next: bool = want == finest or (want_lv != null and want_lv.valid == want_lv.target)
+	if fade_to_next:
+		for next_l in range(want + 1, top + 1):
+			if levels[next_l] != null and level_covers_rect(levels, next_l, rect, bounds):
+				return true
+	return false
+
+
+## Sorts chunk indices `indices` in-place by distance from each `rects[i]` center to `focus`
+## (nearest camera center first) so visible ground tiles switch to the lean shader first. Pure.
+static func order_by_focus(indices: Array[int], rects: Array[Rect2], focus: Vector2) -> void:
+	indices.sort_custom(
+		func(a: int, b: int) -> bool:
+			return (
+				rects[a].get_center().distance_squared_to(focus)
+				< rects[b].get_center().distance_squared_to(focus)
+			)
+	)
+
+
+## Pure thread-safe twin of TerrainMeshBuilder.rect_min_normal_y over plain value inputs (safe on
+## WorkerThreadPool without touching MapDocument). Returns minimum shading normal Y in `world_rect`.
+static func rect_min_normal_y_from(
+	heights: PackedFloat32Array,
+	width: int,
+	depth: int,
+	step: Vector2,
+	half: Vector2,
+	world_rect: Rect2,
+	normal_span: int,
+	edge_eps: float
+) -> float:
+	if heights.size() != width * depth or width < 2 or depth < 2 or not world_rect.has_area():
+		return 1.0
+	var x0 := clampi(floori((world_rect.position.x + half.x) / step.x - edge_eps), 0, width - 1)
+	var x1 := clampi(ceili((world_rect.end.x + half.x) / step.x + edge_eps), 0, width - 1)
+	var z0 := clampi(floori((world_rect.position.y + half.y) / step.y - edge_eps), 0, depth - 1)
+	var z1 := clampi(ceili((world_rect.end.y + half.y) / step.y + edge_eps), 0, depth - 1)
+	var max_grad_sq := 0.0
+	for sz in range(z0, z1 + 1):
+		var za := maxi(sz - normal_span, 0)
+		var zb := mini(sz + normal_span, depth - 1)
+		var rm := maxi(sz - 1, 0) * width
+		var rp := mini(sz + 1, depth - 1) * width
+		var here := sz * width
+		var inv_dz := 1.0 / ((zb - za) * step.y)
+		for sx in range(x0, x1 + 1):
+			var xa := maxi(sx - normal_span, 0)
+			var xb := mini(sx + normal_span, width - 1)
+			var xm := maxi(sx - 1, 0)
+			var xp := mini(sx + 1, width - 1)
+			var slope_x := (
+				(
+					0.5 * (heights[here + xb] - heights[here + xa])
+					+ 0.25 * (heights[rm + xb] - heights[rm + xa])
+					+ 0.25 * (heights[rp + xb] - heights[rp + xa])
+				)
+				/ ((xb - xa) * step.x)
+			)
+			var slope_z := (
+				(
+					0.5 * (heights[zb * width + sx] - heights[za * width + sx])
+					+ 0.25 * (heights[zb * width + xm] - heights[za * width + xm])
+					+ 0.25 * (heights[zb * width + xp] - heights[za * width + xp])
+				)
+				* inv_dz
+			)
+			max_grad_sq = maxf(max_grad_sq, slope_x * slope_x + slope_z * slope_z)
+	return 1.0 / sqrt(1.0 + max_grad_sq)
+
+
+## Starts a WorkerThreadPool group task computing rect_min_normal_y_from for each rect in `rects`.
+## `grid_cfg` holds {"dims": Vector2i, "step": Vector2, "half": Vector2, "span": int, "eps": float}.
+static func start_steep_task(
+	heights: PackedFloat32Array, grid_cfg: Dictionary, keys: Array, rects: Array[Rect2], gen: int
+) -> Dictionary:
+	var out: Array = []
+	out.resize(rects.size())
+	var job := _steep_job.bind(heights, grid_cfg, rects, out)
+	return {
+		"id": WorkerThreadPool.add_group_task(job, rects.size()),
+		"gen": gen,
+		"keys": keys,
+		"out": out,
+	}
+
+
+static func _steep_job(
+	i: int, heights: PackedFloat32Array, cfg: Dictionary, rects: Array[Rect2], out: Array
+) -> void:
+	var dims: Vector2i = cfg["dims"]
+	out[i] = rect_min_normal_y_from(
+		heights, dims.x, dims.y, cfg["step"], cfg["half"], rects[i], cfg["span"], cfg["eps"]
+	)
+
+
+## Polls (or blocks on) a task from start_steep_task(). Returns true once joined and cleared;
+## writes results into `dest` when task generation matches `current_gen`.
+static func poll_steep_task(
+	state: Dictionary, blocking: bool, current_gen: int, dest: Dictionary
+) -> int:
+	if state.is_empty():
+		return -1
+	var tid: int = state["id"]
+	if not blocking and not WorkerThreadPool.is_group_task_completed(tid):
+		return -1
+	WorkerThreadPool.wait_for_group_task_completion(tid)
+	var written := 0
+	if int(state["gen"]) == current_gen:
+		var keys: Array = state["keys"]
+		var out: Array = state["out"]
+		for k in keys.size():
+			dest[keys[k]] = float(out[k])
+		written = keys.size()
+	state.clear()
+	return written

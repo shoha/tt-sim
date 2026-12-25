@@ -142,6 +142,7 @@ var _rows: Array[Dictionary] = []
 var _tree_cap := 256
 var _tree_data := PackedFloat32Array()
 var _tree_tex: ImageTexture = null
+var _tone_tex: Array[ImageTexture] = [null, null]
 var _tree_dirty := false
 ## The row map and the occluder table (_tables), built on a worker (PainterTreeTables).
 var _tables_host := PainterTreeTables.new(trees, MAP_W, NEAR_M, _bind_tables)
@@ -189,11 +190,8 @@ func paint(map: Node3D, scatters: Array, doc: MapDocument, state: Dictionary) ->
 	_map = map
 	_scatters = scatters
 	_doc = doc
-	var extent_m := 0.0
-	if _doc != null:
-		var ext := _doc.extent_m()
-		extent_m = maxf(ext.x, ext.y)
-	_cell_m = ScatterChunker.render_chunk_size_for_extent(extent_m)
+	var ext := _doc.extent_m() if _doc != null else Vector2.ZERO
+	_cell_m = ScatterChunker.render_chunk_size_for_extent(maxf(ext.x, ext.y))
 	_bush_cell_m = maxf(BUSH_CELL_M, _cell_m)
 	if _materials.is_empty():
 		_make_materials()
@@ -218,13 +216,18 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	if _materials.is_empty() or sheet.is_empty():
 		return
 	var baked := PainterTreeTones.bake(sheet, mood, elevation)
-	var palette := ImageTexture.create_from_image(baked["palette"])
-	var params := ImageTexture.create_from_image(baked["params"])
+	var imgs: Array[Image] = [baked["palette"], baked["params"]]
+	for k in 2:
+		var t: ImageTexture = _tone_tex[k]
+		var im := imgs[k]
+		var ok := t != null and t.get_format() == im.get_format()
+		if ok and Vector2i(t.get_size()) == im.get_size():
+			t.update(im)
+		else:
+			_tone_tex[k] = ImageTexture.create_from_image(im)
 	# A bare season's broadleaf crowns shade nothing as whole forms (form_occ skips them): the
 	# clumps they keep and the limbs under them are lit.
-	var crown_occ := (
-		1.0 if PainterSheet.number(sheet, mood, "leaf-keep", elevation) >= 0.999 else 0.0
-	)
+	var crown_occ := float(PainterSheet.number(sheet, mood, "leaf-keep", elevation) >= 0.999)
 	# Its leaf drop in the bare shader variants, its limbs drawn finer and snowy (tree_uniforms.json
 	# "bare"); in leaf the plain variants and the leaf values, so a summer or autumn tree pays
 	# nothing for the bare season. A variant is swapped only when the season changes (a shader
@@ -251,32 +254,32 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		# The slots a tree draws change with the variant: its stroke instances are made again.
 		_bare = is_bare
 		_restroke()
-	var tone_lo: float = PainterSheet.number(sheet, mood, "tone-lo", elevation)
-	var tone_hi: float = PainterSheet.number(sheet, mood, "tone-hi", elevation)
-	var cut: float = PainterSheet.number(sheet, mood, "cut", elevation)
-	var cast: float = PainterSheet.number(sheet, mood, "tree-cast", elevation)
-	var deposit: float = PainterSheet.number(sheet, mood, "crown-deposit", elevation)
-	var haze_col := PainterSheet.tone(sheet, mood, "haze", elevation)
+	var pairs := [
+		[&"crown_occ", crown_occ],
+		[&"leaf_fall", 1.0 - crown_occ],
+		[&"haze_amt17", 0.0],
+		[&"haze_col17", PainterSheet.tone(sheet, mood, "haze", elevation)],
+	]
+	for sp: Array in [
+		[&"tone_lo", "tone-lo"],
+		[&"tone_hi", "tone-hi"],
+		[&"cut_amp", "cut"],
+		[&"cast_amount", "tree-cast"],
+		[&"deposit", "crown-deposit"],
+	]:
+		pairs.append([sp[0], PainterSheet.number(sheet, mood, sp[1], elevation)])
 	for m in all:
-		PainterTreeSettle.set_param(m, &"crown_occ", crown_occ)
-		PainterTreeSettle.set_param(m, &"leaf_fall", 1.0 - crown_occ)
-		PainterTreeSettle.set_param(m, &"palette", palette)
-		PainterTreeSettle.set_param(m, &"role_params", params)
-		PainterTreeSettle.set_param(m, &"tone_lo", tone_lo)
-		PainterTreeSettle.set_param(m, &"tone_hi", tone_hi)
-		PainterTreeSettle.set_param(m, &"cut_amp", cut)
-		PainterTreeSettle.set_param(m, &"cast_amount", cast)
-		PainterTreeSettle.set_param(m, &"deposit", deposit)
-		PainterTreeSettle.set_param(m, &"haze_amt17", 0.0)
-		PainterTreeSettle.set_param(m, &"haze_col17", haze_col)
+		for ti: Array in [[&"palette", _tone_tex[0]], [&"role_params", _tone_tex[1]]]:
+			if m.get_shader_parameter(ti[0]) != ti[1]:
+				PainterTreeSettle.set_param(m, ti[0], ti[1])
+		for kv: Array in pairs:
+			PainterTreeSettle.set_param(m, kv[0], kv[1])
 	if bare_changed:
 		impostor.mark_dirty()
 		if impostor.enabled and impostor.has_any_atlas():
-			if _batches.is_empty():
-				_impostor_dirty = false
+			_impostor_dirty = not _batches.is_empty()
+			if not _impostor_dirty:
 				sync_impostor()
-			else:
-				_impostor_dirty = true
 
 
 ## The tree shader a material draws with: the block-in's (`block`) or the strokes', in leaf or in
