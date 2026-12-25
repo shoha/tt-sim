@@ -35,6 +35,9 @@ static func warm(map: Node3D, material: Material) -> void:
 		var sm := material as ShaderMaterial
 		if sm != null and sm.get_shader_parameter(WaterGrid.LAYERS_UNIFORM) != null:
 			sm.set_shader_parameter(WaterGrid.LAYERS_UNIFORM, null)
+		if not WaterGrid.handed() and WaterGrid.allocated_pool_layers() > 0:
+			WaterGrid.reset_shared()
+		GroundGrid.reset_plant_wet()
 	if not PipelineWarmer.available(map):
 		return
 	if authoring and terrain != null and session != null:

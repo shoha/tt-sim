@@ -18,6 +18,7 @@ extends GutTest
 func after_each() -> void:
 	WaterGrid.release_plants()
 	WaterGrid.reset_shared()
+	GroundGrid.reset_plant_wet()
 
 
 ## Verifies every triangle faces +Y (clockwise from above in Godot: cross.y < 0), every interior
@@ -464,3 +465,231 @@ func test_sparse_water_grid_dry_wet_erase_reclaim_growth_and_shared_mesh() -> vo
 	WaterGrid.reset_shared()
 	assert_eq(WaterGrid.allocated_pool_layers(), 0, "reset_shared clears pool capacity")
 	assert_eq(WaterGrid.active_wet_layers(), 0, "reset_shared clears wet slots")
+
+
+## Collects the sorted unique global derive coordinates referenced by indexed triangles along one
+## border of `tile` (`axis == 0`: constant gx == `border_val`, returns gz; `axis == 1`: constant
+## gz == `border_val`, returns gx).
+func _shared_edge_samples(tile: MeshInstance3D, axis: int, border_val: int) -> Array[int]:
+	var arr := tile.mesh.surface_get_arrays(0)
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var gt: Vector4 = tile.get_instance_shader_parameter(GroundGridLod.TILE_UNIFORM)
+	var ox := int(round(gt.x))
+	var oz := int(round(gt.y))
+	var seen := {}
+	for idx in indices:
+		var uv := uvs[idx]
+		var gx := ox + int(round(uv.x))
+		var gz := oz + int(round(uv.y))
+		if axis == 0 and gx == border_val:
+			seen[gz] = true
+		elif axis == 1 and gz == border_val:
+			seen[gx] = true
+	var out: Array[int] = []
+	for v: int in seen:
+		out.append(v)
+	out.sort()
+	return out
+
+
+func test_non_multiple_of_64_map_has_exact_shared_edge_vertex_parity_everywhere() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	# 64 x 64 cells -> 391 x 391 doc -> 781 x 781 derive -> 7 x 7 tiles with partial E/S borders.
+	var doc := MapDocument.create_flat(Vector2i(64, 64), "grass", "perf4_partial", 17)
+	var derive := TerraCore.make_derive(doc)
+	derive.set_prim(1, TerraCore.PLANE, PackedFloat32Array([0.0]))
+	derive.set_prim(2, TerraCore.HILL, PackedFloat32Array([-15.0, -15.0, 5.0, 14.0, 1.5]))
+	TerraCore.set_painted(derive, doc)
+	derive.derive_full()
+
+	var terrain := AuthoredTerrain.new()
+	add_child_autofree(terrain)
+	terrain.document = doc
+	terrain._material = ShaderMaterial.new()
+	var grid := GroundGrid.attach(terrain, derive)
+	grid.update_lod_for_view(Vector2.ZERO, 320.0, true, true)
+
+	var counts := grid.tile_counts()
+	var tx := counts.x
+	var ty := counts.y
+	var g: Dictionary = derive.grid()
+	var gw := int(g.w)
+	var gh := int(g.h)
+	var partial_checked := 0
+	var pairs_checked := 0
+	for t: int in grid.tiles():
+		var cx := t % tx
+		var cz := t / tx
+		var dx_s := mini(cx * GroundGrid.TILE + GroundGrid.TILE, gw - 1) - cx * GroundGrid.TILE
+		var dz_s := mini(cz * GroundGrid.TILE + GroundGrid.TILE, gh - 1) - cz * GroundGrid.TILE
+		if dx_s != GroundGrid.TILE or dz_s != GroundGrid.TILE:
+			partial_checked += 1
+			assert_eq(grid.tile_lod(t), 0, "partial tile %d stays LOD 0" % t)
+			assert_eq(grid.tile_stitch_mask(t), 0, "partial tile %d has stitch_mask 0" % t)
+		if cx + 1 < tx and grid.tiles().has(t + 1):
+			var border_x := (cx + 1) * GroundGrid.TILE
+			var a := _shared_edge_samples(grid.tiles()[t], 0, border_x)
+			var b := _shared_edge_samples(grid.tiles()[t + 1], 0, border_x)
+			assert_eq(
+				a, b, "E/W seam (%d, %d) has bit-identical shared boundary vertices" % [t, t + 1]
+			)
+			pairs_checked += 1
+		if cz + 1 < ty and grid.tiles().has(t + tx):
+			var border_z := (cz + 1) * GroundGrid.TILE
+			var a := _shared_edge_samples(grid.tiles()[t], 1, border_z)
+			var b := _shared_edge_samples(grid.tiles()[t + tx], 1, border_z)
+			assert_eq(
+				a, b, "N/S seam (%d, %d) has bit-identical shared boundary vertices" % [t, t + tx]
+			)
+			pairs_checked += 1
+	assert_gt(partial_checked, 0, "64x64 map exercises partial border tiles")
+	assert_gt(pairs_checked, 30, "verified every adjacent tile pair across 64x64 map")
+
+
+func test_perspective_eye_view_keeps_player_feet_lod0_at_level_and_upward_gaze() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.create_flat(Vector2i(120, 120), "grass", "perf4_eye", 23)
+	var derive := TerraCore.make_derive(doc)
+	derive.set_prim(1, TerraCore.PLANE, PackedFloat32Array([0.0]))
+	derive.set_prim(2, TerraCore.HILL, PackedFloat32Array([0.0, 0.0, 6.0, 24.0, 1.5]))
+	derive.set_prim(3, TerraCore.HILL, PackedFloat32Array([50.0, 50.0, 10.0, 25.0, 1.5]))
+	TerraCore.set_painted(derive, doc)
+	derive.derive_full()
+
+	var terrain := AuthoredTerrain.new()
+	add_child_autofree(terrain)
+	terrain.document = doc
+	terrain._material = ShaderMaterial.new()
+	var grid := GroundGrid.attach(terrain, derive)
+
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	add_child_autofree(cam)
+	var feet_y := derive.height_at(0.0, 0.0)
+	cam.position = Vector3(0.0, feet_y + 1.6, 0.0)
+
+	var g: Dictionary = derive.grid()
+	var origin: Vector2 = g.origin
+	var step: Vector2 = g.step
+	var tx := grid.tile_counts().x
+	var center_tx := clampi(int(round(-origin.x / step.x)) / GroundGrid.TILE, 0, tx - 1)
+	var center_tz := clampi(
+		int(round(-origin.y / step.y)) / GroundGrid.TILE, 0, grid.tile_counts().y - 1
+	)
+	var feet_tile := center_tz * tx + center_tx
+
+	# Level gaze (-0.6 deg): previously ray-intersected y_ref ~160-268 m away, inverting feet LOD.
+	cam.rotation_degrees = Vector3(-0.6, 0.0, 0.0)
+	grid.update_lod_for_camera(cam, true)
+	assert_eq(grid.tile_lod(feet_tile), 0, "EyeView -0.6 deg gaze keeps player-feet tile at LOD 0")
+	assert_gte(grid.tile_lod(0), 2, "EyeView -0.6 deg gaze still coarsens distant corner tile")
+
+	# Upward gaze (+3.0 deg): ray misses y_ref entirely; feet must still stay LOD 0.
+	cam.rotation_degrees = Vector3(3.0, 45.0, 0.0)
+	grid.update_lod_for_camera(cam, true)
+	assert_eq(grid.tile_lod(feet_tile), 0, "EyeView +3 deg upward gaze keeps feet tile at LOD 0")
+	assert_gte(grid.tile_lod(0), 2, "EyeView +3 deg gaze still coarsens distant corner tile")
+
+
+func test_flat_tile_hysteresis_does_not_ratchet_on_lateral_pan() -> void:
+	# 32 x 32 full tiles (512 m) flat dry map at wide_150m (base = 1, r0 = 172.5 m).
+	var tx := 32
+	var ty := 32
+	var n := tx * ty
+	var present := PackedByteArray()
+	present.resize(n)
+	present.fill(1)
+	var ranges := PackedVector2Array()
+	ranges.resize(n)
+	ranges.fill(Vector2.ZERO)
+	var zeros := PackedByteArray()
+	zeros.resize(n)
+
+	# Tile (26, 16) spans x=[160, 176], z=[0, 16]. At focus=(-8, 8), dist = 168 m = 0.974 * r0
+	# (inside ring 0's 6% hysteresis deadband!). Without subtracting flat_boost from prev_ring,
+	# a second tick ratchets this flat tile from LOD 2 -> LOD 3.
+	var probe_tile := 16 * tx + 26
+	var params := {
+		"tx": tx,
+		"ty": ty,
+		"w": tx * GroundGridLod.TILE + 1,
+		"h": ty * GroundGridLod.TILE + 1,
+		"origin": Vector2(-256.0, -256.0),
+		"step": Vector2(0.125, 0.125),
+		"present": present,
+		"ranges": ranges,
+		"wet_tiles": zeros,
+		"hole_tiles": zeros,
+		"focus": Vector2(-8.0, 8.0),
+		"cam_size": 150.0,
+		"is_ortho": true,
+	}
+	var res := GroundGridLod.select_lods(params)
+	var lod0 := int((res["lods"] as PackedByteArray)[probe_tile])
+	assert_eq(
+		lod0, 2, "initial flat dry tile inside ring 0 at 150 m gets base(1)+ring(0)+flat(1)=2"
+	)
+	for step_i in 5:
+		var p := params.duplicate()
+		p["prev_lods"] = res["lods"]
+		p["prev_base"] = res["base"]
+		p["focus"] = Vector2(-8.0 + float(step_i % 2) * 0.5, 8.0 + float(step_i) * 0.25)
+		res = GroundGridLod.select_lods(p)
+		assert_eq(
+			int((res["lods"] as PackedByteArray)[probe_tile]),
+			2,
+			"lateral pan step %d must not ratchet flat tile from LOD 2 to LOD 3" % step_i
+		)
+
+
+class _PlayGameMapStub:
+	extends Node3D
+	var authoring_mode := false
+
+	func setup_authoring() -> void:
+		pass
+
+
+func test_play_mode_water_warm_releases_authoring_static_water_and_wet_vram() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	WaterGrid.reset_shared()
+	GroundGrid.reset_plant_wet()
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "perf4_play_rel", 31)
+	var derive := TerraCore.make_derive(doc)
+	derive.set_prim(1, TerraCore.PLANE, PackedFloat32Array([0.0]))
+	TerraCore.set_painted(derive, doc)
+	derive.derive_full()
+
+	var mat := ShaderMaterial.new()
+	mat.shader = load(WaterGlbUtils.WATER_SHADER_PATH) as Shader
+	WaterGrid.prime(derive, mat)
+	var grid := GroundGrid.create(derive, ShaderMaterial.new())
+	add_child_autofree(grid)
+	grid.prime_wet(derive)
+
+	assert_gt(
+		WaterGrid.allocated_pool_layers(), 0, "Authoring prime allocated sparse WaterGrid pool"
+	)
+	assert_not_null(
+		mat.get_shader_parameter(WaterGrid.LAYERS_UNIFORM), "wg_layers bound in Authoring"
+	)
+	assert_not_null(GroundGrid._plant_wet, "GroundGrid._plant_wet bound in Authoring")
+
+	var play_gm := _PlayGameMapStub.new()
+	add_child_autofree(play_gm)
+	var map_root := Node3D.new()
+	play_gm.add_child(map_root)
+	PainterWaterWarm.warm(map_root, mat)
+
+	assert_null(mat.get_shader_parameter(WaterGrid.LAYERS_UNIFORM), "Play warm clears wg_layers")
+	assert_eq(
+		WaterGrid.allocated_pool_layers(), 0, "Play warm frees Authoring WaterGrid static pool"
+	)
+	assert_null(GroundGrid._plant_wet, "Play warm clears GroundGrid._plant_wet global reference")

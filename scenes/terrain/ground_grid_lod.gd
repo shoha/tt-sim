@@ -312,8 +312,10 @@ static func select_lods(params: Dictionary) -> Dictionary:
 	var prev_lods: PackedByteArray = params.get("prev_lods", PackedByteArray())
 	var prev_base: int = int(params.get("prev_base", -1))
 	var focus: Vector2 = params["focus"]
+	var focus_y: float = float(params.get("focus_y", NAN))
 	var cam_size: float = float(params["cam_size"])
 	var is_ortho: bool = bool(params["is_ortho"])
+	var use_3d := not is_ortho and is_finite(focus_y)
 
 	var base := base_ortho_lod(cam_size, prev_base) if is_ortho else 0
 	var r0 := maxf(cam_size * 1.15, 24.0)
@@ -322,6 +324,7 @@ static func select_lods(params: Dictionary) -> Dictionary:
 	var ortho_rings := PackedFloat32Array([r0, r1, r2])
 	var persp_rings := PackedFloat32Array([PERSP_DIST_L1, PERSP_DIST_L2, PERSP_DIST_L3])
 	var has_prev := prev_lods.size() == n
+	var partial_tiles := PackedInt32Array()
 
 	for t in n:
 		if present[t] == 0:
@@ -334,6 +337,7 @@ static func select_lods(params: Dictionary) -> Dictionary:
 		var j1 := mini(j0 + TILE, gh - 1)
 		if i1 - i0 != TILE or j1 - j0 != TILE:
 			lods[t] = 0
+			partial_tiles.append(t)
 			continue
 		var x0 := origin.x + i0 * step.x
 		var z0 := origin.y + j0 * step.y
@@ -341,22 +345,42 @@ static func select_lods(params: Dictionary) -> Dictionary:
 		var z1 := origin.y + j1 * step.y
 		var dx := maxf(maxf(x0 - focus.x, focus.x - x1), 0.0)
 		var dz := maxf(maxf(z0 - focus.y, focus.y - z1), 0.0)
-		var dist := sqrt(dx * dx + dz * dz)
+		var dy := (
+			maxf(maxf(ranges[t].x - focus_y, focus_y - ranges[t].y), 0.0)
+			if use_3d and t < ranges.size()
+			else 0.0
+		)
+		var dist := sqrt(dx * dx + dy * dy + dz * dz)
 		var prev_t := int(prev_lods[t]) if has_prev else -1
-		var lod: int
-		if is_ortho:
-			var prev_ring := clampi(prev_t - base, 0, MAX_LOD) if prev_t >= 0 else -1
-			var ring := _tiered_hysteresis(dist, prev_ring, ortho_rings)
-			lod = mini(base + ring, MAX_LOD)
-		else:
-			lod = _tiered_hysteresis(dist, prev_t, persp_rings)
 		var span_y := ranges[t].y - ranges[t].x if t < ranges.size() else 0.0
 		var is_wet := t < wet_tiles.size() and wet_tiles[t] != 0
-		if is_ortho and base >= 1 and not is_wet and span_y <= FLAT_M:
-			lod = mini(lod + 1, MAX_LOD)
+		var flat_boost := 1 if (is_ortho and base >= 1 and not is_wet and span_y <= FLAT_M) else 0
+		var lod: int
+		if is_ortho:
+			var prev_ring := clampi(prev_t - base - flat_boost, 0, MAX_LOD) if prev_t >= 0 else -1
+			var ring := _tiered_hysteresis(dist, prev_ring, ortho_rings)
+			lod = mini(base + ring + flat_boost, MAX_LOD)
+		else:
+			lod = _tiered_hysteresis(dist, prev_t, persp_rings)
 		if is_wet or span_y > RELIEF_LOD2_M:
 			lod = mini(lod, 2)
 		lods[t] = lod
+
+	# Lock partial border tiles (dx != TILE or dz != TILE) and their immediate cardinal neighbors
+	# to LOD 0 so partial tiles never border a coarser neighbor (masks[partial] is always 0,
+	# eliminating T-junction cracks on non-multiple-of-64 maps even for 1-quad/odd-quad borders).
+	for t in partial_tiles:
+		lods[t] = 0
+		var cx := t % tx
+		var cz := t / tx
+		if cz > 0:
+			lods[t - tx] = 0
+		if cz + 1 < ty:
+			lods[t + tx] = 0
+		if cx > 0:
+			lods[t - 1] = 0
+		if cx + 1 < tx:
+			lods[t + 1] = 0
 
 	# Lock terrain-hole tiles and their 4 cardinal neighbors to LOD 0 (stitch mask 0) so
 	# triangle diagonals stay 1:1 with Jolt HeightMapShape3D and static chunks.

@@ -113,6 +113,7 @@ var _tile_masks := PackedByteArray()
 var _hole_tiles := PackedByteArray()
 var _lod_base := -1
 var _lod_focus := Vector2(INF, INF)
+var _lod_focus_y := NAN
 var _lod_cam_size := -1.0
 var _lod_is_ortho := true
 var _lod_dirty := true
@@ -304,6 +305,13 @@ func _bind_plant_wet() -> void:
 	if _wet != null and _wet != _plant_wet:
 		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
 		_plant_wet = _wet
+
+
+## Clears the global live_wet_tex reference held across Authoring strokes (Play transitions).
+static func reset_plant_wet() -> void:
+	if _plant_wet != null:
+		_plant_wet = null
+		RenderingServer.global_shader_parameter_set(&"live_wet_tex", null)
 
 
 func _exit_tree() -> void:
@@ -665,21 +673,31 @@ func update_lod_for_camera(cam: Camera3D, force := false) -> int:
 	if cam == null or _tiles.is_empty():
 		return 0
 	var is_ortho := cam.projection == Camera3D.PROJECTION_ORTHOGONAL
-	var cam_size := cam.size if is_ortho else 0.0
-	var focus := _camera_focus_xz(cam)
-	return update_lod_for_view(focus, cam_size, is_ortho, force)
+	if is_ortho:
+		return update_lod_for_view(_camera_focus_xz(cam), cam.size, true, force)
+	var inv_xf := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
+	var eye := inv_xf * cam.global_transform.origin
+	return update_lod_for_view(Vector2(eye.x, eye.z), 0.0, false, force, eye.y)
 
 
-## Updates per-tile geometric LODs from explicit map-frame `focus`, orthographic `cam_size`, and
-## projection mode `is_ortho` (pure entry point for deterministic tests and camera ticks).
-func update_lod_for_view(focus: Vector2, cam_size: float, is_ortho: bool, force := false) -> int:
+## Updates per-tile geometric LODs from explicit map-frame `focus`, orthographic `cam_size`,
+## projection mode `is_ortho`, and optional perspective eye height `focus_y`.
+func update_lod_for_view(
+	focus: Vector2, cam_size: float, is_ortho: bool, force := false, focus_y := NAN
+) -> int:
 	if _tiles.is_empty() or _lod_pool == null:
 		return 0
+	var same_y := (
+		is_ortho
+		or (is_nan(focus_y) and is_nan(_lod_focus_y))
+		or (is_finite(focus_y) and is_finite(_lod_focus_y) and absf(focus_y - _lod_focus_y) < 0.25)
+	)
 	if (
 		not force
 		and not _lod_dirty
 		and not _holes_dirty
 		and is_ortho == _lod_is_ortho
+		and same_y
 		and absf(cam_size - _lod_cam_size) < 0.01
 		and focus.distance_squared_to(_lod_focus) < 0.25
 	):
@@ -703,6 +721,7 @@ func update_lod_for_view(focus: Vector2, cam_size: float, is_ortho: bool, force 
 				"prev_lods": _tile_lods if _lod_base >= 0 else PackedByteArray(),
 				"prev_base": _lod_base,
 				"focus": focus,
+				"focus_y": focus_y,
 				"cam_size": cam_size,
 				"is_ortho": is_ortho,
 			}
@@ -712,6 +731,7 @@ func update_lod_for_view(focus: Vector2, cam_size: float, is_ortho: bool, force 
 	var new_masks: PackedByteArray = res["masks"]
 	_lod_base = int(res["base"])
 	_lod_focus = focus
+	_lod_focus_y = focus_y
 	_lod_cam_size = cam_size
 	_lod_is_ortho = is_ortho
 	_lod_dirty = false
