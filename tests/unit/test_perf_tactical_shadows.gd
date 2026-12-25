@@ -483,3 +483,138 @@ func test_tactical_small_solid_shadow_gate_hysteresis_and_prop_preservation() ->
 	gate.update(get_tree(), 200.0, cam, false)
 	assert_false(gate.active, "< 250 m maps never gate small solids at 60 m")
 	assert_ne(med_rock.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+	# 6. Non-fading scatter rebuilds (undo/redo) at 48-84 m re-gate newly created small-solid
+	#    chunks cleanly when update() is called with force = true.
+	gate.update(get_tree(), 512.0, cam, false)
+	assert_true(gate.active)
+	var rebuilt := AuthoredScatter.create()
+	rebuilt.grow_seconds = 0.0
+	rebuilt.configure_for_extent(512.0)
+	add_child_autofree(rebuilt)
+	rebuilt.build_all({MED_ROCK: _make_rows([Vector2(10.0, 10.0)])})
+	var new_med := rebuilt.get_cell_node(Vector2i(0, 0), MED_ROCK)
+	assert_ne(
+		new_med.cast_shadow,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"fresh undo/redo chunk starts with shadows ON at 60 m"
+	)
+	var written := gate.update(get_tree(), 512.0, cam, false, true)
+	assert_gt(written, 0, "force = true re-gates newly rebuilt small-solid chunk")
+	assert_eq(new_med.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+func test_take_at_18m_without_atlases_updates_trunk_proxy_and_keeps_cell_tactical_shadows() -> void:
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 18.0
+	map.add_child(cam)
+	cam.make_current()
+
+	var doc := MapDocument.create_flat(Vector2i(336, 336), "forest_floor", "perf8_take", 41)
+	var scatter := AuthoredScatter.create()
+	scatter.budget = 1_000_000_000
+	scatter.grow_seconds = 0.0
+	map.add_child(scatter)
+	scatter.build_all({OAK: _make_rows([Vector2(2.0, 2.0), Vector2(8.0, 5.0), Vector2(70.0, 4.0)])})
+
+	var trees := PainterTrees.new()
+	trees.paint(map, [scatter], doc, STATE)
+	trees.complete()
+	assert_false(trees.impostor.has_any_atlas(), "no impostor atlases baked at 18 m")
+
+	trees.call("_on_frame")
+	assert_true(trees.impostor.tactical_shadows_active)
+	assert_true(trees.impostor.trunk_shadow_active)
+	assert_eq(trees.impostor.trunk_shadow_instance_count(), 3)
+	assert_null(trees.impostor.material, "impostor material stays uncreated without atlases")
+
+	# Lifting one tree out of cell (0, 0) via take() immediately removes its trunk shadow proxy
+	# instance and preserves low-poly/shadow-off tactical overrides on the rebuilt cell.
+	var actor := trees.take(Vector3(2.0, 0.0, 2.0), map, false)
+	assert_false(actor.is_empty(), "event actor created")
+	assert_null(trees.impostor.material, "take() without atlases never materializes impostor mat")
+	assert_eq(
+		trees.impostor.trunk_shadow_instance_count(),
+		2,
+		"held tree removed from trunk shadow proxy immediately (zero phantom trunk shadow)"
+	)
+	var cell_nodes: Array = trees.cells[Vector2i(0, 0)]["nodes"]
+	assert_eq(
+		(cell_nodes[1] as GeometryInstance3D).cast_shadow,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"rebuilt cell retains cast_shadow = OFF on heavy limb ribbons"
+	)
+	var twin := cell_nodes[PainterTreeFast.SHADOW_NODE] as MultiMeshInstance3D
+	assert_eq(
+		twin.multimesh.mesh,
+		PainterTreeMeshes.block_shadow(PainterTreePack.ELL_PER_INST, false),
+		"rebuilt cell retains low-poly crown shadow mesh"
+	)
+	assert_eq(twin.material_override, trees.fast_material, "rebuilt cell retains fast_material")
+
+	trees.drop(actor)
+	trees.call("_on_frame")
+	assert_eq(trees.impostor.trunk_shadow_instance_count(), 3, "drop restores trunk proxy count")
+	trees.release()
+	await get_tree().process_frame
+
+
+func test_disabling_impostor_cleans_up_tactical_and_solid_overrides_without_loop() -> void:
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 60.0
+	map.add_child(cam)
+	cam.make_current()
+
+	var doc := MapDocument.create_flat(Vector2i(336, 336), "forest_floor", "perf8_disable", 43)
+	var scatter := AuthoredScatter.create()
+	scatter.budget = 1_000_000_000
+	scatter.grow_seconds = 0.0
+	scatter.configure_for_extent(512.0)
+	map.add_child(scatter)
+	scatter.build_all(
+		{OAK: _make_rows([Vector2(2.0, 2.0)]), MED_ROCK: _make_rows([Vector2(4.0, 4.0)])}
+	)
+	var med_rock := scatter.get_cell_node(Vector2i(0, 0), MED_ROCK)
+
+	var trees := PainterTrees.new()
+	trees.paint(map, [scatter], doc, STATE)
+	trees.complete()
+	trees.call("_on_frame")
+
+	assert_true(trees.impostor.tactical_shadows_active)
+	assert_true(trees.impostor.trunk_shadow_active)
+	assert_true(trees.impostor.solids_shadow.active)
+	assert_true(trees.impostor.has_active_state())
+	assert_eq(med_rock.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+	# Disabling impostor runs one cleanup pass via has_active_state(), restoring every override
+	# cleanly and settling needs_zoom_update() back to false (no per-frame busy loop).
+	trees.impostor.enabled = false
+	trees.call("_on_frame")
+	assert_false(trees.impostor.tactical_shadows_active, "tactical shadow diet cleared")
+	assert_false(trees.impostor.trunk_shadow_active, "trunk shadow proxy cleared")
+	assert_false(trees.impostor.solids_shadow.active, "small-solid shadow gate cleared")
+	assert_false(trees.impostor.has_active_state(), "no stuck active flags remain")
+	assert_false(
+		trees.impostor.needs_zoom_update(cam, false),
+		"needs_zoom_update settles false after disable cleanup (zero busy loop)"
+	)
+	var ns: Array = trees.cells.values()[0]["nodes"]
+	assert_eq(
+		(ns[1] as GeometryInstance3D).cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	var twin := ns[PainterTreeFast.SHADOW_NODE] as MultiMeshInstance3D
+	assert_eq(twin.multimesh, (ns[0] as MultiMeshInstance3D).multimesh)
+	assert_eq(twin.material_override, trees.materials()[0])
+	assert_ne(med_rock.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+	trees.release()
+	await get_tree().process_frame

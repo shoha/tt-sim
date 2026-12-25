@@ -50,14 +50,19 @@ func needs_update(map_extent_m: float, camera: Camera3D, fade_active: bool = fal
 	return false
 
 
-## Applies or restores tactical small-solid shadow gating across SMALL_SOLID_GROUP. Returns how
-## many MultiMeshInstance3D nodes changed `cast_shadow`.
+## Applies or restores tactical small-solid shadow gating across SMALL_SOLID_GROUP. Pass
+## `force = true` after non-fading scatter rebuilds (undo/redo) so newly built chunks re-gate.
+## Returns how many MultiMeshInstance3D nodes changed `cast_shadow`.
 func update(
-	tree: SceneTree, map_extent_m: float, camera: Camera3D, fade_active: bool = false
+	tree: SceneTree,
+	map_extent_m: float,
+	camera: Camera3D,
+	fade_active: bool = false,
+	force: bool = false
 ) -> int:
 	var want := should_gate_small_solids(map_extent_m, camera, active, fade_active)
 	var fdc_small := _fdc_small_off()
-	if want == active and (not want or fdc_small == _last_fdc_small_off):
+	if not force and want == active and (not want or fdc_small == _last_fdc_small_off):
 		return 0
 	active = want
 	_last_fdc_small_off = fdc_small

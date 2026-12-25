@@ -819,6 +819,7 @@ func update_zoom(
 	trunk_shadow_active = use_trunk_proxy
 	bare_limbs_dropped = drop_bare_limbs
 	_applied_bare = _bare
+	var cells_dirty := _cells_shadow_dirty
 	_cells_shadow_dirty = false
 	for node: Variant in _shadow_proxy_nodes.values():
 		if is_instance_valid(node):
@@ -896,7 +897,33 @@ func update_zoom(
 			bnodes, not gate_overview, use_fast_twin, fast_mat, full_mat
 		)
 	var tree := Engine.get_main_loop() as SceneTree
-	solids_shadow.update(tree, _map_extent_m, camera, fade_active or not enabled)
+	solids_shadow.update(tree, _map_extent_m, camera, fade_active or not enabled, cells_dirty)
+
+
+## True when PainterTrees.take() must sync impostor/shadow-diet state immediately (impostored
+## trees, or active large-map tactical/trunk shadow overrides for trees or bushes).
+func needs_take_sync(bush: bool) -> bool:
+	return (
+		enabled
+		and ((not bush and has_any_atlas()) or tactical_shadows_active or trunk_shadow_active)
+	)
+
+
+## True while any impostor, overview, tactical shadow, or small-solid shadow override is active so
+## setting `enabled = false` still runs one cleanup update_zoom() pass instead of getting stuck.
+func has_active_state() -> bool:
+	return (
+		active
+		or bush_active
+		or bush_fallback_culled
+		or overview_shadows_gated
+		or sparse_shadows_thinned
+		or shadow_proxy_active
+		or tactical_shadows_active
+		or trunk_shadow_active
+		or bare_limbs_dropped
+		or solids_shadow.active
+	)
 
 
 ## Whether impostors should be active for `camera` (hysteresis, `fade_active`, `force_mode`).
