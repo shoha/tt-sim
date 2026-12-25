@@ -1,0 +1,111 @@
+{
+  "id": "torso_hanfu",
+  "display_name": "Cross-Collar Hanfu",
+  "slot": "torso",
+  "layer": 1,
+  "mask_mode": "conservative",
+  "fit_mode": "skirt",
+  "bind_target": "TorsoClothCage",
+  "glb_path": "res://assets/garments/torso_hanfu/torso_hanfu.glb",
+  "mask_path": "res://assets/garments/torso_hanfu/torso_hanfu_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "HanfuCloth",
+    "HanfuTrim",
+    "HanfuSash"
+  ],
+  "default_colors": {
+    "HanfuCloth": [
+      0.44,
+      0.66,
+      0.56,
+      1.0
+    ],
+    "HanfuTrim": [
+      0.52,
+      0.16,
+      0.24,
+      1.0
+    ],
+    "HanfuSash": [
+      0.86,
+      0.68,
+      0.26,
+      1.0
+    ]
+  },
+  "material_types": {
+    "HanfuCloth": "cloth_linen",
+    "HanfuTrim": "cloth_velvet",
+    "HanfuSash": "metal_gold"
+  },
+  "material_roles": {
+    "HanfuCloth": "primary",
+    "HanfuTrim": "secondary",
+    "HanfuSash": "accent"
+  },
+  "aesthetic_tags": [
+    "world",
+    "folk",
+    "outfits",
+    "loose"
+  ],
+  "hair_mode": "keep",
+  "tall_crown": false,
+  "flowing": true,
+  "proxy_silhouette": true,
+  "assistive_aid": false,
+  "visual_tris": 3884,
+  "proxy_silhouette_tris": 440
+}
