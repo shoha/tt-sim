@@ -64,6 +64,12 @@ static void snap_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r
 	}
 }
 
+static inline uint32_t load_u32_unaliased(const uint8_t *p) {
+	uint32_t v;
+	std::memcpy(&v, p, sizeof(v));
+	return v;
+}
+
 /// The bounding rect of the samples of r where a differs, bit for bit, from the snapshot.
 static Rect diff_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r, const std::vector<uint8_t> &old) {
 	const size_t rw = size_t(r.x1 - r.x0) * size_t(bytes);
@@ -78,15 +84,13 @@ static Rect diff_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r
 		int i_lo = r.x0;
 		int i_hi = r.x1 - 1;
 		if (bytes == 4) {
-			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
-			const uint32_t *o4 = reinterpret_cast<const uint32_t *>(orow);
 			const int n = r.x1 - r.x0;
 			int k = 0;
-			while (k < n && a4[k] == o4[k]) {
+			while (k < n && load_u32_unaliased(row + size_t(k) * 4) == load_u32_unaliased(orow + size_t(k) * 4)) {
 				k++;
 			}
 			int e = n - 1;
-			while (e > k && a4[e] == o4[e]) {
+			while (e > k && load_u32_unaliased(row + size_t(e) * 4) == load_u32_unaliased(orow + size_t(e) * 4)) {
 				e--;
 			}
 			i_lo = r.x0 + k;
@@ -138,14 +142,13 @@ static Rect diff_const_bytes(const uint8_t *a, int bytes, const Grid &g, const R
 		int k = 0;
 		int e = n - 1;
 		if (bytes == 4) {
-			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
-			while (k < n && a4[k] == fill_u32) {
+			while (k < n && load_u32_unaliased(row + size_t(k) * 4) == fill_u32) {
 				k++;
 			}
 			if (k == n) {
 				continue;
 			}
-			while (e > k && a4[e] == fill_u32) {
+			while (e > k && load_u32_unaliased(row + size_t(e) * 4) == fill_u32) {
 				e--;
 			}
 		} else if (bytes == 1) {
@@ -159,13 +162,12 @@ static Rect diff_const_bytes(const uint8_t *a, int bytes, const Grid &g, const R
 				e--;
 			}
 		} else {
-			// 8 or 12 bytes (all-zero fill): check 4-byte words per sample.
-			const uint32_t *a4 = reinterpret_cast<const uint32_t *>(row);
+			// 8 or 12 bytes (all-zero fill): check 4-byte words per sample without strict-aliasing UB.
 			const int wps = bytes / 4;
 			auto is_zero = [&](int idx) {
-				const uint32_t *p = a4 + size_t(idx) * size_t(wps);
+				const uint8_t *p = row + size_t(idx) * size_t(bytes);
 				for (int q = 0; q < wps; q++) {
-					if (p[q] != 0) {
+					if (load_u32_unaliased(p + size_t(q) * 4) != 0) {
 						return false;
 					}
 				}

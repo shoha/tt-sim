@@ -563,18 +563,69 @@ static void test_perf10_compose_and_rules_bit_exact() {
 		check(std::memcmp(&h_whole[i], &h_tiled[i], 4) == 0, "compose_level_rect tile-seam bit-exact");
 	}
 
-	// Hostile NaN/Inf/huge floats in KIND_LEVEL must never UB or crash.
+	// Hostile NaN/Inf/huge floats in KIND_LEVEL (including NaN edge & NaN target) must terminate
+	// cleanly with bounded run count and never loop infinitely, UB, or crash.
 	terra::Prim hostile;
 	hostile.id = 99;
 	hostile.type = 17;
 	const float qnan = std::numeric_limits<float>::quiet_NaN();
 	const float pinf = std::numeric_limits<float>::infinity();
-	hostile.d = { qnan, 0.0f, 1.0f, 1.0f, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1e20f, -1e20f, pinf, 1.0f, -5.0f, 0.0f,
-		0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
+	hostile.d = {
+		qnan, 0.0f, 1.0f, 1.0f, 5.0f, 0.0f, 1.0f, 0.0f, // NaN ax, flatten
+		0.0f, 0.0f, 1e20f, -1e20f, pinf, 1.0f, -5.0f, 0.0f, // Inf rad, flatten
+		0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, // zero rad, flatten
+		0.0f, 0.0f, 1.0f, 1.0f, 3.0f, 2.0f, 1.0f, qnan, // NaN edge (must advance k once)
+		0.0f, 0.0f, 1.0f, 1.0f, 3.0f, qnan, 1.0f, 1.0f, // NaN target with tier edge=1
+		0.0f, 0.0f, 1.0f, 1.0f, 3.0f, qnan, 1.0f, qnan, // NaN target and NaN edge
+	};
 	PreparedLevel pl_hostile;
 	prepare_level(hostile, pl_hostile);
+	check(pl_hostile.runs.size() == 4, "prepare_level terminates on NaN edge/target (1 flatten + 3 tier runs)");
+	check(pl_hostile.tier.size() == 3, "prepare_level consumes each NaN tier dab once");
 	std::vector<float> h_hostile(n, 1.0f);
 	compose_level_rect(pl_hostile, g, g.all(), h_hostile.data(), 0, 0, 0);
+
+	// Non-zero local scratch window (pitch > 0, ox0 > 0, oy0 > 0) for erode-halo path: must match
+	// whole-map bit-for-bit with zero pointer-before-buffer UB under ASan.
+	{
+		const terra::Rect loc_r{ 60, 64, 92, 96 };
+		const int lw = loc_r.x1 - loc_r.x0;
+		const int lh = loc_r.y1 - loc_r.y0;
+		std::vector<float> h_loc(size_t(lw) * size_t(lh));
+		for (int j = loc_r.y0; j < loc_r.y1; j++) {
+			for (int i = loc_r.x0; i < loc_r.x1; i++) {
+				h_loc[size_t(j - loc_r.y0) * size_t(lw) + size_t(i - loc_r.x0)] = h_ref[size_t(j) * g.w + i];
+			}
+		}
+		compose_level_rect(pl_all, g, loc_r, h_loc.data(), lw, loc_r.x0, loc_r.y0);
+		for (int j = loc_r.y0; j < loc_r.y1; j++) {
+			for (int i = loc_r.x0; i < loc_r.x1; i++) {
+				const float got = h_loc[size_t(j - loc_r.y0) * size_t(lw) + size_t(i - loc_r.x0)];
+				const float want = h_whole[size_t(j) * g.w + i];
+				check(std::memcmp(&got, &want, 4) == 0, "compose_level_rect local scratch window bit-exact");
+			}
+		}
+		terra::Prim hloc_p;
+		hloc_p.id = 11;
+		hloc_p.type = 1;
+		hloc_p.d = { 0.0f, 0.0f, 4.0f, 6.0f, 2.3f };
+		terra::Prim rloc_p;
+		rloc_p.id = 12;
+		rloc_p.type = 2;
+		rloc_p.d = { -3.0f, 5.0f, 2.0f, -4.0f, -4.0f, 4.0f, 4.0f };
+		std::vector<float> hw_hr(n, 0.5f), hl_hr(size_t(lw) * size_t(lh), 0.5f);
+		compose_hill_rect(hloc_p, g, loc_r, hw_hr.data(), 0, 0, 0);
+		compose_ridge_rect(rloc_p, g, loc_r, hw_hr.data(), 0, 0, 0);
+		compose_hill_rect(hloc_p, g, loc_r, hl_hr.data(), lw, loc_r.x0, loc_r.y0);
+		compose_ridge_rect(rloc_p, g, loc_r, hl_hr.data(), lw, loc_r.x0, loc_r.y0);
+		for (int j = loc_r.y0; j < loc_r.y1; j++) {
+			for (int i = loc_r.x0; i < loc_r.x1; i++) {
+				const float got = hl_hr[size_t(j - loc_r.y0) * size_t(lw) + size_t(i - loc_r.x0)];
+				const float want = hw_hr[size_t(j) * g.w + i];
+				check(std::memcmp(&got, &want, 4) == 0, "compose_hill/ridge_rect local scratch window bit-exact");
+			}
+		}
+	}
 
 	// 2. KIND_HILL bit-exact (prof=2.3, prof=2.0, prof=1.0, prof=-1.0 mesa, prof=-2.0 crater).
 	for (float prof : { 2.3f, 2.0f, 1.0f, 0.0f, -1.0f, -2.0f }) {
@@ -681,6 +732,119 @@ static void test_perf10_compose_and_rules_bit_exact() {
 		rules_rect_fast(rules, g, g.tile_rect(t), fin, ct_tiled.data());
 	}
 	check(ct_fast == ct_tiled, "rules_rect_fast tile parity");
+
+	// Direct reference check for float32 (t.hi + t.soft) / (t.lo - t.soft) edge rounding on F_BANK
+	// and F_DWATER (hi=10.0f, soft=6e-7f: float(10.0f + 6e-7f) = 10.000001f > double(10.0f) + double(6e-7f)).
+	{
+		terra::Grid gs;
+		gs.init(16, 16, 4.0, 4.0);
+		const size_t sn = size_t(gs.w) * size_t(gs.h);
+		const float cap_w = float(double(terra::DIST_CAP_WATER) * gs.step_min());
+		const float cap_p = float(double(terra::DIST_CAP_PATH) * gs.step_min());
+		const float cap_f_s = float(double(terra::DIST_CAP_FOOT) * gs.step_min());
+		std::vector<float> sH2(sn, 0.0f), sWL(sn, -1.0f), sSL(sn, 0.0f), sDW(sn, cap_w), sDP(sn, cap_p),
+				sDF(sn, cap_f_s), sCV(sn, 0.0f), sLN(sn, terra::NO_LEVEL);
+		std::vector<uint8_t> sPI(sn * 4, 0), sPW(sn * 4, 0), sPM(sn, 0);
+		// Pick DW so DW - BANK_WANDER_M lands right inside (10.0 + 6e-7, float(10.0f + 6e-7f)).
+		// float(13.200001f) - 3.2 = 10.000000762939453, strictly > 10.0000006 and < 10.000000953674316!
+		for (size_t i = 0; i < sn; i++) {
+			sDW[i] = (i % 2 == 0) ? 13.200001f : cap_w;
+		}
+		std::vector<terra::Rule> f32_rules;
+		{
+			terra::Rule b0;
+			b0.cls = 0;
+			f32_rules.push_back(b0);
+			terra::Rule b1;
+			b1.cls = 4;
+			b1.terms.push_back(terra::Term{ terra::F_BANK, -1e9f, 10.0f, 6e-7f });
+			f32_rules.push_back(b1);
+			// Also test plain_rules F_DWATER edge where cap_w sits at a float32-rounded boundary.
+			terra::Rule b2;
+			b2.cls = 6;
+			b2.terms.push_back(terra::Term{ terra::F_DWATER, -1e9f, cap_w - 6e-7f, 6e-7f });
+			f32_rules.push_back(b2);
+		}
+		terra::FieldInputs sfin{ sH2.data(), sWL.data(), sSL.data(), sDW.data(), sDP.data(), sDF.data(), sPW.data(),
+			sPM.data(), sPI.data(), sCV.data(), sLN.data() };
+		std::vector<uint8_t> ct_got(sn * 4, 0), ct_ref(sn * 4, 0);
+		rules_rect_fast(f32_rules, gs, gs.all(), sfin, ct_got.data());
+
+		// Reference evaluation matching terra_fields.cpp field_values + rule_weight + rules_rect exactly.
+		auto ref_vn = [](double x, double z, uint64_t salt) {
+			const double fx = std::floor(x), fz = std::floor(z);
+			const uint64_t ix = uint64_t(int64_t(fx)), iz = uint64_t(int64_t(fz));
+			auto hh = [&](uint64_t a, uint64_t b) {
+				return terra::hash01(int64_t((a * 0x8DA6B343ull) ^ (b * 0xD8163841ull) ^ salt));
+			};
+			const double tx = x - fx, tz = z - fz;
+			const double sx = tx * tx * (3.0 - 2.0 * tx), sz = tz * tz * (3.0 - 2.0 * tz);
+			const double a = hh(ix, iz) + (hh(ix + 1, iz) - hh(ix, iz)) * sx;
+			const double b = hh(ix, iz + 1) + (hh(ix + 1, iz + 1) - hh(ix, iz + 1)) * sx;
+			return a + (b - a) * sz;
+		};
+		for (int j = 0; j < gs.h; j++) {
+			for (int i = 0; i < gs.w; i++) {
+				const int64_t o = int64_t(j) * gs.w + i;
+				double f[terra::F_COUNT] = {};
+				const double depth = std::max(0.0, double(sWL[o]) - sH2[o]);
+				f[terra::F_DEPTH] = depth;
+				f[terra::F_DWATER] = sDW[o];
+				f[terra::F_DPATH] = sDP[o];
+				f[terra::F_DFOOT] = sDF[o];
+				f[terra::F_WET] = depth > 0.0 ? 1.0 : terra::det_exp(-double(sDW[o]) / 1.2);
+				f[terra::F_RISE] = terra::NO_RISE;
+				const double bw_n =
+						ref_vn(gs.wx(i) / terra::WANDER_BROAD_M, gs.wz(j) / terra::WANDER_BROAD_M, 0x5EA5104Eull) *
+								0.72 +
+						ref_vn(gs.wx(i) / terra::WANDER_FINE_M + 17.3, gs.wz(j) / terra::WANDER_FINE_M - 4.1,
+								0xB0A7F00Dull) *
+								0.28;
+				f[terra::F_BANK] = double(sDW[o]) - terra::BANK_WANDER_M * terra::smoothstep(0.3, 0.7, bw_n);
+				double acc[32] = {};
+				double rem = 1.0;
+				for (int ri = int(f32_rules.size()) - 1; ri >= 0 && rem > 0.0; ri--) {
+					double w = 1.0;
+					for (const terra::Term &t : f32_rules[ri].terms) {
+						const double val = f[t.field];
+						if (t.lo > -1e8f) {
+							w *= t.soft > 0.0f ? terra::smoothstep(t.lo - t.soft, t.lo + t.soft, val) :
+												 (val >= t.lo ? 1.0 : 0.0);
+						}
+						if (t.hi < 1e8f) {
+							w *= 1.0 -
+									(t.soft > 0.0f ? terra::smoothstep(t.hi - t.soft, t.hi + t.soft, val) :
+													 (val > t.hi ? 1.0 : 0.0));
+						}
+					}
+					if (w <= 0.0) {
+						continue;
+					}
+					acc[f32_rules[ri].cls] += w * rem;
+					rem *= 1.0 - w;
+				}
+				int a = 0, b = 0;
+				double ca = -1.0, cb = -1.0;
+				for (int c = 0; c < 32; c++) {
+					if (acc[c] > ca) {
+						b = a;
+						cb = ca;
+						a = c;
+						ca = acc[c];
+					} else if (acc[c] > cb) {
+						b = c;
+						cb = acc[c];
+					}
+				}
+				const double blend = (ca + cb) > 0.0 && cb > 0.0 ? cb / (ca + cb) : 0.0;
+				ct_ref[o * 4 + 0] = uint8_t(a);
+				ct_ref[o * 4 + 1] = uint8_t(cb > 0.0 ? b : a);
+				ct_ref[o * 4 + 2] = terra::unit_u8(blend);
+				ct_ref[o * 4 + 3] = terra::unit_u8(f[terra::F_WET]);
+			}
+		}
+		check(ct_got == ct_ref, "rules_rect_fast F_BANK/F_DWATER float32 edge rounding bit-exact");
+	}
 
 	const int dw = (g.w + 1) / 2, dh = (g.h + 1) / 2;
 	std::vector<float> dlev(size_t(dw) * dh);

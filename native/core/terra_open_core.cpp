@@ -1305,10 +1305,11 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 		}
 
 		if (const_t < 0) {
-			float *row_lo = H_lo + int64_t(j - by0) * pitch - bx0;
-			float *row_hi = dual ? (H_hi + int64_t(j - by0) * pitch - bx0) : nullptr;
+			float *row_lo = H_lo + int64_t(j - by0) * pitch;
+			float *row_hi = dual ? (H_hi + int64_t(j - by0) * pitch) : nullptr;
 			for (int i = b.x0; i < b.x1; i++) {
-				if (can_skip_eq && row_lo[i] == target_f && (!dual || row_hi[i] == target_f)) {
+				const int lx = i - bx0;
+				if (can_skip_eq && row_lo[lx] == target_f && (!dual || row_hi[lx] == target_f)) {
 					continue;
 				}
 				const double d2 = level_seg_d2_exact(d.ax, d.az, d.sx, d.sz, d.l2, g, i, j);
@@ -1320,7 +1321,7 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 					const double q = 1.0 - t2f;
 					const double ef = fast_exp8_neg(k_scale * (q * q));
 					const double a = 1.0 - ef;
-					const double h0 = double(row_lo[i]);
+					const double h0 = double(row_lo[lx]);
 					const double d0 = target - h0;
 					if (!dual) {
 						const double y0 = h0 + d0 * a;
@@ -1328,16 +1329,16 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 						const float flo = float(y0 - e0);
 						const float fhi = float(y0 + e0);
 						if (flo == fhi && flo != 0.0f) {
-							row_lo[i] = flo;
+							row_lo[lx] = flo;
 							continue;
 						}
 					} else {
-						const double h1 = double(row_hi[i]);
+						const double h1 = double(row_hi[lx]);
 						const double d1 = target - h1;
 						const double margin = (std::abs(d0) + std::abs(d1)) * 1e-9 +
 								1e-13 * (std::abs(h0) + std::abs(h1) + std::abs(target)) + 1e-30;
-						row_lo[i] = float((h0 + d0 * a) - margin);
-						row_hi[i] = float((h1 + d1 * a) + margin);
+						row_lo[lx] = float((h0 + d0 * a) - margin);
+						row_hi[lx] = float((h1 + d1 * a) + margin);
 						continue;
 					}
 				}
@@ -1347,8 +1348,7 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 		}
 
 		const double cx = const_t == 0 ? d.ax : d.bx;
-		const double cz = const_t == 0 ? d.az : d.bz;
-		const double dz = wz - cz;
+		const double dz = const_t == 0 ? (wz - d.az) : ((wz - d.az) - d.sz);
 		const double dz2 = dz * dz;
 		if (dz2 >= rad2) {
 			continue;
@@ -1365,14 +1365,15 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 		for (int i = i0; i < std::min(in0, i1); i++) {
 			scalar_exact(i, j);
 		}
-		float *row_lo = H_lo + int64_t(j - by0) * pitch - bx0;
-		float *row_hi = dual ? (H_hi + int64_t(j - by0) * pitch - bx0) : nullptr;
+		float *row_lo = H_lo + int64_t(j - by0) * pitch;
+		float *row_hi = dual ? (H_hi + int64_t(j - by0) * pitch) : nullptr;
 		int i = std::max(i0, in0);
 		for (; i + 8 <= in1; i += 8) {
+			const int lx = i - bx0;
 			if (can_skip_eq) {
 				bool all_eq = true;
 				for (int u = 0; u < 8; u++) {
-					if (row_lo[i + u] != target_f || (dual && row_hi[i + u] != target_f)) {
+					if (row_lo[lx + u] != target_f || (dual && row_hi[lx + u] != target_f)) {
 						all_eq = false;
 						break;
 					}
@@ -1383,7 +1384,7 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 			}
 			double x[8], ef[8];
 			for (int u = 0; u < 8; u++) {
-				const double dx = g.wx(i + u) - cx;
+				const double dx = const_t == 0 ? (g.wx(i + u) - d.ax) : ((g.wx(i + u) - d.ax) - d.sx);
 				const double t2f = std::min((dx * dx + dz2) * inv_rad2, 1.0);
 				const double q = 1.0 - t2f;
 				x[u] = k_scale * (q * q);
@@ -1394,7 +1395,7 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 				int ok = 1;
 				for (int u = 0; u < 8; u++) {
 					const double a = 1.0 - ef[u];
-					const double h0 = double(row_lo[i + u]);
+					const double h0 = double(row_lo[lx + u]);
 					const double d0 = target - h0;
 					const double y0 = h0 + d0 * a;
 					const double e0 = std::abs(d0) * 1e-9 + 1e-13 * (std::abs(h0) + std::abs(d0 * a)) + 1e-30;
@@ -1404,12 +1405,12 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 				}
 				if (ok) {
 					for (int u = 0; u < 8; u++) {
-						row_lo[i + u] = flo[u];
+						row_lo[lx + u] = flo[u];
 					}
 				} else {
 					for (int u = 0; u < 8; u++) {
 						if (flo[u] == fhi[u] && flo[u] != 0.0f) {
-							row_lo[i + u] = flo[u];
+							row_lo[lx + u] = flo[u];
 						} else {
 							scalar_exact(i + u, j);
 						}
@@ -1418,14 +1419,14 @@ void apply_flatten_dab_rect(const LevelFlattenDab &d, const terra::Grid &g, cons
 			} else {
 				for (int u = 0; u < 8; u++) {
 					const double a = 1.0 - ef[u];
-					const double h0 = double(row_lo[i + u]);
-					const double h1 = double(row_hi[i + u]);
+					const double h0 = double(row_lo[lx + u]);
+					const double h1 = double(row_hi[lx + u]);
 					const double d0 = target - h0;
 					const double d1 = target - h1;
 					const double margin = (std::abs(d0) + std::abs(d1)) * 1e-9 +
 							1e-13 * (std::abs(h0) + std::abs(h1) + std::abs(target)) + 1e-30;
-					row_lo[i + u] = float((h0 + d0 * a) - margin);
-					row_hi[i + u] = float((h1 + d1 * a) + margin);
+					row_lo[lx + u] = float((h0 + d0 * a) - margin);
+					row_hi[lx + u] = float((h1 + d1 * a) + margin);
 				}
 			}
 		}
@@ -1596,7 +1597,7 @@ void apply_tier_run_rect(const LevelTierDab *all_dabs, const LevelRun &run, cons
 		for (int j = b.y0; j < b.y1; j++) {
 			const double pz = g.wz(j) - d.az;
 			const double pz_sz = pz * d.sz;
-			double *irow = inset.data() + size_t(j - box.y0) * size_t(bw) - box.x0;
+			double *irow = inset.data() + size_t(j - box.y0) * size_t(bw);
 			for (int i = b.x0; i < b.x1; i++) {
 				const double px = g.wx(i) - d.ax;
 				const double t = d.l2 > 0.0 ? std::clamp((px * d.sx + pz_sz) / d.l2, 0.0, 1.0) : 0.0;
@@ -1607,8 +1608,9 @@ void apply_tier_run_rect(const LevelTierDab *all_dabs, const LevelRun &run, cons
 					continue;
 				}
 				const double cand = reach_m - std::sqrt(d2);
-				if (cand > irow[i]) {
-					irow[i] = cand;
+				const int lx = i - box.x0;
+				if (cand > irow[lx]) {
+					irow[lx] = cand;
 				}
 			}
 		}
@@ -1784,7 +1786,8 @@ void prepare_level(const terra::Prim &p, PreparedLevel &out) {
 		run.tier_up = (edge0 == 1.0f);
 		run.tier_target = double(target0);
 		run.start = out.tier.size();
-		while (k < n && p.d[k + 7] == edge0 && p.d[k + 5] == target0) {
+		// do-while guarantees progress even when edge0 or target0 is NaN (NaN == NaN is false).
+		do {
 			LevelTierDab d;
 			d.ax = double(p.d[k]);
 			d.az = double(p.d[k + 1]);
@@ -1807,7 +1810,7 @@ void prepare_level(const terra::Prim &p, PreparedLevel &out) {
 			}
 			out.tier.push_back(d);
 			k += LEVEL_STRIDE;
-		}
+		} while (k < n && p.d[k + 7] == edge0 && p.d[k + 5] == target0);
 		run.count = out.tier.size() - run.start;
 		out.runs.push_back(run);
 	}
@@ -1883,17 +1886,18 @@ void compose_hill_rect(
 		const double rem = std::sqrt(rad2 - dz2);
 		const int i0 = clamp_sample_floor(g.fx(cx - rem), b.x0, b.x1);
 		const int i1 = std::min(b.x1, clamp_sample_ceil(g.fx(cx + rem), b.x0, b.x1) + 1);
-		float *row = H + int64_t(j - eff_y0) * eff_pitch - eff_x0;
+		float *row = H + int64_t(j - eff_y0) * eff_pitch;
 		for (int i = i0; i < i1; i++) {
 			const double dx = g.wx(i) - cx;
 			const double t2 = (dx * dx + dz2) / rad2;
 			if (t2 >= 1.0) {
 				continue;
 			}
+			const int lx = i - eff_x0;
 			if (prof >= 0.0) {
-				row[i] = ziv_add_pow(row[i], hgt, t2, prof);
+				row[lx] = ziv_add_pow(row[lx], hgt, t2, prof);
 			} else {
-				row[i] = float(double(row[i]) + hgt * hill_stamp_neg_profile(t2, prof));
+				row[lx] = float(double(row[lx]) + hgt * hill_stamp_neg_profile(t2, prof));
 			}
 		}
 	}
@@ -1943,7 +1947,7 @@ void compose_ridge_rect(
 	const double wid2 = wid * wid;
 	for (int j = r.y0; j < r.y1; j++) {
 		const double wz = g.wz(j);
-		float *row = H + int64_t(j - eff_y0) * eff_pitch - eff_x0;
+		float *row = H + int64_t(j - eff_y0) * eff_pitch;
 		for (int i = r.x0; i < r.x1; i++) {
 			const double wx = g.wx(i);
 			double best = 1e30;
@@ -1958,10 +1962,11 @@ void compose_ridge_rect(
 			if (t2 >= 1.0) {
 				continue;
 			}
+			const int lx = i - eff_x0;
 			if (prof >= 0.0) {
-				row[i] = ziv_add_pow(row[i], hgt, t2, prof);
+				row[lx] = ziv_add_pow(row[lx], hgt, t2, prof);
 			} else {
-				row[i] = float(double(row[i]) + hgt * ridge_stamp_neg_profile(t2, prof));
+				row[lx] = float(double(row[lx]) + hgt * ridge_stamp_neg_profile(t2, prof));
 			}
 		}
 	}
@@ -1979,19 +1984,36 @@ void rules_rect_fast(const std::vector<terra::Rule> &rules, const terra::Grid &g
 
 	// Precompute which rules can ever have weight > 0 on a plain dry/unpainted/no-path/no-wall sample
 	// (depth == 0, DW == cap_w, DP == cap_p, DF == cap_f, PW == 0, PM == 0, LN <= NO_LEVEL).
+	// Matches terra::rule_weight's float32 (t.lo - t.soft) and (t.hi + t.soft) edge rounding exactly.
+	auto term_lo_zero = [](const terra::Term &t, double val) -> bool {
+		if (t.lo <= -1e8f) {
+			return false;
+		}
+		if (t.soft > 0.0f) {
+			const float e0 = t.lo - t.soft;
+			const float e1 = t.lo + t.soft;
+			return e1 > e0 ? (val <= double(e0)) : (val < double(e0));
+		}
+		return val < double(t.lo);
+	};
+	auto term_hi_zero = [](const terra::Term &t, double val) -> bool {
+		if (t.hi >= 1e8f) {
+			return false;
+		}
+		if (t.soft > 0.0f) {
+			const float e0 = t.hi - t.soft;
+			const float e1 = t.hi + t.soft;
+			return e1 > e0 ? (val >= double(e1)) : (val > double(e1));
+		}
+		return val > double(t.hi);
+	};
 	std::vector<int> plain_rules;
 	plain_rules.reserve(size_t(nrules));
 	for (int ri = nrules - 1; ri >= 0; ri--) {
 		bool possible = true;
 		for (const terra::Term &t : rules[ri].terms) {
 			auto term_zero_at = [&](double val) {
-				if (t.lo > -1e8f && (t.soft > 0.0f ? (val <= double(t.lo) - double(t.soft)) : (val < double(t.lo)))) {
-					return true;
-				}
-				if (t.hi < 1e8f && (t.soft > 0.0f ? (val >= double(t.hi) + double(t.soft)) : (val > double(t.hi)))) {
-					return true;
-				}
-				return false;
+				return term_lo_zero(t, val) || term_hi_zero(t, val);
 			};
 			switch (t.field) {
 				case terra::F_DEPTH:
@@ -2027,14 +2049,7 @@ void rules_rect_fast(const std::vector<terra::Rule> &rules, const terra::Grid &g
 					}
 					break;
 				case terra::F_BANK:
-					if (t.hi < 1e8f &&
-							(t.soft > 0.0f ? (double(cap_w_f) - terra::BANK_WANDER_M >= double(t.hi) + double(t.soft)) :
-											 (double(cap_w_f) - terra::BANK_WANDER_M > double(t.hi)))) {
-						possible = false;
-					}
-					if (t.lo > -1e8f &&
-							(t.soft > 0.0f ? (double(cap_w_f) <= double(t.lo) - double(t.soft)) :
-											 (double(cap_w_f) < double(t.lo)))) {
+					if (term_hi_zero(t, double(cap_w_f) - terra::BANK_WANDER_M) || term_lo_zero(t, double(cap_w_f))) {
 						possible = false;
 					}
 					break;
@@ -2113,18 +2128,9 @@ void rules_rect_fast(const std::vector<terra::Rule> &rules, const terra::Grid &g
 					if (t.field == terra::F_BANK) {
 						if (!bank_ready) {
 							const double dwd = double(dw_f);
-							if (t.hi < 1e8f) {
-								if (t.soft > 0.0f ? (dwd - terra::BANK_WANDER_M >= double(t.hi) + double(t.soft)) :
-													(dwd - terra::BANK_WANDER_M > double(t.hi))) {
-									w = 0.0;
-									break;
-								}
-							}
-							if (t.lo > -1e8f) {
-								if (t.soft > 0.0f ? (dwd <= double(t.lo) - double(t.soft)) : (dwd < double(t.lo))) {
-									w = 0.0;
-									break;
-								}
+							if (term_hi_zero(t, dwd - terra::BANK_WANDER_M) || term_lo_zero(t, dwd)) {
+								w = 0.0;
+								break;
 							}
 							f[terra::F_BANK] = dwd - terra::BANK_WANDER_M * rules_bank_wander(g.wx(i), wz);
 							bank_ready = true;
