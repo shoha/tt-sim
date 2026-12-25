@@ -18,6 +18,17 @@ const SHADER := "res://painter/shaders/painter_tree_blockin_fast.gdshader"
 const BARE_SHADER := "res://painter/shaders/painter_tree_blockin_fast_bare.gdshader"
 ## The index of the twin among a cell's nodes (0..4 are the block-in's two and the stroke levels').
 const SHADOW_NODE := 5
+## Orthographic camera span (meters) entering overview shadow-caster gating: sub-pixel bush
+## shadow twins drop and retained tree crown shadow twins switch to the discard-free fast shader
+## (depth-only early-Z in the shadow pass) with 6% hysteresis matching ShadowCascades.
+const OVERVIEW_SHADOW_ENTER_M := 140.0
+const OVERVIEW_SHADOW_HYSTERESIS := 0.06
+const OVERVIEW_SHADOW_EXIT_M := OVERVIEW_SHADOW_ENTER_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
+## Extreme full-map overview span (meters) where solitary 1-tree sparse cells drop sub-pixel
+## shadows while multi-tree groves keep full canopy shadows.
+const EXTREME_SHADOW_THIN_M := 220.0
+const EXTREME_SHADOW_THIN_EXIT_M := EXTREME_SHADOW_THIN_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
+const EXTREME_MIN_TREES_PER_CELL := 2
 
 
 ## The shader the camera masses draw with: the discard-free variant, or (`fading`, a canopy fade is
@@ -69,3 +80,49 @@ static func follow_fade(fast: ShaderMaterial, is_bare: bool, ghosting: bool = fa
 	var want := shader_path(is_bare, CanopyFade.live() or ghosting)
 	if fast.shader == null or fast.shader.resource_path != want:
 		fast.shader = load(want) as Shader
+
+
+## Whether overview shadow-caster gating should be active for `camera` (6% Schmitt hysteresis).
+## Pure.
+static func should_gate_overview_shadows(camera: Camera3D, was_gated: bool) -> bool:
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if was_gated:
+		return camera.size > OVERVIEW_SHADOW_EXIT_M
+	return camera.size >= OVERVIEW_SHADOW_ENTER_M
+
+
+## Whether extreme-overview sparse-cell shadow thinning should be active for `camera` (6% Schmitt
+## hysteresis). Pure.
+static func should_thin_sparse_shadows(camera: Camera3D, was_thinned: bool) -> bool:
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if was_thinned:
+		return camera.size > EXTREME_SHADOW_THIN_EXIT_M
+	return camera.size >= EXTREME_SHADOW_THIN_M
+
+
+## Updates a cell's crown shadow twin (`nodes[SHADOW_NODE]`): selects `fast` (discard-free) vs
+## `full` (eroded edge) material and toggles both `visible` and `cast_shadow` together so a
+## disabled SHADOWS_ONLY node never leaks into the visible camera pass.
+static func set_shadow_twin_state(
+	nodes: Array,
+	cast_enabled: bool,
+	use_fast_material: bool,
+	fast: ShaderMaterial,
+	full: ShaderMaterial
+) -> void:
+	if nodes.size() <= SHADOW_NODE:
+		return
+	var twin := nodes[SHADOW_NODE] as GeometryInstance3D
+	if twin == null or not is_instance_valid(twin):
+		return
+	var want_mat: ShaderMaterial = fast if (use_fast_material and fast != null) else full
+	if want_mat != null and twin.material_override != want_mat:
+		twin.material_override = want_mat
+	if cast_enabled:
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		twin.visible = true
+	else:
+		twin.visible = false
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

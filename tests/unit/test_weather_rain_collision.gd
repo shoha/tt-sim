@@ -45,7 +45,12 @@ func test_rain_adds_the_collision_a_few_frames_later() -> void:
 	var collision := renderer.rain_collision()
 	assert_not_null(collision, "rain falls on a heightfield")
 	assert_true(collision.is_inside_tree())
-	assert_true(collision.follow_camera_enabled)
+	assert_false(
+		collision.follow_camera_enabled, "quantized snap instead of per-frame camera follow"
+	)
+	assert_eq(collision.update_mode, GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED)
+	assert_eq(collision.resolution, GPUParticlesCollisionHeightField3D.RESOLUTION_256)
+	assert_eq(collision.heightfield_mask, LevelEnvironmentManager.PROBE_CULL_MASK)
 
 
 func test_snow_adds_the_collision() -> void:

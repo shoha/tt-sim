@@ -20,6 +20,13 @@ const SNOW_EMIT_HEIGHT := 8.0
 const WIND_EMIT_HEIGHT := 2.0
 const COLLISION_HEIGHT_MIN := 20.0
 const COLLISION_HEIGHT_MAX := 80.0
+## Horizontal drift (meters) from the last captured collision heightfield center before re-snapping
+## (UPDATE_MODE_WHEN_MOVED with follow_camera_enabled = false avoids per-frame depth passes).
+const COLLISION_SNAP_STEP_M := 12.0
+## Vertical elevation shift (meters) that triggers a collision heightfield re-snap.
+const COLLISION_SNAP_Y_M := 4.0
+## Box-size delta (meters) that triggers a collision heightfield resize and re-capture.
+const COLLISION_SIZE_STEP_M := 8.0
 const RAIN_VELOCITY_MIN := 12.0
 const RAIN_VELOCITY_MAX := 16.0
 const WIND_ALPHA := 0.4  # wind streak color alpha in a lull; brightens with gustiness
@@ -47,11 +54,22 @@ const LIGHTNING_PEAK := 0.58
 const BASE_VISIBILITY_HALF_EXTENT := 30.0
 const BASE_VISIBILITY_HALF_HEIGHT := 15.0
 
+## Map geometry signals that invalidate the quantized rain/snow collision heightfield.
+## Maps signal name -> expected argument count (0 or 1).
+const _MAP_EDIT_SIGNALS := {
+	&"ground_edited": 1,
+	&"built": 1,
+	&"buildings_changed": 0,
+	&"cutaway_floor_changed": 1,
+}
+
 ## Mirrors the last `weather_surface` global pushed to RenderingServer (readable in headless tests).
 static var published_surface := Vector4.ZERO
 
 ## Number of times the wind was written to the materials (tests and the perf probe read it).
 var wind_apply_count := 0
+## Number of times the rain/snow collision heightfield snapped or re-captured (tests & profiler).
+var collision_snap_count := 0
 
 # Intensity targets (0.0-1.0)
 var _rain_intensity := 0.0
@@ -85,9 +103,16 @@ var _snow_emitter: GPUParticles3D = null
 var _wind_emitter: GPUParticles3D = null
 
 # Rain collision (_sync_rain_collision): the heightfield while rain or snow falls, and the
-# Engine.get_frames_drawn() it goes in at (-1: none due).
+# Engine.get_frames_drawn() it goes in at (-1: none due). Snaps on a quantized grid with
+# follow_camera_enabled = false so camera panning never triggers a per-frame depth pass.
 var _rain_collision: GPUParticlesCollisionHeightField3D = null
 var _collision_due_frame := -1
+var _collision_snapped := false
+var _collision_center := Vector3.ZERO
+var _collision_size := Vector3.ZERO
+var _collision_dirty := false
+var _watched_map_container: Node = null
+var _map_signal_links: Array = []  # Array of [Node, StringName, Callable]
 
 # References
 var _camera: Camera3D = null
@@ -103,6 +128,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	unbind_map_container()
 	WaterRippleRegistry.clear_rain_state()
 	WaterRippleRegistry.flush_disturbances(true)
 	reset_surface_global()
@@ -112,6 +138,7 @@ func setup(camera: Camera3D, environment_manager: LevelEnvironmentManager) -> vo
 	_camera = camera
 	_environment_manager = environment_manager
 	_create_emitters()
+	bind_map_container(_resolve_map_container())
 	_refresh_process_state()
 
 
@@ -192,11 +219,11 @@ func is_falling() -> bool:
 
 ## The heightfield rain and snow stop on exists only while one of them falls (and for one
 ## particle lifetime after), and goes in COLLISION_DELAY_FRAMES drawn frames after they start.
-## It renders the meshes under it from above whenever it moves (it follows the camera); in the
-## frame a map first draws, that render compiled pipelines on the main thread, at draw time: 3 in
-## a new map's first view, 7 in a played map's. The same heightfield added seconds later compiled
-## none, so it met surfaces whose pipelines were not compiled yet (inferred;
-## docs/history/performance_log.md "The first view's draw-time compiles").
+## It uses UPDATE_MODE_WHEN_MOVED with follow_camera_enabled = false on a quantized
+## COLLISION_SNAP_STEP_M grid and RESOLUTION_256 over PROBE_CULL_MASK (terrain, roofs, buildings
+## and bridges, excluding authored scatter grass), so camera panning pays 0 overhead depth passes
+## on normal frames while keeping ground and roof collision intact. Adding it a few drawn frames
+## after rain starts also avoids main-thread pipeline compiles on a map's first view.
 func _sync_rain_collision() -> void:
 	if is_falling():
 		if _rain_collision == null and _collision_due_frame < 0:
@@ -219,8 +246,14 @@ func _add_rain_collision_when_due() -> void:
 		return
 	_rain_collision = GPUParticlesCollisionHeightField3D.new()
 	_rain_collision.name = "RainCollision"
+	_rain_collision.top_level = true
 	_rain_collision.size = Vector3(40, 20, 40)
-	_rain_collision.follow_camera_enabled = true
+	_rain_collision.follow_camera_enabled = false
+	_rain_collision.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
+	_rain_collision.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256
+	_rain_collision.heightfield_mask = LevelEnvironmentManager.PROBE_CULL_MASK
+	_collision_snapped = false
+	_collision_dirty = false
 	add_child(_rain_collision)
 
 
@@ -229,6 +262,134 @@ func _drop_rain_collision() -> void:
 		return
 	_rain_collision.queue_free()
 	_rain_collision = null
+	_collision_snapped = false
+	_collision_dirty = false
+
+
+## Marks the rain/snow collision heightfield stale so the next update triggers one re-capture
+## (for example after a terrain sculpt, structure build, or building cutaway edit).
+func mark_collision_dirty() -> void:
+	_collision_dirty = true
+
+
+## Subscribes to live terrain, structure and building geometry signals under `container`
+## (`AuthoredTerrain.ground_edited`, `AuthoredStructures.built`,
+## `BuildingManager.buildings_changed`, `BuildingManager.cutaway_floor_changed`), including nodes
+## added dynamically later. Passing null unbinds the previous container cleanly.
+func bind_map_container(container: Node) -> void:
+	unbind_map_container()
+	if container == null or not is_instance_valid(container):
+		return
+	_watched_map_container = container
+	_watch_tree_node(container, 0)
+	_bind_map_subtree(container)
+
+
+## Disconnects every map-edit signal link held by this WeatherRenderer.
+func unbind_map_container() -> void:
+	for entry: Array in _map_signal_links:
+		var node: Variant = entry[0]
+		var sig: StringName = entry[1]
+		var cb: Callable = entry[2]
+		if is_instance_valid(node) and (node as Node).is_connected(sig, cb):
+			(node as Node).disconnect(sig, cb)
+	_map_signal_links.clear()
+	_watched_map_container = null
+
+
+func _resolve_map_container() -> Node:
+	if _environment_manager != null and is_instance_valid(_environment_manager._game_map):
+		var gm: Node = _environment_manager._game_map
+		if "map_container" in gm and is_instance_valid(gm.map_container):
+			return gm.map_container
+	var parent := get_parent()
+	if parent != null:
+		return parent.get_node_or_null("MapContainer")
+	return null
+
+
+func _connect_tracked(node: Node, sig: StringName, cb: Callable) -> void:
+	if not is_instance_valid(node) or not node.has_signal(sig) or node.is_connected(sig, cb):
+		return
+	node.connect(sig, cb)
+	_map_signal_links.append([node, sig, cb])
+
+
+func _watch_tree_node(node: Node, depth: int) -> void:
+	# Watch container (depth 0) and immediate map roots (depth 1) so late-created
+	# AuthoredStructures / BuildingManager children bind automatically.
+	if depth > 1:
+		return
+	_connect_tracked(node, &"child_entered_tree", _on_map_child_entered.bind(depth + 1))
+	_connect_tracked(node, &"child_exiting_tree", _on_map_child_exiting)
+
+
+func _bind_map_subtree(node: Node, depth: int = 0) -> void:
+	_bind_map_signals(node)
+	for child: Node in node.get_children():
+		_watch_tree_node(child, depth + 1)
+		_bind_map_subtree(child, depth + 1)
+
+
+func _bind_map_signals(node: Node) -> void:
+	for sig: StringName in _MAP_EDIT_SIGNALS:
+		if not node.has_signal(sig):
+			continue
+		var cb := (
+			_on_map_geometry_edited
+			if int(_MAP_EDIT_SIGNALS[sig]) == 0
+			else _on_map_geometry_edited_arg
+		)
+		_connect_tracked(node, sig, cb)
+
+
+func _on_map_child_entered(child: Node, depth: int) -> void:
+	if not is_instance_valid(child):
+		return
+	_watch_tree_node(child, depth)
+	_bind_map_subtree(child, depth)
+	if _has_any_map_edit_signal(child):
+		mark_collision_dirty()
+
+
+func _on_map_child_exiting(child: Node) -> void:
+	if not is_instance_valid(child):
+		return
+	_disconnect_subtree(child)
+	if _has_any_map_edit_signal(child):
+		mark_collision_dirty()
+
+
+func _has_any_map_edit_signal(node: Node) -> bool:
+	for sig: StringName in _MAP_EDIT_SIGNALS:
+		if node.has_signal(sig):
+			return true
+	return false
+
+
+func _disconnect_subtree(root: Node) -> void:
+	var kept: Array = []
+	for entry: Array in _map_signal_links:
+		var node: Variant = entry[0]
+		var sig: StringName = entry[1]
+		var cb: Callable = entry[2]
+		if not is_instance_valid(node):
+			continue
+		var n := node as Node
+		if n == root or root.is_ancestor_of(n):
+			if n.is_connected(sig, cb):
+				n.disconnect(sig, cb)
+		else:
+			kept.append(entry)
+	_map_signal_links = kept
+
+
+func _on_map_geometry_edited() -> void:
+	mark_collision_dirty()
+
+
+func _on_map_geometry_edited_arg(_unused: Variant) -> void:
+	mark_collision_dirty()
 
 
 ## The rain and snow collision heightfield while it exists (null with no rain or snow falling).
@@ -448,12 +609,89 @@ func _update_emitter_positions() -> void:
 	_grow_visibility_aabb(_wind_emitter, half_extent)
 
 	if _rain_collision:
-		var collision_extent := half_extent * 2.0
+		var collision_extent := collision_box_extent(half_extent)
 		var col_height := clampf(
 			(rain_pos.y - minf(base_y, 0.0)) * 2.0 + 4.0, COLLISION_HEIGHT_MIN, COLLISION_HEIGHT_MAX
 		)
-		_rain_collision.global_position = Vector3(center.x, base_y, center.z)
-		_rain_collision.size = Vector3(collision_extent, col_height, collision_extent)
+		var target_size := Vector3(collision_extent, col_height, collision_extent)
+		var center_xz := Vector2(center.x, center.z)
+		if should_resnap_collision(
+			_collision_snapped,
+			_collision_dirty,
+			_collision_center,
+			_collision_size,
+			center_xz,
+			base_y,
+			target_size
+		):
+			var snapped_pos := snapped_collision_center(center_xz, base_y)
+			var pos_changed := (
+				not _collision_snapped
+				or not _rain_collision.global_position.is_equal_approx(snapped_pos)
+			)
+			var size_changed := (
+				not _collision_snapped or not _rain_collision.size.is_equal_approx(target_size)
+			)
+			if pos_changed:
+				_rain_collision.global_position = snapped_pos
+			if size_changed:
+				_rain_collision.size = target_size
+			if _collision_dirty and not pos_changed and not size_changed:
+				var col_rid := _rain_collision.get_base()
+				if col_rid.is_valid():
+					RenderingServer.particles_collision_height_field_update(col_rid)
+			_collision_center = snapped_pos
+			_collision_size = target_size
+			_collision_snapped = true
+			_collision_dirty = false
+			collision_snap_count += 1
+
+
+## World position for the rain/snow collision heightfield snapped to a COLLISION_SNAP_STEP_M
+## horizontal grid and anchored vertically at `base_y`. Pure.
+static func snapped_collision_center(center_xz: Vector2, base_y: float) -> Vector3:
+	return Vector3(
+		snappedf(center_xz.x, COLLISION_SNAP_STEP_M),
+		base_y,
+		snappedf(center_xz.y, COLLISION_SNAP_STEP_M),
+	)
+
+
+## Target collision heightfield horizontal width (meters): pads the clamped emission box by
+## COLLISION_SNAP_STEP_M on each side so falling particles stay covered across the entire snap
+## window, capped at (MAX_HALF_EXTENT + COLLISION_SNAP_STEP_M) * 2.0 (114 m at RESOLUTION_256).
+## Pure.
+static func collision_box_extent(half_extent: float) -> float:
+	return (minf(half_extent, MAX_HALF_EXTENT) + COLLISION_SNAP_STEP_M) * 2.0
+
+
+## True when the quantized rain/snow collision heightfield must re-snap (first capture, dirty
+## terrain/building edit, horizontal drift >= COLLISION_SNAP_STEP_M, vertical shift >=
+## COLLISION_SNAP_Y_M, or box resize >= COLLISION_SIZE_STEP_M). Pure.
+static func should_resnap_collision(
+	is_snapped: bool,
+	dirty: bool,
+	last_center: Vector3,
+	last_size: Vector3,
+	target_xz: Vector2,
+	target_y: float,
+	target_size: Vector3
+) -> bool:
+	if not is_snapped or dirty:
+		return true
+	if (
+		absf(target_xz.x - last_center.x) >= COLLISION_SNAP_STEP_M
+		or absf(target_xz.y - last_center.z) >= COLLISION_SNAP_STEP_M
+	):
+		return true
+	if absf(target_y - last_center.y) >= COLLISION_SNAP_Y_M:
+		return true
+	if (
+		absf(target_size.x - last_size.x) >= COLLISION_SIZE_STEP_M
+		or absf(target_size.y - last_size.y) >= COLLISION_SIZE_STEP_M
+	):
+		return true
+	return false
 
 
 func _sample_ground_y(at_xz: Vector2, fallback_y: float = 0.0) -> float:
@@ -717,6 +955,7 @@ func _transition_emitter(
 
 
 func clear() -> void:
+	mark_collision_dirty()
 	_surface_wetness = 0.0
 	_surface_snow_dust = 0.0
 	_lightning_active = false
