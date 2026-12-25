@@ -163,6 +163,46 @@ static func river_bounds(doc: MapDocument, margin_m: float = 10.0) -> Array[Rect
 	return out
 
 
+## Merged world XZ AABB covering all rivers from `doc`, live `rivers`, and `snap["records"]`
+## grown by `margin_m` past bank reach (empty Rect2 when no river exists).
+static func merged_river_region(
+	doc: MapDocument, rivers: Array[Dictionary] = [], snap: Dictionary = {}, margin_m: float = 10.0
+) -> Rect2:
+	var region := Rect2()
+	var has := false
+	for r: Dictionary in rivers:
+		var pts: PackedVector2Array = r.get("points", PackedVector2Array())
+		if pts.is_empty():
+			continue
+		var lo := pts[0]
+		var hi := pts[0]
+		for p in pts:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var pad := float(r.get("hw", 2.0)) + WaterGeometry.RIVER_BANK_M + margin_m
+		var box := Rect2(lo - Vector2(pad, pad), (hi - lo) + Vector2(pad * 2.0, pad * 2.0))
+		region = box if not has else region.merge(box)
+		has = true
+	for r: Dictionary in (snap.get("records", {}) as Dictionary).get("rivers", []):
+		var raw: PackedFloat32Array = r.get("pts", PackedFloat32Array())
+		if raw.size() < 2:
+			continue
+		var lo := Vector2(raw[0], raw[1])
+		var hi := lo
+		for k in range(2, raw.size() - 1, 2):
+			var p := Vector2(raw[k], raw[k + 1])
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var pad := float(r.get("hw", 2.0)) + WaterGeometry.RIVER_BANK_M + margin_m
+		var box := Rect2(lo - Vector2(pad, pad), (hi - lo) + Vector2(pad * 2.0, pad * 2.0))
+		region = box if not has else region.merge(box)
+		has = true
+	for box in river_bounds(doc, margin_m):
+		region = box if not has else region.merge(box)
+		has = true
+	return region if has else Rect2()
+
+
 ## Bank-fade pass count scaled by the longer axis.
 static func bank_fade_passes(size: Vector2i) -> int:
 	return maxi(1, roundi(BANK_FADE_PASSES_AT_512 * maxi(size.x, size.y) / 512.0))

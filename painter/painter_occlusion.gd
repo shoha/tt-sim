@@ -182,6 +182,7 @@ var _held: Dictionary = {}
 var _rev_trees := 0
 var _rev_solids := 0
 var _rev_structs := 0
+var _queue_gen := 0
 var _dabs_dirty := true
 var _solids_check_buffers := true
 var _last_sig: Array = []
@@ -211,6 +212,8 @@ func bind(surfaces: PainterSurfaces, map: Node3D) -> void:
 
 ## Forgets the map and clears the ground's field and tokens.
 func release() -> void:
+	_queued = false
+	_queue_gen += 1
 	_cancel_task()
 	_unwatch_contributors()
 	_map = null
@@ -280,12 +283,14 @@ func queue() -> void:
 	if _queued or _map == null:
 		return
 	_queued = true
+	_queue_gen += 1
+	var gen := _queue_gen
 	var tree := Engine.get_main_loop() as SceneTree
-	tree.create_timer(REBUILD_DELAY_S).timeout.connect(_on_rebuild_timer)
+	tree.create_timer(REBUILD_DELAY_S).timeout.connect(_on_rebuild_timer.bind(gen))
 
 
-func _on_rebuild_timer() -> void:
-	if not _queued:
+func _on_rebuild_timer(gen: int) -> void:
+	if not _queued or gen != _queue_gen:
 		return
 	rebuild_async()
 
@@ -384,6 +389,7 @@ func _yard_material() -> ShaderMaterial:
 ## no-op fast path and pure C++17 occlusion_core when active.
 func rebuild() -> void:
 	_queued = false
+	_queue_gen += 1
 	_cancel_task()
 	_rebuild_impl(false)
 
@@ -392,6 +398,7 @@ func rebuild() -> void:
 ## the main thread and offloads C++17 rasterization + RGBAH packing onto WorkerThreadPool.
 func rebuild_async() -> void:
 	_queued = false
+	_queue_gen += 1
 	_rebuild_impl(true)
 
 
@@ -622,6 +629,7 @@ static func _reap_abandoned() -> void:
 
 
 func _on_solids_dirty(_a: Variant = null) -> void:
+	_solids_check_buffers = true
 	_rev_solids += 1
 
 

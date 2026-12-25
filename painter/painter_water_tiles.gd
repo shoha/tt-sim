@@ -32,7 +32,7 @@ const ORTHO_DISTANCE_SCALE := 0.85
 ## Per-frame CPU/GPU budget (us) for non-forced lazy LOD merges so 512 m overviews never burst
 ## hundreds of ArrayMesh uploads in a single frame.
 const LOD_BUILD_BUDGET_USEC := 2500
-const LOD_BUILD_MIN_GROUPS := 4
+const LOD_BUILD_MIN_GROUPS := 1
 
 ## The holder node (a MeshInstance3D without a mesh, so PainterWaterField.node keeps its type).
 var holder: MeshInstance3D = null

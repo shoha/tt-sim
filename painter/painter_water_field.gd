@@ -382,7 +382,9 @@ func finish_update() -> bool:
 	if _job.has("source"):
 		for key: String in ["snap", "settled", "instant", "now", "sample", "seq"]:
 			redo[key] = _job[key]
-		redo["source"] = source.clone()
+		var redo_src := source.clone()
+		redo_src._work_wl = source._work_wl.duplicate()
+		redo["source"] = redo_src
 		redo["arrival"] = arrival.clone()
 		_cancel_job()
 		PainterWaterField._run_source_job(redo, out)
@@ -927,6 +929,7 @@ func _acquire_worker_source() -> TerraWaterField:
 	var frame := Engine.get_process_frames()
 	if (
 		_spare_source != null
+		and _abandoned.is_empty()
 		and _spare_retired_frame < frame
 		and _spare_source.field.size == source.field.size
 		and _spare_source.flow.size() == source.flow.size()
@@ -945,13 +948,16 @@ func _acquire_worker_source() -> TerraWaterField:
 		s.set_meta(&"_sync_from", source)
 		s.set_meta(&"_sync_rect", _spare_dirty)
 		return s
-	return source.clone()
+	var cloned := source.clone()
+	cloned._work_wl = source._work_wl.duplicate()
+	return cloned
 
 
 func _acquire_worker_arrival() -> PainterWaterArrival:
 	var frame := Engine.get_process_frames()
 	if (
 		_spare_arrival != null
+		and _abandoned.is_empty()
 		and _spare_retired_frame < frame
 		and _spare_arrival.size == arrival.size
 		and _spare_arrival.data.size() == arrival.data.size()
@@ -982,10 +988,11 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	if src.has_meta(&"_flow_cache"):
 		src.remove_meta(&"_flow_cache")
 	var t0 := Time.get_ticks_usec()
+	var prev_src: TerraWaterField = null
 	var old_depth := PackedFloat32Array()
 	var old_ew := PackedFloat32Array()
 	if src.has_meta(&"_sync_from"):
-		var prev_src: TerraWaterField = src.get_meta(&"_sync_from")
+		prev_src = src.get_meta(&"_sync_from")
 		var sync_rect: Rect2i = src.get_meta(&"_sync_rect")
 		src.remove_meta(&"_sync_from")
 		src.remove_meta(&"_sync_rect")
@@ -1013,6 +1020,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	out["changed"] = changed
 	out["sync_rect"] = _sync_rect_of(changed, job["rect"], job["snap"], src.field.size)
 	if not changed.has_area():
+		prev_src = null
 		return
 	var now := float(job.get("now", 0.0))
 	var arr_moved := false
@@ -1029,6 +1037,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		if arr_moved and (not had_arrival or absf(now - arr.base_t) > 512.0):
 			arr.base_t = floorf(now)
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
+	prev_src = null
 	t1 = Time.get_ticks_usec()
 	# Water going out stays drawn while it sinks: ghosts patched in, then out.
 	var saved := arr.patch(src.field) if arr != null else {}
@@ -1292,39 +1301,10 @@ static func _shape(
 	s.size_cells = doc.size_cells
 	s.cell_size_m = doc.cell_size_m
 	s.sample_spacing_m = doc.sample_spacing_m
-	var region := Rect2()
-	var has_region := false
-	for r: Dictionary in rivers:
-		var pts: PackedVector2Array = r.get("points", PackedVector2Array())
-		if pts.is_empty():
-			continue
-		var lo := pts[0]
-		var hi := pts[0]
-		for p in pts:
-			lo = lo.min(p)
-			hi = hi.max(p)
-		var pad := float(r.get("hw", 2.0)) + WaterGeometry.RIVER_BANK_M + 10.0
-		var box := Rect2(lo - Vector2(pad, pad), (hi - lo) + Vector2(pad * 2.0, pad * 2.0))
-		region = box if not has_region else region.merge(box)
-		has_region = true
-	for r: Dictionary in (snap.get("records", {}) as Dictionary).get("rivers", []):
-		var raw: PackedFloat32Array = r.get("pts", PackedFloat32Array())
-		if raw.size() < 2:
-			continue
-		var lo := Vector2(raw[0], raw[1])
-		var hi := lo
-		for k in range(2, raw.size() - 1, 2):
-			var p := Vector2(raw[k], raw[k + 1])
-			lo = lo.min(p)
-			hi = hi.max(p)
-		var pad := float(r.get("hw", 2.0)) + WaterGeometry.RIVER_BANK_M + 10.0
-		var box := Rect2(lo - Vector2(pad, pad), (hi - lo) + Vector2(pad * 2.0, pad * 2.0))
-		region = box if not has_region else region.merge(box)
-		has_region = true
-	for box in WaterFlowBaker.river_bounds(doc, 10.0):
-		region = box if not has_region else region.merge(box)
-		has_region = true
-	var obs := WaterFlowBaker.collect_obstacles(doc, region) if has_region else PackedFloat32Array()
+	var region := WaterFlowBaker.merged_river_region(doc, rivers, snap, 10.0)
+	var obs := (
+		WaterFlowBaker.collect_obstacles(doc, region) if region.has_area() else PackedFloat32Array()
+	)
 	if not obs.is_empty():
 		s.set_meta(&"flow_obstacles", obs)
 	return s

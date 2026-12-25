@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
@@ -999,12 +1000,15 @@ bool TTWaterBodiesNative::copy_field_rect(
 	Variant *dv = const_cast<Variant *>(&dst);
 
 	auto copy_rows = [&](const uint8_t *sp, uint8_t *dp, size_t elem_bytes) {
+		if (sp == dp) {
+			return;
+		}
 		const size_t sample_bytes = static_cast<size_t>(stride) * elem_bytes;
 		const size_t row_bytes = static_cast<size_t>(clipped.size.x) * sample_bytes;
 		for (int32_t z = 0; z < clipped.size.y; ++z) {
 			const int64_t off = (static_cast<int64_t>(clipped.position.y + z) * grid.x + clipped.position.x);
 			const size_t byte_off = static_cast<size_t>(off) * sample_bytes;
-			std::memcpy(dp + byte_off, sp + byte_off, row_bytes);
+			std::memmove(dp + byte_off, sp + byte_off, row_bytes);
 		}
 	};
 
@@ -1013,6 +1017,9 @@ bool TTWaterBodiesNative::copy_field_rect(
 		PackedFloat32Array *da = VariantInternal::get_float32_array(dv);
 		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
 			return false;
+		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
 		}
 		copy_rows(reinterpret_cast<const uint8_t *>(sa->ptr()), reinterpret_cast<uint8_t *>(da->ptrw()), sizeof(float));
 		return true;
@@ -1023,6 +1030,9 @@ bool TTWaterBodiesNative::copy_field_rect(
 		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
 			return false;
 		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
+		}
 		copy_rows(reinterpret_cast<const uint8_t *>(sa->ptr()), reinterpret_cast<uint8_t *>(da->ptrw()), sizeof(int32_t));
 		return true;
 	}
@@ -1031,6 +1041,9 @@ bool TTWaterBodiesNative::copy_field_rect(
 		PackedByteArray *da = VariantInternal::get_byte_array(dv);
 		if (sa == nullptr || da == nullptr || sa->size() < needed || da->size() < needed) {
 			return false;
+		}
+		if (sa->ptr() == da->ptr()) {
+			return true;
 		}
 		copy_rows(sa->ptr(), da->ptrw(), sizeof(uint8_t));
 		return true;
@@ -1075,15 +1088,15 @@ PackedByteArray TTWaterBodiesNative::downsample_flow_rg8(
 		for (int32_t i = 0; i < dst_size.x; ++i) {
 			const int32_t x0 = x0_lut[static_cast<size_t>(i)];
 			const int32_t x1 = x1_lut[static_cast<size_t>(i)];
-			int32_t sum_r = 0;
-			int32_t sum_g = 0;
-			int32_t moving = 0;
+			int64_t sum_r = 0;
+			int64_t sum_g = 0;
+			int64_t moving = 0;
 			for (int32_t sz = z0; sz < z1; ++sz) {
 				const uint8_t *rp = sp + (static_cast<int64_t>(sz) * src_size.x + x0) * 2;
 				for (int32_t n = x1 - x0; n > 0; --n, rp += 2) {
 					if (rp[0] != 128 || rp[1] != 128) {
-						sum_r += static_cast<int32_t>(rp[0]);
-						sum_g += static_cast<int32_t>(rp[1]);
+						sum_r += static_cast<int64_t>(rp[0]);
+						sum_g += static_cast<int64_t>(rp[1]);
 						++moving;
 					}
 				}
@@ -1333,9 +1346,17 @@ bool TTWaterBodiesNative::water_shore_inplace(const Dictionary &args, const Vari
 	}
 	const Vector2 origin = args.get(String("origin"), Vector2(0.0f, 0.0f));
 	const Vector2 step = args.get(String("step"), Vector2(0.25f, 0.25f));
-	const int margin = static_cast<int>(static_cast<int64_t>(args.get(String("margin"), 18)));
+	if (!std::isfinite(origin.x) || !std::isfinite(origin.y) ||
+			!std::isfinite(step.x) || !std::isfinite(step.y) ||
+			step.x <= 0.0f || step.y <= 0.0f) {
+		return false;
+	}
+	const int margin = std::max(0, static_cast<int>(static_cast<int64_t>(args.get(String("margin"), 18))));
 	const double shore_far = static_cast<double>(args.get(String("shore_far"), 4.0));
 	const double exact_m = static_cast<double>(args.get(String("exact_m"), 0.75));
+	if (!std::isfinite(shore_far) || !std::isfinite(exact_m)) {
+		return false;
+	}
 
 	const float *w = w_a.ptr();
 	const float *depth = depth_a.ptr();

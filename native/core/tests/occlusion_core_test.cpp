@@ -2,6 +2,7 @@
 // Built and executed under both -O2 and ASan+UBSan+libc++ hardening by native/core/build_and_test.sh.
 #include "occlusion_core.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -177,6 +178,11 @@ void test_hostile_inputs() {
 	push_disc(bad, 99, 0.0f, 0.0f, -5.0f);
 	push_box(bad, 1.0e20f, -1.0e20f, 0.0f, 1.0e15f, 1.0e15f, 1.0f, 1.0f, 0.5f);
 	push_box(bad, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, -1.0f, -1.0f, 0.0f);
+	// Hostile huge float channel (would trigger UBSan float-cast-overflow without guard).
+	const float huge_ch_pos[ttocc::MARK_STRIDE] = { 0.0f, 1.0e20f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	const float huge_ch_neg[ttocc::MARK_STRIDE] = { 0.0f, -1.0e20f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	bad.insert(bad.end(), huge_ch_pos, huge_ch_pos + ttocc::MARK_STRIDE);
+	bad.insert(bad.end(), huge_ch_neg, huge_ch_neg + ttocc::MARK_STRIDE);
 
 	ttocc::BakeInput in{};
 	in.origin_x = -16.0;
@@ -193,6 +199,37 @@ void test_hostile_inputs() {
 	for (float v : field) {
 		check(std::isfinite(v), "output field stays finite");
 	}
+
+	// Negative broadphase slots m.v[5]/m.v[6] on a disc must not cause partial update to skip it.
+	std::vector<float> neg_slot_marks;
+	const float neg_disc[ttocc::MARK_STRIDE] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -10.0f, -10.0f, 2.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	neg_slot_marks.insert(neg_slot_marks.end(), neg_disc, neg_disc + ttocc::MARK_STRIDE);
+	push_disc(neg_slot_marks, 1, 1.0f, 0.0f, 1.0f, 1.0f);
+	ttocc::BakeInput ns_in = in;
+	ns_in.new_marks = neg_slot_marks.data();
+	ns_in.new_mark_count = 2;
+	std::vector<float> ns_field;
+	const ttocc::BakeOutput ns_first = ttocc::bake_occlusion(ns_in, ns_field);
+	// Move the second disc slightly to trigger a partial dirty-rect pass overlapping the first disc.
+	std::vector<float> neg_slot_edited = neg_slot_marks;
+	neg_slot_edited[ttocc::MARK_STRIDE + 2] = 1.5f;
+	ttocc::BakeInput ns_inc = ns_in;
+	ns_inc.prev_origin_x = ns_in.origin_x;
+	ns_inc.prev_origin_z = ns_in.origin_z;
+	ns_inc.prev_size_x = ns_in.size_x;
+	ns_inc.prev_size_z = ns_in.size_z;
+	ns_inc.prev_texel_m = ns_in.texel_m;
+	ns_inc.prev_marks = ns_first.sorted_marks.data();
+	ns_inc.prev_mark_count = 2;
+	ns_inc.new_marks = neg_slot_edited.data();
+	ns_inc.new_mark_count = 2;
+	ttocc::bake_occlusion(ns_inc, ns_field);
+	std::vector<float> ns_whole_field;
+	ttocc::BakeInput ns_whole = ns_in;
+	ns_whole.new_marks = neg_slot_edited.data();
+	ns_whole.new_mark_count = 2;
+	ttocc::bake_occlusion(ns_whole, ns_whole_field);
+	check(ns_field == ns_whole_field, "negative v[5]/v[6] on disc keeps partial == whole bit-exact");
 
 	// Zero / invalid grid sizes rejected cleanly.
 	ttocc::BakeInput empty{};

@@ -662,3 +662,202 @@ func test_painter_occlusion_revision_noop_async_worker_and_512m_budget() -> void
 
 	surfaces.release()
 	await get_tree().process_frame
+
+
+# --- 6. Rework Round 1 Regression Guards (Spare-Buffer Abandon/Alias, In-Place MMI,
+#        Stale Timer Generation, Native Bounds) -------------------------------------
+
+
+func test_spare_buffer_abandon_reacquire_empty_patch_and_no_aliasing() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	# Verify copy_field_rect self-alias guard (sp == dp returns true cleanly with zero corruption).
+	var buf := PackedFloat32Array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0])
+	assert_true(
+		WaterBodiesNative.copy_field_rect(buf, buf, Vector2i(3, 3), Rect2i(0, 0, 3, 3), 1),
+		"self-aliased copy_field_rect returns true cleanly"
+	)
+	assert_eq(buf[4], 5.0, "self-aliased buffer preserved")
+
+	# Verify water_shore_inplace rejects invalid step / NaN origin and clamps negative margin.
+	var grid_sz := Vector2i(8, 8)
+	var zeros := PackedFloat32Array()
+	zeros.resize(64)
+	var shore_out := PackedFloat32Array()
+	shore_out.resize(64)
+	var base_args := {
+		"size": grid_sz,
+		"outer": Rect2i(0, 0, 8, 8),
+		"w": zeros,
+		"depth": zeros,
+		"ew": zeros,
+		"ground": zeros,
+		"origin": Vector2.ZERO,
+		"step": Vector2(0.25, 0.25),
+		"margin": 2,
+		"shore_far": 4.0,
+		"exact_m": 0.75,
+	}
+	var bad_step := base_args.duplicate()
+	bad_step["step"] = Vector2.ZERO
+	assert_false(
+		WaterBodiesNative.water_shore_inplace(bad_step, shore_out), "zero step rejected cleanly"
+	)
+	var neg_step := base_args.duplicate()
+	neg_step["step"] = Vector2(-0.25, 0.25)
+	assert_false(
+		WaterBodiesNative.water_shore_inplace(neg_step, shore_out), "negative step rejected cleanly"
+	)
+	var nan_origin := base_args.duplicate()
+	nan_origin["origin"] = Vector2(NAN, 0.0)
+	assert_false(
+		WaterBodiesNative.water_shore_inplace(nan_origin, shore_out), "NaN origin rejected cleanly"
+	)
+	var neg_margin := base_args.duplicate()
+	neg_margin["margin"] = -10
+	assert_true(
+		WaterBodiesNative.water_shore_inplace(neg_margin, shore_out),
+		"negative margin clamped to 0 safely"
+	)
+
+	# Live PainterWaterField abandon + re-acquire + empty-patch follow parity & non-aliased _work_wl.
+	var doc := MapDocument.create_flat(Vector2i(24, 24), "grass_meadow", "perf3b_alias", 11)
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([1.5, -0.005, 0.0]))
+	var rpts := PackedFloat32Array([2.2, 0.5, 1.0])
+	for k in 14:
+		rpts.append_array([-12.0 + k * 1.8, 0.0])
+	terra.add(TerraCore.RIVER_DRAWN, rpts)
+	doc.terra = terra
+	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
+	add_child_autofree(root)
+	var session := root.get_node("TerraSession") as TerraSession
+	var bridge := session.bridge as TerraBridge
+	var mat := ShaderMaterial.new()
+	mat.shader = load(PainterWater.SHADER) as Shader
+	var wf := PainterWaterField.new()
+	assert_true(wf.attach(root, mat))
+
+	# Step 1: start a held follow, then abandon it mid-flight via finish_update()!
+	bridge.held(
+		{
+			"op": "add",
+			"kind": TerraCore.POND_DABS,
+			"data": PackedFloat32Array([0.6, -6.0, 7.0, -4.0, 7.0, 2.5])
+		}
+	)
+	wf.finish_update()
+	# Verify _work_wl is distinct from _spare_source._work_wl (mutating spare never mutates active).
+	if wf._spare_source != null and wf.source._work_wl.size() > 0:
+		var old_val := wf.source._work_wl[0]
+		wf._spare_source._work_wl[0] = old_val + 123.0
+		assert_eq(
+			wf.source._work_wl[0],
+			old_val,
+			"active source._work_wl is never aliased with _spare_source._work_wl"
+		)
+		wf._spare_source._work_wl[0] = old_val
+	# Drain any abandoned tasks, advance a frame so spare retires, then run an empty-patch follow.
+	for _i in 300:
+		if PainterWaterField.abandoned_count() == 0 and not wf.updating():
+			break
+		await get_tree().process_frame
+	await get_tree().process_frame
+	# Empty-patch follow (dirty rect on river with patches = []) + subsequent pond follow.
+	var empty_snap := {
+		"records": session.settled_derive().water_records(),
+		"falls": session.settled_derive().falls(),
+		"derive": session.settled_derive(),
+		"patches": [],
+	}
+	wf._start_source_job(empty_snap, Rect2i(10, 10, 20, 20), false, -1)
+	for _i in 120:
+		await get_tree().process_frame
+		if not wf.updating():
+			break
+	assert_false(wf.updating(), "empty-patch spare follow landed cleanly")
+	await get_tree().process_frame
+	bridge.held(
+		{
+			"op": "add",
+			"kind": TerraCore.POND_DABS,
+			"data": PackedFloat32Array([0.6, 5.0, 7.0, 7.0, 7.0, 2.5])
+		}
+	)
+	for _i in 120:
+		await get_tree().process_frame
+		if not wf.updating():
+			break
+	var fresh := TerraWaterField.build(session.settled_derive(), doc)
+	for key in FIELD_KEYS:
+		assert_true(
+			wf.field.get(key) == fresh.field.get(key),
+			"post-abandon + empty-patch follow %s equals full build bit-for-bit" % key
+		)
+	wf.detach()
+
+
+func test_painter_occlusion_inplace_mmi_mutation_and_release_stale_timer_guard() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "perf3b_occ_mmi", 23)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+	var scatter := AuthoredScatter.create()
+	scatter.name = MapSourceLoader.SCATTER_NODE
+	map.add_child(scatter)
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3(1.6, 0.8, 1.6)
+	var mmi := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = box_mesh
+	mm.instance_count = 1
+	var buf_a := PackedFloat32Array([1.0, 0.0, 0.0, -4.0, 0.0, 1.0, 0.0, 0.4, 0.0, 0.0, 1.0, 0.0])
+	mm.buffer = buf_a
+	mmi.multimesh = mm
+	scatter.add_child(mmi)
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, STATE))
+	var mat := ShaderMaterial.new()
+	surfaces._swapped.append(
+		[box_mesh, 0, null, mat, {"kind": PainterPlantRoles.KIND_SOLID, "role": "stone"}]
+	)
+	var occ := surfaces.occlusion()
+	occ._held.clear()
+	occ.rebuild()
+	assert_false(occ._solids_check_buffers, "buffer check cleared after rebuild")
+
+	# Simulate ScatterHide.hide_wet / show_all: mutate mm.buffer IN PLACE on the SAME MultiMesh
+	# object (same mm.get_instance_id()) and emit scatter.cells_applied.
+	var buf_b := PackedFloat32Array([1.0, 0.0, 0.0, 4.0, 0.0, 1.0, 0.0, 0.4, 0.0, 0.0, 1.0, 0.0])
+	mm.buffer = buf_b
+	scatter.cells_applied.emit([] as Array[Vector2i])
+	assert_true(
+		occ._solids_check_buffers,
+		"cells_applied sets _solids_check_buffers so in-place MultiMesh mutations are detected"
+	)
+	var held_before: PackedFloat32Array = (occ._held[mmi.get_instance_id()] as Array)[6]
+	occ.rebuild()
+	var held_after: PackedFloat32Array = (occ._held[mmi.get_instance_id()] as Array)[6]
+	assert_eq(held_after, buf_b, "in-place MultiMesh buffer mutation refreshed _held cache")
+	assert_ne(held_before, held_after, "stale _held buffer was replaced")
+
+	# Verify release() resets _queued = false and stale timer generations never trigger rebuilds.
+	occ.queue()
+	assert_true(occ.is_queued(), "queue() marks occlusion queued")
+	var stale_gen := occ._queue_gen
+	var runs_before := int(occ.stats().get("run", 0))
+	occ.release()
+	assert_false(occ.is_queued(), "release() clears _queued immediately")
+	# Even if re-bound and a stale timer from before release() fires, _queue_gen rejects it.
+	occ.bind(surfaces, map)
+	occ._on_rebuild_timer(stale_gen)
+	assert_eq(
+		int(occ.stats().get("run", 0)),
+		runs_before,
+		"stale timer generation from before release() is ignored"
+	)
+	surfaces.release()
+	await get_tree().process_frame

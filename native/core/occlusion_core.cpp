@@ -346,6 +346,9 @@ inline void raster_mark(
 		const RectI &win,
 		const Mark &m) {
 	if (m.v[0] < 0.5f) {
+		if (m.v[1] < 0.0f || m.v[1] >= 2.0f) {
+			return;
+		}
 		const double w = m.v[9] > 0.0f ? static_cast<double>(m.v[9]) : 1.0;
 		raster_disc(
 				data,
@@ -696,8 +699,10 @@ BakeOutput bake_occlusion_inplace(const BakeInput &in, float *data, int64_t data
 			for (const Mark &m : marks) {
 				const double mx = static_cast<double>(m.v[2]);
 				const double mz = static_cast<double>(m.v[3]);
+				const double hx = std::max(0.0, static_cast<double>(m.v[5]));
+				const double hz = std::max(0.0, static_cast<double>(m.v[6]));
 				const double rmax = std::max(0.0, std::max(static_cast<double>(m.v[7]), static_cast<double>(m.v[8])));
-				const double reach = static_cast<double>(m.v[5]) + static_cast<double>(m.v[6]) + 1.5 * rmax + eff_step;
+				const double reach = hx + hz + 1.5 * rmax + eff_step;
 				if (mx + reach < lo_x || mx - reach > hi_x || mz + reach < lo_z || mz - reach > hi_z) {
 					continue;
 				}
