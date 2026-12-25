@@ -1156,6 +1156,8 @@ func notify_map_loaded() -> void:
 	# toggle to its default -- the previous map's nodes are gone, and no toggle
 	# persists across a map switch.
 	cutaway_view = false
+	if _ground_thinner != null:
+		_ground_thinner.on_map_loaded()
 	if _debug_render_toggles:
 		_debug_render_toggles.refresh()
 
@@ -1205,6 +1207,8 @@ func notify_map_clearing() -> void:
 		dice_tray.clear()
 	if _measure_tool != null:
 		_measure_tool.on_map_clearing()
+	if _ground_thinner != null:
+		_ground_thinner.on_map_clearing()
 	AvatarShadeCache.clear()
 	_clear_mpfb2_recipe_caches()
 

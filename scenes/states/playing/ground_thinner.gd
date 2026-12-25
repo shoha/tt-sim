@@ -18,6 +18,22 @@ func setup(game_map: GameMap) -> void:
 	_game_map = game_map
 
 
+func _exit_tree() -> void:
+	FoliageDensityController.reset()
+
+
+## Pauses zoom tracking and resets process-wide overview culling when a map clears so thumbnails
+## (ThumbnailBaker) and newly loaded maps start from full density without stale hysteresis.
+func on_map_clearing() -> void:
+	set_process(false)
+	FoliageDensityController.reset()
+
+
+## Resumes zoom tracking once a new map is installed.
+func on_map_loaded() -> void:
+	set_process(true)
+
+
 func _process(_delta: float) -> void:
 	if _game_map == null or _game_map.camera_node == null:
 		return

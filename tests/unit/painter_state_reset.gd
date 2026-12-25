@@ -140,6 +140,12 @@ static func dirty() -> PackedStringArray:
 	_note(out, "TokenToon.painted", TokenToon.painted != TokenToon.DEFAULT_PAINTED)
 	_note(out, "FoliageLight.last_sun", FoliageLight.last_sun != LAST_SUN_FRESH)
 	_note(out, "FoliageDensityController.fraction", FoliageDensityController.fraction != 1.0)
+	_note(
+		out,
+		"FoliageDensityController.tiny_cover_hidden",
+		FoliageDensityController.tiny_cover_hidden
+	)
+	_note(out, "FoliageDensityController.dabs_hidden", FoliageDensityController.dabs_hidden)
 	_note(out, "StructureGeometry.manner_records", StructureGeometry.manner_records)
 	_note(
 		out,

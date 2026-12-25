@@ -50,9 +50,7 @@ enum { SITE, CELL, VERTICES, UVS, CUSTOM, INDICES, READ, FIRST, PLACED, SLOT, OW
 const NODE_NAME := "PainterDabs"
 ## Meters a cell of dabs is across on maps below LARGE_MAP_EXTENT_M (one mesh, one draw).
 const CELL_M := ScatterChunker.DAB_BASE_CELL_M
-## Meters a cell of dabs is across on large maps (>= LARGE_MAP_EXTENT_M, matching ScatterChunker /
-## PainterTrees 30 m tier; cuts 512 m max cells from 32x32 = 1,024 down to 18x18 = 324).
-const LARGE_CELL_M := 30.0
+## Map extent threshold (m) where dabs step up to ScatterChunker's 30 m tier (512 m: 1,024 -> 324).
 const LARGE_MAP_EXTENT_M := ScatterChunker.VERY_LARGE_MAP_EXTENT_M
 ## SceneTree group joined by the holder so GroundThinner / FoliageDensityController can hide
 ## sub-pixel dabs at overview zoom without coupling play code to painter classes.
@@ -138,14 +136,17 @@ func cell_size_m() -> float:
 ## Updates overview visibility of the dabs holder for camera vertical span `span_m` (m) with 6%
 ## hysteresis. Returns whether dabs are hidden after the update.
 func set_camera_span(span_m: float) -> bool:
-	_overview_hidden = overview_hidden_for(span_m, _overview_hidden)
+	_overview_hidden = overview_hidden_for(span_m, is_overview_hidden())
 	if is_instance_valid(_holder):
 		_holder.visible = not _overview_hidden
 	return _overview_hidden
 
 
-## Whether dabs are currently hidden by overview culling.
+## Whether dabs are currently hidden by overview culling (`_holder.visible` is the single source of
+## truth once synced, falling back to `_overview_hidden` before the holder exists).
 func is_overview_hidden() -> bool:
+	if is_instance_valid(_holder):
+		return not _holder.visible
 	return _overview_hidden
 
 
@@ -176,9 +177,11 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 	var cell_m := cell_size_for_extent(maxf(extent.x, extent.y))
 	var ground := [terrain.get_instance_id(), terrain.transform, columns, rows, step, half, cell_m]
 	if ground != _ground or not is_instance_valid(_holder) or _holder.get_parent() != map:
+		var was_hidden := is_overview_hidden()
 		clear()
 		_ground = ground
 		_cell_m = cell_m
+		_overview_hidden = was_hidden
 	var t_ground := Time.get_ticks_usec()
 	var grid := TerrainMeshBuilder.collision_heights(doc)
 	var moved := _ground_moved(grid, columns, rows)

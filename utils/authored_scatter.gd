@@ -1200,7 +1200,11 @@ func _species_for(asset_id: String) -> Dictionary:
 	var aabb := mesh.get_aabb()
 	var is_flower: bool = template.get("flower", false) == true
 	var tiny_cover := ScatterChunker.is_tiny_ground_cover(
-		category, maxf(aabb.size.y, 0.0), maxf(aabb.size.x, aabb.size.z), is_flower, asset_id
+		category,
+		maxf(aabb.size.y, 0.0),
+		maxf(aabb.size.x, aabb.size.z),
+		is_flower,
+		asset_id.get_file()
 	)
 	var rule := RockKeep.rule_for_asset(asset_id, palette_root)
 	_species[asset_id] = {

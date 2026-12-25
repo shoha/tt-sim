@@ -330,3 +330,110 @@ func test_ortho_perspective_tabletop_and_eye_view_drive_same_overview_span() -> 
 	thinner._process(0.016)
 	assert_true(grass.visible and pebble.visible, "street EyeView draws everything")
 	assert_eq(FoliageDensityController.fraction, 1.0)
+
+
+func test_ground_thinner_resets_overview_state_on_map_clear_and_exit_tree() -> void:
+	var map := GameMap.new()
+	autofree(map)
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 160.0
+	map.camera_node = cam
+	var thinner := GroundThinner.new()
+	add_child(thinner)
+	thinner.setup(map)
+
+	# Zoom out to wide overview: all three culling states engage.
+	thinner._process(0.016)
+	assert_eq(FoliageDensityController.fraction, 0.0)
+	assert_true(FoliageDensityController.tiny_cover_hidden)
+	assert_true(FoliageDensityController.dabs_hidden)
+
+	# Clearing the map pauses per-frame tracking and resets state for thumbnails / next map.
+	thinner.on_map_clearing()
+	assert_false(thinner.is_processing(), "map clear pauses GroundThinner")
+	assert_eq(FoliageDensityController.fraction, 1.0, "fraction reset on map clear")
+	assert_false(FoliageDensityController.tiny_cover_hidden, "tiny cover reset on map clear")
+	assert_false(FoliageDensityController.dabs_hidden, "dabs hidden reset on map clear")
+
+	# New map load resumes tracking.
+	thinner.on_map_loaded()
+	assert_true(thinner.is_processing(), "map load resumes GroundThinner")
+
+	# Re-enter overview, then exit the tree (returning to TitleScreen / RoomPanel).
+	thinner._process(0.016)
+	assert_eq(FoliageDensityController.fraction, 0.0)
+	assert_true(FoliageDensityController.tiny_cover_hidden)
+	assert_true(FoliageDensityController.dabs_hidden)
+	remove_child(thinner)
+	thinner.free()
+	assert_eq(FoliageDensityController.fraction, 1.0, "fraction reset on _exit_tree")
+	assert_false(FoliageDensityController.tiny_cover_hidden, "tiny cover reset on _exit_tree")
+	assert_false(FoliageDensityController.dabs_hidden, "dabs hidden reset on _exit_tree")
+
+
+func test_painter_dabs_single_source_of_truth_and_sync_preserves_hidden() -> void:
+	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "test", 7)
+	var map := Node3D.new()
+	add_child_autofree(map)
+	var terrain := AuthoredTerrain.new()
+	terrain.name = "AuthoredTerrain"
+	terrain.document = doc
+	map.add_child(terrain)
+	var dabs := PainterDabs.new()
+	var material := ShaderMaterial.new()
+	var sites: Array = [PainterSites.site(1.0, 1.0, 0.2, 0.0, 0.1)]
+	assert_eq(dabs.sync(map, terrain, material, sites), 1)
+
+	# Group-driven hide updates _holder.visible; PainterDabs reads it as single source of truth.
+	FoliageDensityController.update_camera_span(get_tree(), 70.0)
+	assert_true(dabs.is_overview_hidden(), "reads group-driven hide from _holder.visible")
+	assert_true(dabs.set_camera_span(62.0), "6% hysteresis stays hidden after group-driven hide")
+	assert_false(dabs.holder().visible)
+
+	# Direct hide while FoliageDensityController.dabs_hidden == false is still restored by group.
+	FoliageDensityController.reset()
+	assert_true(dabs.set_camera_span(70.0))
+	assert_false(dabs.holder().visible)
+	assert_eq(
+		FoliageDensityController.set_dabs_hidden(get_tree(), false),
+		1,
+		"set_dabs_hidden(false) restores a directly hidden holder without stale short-circuit"
+	)
+	assert_true(dabs.holder().visible)
+	assert_false(dabs.is_overview_hidden())
+
+	# Re-sync after a terrain transform change preserves hidden state across internal clear().
+	assert_true(dabs.set_camera_span(70.0))
+	assert_false(dabs.holder().visible)
+	terrain.position = Vector3(1.0, 0.0, 0.0)
+	assert_eq(dabs.sync(map, terrain, material, sites), 1)
+	assert_false(dabs.holder().visible, "ground-change re-sync preserves overview hidden state")
+	assert_true(dabs.is_overview_hidden())
+	dabs.clear()
+
+
+func test_biome_prefix_does_not_misclassify_meadow_grass_and_dirty_tracks_flags() -> void:
+	# Biome folder prefix containing a tiny-flora token must not misclassify meadow grass.
+	assert_false(
+		ScatterChunker.is_tiny_ground_cover(
+			"grass", 0.40, 0.85, false, "wildflower_meadow/Grass_Grass_v0".get_file()
+		),
+		"meadow grass in a biome named wildflower_meadow stays on the grass ramp"
+	)
+	assert_true(
+		ScatterChunker.is_tiny_ground_cover(
+			"grass", 0.40, 0.90, false, "wildflower_meadow/Fern_Fern_v0".get_file()
+		),
+		"fern asset stem still classifies as tiny ground cover"
+	)
+
+	# PainterStateReset.dirty() reports tiny_cover_hidden and dabs_hidden leaks.
+	FoliageDensityController.tiny_cover_hidden = true
+	FoliageDensityController.dabs_hidden = true
+	var leaked := PainterStateReset.dirty()
+	assert_has(leaked, "FoliageDensityController.tiny_cover_hidden")
+	assert_has(leaked, "FoliageDensityController.dabs_hidden")
+	PainterStateReset.reset()
+	assert_eq(PainterStateReset.dirty(), PackedStringArray())

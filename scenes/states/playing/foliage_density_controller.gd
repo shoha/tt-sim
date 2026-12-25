@@ -312,18 +312,14 @@ static func set_tiny_cover_hidden(tree: SceneTree, hidden: bool) -> int:
 
 ## Toggles overview hiding on all PainterDabs holder nodes (DABS_GROUP); returns nodes updated.
 static func set_dabs_hidden(tree: SceneTree, hidden: bool) -> int:
-	if not hidden and not dabs_hidden:
-		return 0
-	var state_changed := hidden != dabs_hidden
 	dabs_hidden = hidden
 	var written := 0
 	var want_vis := not hidden
 	for node in tree.get_nodes_in_group(DABS_GROUP):
 		var root := node as Node3D
-		if root != null and (state_changed or root.visible != want_vis):
-			if root.visible != want_vis:
-				root.visible = want_vis
-				written += 1
+		if root != null and root.visible != want_vis:
+			root.visible = want_vis
+			written += 1
 	return written
 
 
