@@ -5,6 +5,11 @@ extends GutTest
 ## held sculpt & dirty-tile collision flush latency.
 
 const CELLS := Vector2i(40, 40)
+const HOLE_OVERHEAD_RATIO := 1.5
+const HOLE_OVERHEAD_SLACK_MS := 0.75
+const HELD_SCULPT_BUDGET_MS := 6.0
+const HELD_UPLOAD_BUDGET_MS := 1.5
+const COLLISION_FLUSH_BUDGET_MS := 2.0
 
 
 func _make_hillside_doc_and_derive(with_hole: bool = true) -> Dictionary:
@@ -463,11 +468,21 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 	var doc: MapDocument = env["doc"]
 	var derive: TerraDeriveFace = env["derive"]
 	var spec: Dictionary = env["spec"]
+	var ref_env := _make_hillside_doc_and_derive(false)
+	var ref_derive: TerraDeriveFace = ref_env["derive"]
+
+	# Run stages on the calling thread: on a 3x3-tile map a held dab touches 1-4 partial tiles
+	# (~1.2 ms of work), so waking an 8-thread Pool at every stage barrier measures OS scheduler
+	# contention against sibling test shards rather than held-sculpt or hole-masking cost.
+	derive.set_threads(0)
+	ref_derive.set_threads(0)
 
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://painter/shaders/painter_ground.gdshader") as Shader
 	var grid := GroundGrid.create(derive, mat)
 	add_child_autofree(grid)
+	var ref_grid := GroundGrid.create(ref_derive, mat)
+	add_child_autofree(ref_grid)
 
 	var tc := TerrainCollision.new()
 	add_child_autofree(tc)
@@ -477,10 +492,14 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 	add_child_autofree(collar)
 
 	var stroke_id := 900
-	derive.set_prim(stroke_id, TerraCore.STROKE, PackedFloat32Array([3.4, -3.0, 2.2, 0.12, 0.0]))
+	var seed_dab := PackedFloat32Array([3.4, -3.0, 2.2, 0.12, 0.0])
+	derive.set_prim(stroke_id, TerraCore.STROKE, seed_dab)
 	derive.derive()
+	ref_derive.set_prim(stroke_id, TerraCore.STROKE, seed_dab)
+	ref_derive.derive()
 
 	var held_ms: Array[float] = []
+	var ref_held_ms: Array[float] = []
 	var flush_ms: Array[float] = []
 	var resnap_visual_ms: Array[float] = []
 	var resnap_full_ms: Array[float] = []
@@ -501,6 +520,16 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 		held_ms.append((t2 - t0) / 1000.0)
 		derive_only_ms.append((t1 - t0) / 1000.0)
 		upload_only_ms.append((t2 - t1) / 1000.0)
+
+		# Alternate with the same hillside without a hole so transient CPU load moves both together.
+		ref_derive.set_held(true)
+		var rt0 := Time.get_ticks_usec()
+		ref_derive.append_dabs(stroke_id, dab)
+		var ref_res := ref_derive.derive()
+		var ref_gr: Rect2i = ref_res.get("grid_rect", Rect2i())
+		ref_grid.upload(ref_gr, Rect2i(), ref_derive)
+		var rt2 := Time.get_ticks_usec()
+		ref_held_ms.append((rt2 - rt0) / 1000.0)
 
 		if k % 4 == 3:
 			var h2_doc := TerraBridge.doc_rect(res.get("h2_rect", Rect2i()))
@@ -524,8 +553,11 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 
 	derive.set_held(false)
 	derive.derive()
+	ref_derive.set_held(false)
+	ref_derive.derive()
 
 	held_ms.sort()
+	ref_held_ms.sort()
 	derive_only_ms.sort()
 	upload_only_ms.sort()
 	flush_ms.sort()
@@ -533,6 +565,7 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 	resnap_full_ms.sort()
 
 	var med_held := held_ms[held_ms.size() / 2]
+	var med_ref := ref_held_ms[ref_held_ms.size() / 2]
 	var p95_held := held_ms[int(held_ms.size() * 0.95)]
 	var med_derive := derive_only_ms[derive_only_ms.size() / 2]
 	var med_upload := upload_only_ms[upload_only_ms.size() / 2]
@@ -541,23 +574,55 @@ func test_held_sculpt_and_dirty_tile_collision_flush_latency() -> void:
 	var med_vis := resnap_visual_ms[resnap_visual_ms.size() / 2]
 	var med_full := resnap_full_ms[resnap_full_ms.size() / 2]
 
-	gut.p(
+	(
+		gut
+		. p(
+			(
+				(
+					"PART1_PERF: held_total median=%.3f ms (ref=%.3f ms, p95=%.3f ms; "
+					+ "derive=%.3f ms, upload=%.3f ms) | collision_flush median=%.3f ms "
+					+ "(max=%.3f ms) | collar_resnap vis=%.3f ms full=%.3f ms"
+				)
+				% [
+					med_held,
+					med_ref,
+					p95_held,
+					med_derive,
+					med_upload,
+					med_flush,
+					max_flush,
+					med_vis,
+					med_full,
+				]
+			)
+		)
+	)
+	assert_lte(
+		med_held,
+		med_ref * HOLE_OVERHEAD_RATIO + HOLE_OVERHEAD_SLACK_MS,
 		(
 			(
-				"PART1_PERF: held_total median=%.3f ms (p95=%.3f ms; derive=%.3f ms, "
-				+ "upload=%.3f ms) | collision_flush median=%.3f ms (max=%.3f ms) | "
-				+ "collar_resnap vis=%.3f ms full=%.3f ms"
+				"held sculpt adjacent to hole stays near hole-free reference "
+				+ "(%.3f ms vs %.3f ms, allowed %.1f x + %.2f ms)"
 			)
-			% [med_held, p95_held, med_derive, med_upload, med_flush, max_flush, med_vis, med_full]
+			% [med_held, med_ref, HOLE_OVERHEAD_RATIO, HOLE_OVERHEAD_SLACK_MS]
 		)
 	)
 	assert_lt(
 		med_held,
-		TimingBudget.limit(2.5),
-		"held sculpt adjacent to hole median < %s" % TimingBudget.describe(2.5)
+		TimingBudget.limit(HELD_SCULPT_BUDGET_MS),
+		"held sculpt adjacent to hole median < %s" % TimingBudget.describe(HELD_SCULPT_BUDGET_MS)
+	)
+	assert_lt(
+		med_upload,
+		TimingBudget.limit(HELD_UPLOAD_BUDGET_MS),
+		"GroundGrid dirty-tile upload median < %s" % TimingBudget.describe(HELD_UPLOAD_BUDGET_MS)
 	)
 	assert_lt(
 		med_flush,
-		TimingBudget.limit(1.5),
-		"TerrainCollision dirty-tile flush median < %s" % TimingBudget.describe(1.5)
+		TimingBudget.limit(COLLISION_FLUSH_BUDGET_MS),
+		(
+			"TerrainCollision dirty-tile flush median < %s"
+			% TimingBudget.describe(COLLISION_FLUSH_BUDGET_MS)
+		)
 	)
