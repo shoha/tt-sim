@@ -82,10 +82,16 @@
     "BootsLeather": "leather",
     "BootsBuckle": "metal_gold"
   },
+  "material_roles": {
+    "BootsLeather": "leather",
+    "BootsBuckle": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",
     "adventure",
-    "modern"
+    "modern",
+    "cloaks_boots",
+    "outfits"
   ]
 }

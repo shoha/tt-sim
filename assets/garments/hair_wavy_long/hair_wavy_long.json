@@ -74,6 +74,10 @@
   "material_types": {
     "HairWavyLong": "hair"
   },
+  "material_roles": {
+    "HairWavyLong": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "fantasy",

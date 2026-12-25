@@ -82,6 +82,11 @@
     "HairBraidsTwin": "hair",
     "HairBraidsTie": "cloth_velvet"
   },
+  "material_roles": {
+    "HairBraidsTwin": "hair",
+    "HairBraidsTie": "secondary"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "fantasy",

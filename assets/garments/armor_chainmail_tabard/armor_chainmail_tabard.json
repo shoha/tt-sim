@@ -90,6 +90,11 @@
     "ChainmailSteel": "metal_steel",
     "TabardTrim": "metal_gold"
   },
+  "material_roles": {
+    "TabardCloth": "primary",
+    "ChainmailSteel": "metal",
+    "TabardTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",

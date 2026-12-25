@@ -90,6 +90,11 @@
     "GreavesSteel": "metal_steel",
     "GreavesTrim": "metal_gold"
   },
+  "material_roles": {
+    "GreavesCloth": "secondary",
+    "GreavesSteel": "metal",
+    "GreavesTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",

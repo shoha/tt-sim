@@ -82,6 +82,10 @@
     "VisorFrame": "scifi_tech",
     "VisorLens": "visor_glass"
   },
+  "material_roles": {
+    "VisorFrame": "metal",
+    "VisorLens": "accent"
+  },
   "aesthetic_tags": [
     "scifi",
     "cyberpunk"

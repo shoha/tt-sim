@@ -3,9 +3,9 @@ extends RefCounted
 ## Builders for the Paper-themed Archetypes, Body, Colors, and Stance panes of the
 ## MPFB2 Character Creator (Hair & Face, Clothing, and Gear panes live in lazy-loaded
 ## scenes/ui/mpfb2_character_creator_gear_panes.gd):
-## 1. Archetypes (Genre SegmentPills + 12 tabletop cards + Surprise me)
+## 1. Archetypes (Genre SegmentPills + 16 tabletop cards + Surprise me)
 ## 2. Body (ONLY the 7 macro sliders from CharacterCreatorRecipe.SLIDER_DEFS + Reset body)
-## 6. Colors (9 semantic swatch rows + Face Mark tint + custom ColorPickerButton)
+## 6. Colors (10 skin swatches + 8 semantic swatch rows + Face Mark tint + ColorPickerButton)
 ## 7. Stance (tabletop stances + sculpted miniature base plinth picker)
 ##
 ## Loaded lazily by path from mpfb2_character_creator.gd so nothing here enters the
@@ -14,7 +14,7 @@ extends RefCounted
 const MOODS_PATH := "res://utils/mpfb2_preview_moods.gd"
 
 const ARCHETYPE_GENRES := [
-	[&"all", "All", "Show all 12 tabletop archetypes"],
+	[&"all", "All", "Show all 16 tabletop archetypes"],
 	[&"fantasy", "Fantasy", "Show heroic fantasy classes"],
 	[&"folk", "Folk", "Show everyday folk, bards, and wanderers"],
 	[&"scifi", "Sci-Fi", "Show sci-fi operatives"],
@@ -34,6 +34,7 @@ const ARCHETYPE_RING_INSET_BOTTOM := 6.0
 const PANE_ACTION_MIN_H := 36.0
 const SWATCH_TILE_SIZE := Vector2(36, 36)
 const SWATCH_GAP_PX := 6.0
+const SWATCH_MAX_COLS := 7
 const STANCE_TILE_SIZE := Vector2(124, 40)
 const BASE_TILE_SIZE := Vector2(124, 44)
 const SLIDER_LABEL_WIDTH := 88.0
@@ -67,7 +68,7 @@ class PaletteDots:
 			draw_arc(center, DOT_RADIUS, 0.0, TAU, 24, rim, RIM_WIDTH, true)
 
 
-## Builds Tab 1: Genre SegmentPills + 12 one-click tabletop archetype cards + Surprise me.
+## Builds Tab 1: Genre SegmentPills + 16 one-click tabletop archetype cards + Surprise me.
 static func build_archetypes_pane(on_pick: Callable, on_surprise: Callable) -> Dictionary:
 	var pane := _pane_box("ArchetypesPane")
 	var surprise_btn := _pane_action_button(
@@ -191,12 +192,11 @@ static func build_colors_pane(on_color: Callable) -> Dictionary:
 		tiles.photo_icons = true
 		tiles.tile_min_size = SWATCH_TILE_SIZE
 		var swatches: Array = cdef.swatches
+		var row_cols := mini(swatches.size(), SWATCH_MAX_COLS)
+		var row_lines := ceili(float(swatches.size()) / float(maxi(row_cols, 1)))
 		tiles.custom_minimum_size = Vector2(
-			(
-				float(swatches.size()) * SWATCH_TILE_SIZE.x
-				+ float(maxi(swatches.size() - 1, 0)) * SWATCH_GAP_PX
-			),
-			SWATCH_TILE_SIZE.y
+			float(row_cols) * SWATCH_TILE_SIZE.x + float(maxi(row_cols - 1, 0)) * SWATCH_GAP_PX,
+			float(row_lines) * SWATCH_TILE_SIZE.y + float(maxi(row_lines - 1, 0)) * SWATCH_GAP_PX
 		)
 		tiles.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		for hex_v in swatches:
@@ -397,7 +397,7 @@ static func _custom_color_picker(
 	picker.theme_type_variation = &"Tile"
 	picker.edit_alpha = false
 	picker.custom_minimum_size = SWATCH_TILE_SIZE
-	picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	picker.tooltip_text = "Custom %s color" % label_text.to_lower()
 	var swatch_box := StyleBoxFlat.new()

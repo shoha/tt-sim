@@ -26,6 +26,10 @@ const EXPECTED_ARCHETYPES: Array[String] = [
 	"town_villager",
 	"wandering_monk",
 	"arcane_alchemist",
+	"desert_wayfarer",
+	"archivist_scholar",
+	"silver_sage",
+	"hearthstrider",
 ]
 const EXPECTED_SLIDERS: Array[String] = [
 	"build",
@@ -125,7 +129,7 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	var arch_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		arch_ids.append(String(def.id))
-	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 12 tabletop archetypes defined")
+	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 16 tabletop archetypes defined")
 
 	var base_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.BASE_STYLE_DEFS:
@@ -136,10 +140,11 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	assert_gt(CharacterCreatorRecipe.STANCE_DEFS.size(), 5)
 	assert_gt(CharacterCreatorRecipe.COLOR_SLOTS.size(), 5)
 	for cdef in CharacterCreatorRecipe.COLOR_SLOTS:
+		var expected_swatches := 10 if String(cdef.id) == "skin" else 7
 		assert_eq(
 			(cdef.swatches as Array).size(),
-			7,
-			"color slot %s has 7 curated swatches so Custom aligns cleanly" % String(cdef.id)
+			expected_swatches,
+			"color slot %s has %d curated swatches" % [String(cdef.id), expected_swatches]
 		)
 	assert_eq(
 		String(CharacterCreatorRecipe.from_archetype("stout_dwarf").stance),
@@ -243,14 +248,14 @@ func test_locked_defaults_cannot_be_altered_by_tampered_json() -> void:
 	_assert_locked_defaults(CharacterCreatorRecipe.resolve_morphs(norm), "normalized_tampered")
 
 
-func test_all_twelve_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
+func test_all_sixteen_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
 	var manifest_ids := _manifest_morph_ids()
 	var catalog := GarmentCatalog.new()
 	catalog.load_catalog()
-	assert_eq(catalog.count(), 47, "all 47 skinned garments loaded")
+	assert_eq(catalog.count(), 65, "all 65 skinned garments loaded")
 	var prop_catalog := PropCatalog.new()
 	prop_catalog.load_catalog()
-	assert_eq(prop_catalog.count(), 42, "all 42 rigid props loaded")
+	assert_eq(prop_catalog.count(), 58, "all 58 rigid props loaded")
 
 	for arch_id in EXPECTED_ARCHETYPES:
 		var recipe := CharacterCreatorRecipe.from_archetype(arch_id)

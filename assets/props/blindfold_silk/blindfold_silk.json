@@ -1,0 +1,55 @@
+{
+  "id": "blindfold_silk",
+  "display_name": "Tied Silk Blindfold",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/blindfold_silk/blindfold_silk.glb",
+  "tint_materials": [
+    "BlindfoldSilk",
+    "BlindfoldTrim"
+  ],
+  "material_types": {
+    "BlindfoldSilk": "cloth_velvet",
+    "BlindfoldTrim": "cloth_velvet"
+  },
+  "material_roles": {
+    "BlindfoldSilk": "primary",
+    "BlindfoldTrim": "accent"
+  },
+  "default_colors": {
+    "BlindfoldSilk": [
+      0.48,
+      0.24,
+      0.44,
+      1.0
+    ],
+    "BlindfoldTrim": [
+      0.88,
+      0.72,
+      0.3,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "sensory",
+    "fantasy",
+    "face_accessory"
+  ],
+  "visual_tris": 560,
+  "proxy_tris": 0
+}

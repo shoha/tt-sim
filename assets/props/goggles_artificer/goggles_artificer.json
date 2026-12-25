@@ -1,0 +1,65 @@
+{
+  "id": "goggles_artificer",
+  "display_name": "Artificer Goggles",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": false,
+  "glb_path": "res://assets/props/goggles_artificer/goggles_artificer.glb",
+  "tint_materials": [
+    "GogglesBrass",
+    "GogglesLeather",
+    "GogglesLens"
+  ],
+  "material_types": {
+    "GogglesBrass": "metal_gold",
+    "GogglesLeather": "leather",
+    "GogglesLens": "visor_glass"
+  },
+  "material_roles": {
+    "GogglesBrass": "accent",
+    "GogglesLeather": "leather"
+  },
+  "default_colors": {
+    "GogglesBrass": [
+      0.86,
+      0.66,
+      0.26,
+      1.0
+    ],
+    "GogglesLeather": [
+      0.42,
+      0.26,
+      0.16,
+      1.0
+    ],
+    "GogglesLens": [
+      0.36,
+      0.82,
+      0.84,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "eyewear",
+    "fantasy",
+    "steampunk",
+    "artificer",
+    "face_accessory"
+  ],
+  "visual_tris": 710,
+  "proxy_tris": 0
+}

@@ -10,8 +10,8 @@ render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, specular_disabl
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
 uniform vec4 hair_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec4 root_color_tint : source_color = vec4(0.82, 0.76, 0.72, 1.0);
-uniform vec4 tip_color_tint : source_color = vec4(1.10, 1.06, 1.00, 1.0);
+uniform vec4 root_color_tint : source_color = vec4(0.78, 0.71, 0.68, 1.0);
+uniform vec4 tip_color_tint : source_color = vec4(1.12, 1.07, 0.99, 1.0);
 
 uniform sampler2D hair_albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D hair_alpha_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -24,7 +24,7 @@ uniform float alpha_mip_boost : hint_range(0.0, 1.5) = 0.75;
 uniform bool use_root_tip_gradient = true;
 // True for bold tabletop eyebrows/eyelashes (extra face shadow protection & thicker alpha fill).
 uniform bool is_facial_hair_card = false;
-uniform float fold_ink_strength : hint_range(0.0, 0.6) = 0.16;
+uniform float fold_ink_strength : hint_range(0.0, 0.6) = 0.26;
 uniform bool use_vertex_color = false;
 
 uniform bool stylized_shading = true;
@@ -45,7 +45,8 @@ varying vec3 f_mid;
 varying vec3 f_lit;
 varying vec3 f_n;
 varying float f_wob;
-varying float f_ribbon;
+// Packed matte hair ribbon state: x = enabled & lock AO [0..1], y = lock phase/grain [0..1], z = dry-brush cut.
+varying vec3 f_ribbon;
 
 void vertex() {
 	if (inertia_tip_weight > 0.001) {
@@ -84,47 +85,70 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = alpha_aa_edge;
 
 	float ao = 1.0;
-	float strand_var = 1.0;
+	float lock_phase = 0.5;
+	float strand_id = 0.5;
 	if (has_hair_ao_id_tex) {
 		vec3 flow_ao = texture(hair_ao_id_tex, UV).rgb;
 		ao = flow_ao.r;
-		strand_var = mix(0.92, 1.08, flow_ao.b);
+		lock_phase = flow_ao.g;
+		strand_id = flow_ao.b;
 	}
+	float strand_var = mix(0.86, 1.15, strand_id);
 
 	vec3 grad = vec3(1.0);
 	if (use_root_tip_gradient) {
-		grad = mix(root_color_tint.rgb, tip_color_tint.rgb, smoothstep(0.06, 0.90, UV.y));
+		grad = mix(root_color_tint.rgb, tip_color_tint.rgb, smoothstep(0.06, 0.88, UV.y));
 	}
-	vec3 card_alb = mix(vec3(1.0), texture(hair_albedo_tex, UV).rgb, is_facial_hair_card ? 0.35 : 0.65);
+	vec3 card_tex = texture(hair_albedo_tex, UV).rgb;
+	float card_lum = dot(card_tex, TTSIM_LUMA);
+	vec3 card_alb = mix(vec3(1.0), card_tex, is_facial_hair_card ? 0.35 : 0.72);
 	vec3 base_tint = use_vertex_color ? (COLOR.rgb * tint_0.rgb) : (hair_color.rgb * tint_0.rgb);
 	vec3 col = base_tint * card_alb * grad * strand_var * mix(0.80, 1.0, ao);
 
-	// Bind/UV-space gouache brushstroke clumps + subtle clump crease ink.
-	float pn = p_noise(vec3(UV * vec2(7.0, 3.5), 2.1));
-	float streak = be_cut(vec2(UV.y * 4.5, UV.x * 10.0));
-	float brush_mod = clamp(0.5 + (pn - 0.5) * 0.55 + streak * 0.14, 0.0, 1.0);
+	// Bind/UV-space gouache brushstroke clumps + subtle warm/cool lock-to-lock harmonic drift.
+	float pn = mix(
+		p_noise(vec3(UV * vec2(10.0, 3.6), 2.1)),
+		p_noise(vec3(UV * vec2(20.0, 7.0), 5.3)),
+		0.32
+	);
+	float streak = be_cut(vec2(UV.x * 14.0, UV.y * 4.0));
+	float brush_mod = clamp(0.5 + (pn - 0.5) * 0.65 + streak * 0.18, 0.0, 1.0);
 
 	vec3 n_flip = FRONT_FACING ? normalize(NORMAL) : -normalize(NORMAL);
+	vec3 wn_frag = normalize((INV_VIEW_MATRIX * vec4(n_flip, 0.0)).xyz);
+	float under_lock = is_facial_hair_card ? 0.0 : smoothstep(0.24, -0.55, wn_frag.y);
+	if (!is_facial_hair_card) {
+		float cshift = (strand_id - 0.5) * 0.14;
+		col *= vec3(1.0 + cshift, 1.0 + cshift * 0.16, 1.0 - cshift * 0.85);
+		col *= mix(vec3(1.0), vec3(0.80, 0.74, 0.77), under_lock * 0.46);
+		float base_lum = max(dot(base_tint, TTSIM_LUMA), 0.010);
+		float dark_hair = smoothstep(0.06, 0.012, base_lum);
+		float ridge = smoothstep(0.60, 0.94, card_lum);
+		vec3 dark_hue = max(col, vec3(0.012, 0.009, 0.008));
+		col += (dark_hue * 0.42 + vec3(0.0045, 0.0032, 0.0026)) * dark_hair * ridge * (0.45 + 0.55 * pn);
+	}
+
 	float fold_ink = is_facial_hair_card
 		? 0.0
-		: smoothstep(0.24, 0.68, length(fwidth(n_flip))) * fold_ink_strength;
-
-	// Stepped AvatarKit-style painted gouache hair ribbon highlight across upper crown.
-	f_ribbon = is_facial_hair_card
+		: smoothstep(0.20, 0.62, length(fwidth(n_flip))) * fold_ink_strength;
+	float valley_ink = is_facial_hair_card
 		? 0.0
-		: (smoothstep(0.16, 0.24, UV.y) * (1.0 - smoothstep(0.38, 0.48, UV.y)) * ao);
+		: (smoothstep(0.86, 0.58, card_lum) * 0.13 + (1.0 - ao) * 0.18 + under_lock * 0.10);
+
+	float strand_sig = clamp(card_lum * 0.45 + lock_phase * 0.35 + pn * 0.20, 0.0, 1.0);
+	f_ribbon = is_facial_hair_card ? vec3(0.0) : vec3(ao, strand_sig, streak);
 
 	col = ttsim_albedo_knee(col, saturation, knee);
-	float protect = is_facial_hair_card ? 0.52 : 0.10;
+	float protect = is_facial_hair_card ? 0.52 : 0.14;
 	vec3 s_col;
 	vec3 m_col;
 	vec3 l_col;
-	ttsim_gouache_ramp(col, brush_mod, (1.0 - ao) * 0.18 + fold_ink, protect, s_col, m_col, l_col);
+	ttsim_gouache_ramp(col, brush_mod, valley_ink + fold_ink, protect, s_col, m_col, l_col);
 	f_shd = s_col;
 	f_mid = m_col;
 	f_lit = l_col;
 	f_n = n_flip;
-	f_wob = pn;
+	f_wob = mix(pn, strand_sig, 0.45);
 
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -135,19 +159,40 @@ void fragment() {
 void light() {
 	vec3 n = normalize(f_n);
 	vec3 l = normalize(LIGHT);
+	vec3 v = normalize(VIEW);
 
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 col = ttsim_gouache_eval_directional(
 			n, l, ATTENUATION,
 			f_shd, f_mid, f_lit,
-			f_wob, vec2(-0.08, 0.44), 0.10, is_facial_hair_card ? 0.35 : 0.72,
+			f_wob, vec2(-0.06, 0.44), 0.10, is_facial_hair_card ? 0.35 : 0.72,
 			v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX
 		);
-		if (f_ribbon > 0.01) {
+		if (f_ribbon.x > 0.01) {
+			// Strictly matte dry-brush painted anisotropic gouache crown ribbon highlight
+			// matching garment_painted.gdshader hair preset so cards & sculpted hairs unify 1:1.
 			vec4 lit_tint = ttsim_mood_lit();
-			float sun_face = smoothstep(0.10, 0.45, dot(n, l)) * ATTENUATION;
-			vec3 ribbon_col = mix(f_lit * 1.16, lit_tint.rgb * 0.96, 0.32);
-			col = mix(col, ribbon_col, f_ribbon * sun_face * 0.32);
+			vec3 h = normalize(l + v);
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			vec3 up_vs = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+			vec3 t_proj = up_vs - n * dot(up_vs, n);
+			vec3 t_vs = length(t_proj) > 1e-4 ? normalize(t_proj) : normalize(cross(n, vec3(1.0, 0.0, 0.0)));
+			float shift = (f_ribbon.y - 0.5) * 0.46 + f_ribbon.z * 0.14 - 0.14;
+			vec3 t_shift = normalize(t_vs + n * shift);
+			float tdoth = dot(t_shift, h);
+			float aniso = sqrt(max(1.0 - tdoth * tdoth, 0.0));
+			float crown_mask = smoothstep(-0.10, 0.46, wn.y);
+			float sun_mask = smoothstep(0.05, 0.36, dot(n, l)) * ATTENUATION;
+			float lock_break = smoothstep(0.30, 0.74, f_ribbon.y + f_ribbon.z * 0.28);
+			float primary_rib = smoothstep(0.76, 0.88, aniso) * (1.0 - smoothstep(0.955, 0.998, aniso) * 0.28);
+			float sec_rib = smoothstep(0.60, 0.74, aniso) * (1.0 - smoothstep(0.76, 0.86, aniso)) * 0.34;
+			float rib_w = clamp((primary_rib + sec_rib) * crown_mask * sun_mask * lock_break * f_ribbon.x, 0.0, 1.0);
+			float h_lum = max(dot(f_lit, TTSIM_LUMA), 0.012);
+			float dark_scale = smoothstep(0.010, 0.12, h_lum);
+			vec3 warm_hi = f_lit * mix(1.48, 1.24, dark_scale) + vec3(0.018, 0.013, 0.009) * mix(0.32, 1.0, dark_scale);
+			vec3 rib_col = mix(warm_hi, lit_tint.rgb * mix(h_lum * 2.4 + 0.018, 0.95, dark_scale), 0.26);
+			rib_col = ttsim_albedo_knee(rib_col, 1.06, 0.88);
+			col = mix(col, rib_col, rib_w * mix(0.42, 0.52, dark_scale));
 		}
 		DIFFUSE_LIGHT += col;
 	} else {

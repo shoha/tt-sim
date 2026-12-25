@@ -90,9 +90,15 @@
     "JerkinTrim": "cloth_linen",
     "JerkinBuckle": "metal_gold"
   },
+  "material_roles": {
+    "JerkinLeather": "leather",
+    "JerkinTrim": "primary",
+    "JerkinBuckle": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "adventure",
-    "ranger"
+    "ranger",
+    "outfits"
   ]
 }

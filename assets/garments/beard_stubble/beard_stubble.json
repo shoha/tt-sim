@@ -74,6 +74,9 @@
   "material_types": {
     "BeardStubble": "hair"
   },
+  "material_roles": {
+    "BeardStubble": "hair"
+  },
   "aesthetic_tags": [
     "grooming",
     "versatile",

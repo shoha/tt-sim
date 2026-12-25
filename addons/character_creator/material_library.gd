@@ -43,7 +43,7 @@ const ALL_PRESETS: PackedStringArray = [
 	PRESET_VISOR_GLASS,
 ]
 
-const MERGED_TEXTURED_LAYER_COUNT := 8
+const MERGED_TEXTURED_LAYER_COUNT := 9
 const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 	PRESET_CLOTH_LINEN,
 	PRESET_CLOTH_VELVET,
@@ -53,10 +53,16 @@ const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 	PRESET_SCIFI_TECH,
 	PRESET_WOOD_GRAIN,
 	PRESET_FUR_PELT,
+	PRESET_HAIR,
 	PRESET_VISOR_GLASS,
 ]
 
 const FACE_STYLE_LAYER_COUNT := 3
+## Packing stride in `face_state.w = mark_idx + style_idx * FACE_STATE_STYLE_STRIDE`
+## (supports mark indices 0..31 and face style layers 0..2 at 10/16 instance uniforms).
+const FACE_STATE_STYLE_STRIDE := 32
+const FACE_MARKS_GRID := Vector2(4.0, 4.0)
+const FACE_MARKS_COUNT := 16
 const FACE_STYLE_ATLAS_PATHS: PackedStringArray = [
 	"%s/face_atlas_2d.png" % MATERIALS_DIR,
 	"%s/face_atlas_2d_graphic_cel.png" % MATERIALS_DIR,
@@ -115,41 +121,27 @@ static func nmm_metalness_for_preset(preset_id: String) -> float:
 			return 0.0
 
 
-## Shared 8-layer VRAM-compressed albedo Texture2DArray for merged opaque garments & props.
+## Shared 9-layer VRAM-compressed albedo Texture2DArray for merged opaque garments, hair & props.
 static func get_merged_albedo_array() -> Texture2DArray:
 	if _merged_albedo_array != null:
 		return _merged_albedo_array
-	var imgs: Array[Image] = []
+	var paths := PackedStringArray()
 	for i in MERGED_TEXTURED_LAYER_COUNT:
 		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
-		var tex := load_texture(str(cfg.get("albedo", "")))
-		if tex != null:
-			var img := tex.get_image()
-			if img != null:
-				imgs.append(img)
-	if imgs.size() == MERGED_TEXTURED_LAYER_COUNT:
-		var arr := Texture2DArray.new()
-		if arr.create_from_images(imgs) == OK:
-			_merged_albedo_array = arr
+		paths.append(str(cfg.get("albedo", "")))
+	_merged_albedo_array = _build_texture_2d_array(paths)
 	return _merged_albedo_array
 
 
-## Shared 8-layer VRAM-compressed normal Texture2DArray for merged opaque garments & props.
+## Shared 9-layer VRAM-compressed normal Texture2DArray for merged opaque garments, hair & props.
 static func get_merged_normal_array() -> Texture2DArray:
 	if _merged_normal_array != null:
 		return _merged_normal_array
-	var imgs: Array[Image] = []
+	var paths := PackedStringArray()
 	for i in MERGED_TEXTURED_LAYER_COUNT:
 		var cfg := get_preset_config(MERGED_GARMENT_PRESET_ORDER[i])
-		var tex := load_texture(str(cfg.get("normal", "")))
-		if tex != null:
-			var img := tex.get_image()
-			if img != null:
-				imgs.append(img)
-	if imgs.size() == MERGED_TEXTURED_LAYER_COUNT:
-		var arr := Texture2DArray.new()
-		if arr.create_from_images(imgs) == OK:
-			_merged_normal_array = arr
+		paths.append(str(cfg.get("normal", "")))
+	_merged_normal_array = _build_texture_2d_array(paths)
 	return _merged_normal_array
 
 
@@ -598,10 +590,11 @@ static func create_garment_painted_material(
 			ntex = load_texture(normal_path)
 		uv_scale = cfg.get("uv_scale", Vector3.ONE)
 
-	# Per-family strict matte gouache + painted NMM calibration:
+	# Per-family strict matte gouache + painted NMM / painterly hair calibration:
 	# zero sky-IBL glare; stepped cool-sky + warm-sunlight NMM bands on steel/gold/brass!
 	var nmm := 0.0
 	var glass_mode := 0.0
+	var hair_mode_val := 0.0
 	var nscale := 0.06
 	var fold_ink := 0.28
 	var foot_dark := 0.18
@@ -639,6 +632,13 @@ static func create_garment_painted_material(
 			nmm = 0.0
 			nscale = 0.08
 			fold_ink = 0.28
+		PRESET_HAIR:
+			uv_scale = Vector3(1.9, 1.35, 1.9)
+			nmm = 0.0
+			hair_mode_val = 1.0
+			nscale = 0.14
+			fold_ink = 0.26
+			foot_dark = 0.0
 		PRESET_VISOR_GLASS:
 			nmm = 0.0
 			glass_mode = 1.0
@@ -687,6 +687,7 @@ static func create_garment_painted_material(
 	smat.set_shader_parameter("uv1_scale", uv_scale)
 	smat.set_shader_parameter("nmm_metalness", nmm)
 	smat.set_shader_parameter("glass_mode", glass_mode)
+	smat.set_shader_parameter("hair_mode", hair_mode_val)
 	smat.set_shader_parameter("fold_ink_strength", fold_ink)
 	smat.set_shader_parameter("foot_dark_strength", foot_dark)
 	smat.set_meta("material_preset", preset_id)
@@ -722,11 +723,27 @@ static func apply_garment_materials(
 				continue
 			if not preset.is_empty():
 				var gid := str(manifest.get("id", ""))
-				var hem_w := (
-					0.85
-					if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]
-					else 0.0
+				var is_flowing := (
+					bool(manifest.get("flowing", false))
+					or (
+						gid
+						in [
+							"cloak_traveler",
+							"cape_short_shoulder",
+							"robe_archmage",
+							"dress_pleated",
+							"kilt_highland",
+							"coat_tactical",
+							"coat_noble",
+							"torso_kaftan",
+							"torso_kimono",
+							"torso_hanfu",
+							"outer_poncho",
+							"legs_hakama",
+						]
+					)
 				)
+				var hem_w := 0.85 if is_flowing else 0.0
 				var slot_idx := clampi(surf_idx, 0, 2)
 				var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
 					preset, std.resource_name, slot_idx, hem_w, std.albedo_texture
