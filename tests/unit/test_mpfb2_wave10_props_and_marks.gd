@@ -184,19 +184,24 @@ func test_prop_catalog_discovers_pilot_props_and_material_library_loads_8_layers
 	var slots_with_items := CharacterCreatorRecipe.prop_slots_with_items(cat)
 	assert_gte(slots_with_items.size(), 5, "prop_slots_with_items returns modular prop slots")
 
-	# Verify 8-layer Texture2DArray for merged garments/props (wood=6, fur=7, visor_glass=8).
+	# Verify 9-layer Texture2DArray (wood=6, fur=7, hair=8, visor_glass=9).
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_WOOD_GRAIN), 6)
 	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_FUR_PELT), 7)
-	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_HAIR), 8)
+	assert_eq(MaterialLibrary.merged_preset_index(MaterialLibrary.PRESET_VISOR_GLASS), 9)
 	var alb_arr := MaterialLibrary.get_merged_albedo_array()
 	var nrm_arr := MaterialLibrary.get_merged_normal_array()
-	assert_not_null(alb_arr, "8-layer merged_albedo_array builds cleanly")
-	assert_not_null(nrm_arr, "8-layer merged_normal_array builds cleanly")
+	assert_not_null(alb_arr, "9-layer merged_albedo_array builds cleanly")
+	assert_not_null(nrm_arr, "9-layer merged_normal_array builds cleanly")
 	assert_eq(
-		alb_arr.get_layers(), 8, "merged_albedo_array has 8 layers (incl. wood_grain & fur_pelt)"
+		alb_arr.get_layers(),
+		9,
+		"merged_albedo_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 	assert_eq(
-		nrm_arr.get_layers(), 8, "merged_normal_array has 8 layers (incl. wood_grain & fur_pelt)"
+		nrm_arr.get_layers(),
+		9,
+		"merged_normal_array has 9 layers (incl. wood_grain, fur_pelt & hair)"
 	)
 
 
@@ -333,19 +338,19 @@ func test_creator_live_preview_mounts_props_with_dynamic_back_offset_and_zero_or
 
 
 func test_face_marks_atlas_shader_slot_and_expression_controller_preservation() -> void:
-	# Verify face_marks_atlas.png dimensions, VRAM compression, mipmaps, and 8 non-empty tiles.
+	# Verify face_marks_atlas.png dimensions, VRAM compression, mipmaps, and 16 non-empty tiles.
 	var tex := ResourceLoader.load(FACE_MARKS_ATLAS_PATH) as Texture2D
 	assert_not_null(tex, "face_marks_atlas.png loads as Texture2D")
 	var img := tex.get_image()
 	assert_not_null(img)
 	assert_eq(img.get_width(), 1024, "face_marks_atlas width == 1024")
-	assert_eq(img.get_height(), 512, "face_marks_atlas height == 512")
+	assert_eq(img.get_height(), 1024, "face_marks_atlas height == 1024 (4x4 grid)")
 	assert_true(img.is_compressed(), "face_marks_atlas is VRAM compressed")
 	assert_true(img.has_mipmaps(), "face_marks_atlas has mipmaps")
 
 	var raw_img := Image.load_from_file(ProjectSettings.globalize_path(FACE_MARKS_ATLAS_PATH))
 	assert_not_null(raw_img)
-	for idx in 8:
+	for idx in 16:
 		var col := idx % 4
 		var row := idx / 4
 		var opaque_px := 0
@@ -534,26 +539,36 @@ func test_sparse_board_pack_prop_entries_match_glb_fallback_parity() -> void:
 		)
 
 
-# --- 7. Full Wave 10 Catalog (47 garments + 42 rigid props + 8 face marks + 12 archetypes) ---
+# --- 7. Full Wave 12A Catalog (65 garments + 58 rigid props + 16 face marks + 16 archetypes) --
 
 
 func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_cleanly() -> void:
-	assert_gte(VersionGate.PROTOCOL, 8, "VersionGate.PROTOCOL bumped to >= 8 for Wave 10 catalog")
+	assert_gte(VersionGate.PROTOCOL, 10, "VersionGate.PROTOCOL bumped to >= 10 for Wave 12A")
 	assert_true(Mpfb2BoardPack.is_available(), "final mpfb2_board_pack is available")
+	var pack_entries: Dictionary = Mpfb2BoardPack._pack_toc.get("entries", {})
+	assert_eq(
+		pack_entries.size(),
+		124,
+		"mpfb2_board_pack holds all 124 entries (base_body + 65 garments + 58 props)"
+	)
 	var pack_abs := ProjectSettings.globalize_path(Mpfb2BoardPack.PACK_PATH)
 	var pack_mb := float(FileAccess.get_file_as_bytes(pack_abs).size()) / 1048576.0
 	gut.p("Final mpfb2_board_pack.mpfb2cache size = %.2f MB (budget <= 28.0 MB)" % pack_mb)
 	assert_lte(pack_mb, 28.0, "final board pack %.2f MB stays <= 28 MB budget" % pack_mb)
 
-	# Verify ALL 47 skinned garments are registered in WARDROBE_SLOTS, GARMENT_MATERIALS,
-	# MATERIAL_COLOR_ROLES, and mpfb2_board_pack.
+	# Verify ALL 65 skinned garments are discovered via GarmentCatalog, merged into
+	# wardrobe_slots_with_items(), packed in mpfb2_board_pack, and resolve live semantic tints.
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 47, "GarmentCatalog discovers all 47 skinned garments")
+	assert_eq(gcat.load_catalog(), 65, "GarmentCatalog discovers all 65 skinned garments")
 	var registered_garments := {}
-	for sdef in CharacterCreatorRecipe.WARDROBE_SLOTS:
+	for sdef in CharacterCreatorRecipe.wardrobe_slots_with_items(gcat):
 		for item_v in sdef.get("items", []):
 			registered_garments[String((item_v as Dictionary)["id"])] = String(sdef["id"])
-	assert_eq(registered_garments.size(), 47, "WARDROBE_SLOTS registers all 47 garments")
+	assert_eq(
+		registered_garments.size(),
+		65,
+		"wardrobe_slots_with_items() registers all 65 skinned garments"
+	)
 
 	var sentinel_rec := CharacterCreatorRecipe.default_recipe()
 	sentinel_rec["colors"] = {
@@ -574,22 +589,21 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 		var gid := String(gm["id"])
 		var gslot := String(gm["slot"])
 		var gpath := String(gm["glb_path"])
-		assert_true(registered_garments.has(gid), "%s registered in WARDROBE_SLOTS" % gid)
 		assert_true(
-			CharacterCreatorRecipe.GARMENT_MATERIALS.has(gid),
-			"%s registered in GARMENT_MATERIALS" % gid
+			registered_garments.has(gid), "%s registered in wardrobe_slots_with_items" % gid
 		)
 		assert_true(FileAccess.file_exists(gpath), "%s GLB exists on disk" % gid)
 		assert_true(Mpfb2BoardPack.has_entry(gpath), "%s packed in mpfb2_board_pack" % gid)
+		var manifest_roles: Dictionary = gm.get("material_roles", {})
 		for mname_v in gm.get("tint_materials", []):
 			var mname := String(mname_v)
 			assert_true(
-				CharacterCreatorRecipe.MATERIAL_COLOR_ROLES.has(mname),
-				"garment %s material %s mapped in MATERIAL_COLOR_ROLES" % [gid, mname]
+				manifest_roles.has(mname) or CharacterCreatorRecipe.MATERIAL_COLOR_ROLES.has(mname),
+				"garment %s material %s mapped in manifest or MATERIAL_COLOR_ROLES" % [gid, mname]
 			)
 		var test_r := sentinel_rec.duplicate(true)
 		test_r["garments"] = {gslot: gid}
-		var resolved := CharacterCreatorRecipe.resolve_garment_material_tints(test_r)
+		var resolved := CharacterCreatorRecipe.resolve_garment_material_tints(test_r, gcat)
 		assert_true(resolved.has(gid), "garment %s resolves live semantic tints" % gid)
 		assert_eq(
 			(resolved[gid] as Dictionary).size(),
@@ -597,10 +611,10 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 			"garment %s tints every material" % gid
 		)
 
-	# Verify ALL 42 rigid props exist in PropCatalog, have valid GLB & board pack entry,
+	# Verify ALL 58 rigid props exist in PropCatalog, have valid GLB & board pack entry,
 	# and resolve semantic tints cleanly.
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 42, "PropCatalog discovers all 42 rigid 1-bone props")
+	assert_eq(pcat.load_catalog(), 58, "PropCatalog discovers all 58 rigid 1-bone props")
 	for p_v in pcat.get_all_props():
 		var pm := p_v as Dictionary
 		var pid := String(pm["id"])
@@ -614,9 +628,9 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 		assert_true(resolved.has(pid), "prop %s resolves live semantic tints" % pid)
 		assert_gt((resolved[pid] as Dictionary).size(), 0, "prop %s tints >= 1 material" % pid)
 
-	# Verify all 8 face marks map 1..8 cleanly.
-	assert_eq(CharacterCreatorRecipe.FACE_MARK_DEFS.size(), 8, "8 UV2 face marks defined")
-	for idx in 8:
+	# Verify all 16 face marks map 1..16 cleanly.
+	assert_eq(CharacterCreatorRecipe.FACE_MARK_DEFS.size(), 16, "16 UV2 face marks defined")
+	for idx in 16:
 		var mdef := CharacterCreatorRecipe.FACE_MARK_DEFS[idx]
 		assert_eq(
 			CharacterCreatorRecipe.face_mark_index(String(mdef["id"])),
@@ -624,8 +638,8 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 			"face mark %s maps to index %d" % [String(mdef["id"]), idx + 1]
 		)
 
-	# Verify all 12 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
-	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 12, "all 12 archetypes registered")
+	# Verify all 16 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 16, "all 16 archetypes registered")
 	for adef in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		var aid := String(adef["id"])
 		var rec := CharacterCreatorRecipe.from_archetype(aid)
@@ -653,6 +667,10 @@ func test_sparse_lru_parity_across_all_six_new_wave10_archetypes() -> void:
 		"town_villager",
 		"wandering_monk",
 		"arcane_alchemist",
+		"desert_wayfarer",
+		"archivist_scholar",
+		"silver_sage",
+		"hearthstrider",
 	]
 	var base_path := CharacterAssembler.DEFAULT_BASE_BODY_PATH
 	var live_base_tpl := Mpfb2AssetCache.get_base_template(base_path, true)

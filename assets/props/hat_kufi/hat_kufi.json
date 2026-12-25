@@ -1,0 +1,65 @@
+{
+  "id": "hat_kufi",
+  "display_name": "Embroidered Kufi",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "tuck",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hat_kufi/hat_kufi.glb",
+  "tint_materials": [
+    "KufiCloth",
+    "KufiBand",
+    "KufiTrim"
+  ],
+  "material_types": {
+    "KufiCloth": "cloth_linen",
+    "KufiBand": "cloth_velvet",
+    "KufiTrim": "metal_gold"
+  },
+  "material_roles": {
+    "KufiCloth": "primary",
+    "KufiBand": "secondary",
+    "KufiTrim": "accent"
+  },
+  "default_colors": {
+    "KufiCloth": [
+      0.84,
+      0.78,
+      0.66,
+      1.0
+    ],
+    "KufiBand": [
+      0.56,
+      0.18,
+      0.16,
+      1.0
+    ],
+    "KufiTrim": [
+      0.86,
+      0.68,
+      0.24,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "world",
+    "folk",
+    "outfits",
+    "headgear"
+  ],
+  "visual_tris": 764,
+  "proxy_tris": 92,
+  "assistive_aid": false
+}

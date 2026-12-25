@@ -9,7 +9,7 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 //   - Shared 3-layer sampler2DArray face atlas & R/G/B mask (0=minimal_mini, 1=graphic_cel,
 //     2=sculpted_iconic) with per-style H4 band tuning on ONE shared ShaderMaterial (+0 draw calls!)
 //   - Exactly 10/16 instance uniforms total (slots 0..9; TokenGhost pins 14..15):
-//     face_state.w packs mark_idx (0..8) + style_idx (0..2) * 16
+//     face_state.w packs mark_idx (0..16, max 31) + style_idx (0..2) * 32
 //   - Preserves live PR #16 Season/Air globals, light pools, GM-hidden Bayer fade, and UV0 cutout
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
@@ -21,7 +21,7 @@ instance uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.
 // Packed 2D face state:
 //   xy = atlas tile (col, row)
 //   z  = arcane eye glow [0..1.5]
-//   w  = packed mark_idx (0=none, 1..8) + face_style_index (0..2) * 16.0
+//   w  = packed mark_idx (0=none, 1..16, max 31) + face_style_index (0..2) * 32.0
 instance uniform vec4 face_state = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform vec4 face_mark_color : source_color = vec4(0.66, 0.27, 0.22, 1.0);
 
@@ -37,7 +37,7 @@ uniform bool face_atlas_enabled = false;
 uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
 uniform sampler2D face_marks_tex : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform bool face_marks_enabled = false;
-uniform vec2 face_marks_grid = vec2(4.0, 2.0);
+uniform vec2 face_marks_grid = vec2(4.0, 4.0);
 uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
 
 group_uniforms head_landmarks;
@@ -170,50 +170,50 @@ void fragment() {
 		albedo *= texture(albedo_texture, UV).rgb;
 	}
 
-	int packed_w = max(int(round(face_state.w)), 0);
-	int mark_code = packed_w % 16;
-	int style_idx = clamp(packed_w / 16, 0, 2);
+	float packed_w = max(floor(face_state.w + 0.5), 0.0);
+	int mark_code = int(mod(packed_w, 32.0));
+	int style_idx = clamp(int(floor(packed_w / 32.0)), 0, 2);
 
 	// Per-style validated H4 tuning on one shared immutable ShaderMaterial:
 	//   0 = minimal_mini (default), 1 = graphic_cel, 2 = sculpted_iconic
 	float skin_warmth_strength = 0.74;
 	float cheek_blush_scale = 1.05;
 	float nose_blush_scale = 0.85;
-	float warm_shadow_mix = 0.68;
-	float face_band_soft = 0.13;
-	float face_cast_amount = 0.14;
-	vec2 style_band_edges = vec2(0.07, 0.52);
+	float warm_shadow_mix = 0.70;
+	float face_band_soft = 0.20;
+	float face_cast_amount = 0.13;
+	vec2 style_band_edges = vec2(0.05, 0.50);
 	float style_sat = 1.06;
 	float style_knee = 0.80;
-	float sss_strength = 0.076;
+	float sss_strength = 0.082;
 	float face_shade_lift = 0.74;
-	float face_grain_amt = 0.16;
+	float face_grain_amt = 0.24;
 	if (style_idx == 1) {
 		skin_warmth_strength = 0.78;
 		cheek_blush_scale = 0.96;
 		nose_blush_scale = 0.78;
 		warm_shadow_mix = 0.76;
-		face_band_soft = 0.08;
-		face_cast_amount = 0.16;
-		style_band_edges = vec2(0.10, 0.55);
+		face_band_soft = 0.14;
+		face_cast_amount = 0.15;
+		style_band_edges = vec2(0.08, 0.54);
 		style_sat = 1.12;
 		style_knee = 0.80;
-		sss_strength = 0.068;
+		sss_strength = 0.072;
 		face_shade_lift = 0.68;
-		face_grain_amt = 0.12;
+		face_grain_amt = 0.18;
 	} else if (style_idx == 2) {
 		skin_warmth_strength = 0.68;
 		cheek_blush_scale = 0.84;
 		nose_blush_scale = 0.82;
-		warm_shadow_mix = 0.72;
-		face_band_soft = 0.13;
-		face_cast_amount = 0.15;
-		style_band_edges = vec2(0.07, 0.52);
+		warm_shadow_mix = 0.74;
+		face_band_soft = 0.19;
+		face_cast_amount = 0.14;
+		style_band_edges = vec2(0.05, 0.50);
 		style_sat = 1.05;
 		style_knee = 0.81;
-		sss_strength = 0.074;
+		sss_strength = 0.080;
 		face_shade_lift = 0.72;
-		face_grain_amt = 0.15;
+		face_grain_amt = 0.22;
 	}
 
 	bool in_face_uv2 = face_atlas_enabled
@@ -263,7 +263,7 @@ void fragment() {
 		// BEFORE face_atlas_2d and BEFORE ttsim_skin_gouache_ramp() so marks sit naturally under
 		// eyes/brows and inherit live Season/Mood shadows, PainterAir, and hidden_fade.
 		if (face_marks_enabled && mark_code > 0) {
-			int mark_idx = clamp(mark_code - 1, 0, 7);
+			int mark_idx = clamp(mark_code - 1, 0, 15);
 			vec2 mark_tile = vec2(float(mark_idx % 4), float(mark_idx / 4));
 			vec2 mark_uv = (mark_tile + cell_uv) / max(face_marks_grid, vec2(1.0));
 			vec4 mark_px = texture(face_marks_tex, mark_uv, face_mip_bias);
@@ -301,7 +301,15 @@ void fragment() {
 		albedo = ttsim_apply_skin_face_warmth(albedo, UV, table_lod);
 	}
 
-	float pn = p_noise(vec3(UV * 10.0, 0.7));
+	// Broad, organic low-frequency UV2 brushstroke wobble on faces so shadow edges curve
+	// like hand-painted gouache washes instead of jagged polygon/texel edges.
+	float pn_body = p_noise(vec3(UV * 10.0, 0.7));
+	float pn_face = mix(
+		p_noise(vec3(UV2 * 3.6, 0.7)),
+		p_noise(vec3(UV2 * 7.5, 2.3)),
+		0.30
+	);
+	float pn = in_face_uv2 ? mix(pn_body, pn_face, uv2_feather) : pn_body;
 	float face_flag = max(uv2_feather, head_uv_mask * 0.65);
 	float brush_mod = mix(
 		mix(0.45, 0.56, smoothstep(0.25, 0.75, pn)),

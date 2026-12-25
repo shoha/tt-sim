@@ -1,0 +1,56 @@
+{
+  "id": "hat_kippah",
+  "display_name": "Embroidered Kippah",
+  "slot": "head",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "glb_path": "res://assets/props/hat_kippah/hat_kippah.glb",
+  "tint_materials": [
+    "KippahCloth",
+    "KippahTrim"
+  ],
+  "material_types": {
+    "KippahCloth": "cloth_velvet",
+    "KippahTrim": "metal_gold"
+  },
+  "material_roles": {
+    "KippahCloth": "primary",
+    "KippahTrim": "accent"
+  },
+  "default_colors": {
+    "KippahCloth": [
+      0.16,
+      0.22,
+      0.44,
+      1.0
+    ],
+    "KippahTrim": [
+      0.86,
+      0.7,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "world",
+    "folk",
+    "outfits",
+    "headgear"
+  ],
+  "visual_tris": 460,
+  "proxy_tris": 76,
+  "assistive_aid": false
+}

@@ -1,0 +1,54 @@
+{
+  "id": "aid_hearing_aids",
+  "display_name": "Hearing Aids (BTE)",
+  "slot": "ear_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_hearing_aids/aid_hearing_aids.glb",
+  "tint_materials": [
+    "HearingAidBody",
+    "HearingAidTube"
+  ],
+  "material_types": {
+    "HearingAidBody": "scifi_tech",
+    "HearingAidTube": "visor_glass"
+  },
+  "material_roles": {
+    "HearingAidBody": "accent"
+  },
+  "default_colors": {
+    "HearingAidBody": [
+      0.88,
+      0.72,
+      0.3,
+      1.0
+    ],
+    "HearingAidTube": [
+      0.84,
+      0.82,
+      0.78,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "sensory",
+    "everyday",
+    "ear_accessory"
+  ],
+  "visual_tris": 368,
+  "proxy_tris": 0
+}

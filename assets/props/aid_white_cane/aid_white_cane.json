@@ -1,0 +1,61 @@
+{
+  "id": "aid_white_cane",
+  "display_name": "White Mobility Cane",
+  "slot": "weapon_main",
+  "attach_bone": "hand_r",
+  "anchor_offset": [
+    0.015,
+    0.088,
+    0.024
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "one_hand_sword",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_white_cane/aid_white_cane.glb",
+  "tint_materials": [
+    "WhiteCaneShaft",
+    "WhiteCaneRedBand",
+    "WhiteCaneGrip"
+  ],
+  "material_types": {
+    "WhiteCaneShaft": "scifi_tech",
+    "WhiteCaneRedBand": "cloth_velvet",
+    "WhiteCaneGrip": "leather"
+  },
+  "material_roles": {
+    "WhiteCaneGrip": "leather"
+  },
+  "default_colors": {
+    "WhiteCaneShaft": [
+      0.96,
+      0.95,
+      0.93,
+      1.0
+    ],
+    "WhiteCaneRedBand": [
+      0.88,
+      0.14,
+      0.14,
+      1.0
+    ],
+    "WhiteCaneGrip": [
+      0.2,
+      0.2,
+      0.24,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "everyday"
+  ],
+  "visual_tris": 388,
+  "proxy_tris": 92
+}

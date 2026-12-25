@@ -82,8 +82,15 @@
     "CircletGold": "metal_gold",
     "CircletGem": "visor_glass"
   },
+  "material_roles": {
+    "CircletGold": "accent",
+    "CircletGem": "accent"
+  },
+  "hair_mode": "keep",
   "aesthetic_tags": [
     "fantasy",
-    "royal"
+    "royal",
+    "outfits",
+    "armor"
   ]
 }

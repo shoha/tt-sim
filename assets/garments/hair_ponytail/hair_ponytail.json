@@ -82,9 +82,15 @@
     "HairPonytail": "hair_cards",
     "HairTie": "cloth_velvet"
   },
+  "material_roles": {
+    "HairPonytail": "hair",
+    "HairTie": "secondary"
+  },
+  "tall_crown": true,
   "aesthetic_tags": [
     "grooming",
     "adventure",
-    "modern"
+    "modern",
+    "tall_crown"
   ]
 }

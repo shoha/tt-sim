@@ -250,6 +250,11 @@ static func from_dict(data: Dictionary) -> CharacterRecipe:
 			var pid := str(raw_props[k])
 			if not pid.is_empty():
 				recipe.equipped_props[str(k)] = pid
+		# Legacy migration: promote saved face_accessory "earrings_hoop" into ear_accessory.
+		if str(recipe.equipped_props.get("face_accessory", "")) == "earrings_hoop":
+			recipe.equipped_props.erase("face_accessory")
+			if not recipe.equipped_props.has("ear_accessory"):
+				recipe.equipped_props["ear_accessory"] = "earrings_hoop"
 
 	var raw_prop_tints: Variant = data.get("prop_material_tints", {})
 	if raw_prop_tints is Dictionary:

@@ -74,6 +74,10 @@
   "material_types": {
     "HairShortCrop": "hair_cards"
   },
+  "material_roles": {
+    "HairShortCrop": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "versatile"
