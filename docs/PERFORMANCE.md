@@ -787,7 +787,7 @@ Large-Map Performance Campaign (`PERF-0` #54, `PERF-1` #52, `PERF-2` #58, `PERF-
 
 | Renderer & Mode | Viewpoint | VRAM MB: Base -> Post (Delta) | Buffer MB: Base -> Post | Static RAM MB: Base -> Post (Delta) | Nodes: Base -> Post |
 |---|---|---:|---:|---:|---:|
-| `mobile` Authoring | `18 m` / `320 m` | 2,339.8 / 2,389.3 -> **1,970.7 / 2,060.8** (`-369 / -329 MB`) | 378 / 385 -> **185 / 193** | 2,494 / 2,546 -> **2,228 / 2,300** (`-267 / -246 MB`) | 19,138 / 19,221 -> **17,523 / 17,734** |
+| `mobile` Authoring | `18 m` / `320 m` | 2,339.8 / 2,389.3 -> **1,970.7 / 2,060.8** (`-369 / -329 MB`) | 378 / 385 -> **185 / 193** | 2,494 / 2,546 -> **2,227 / 2,300** (`-267 / -246 MB`) | 19,138 / 19,221 -> **17,523 / 17,734** |
 | `mobile` Play | `18 m` / `320 m` | 2,541.9 / 2,545.6 -> **1,936.9 / 2,010.9** (**`-605 / -535 MB`**) | 399 / 403 -> **185 / 190** | 2,377 / 2,363 -> **1,832 / 1,837** (**`-545 / -526 MB`**) | 21,826 / 17,799 -> **16,062 / 16,273** |
 | `forward_plus` Authoring | `18 m` / `320 m` | 2,610.5 / 2,658.8 -> **2,276.4 / 2,346.0** (`-334 / -313 MB`) | 400 / 406 -> **219 / 224** | 2,492 / 2,550 -> **2,225 / 2,297** (`-267 / -253 MB`) | 19,138 / 19,221 -> **17,523 / 17,734** |
 | `forward_plus` Play | `18 m` / `320 m` | 2,820.1 / 2,813.8 -> **2,205.4 / 2,289.3** (**`-615 / -525 MB`**) | 422 / 420 -> **211 / 222** | 2,381 / 2,366 -> **1,829 / 1,834** (**`-552 / -532 MB`**) | 21,826 / 17,799 -> **16,062 / 16,273** |
@@ -823,13 +823,13 @@ Large-Map Performance Campaign (`PERF-0` #54, `PERF-1` #52, `PERF-2` #58, `PERF-
 | Edit Benchmark | `mobile`: Base -> Post | `forward_plus`: Base -> Post | Key Delta & Notes |
 |---|---:|---:|---|
 | **`held_sculpt`** (20 f Raise) | med 68.59 -> **9.63 ms** (mean 53.22 -> 18.45, p95 71.58 -> 67.50, worst 72.28 -> 74.73); settle 2,350 -> **1,240 ms** (24 f) | med 68.77 -> **9.38 ms** (mean 59.95 -> 9.91, p95 86.39 -> **15.96**, worst 89.23 -> **21.19**); settle 2,374 -> **1,328 ms** (21 f) | Median **7.1–7.3x faster** (`< 16.7 ms`, native held derive `4.75–4.93 ms`); `mobile` had 1–2 background-landing tail spikes |
-| `paint_stroke` (15 f surface) | first 50.52 -> **11.36 ms**, med 4.38 -> 4.46, end 23.6 -> 17.7, settle 1,409 -> **308 ms** | first 60.00 -> **13.42 ms**, med 3.82 -> 4.74, end 22.6 -> 22.4, settle 1,331 -> **329 ms** | First dab **4.4–4.5x faster** (`< 16.7 ms`); settle **4.1–4.6x faster** |
+| `paint_stroke` (15 f surface) | first 50.52 -> **11.36 ms**, med 4.38 -> 4.46, end 23.6 -> 17.7, settle 1,409 -> **308 ms** | first 60.00 -> **13.42 ms**, med 3.82 -> 4.74, end 22.6 -> 22.4, settle 1,331 -> **329 ms** | First dab **4.4–4.5x faster** (`< 16.7 ms`); settle **4.0–4.6x faster** |
 | **`water_stroke`** (live river) | med 0.18 -> 0.19, worst 14.41 -> 20.39; **`flow_upload`** 84.48 -> **57.71 ms**; **`water_settle`** 16,759 -> **5,799 ms** | med 0.19 -> 0.18, worst 13.94 -> 22.90; **`flow_upload`** 78.63 -> **59.29 ms**; **`water_settle`** 17,523 -> **5,917 ms** | `PERF-3B`: settle **2.9–3.0x faster**; `flow_upload` `-25% to -32%` (`water_field_worker` `12.8–17.3 ms`) |
 | **`atmosphere_scrub`** (5 ticks) | mean 421.37 -> **22.59**, med 419.74 -> **22.64**, worst 430.88 -> **23.22 ms** | mean 423.79 -> **22.71**, med 420.63 -> **22.80**, worst 431.82 -> **23.53 ms** | `PERF-2`: **18.5x faster** (`2.4 -> ~44 FPS`) |
-| **`painter_occlusion`** (full / no-op) | full 168.44 -> **0.085 ms\***; **no-op 40.51 -> 0.031 ms** | full 169.05 -> **70.16 ms** (collect 58.15, bake 10.45, up 1.19, dabs 5.09); **no-op 40.25 -> 0.080 ms** | `PERF-3B`: no-op **503–1,307x faster**; C++17 `occlusion_core` bake `85.9–87.1 -> 9.2–10.5 ms` (`0.60 ms` async main stall) |
+| **`painter_occlusion`** (full / no-op) | full 168.44 -> **0.085 ms\***; **no-op 40.51 -> 0.031 ms** | full 169.05 -> **70.16 ms** (collect 58.15, bake+dabs 10.45 [dabs 5.09, 289 dirty texels], up 1.19); **no-op 40.25 -> 0.080 ms** | `PERF-3B`: no-op **503–1,307x faster**; standalone `1024x1024` C++17 `occlusion_core` sync bake `85.9–87.1 -> 9.2–9.3 ms` (`0.60 ms` async main stall) |
 | `prop_move_far_from_water` | 10.77 -> **8.37 ms** (move 1.09, commit 7.29, settle 0.03 ms); `flow_ref=false` | 11.06 -> **9.34 ms** (move 2.67, commit 6.68, settle 0.02 ms); `flow_ref=false` | `PERF-3B`: proximity-gated off-river (`touches_river`), settle eliminated |
 
-*\*`_bench_occlusion()` in `tools/bench/perf_512m.gd` clears `_marks` and `_held` (from `PERF-0`), not `PERF-3B`'s `_last_sig` revision signature. On `mobile`, the prior debounced `rebuild_async()` had already settled so the first `rebuild()` hit the `< 0.1 ms` revision fast path; on `forward_plus`, a dirty contributor triggered full collection + C++17 bake (`70.16 ms`), followed by `0.080 ms` on the no-op pass. Standalone cold `1024x1024` C++17 sync bake is `9.18–9.28 ms` (`docs/GPU_COMPUTE_SPIKE.md`).*
+*\*`_bench_occlusion()` in `tools/bench/perf_512m.gd` clears `_marks` and `_held` (from `PERF-0`), not `PERF-3B`'s `_last_sig` revision signature. On `mobile`, the prior debounced `rebuild_async()` had already settled so the first `rebuild()` hit the `< 0.1 ms` revision fast path; on `forward_plus`, a dirty contributor triggered collection + dirty C++17 bake (`70.16 ms`, where reported `bake_ms` `10.45 ms` includes `dabs_ms` `5.09 ms` plus `289` dirty texels), followed by `0.080 ms` on the no-op pass. Standalone cold `1024x1024` C++17 sync bake is `9.2–9.3 ms` (`9.18–9.28 ms` in `docs/GPU_COMPUTE_SPIKE.md`).*
 
 ### 5. Post-Campaign Ablations & Scene Inventory at `overview_320m`
 
@@ -843,7 +843,7 @@ Large-Map Performance Campaign (`PERF-0` #54, `PERF-1` #52, `PERF-2` #58, `PERF-
 | `no_shadows` | -61.79 -> **-1.21 ms** | -55.08 -> **-1.43 ms** | -51.49 -> **-1.40 ms** | -49.59 -> **-1.30 ms** | -755 / -145 dc; -0.26M prims |
 | `no_weather` | -9.80 -> **-0.43 ms** | +0.22 -> **-0.22 ms** | -0.26 -> **-0.14 ms** | -0.50 -> **+0.15 ms** | -5 / -2 dc; -0.04M prims |
 
-#### Scene Geometry & Texture Inventory at `overview_320m` (Identical Authoring & Play)
+#### Scene Geometry & Texture Inventory at `overview_320m` (Geometry Identical Authoring & Play)
 
 - **Totals**: `10,909` visible draw nodes (`99.20M` tris) -> **`1,393` nodes (`1.95M` tris, `-98.0%`)**;
   `1,313` `SHADOWS_ONLY` nodes (`19.55M` tris) -> **`733` nodes (`0.226M` tris, `-98.8%`)**.
@@ -856,7 +856,7 @@ Large-Map Performance Campaign (`PERF-0` #54, `PERF-1` #52, `PERF-2` #58, `PERF-
 - **`SHADOWS_ONLY` caster classes**:
   - `painter_terrain_caster:shadows_only`: `669` tiles, `5.48M` -> **`0.184M` tris (`-96.6%`)** (`PERF-4`).
   - Tree crown shadow casters: `644` heavy twins (`14.07M` tris) -> **`64` `mm:std:shadows_only` 8-triangle octahedron proxy cells (`5,171` inst, `0.041M` tris, `-99.7%`)** (`PERF-7`).
-- **Top GPU textures**: `GroundGrid` `Texture2DArray`s `409.4 MB` (`grid_h2` `280.8`, `grid_rf` `36.2`, `grid_shd` `36.2`, `grid_zn` `18.1`, `grid_wd` `18.1`), `GroundClipmap` 6 active strips `96.0 MB` (`clip_a4..6` + `clip_b4..6` @ `16 MB`), `impostor_atlas_a/b` `64.0 MB` (8 layers each), `water_weights` `16.0 MB`, and `wg_layers` **`8.25 MB`** (64-layer sparse Authoring pool, down from `140.4 MB`; `0 MB` in Play).
+- **Top GPU textures**: `GroundGrid` `Texture2DArray`s `389.4 MB` in Authoring (`grid_h2` `280.8`, `grid_rf` `36.2`, `grid_shd` `36.2`, `grid_zn` `18.1`, `grid_wd` `18.1`; Play unbinds `grid_wd` -> `371.3 MB`), `GroundClipmap` 6 active strips `96.0 MB` (`clip_a4..6` + `clip_b4..6` @ `16 MB`), `impostor_atlas_a/b` `64.0 MB` (8 layers each), `water_weights` `16.0 MB`, and `wg_layers` **`8.25 MB`** (64-layer sparse Authoring pool, down from `140.4 MB`; `0 MB` in Play).
 
 ### 6. Remaining Bottlenecks (`> 3 ms`) & Next-Wave Targets
 
@@ -878,7 +878,8 @@ Every item below exceeds `3 ms` on the post-campaign `c03575d4` 512 m Metal 4.0 
    `forward_plus`). `mobile` already hits **60+ FPS (`15.88–16.27 ms`)**, while `forward_plus` sits
    `~4.4 ms` higher (`20.39–20.66 ms`) despite batching down to `540–673` draws (vs `2,071–2,204` on
    `mobile`), pointing to full-screen 1080p Forward+ prepass / SSAO / screen-space fill + `1,023`
-   individual `painter_ground_clip_fast` tile draws as the floor.
+   `painter_ground_clip_fast` tile objects (unbatched draws on `mobile`, instanced/batched on
+   `forward_plus`) as the floor.
 3. **512 m Create/Open (`47.1–56.6 s`) & Play Reload (`17.0–17.3 s` + `5.2–5.4 s` clipmap settle)**:
    - `open_sheet_ms` (`26.3–31.9 s`): worker `NewMapBuild` + palette/shader/impostor atlas bake.
    - `scatter_regen_ms` (`10.5–12.2 s`): `474,063` rows across 26 species (down 15–20x, still the
@@ -891,7 +892,7 @@ Every item below exceeds `3 ms` on the post-campaign `c03575d4` 512 m Metal 4.0 
    Largest remaining authoring release hitch despite `PERF-3B`'s 3x settle win.
 5. **`PainterOcclusion` Cold `collect_ms` (`58.1 ms`) & `PERF-6` `occ_map` Main-RD GPU Compute (`> 3 ms` sync bake)**:
    `PERF-3B` cut no-op rebuilds to `0.03–0.08 ms` and async main-thread bake stall to `0.60 ms`,
-   leaving cold scene collection (`58.1 ms`) and sync C++17 bake (`9.2–10.5 ms` at `1024x1024`;
+   leaving cold scene collection (`58.1 ms`) and standalone `1024x1024` sync C++17 bake (`9.2–9.3 ms`;
    `30.9–32.7 ms` with `33–36 ms` p95 upload hitch at `2048x2048`) as the remaining cost. `PERF-6`
    (`docs/GPU_COMPUTE_SPIKE.md`) validated **Main-RD `Texture2DRD` GPU compute for `occ_map` as GO**
    (`0.146 ms` at `1024`, `0.264 ms` at `2048`, `0.014–0.032 ms` main stall, `-24 to -96 MB` CPU
