@@ -82,6 +82,10 @@
     "BracerPlate": "metal_steel",
     "BracerTrim": "metal_gold"
   },
+  "material_roles": {
+    "BracerPlate": "metal",
+    "BracerTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "scifi",

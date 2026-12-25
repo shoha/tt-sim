@@ -90,6 +90,11 @@
     "HarnessMedallion": "metal_gold",
     "HarnessIron": "metal_steel"
   },
+  "material_roles": {
+    "HarnessLeather": "leather",
+    "HarnessMedallion": "accent",
+    "HarnessIron": "metal"
+  },
   "aesthetic_tags": [
     "fantasy",
     "barbarian",

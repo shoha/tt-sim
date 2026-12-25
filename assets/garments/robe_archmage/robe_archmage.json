@@ -90,9 +90,18 @@
     "RobeTrim": "metal_gold",
     "RobeSash": "cloth_velvet"
   },
+  "material_roles": {
+    "RobeFabric": "primary",
+    "RobeTrim": "accent",
+    "RobeSash": "secondary"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 440,
   "aesthetic_tags": [
     "fantasy",
     "arcane",
-    "loose"
+    "loose",
+    "outfits"
   ]
 }
