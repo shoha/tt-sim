@@ -50,11 +50,41 @@ const STEPS := 32
 ## Group of the ground-cover chunks that have been sized, so the thinner finds them without
 ## walking the tree.
 const GROUP := &"ground_cover_chunk"
+## Group of tiny ground-cover chunks (pebbles, wildflowers, litter, sprigs, small ferns) hidden
+## past OVERVIEW_TINY_HIDE_M so wide overviews submit zero sub-pixel draw calls for them.
+const TINY_GROUP := &"tiny_ground_cover_chunk"
+## Group joined by PainterDabs' holder node so overview zoom hides sub-pixel 0.25 m contact dabs
+## without coupling play code to painter classes (test_boot_graph).
+const DABS_GROUP := &"painter_dabs_root"
 const MULTIMESH_SUFFIX := "_MultiMesh"
 const _META_GROUND := &"is_ground_cover_chunk"
+const _META_TINY := &"is_tiny_ground_cover_chunk"
+## Overview zoom band (vertical view span in meters, orthographic Camera3D.size or
+## PerspectiveOrbitView equivalent height): below OVERVIEW_GRASS_START_M normal tabletop zoom keeps
+## the GROUND_KEEP (21/32) floor unchanged; between START and END grass ramps smoothly to 0 and
+## hides (`visible = false`) at OVERVIEW_GRASS_END_M with OVERVIEW_HYSTERESIS (6%) pullback.
+const OVERVIEW_GRASS_START_M := 50.0
+const OVERVIEW_GRASS_END_M := 130.0
+const OVERVIEW_HYSTERESIS := 0.06
+## Overview span (m) at which PainterDabs hides (restores below 65 * 0.94 = ~61.1 m).
+const OVERVIEW_DABS_HIDE_M := 65.0
+## Overview span (m) at which tiny ground-cover scatter hides (restores below 95 * 0.94 = ~89.3 m).
+const OVERVIEW_TINY_HIDE_M := 95.0
 
-## The share of ground cover drawn now (1.0 = all). Process-wide: one camera looks at one map.
+## The share of ground cover drawn now (1.0 = all, 0.0 = overview-culled). Process-wide: one
+## camera looks at one map.
 static var fraction: float = 1.0
+## Whether tiny ground-cover chunks are currently hidden by overview culling.
+static var tiny_cover_hidden: bool = false
+## Whether PainterDabs root nodes are currently hidden by overview culling.
+static var dabs_hidden: bool = false
+
+
+## Resets process-wide thinning and overview-culling state (tests and PainterStateReset).
+static func reset() -> void:
+	fraction = 1.0
+	tiny_cover_hidden = false
+	dabs_hidden = false
 
 
 ## The share of ground cover to draw at orthographic camera `camera_size`, `full_until` being
@@ -69,11 +99,78 @@ static func keep_fraction(camera_size: float, full_until: float = FULL_UNTIL_SIZ
 	return snappedf(lerpf(1.0, GROUND_KEEP, eased), 1.0 / STEPS)
 
 
-## How many of `count` instances of a ground-cover chunk are drawn at `keep`: the first
-## ceil(count * keep) of its shuffled order, never fewer than one (a chunk is never emptied).
+## Schmitt-trigger hide decision at `span_m` with `hysteresis` fractional pullback (default 6%):
+## hides at `span_m >= hide_at_m` and restores below `hide_at_m * (1.0 - hysteresis)`. Pure.
+static func hysteresis_hidden(
+	span_m: float, currently_hidden: bool, hide_at_m: float, hysteresis: float = OVERVIEW_HYSTERESIS
+) -> bool:
+	if currently_hidden:
+		return span_m >= hide_at_m * (1.0 - hysteresis)
+	return span_m >= hide_at_m
+
+
+## Stateless overview grass keep curve: identical to keep_fraction() up to OVERVIEW_GRASS_START_M,
+## then ramps smoothly in 1 / STEPS increments down to 1 / STEPS before hitting 0.0 at
+## OVERVIEW_GRASS_END_M.
+static func _raw_overview_grass_keep(span_m: float, full_until: float = FULL_UNTIL_SIZE) -> float:
+	var base := keep_fraction(span_m, full_until)
+	if span_m <= OVERVIEW_GRASS_START_M:
+		return base
+	if span_m >= OVERVIEW_GRASS_END_M:
+		return 0.0
+	var t := clampf(
+		(span_m - OVERVIEW_GRASS_START_M) / (OVERVIEW_GRASS_END_M - OVERVIEW_GRASS_START_M),
+		0.0,
+		1.0
+	)
+	var eased := t * t * (3.0 - 2.0 * t)
+	var step := 1.0 / STEPS
+	return maxf(snappedf(lerpf(base, 0.0, eased), step), step)
+
+
+## Overview-aware grass keep fraction with 6% hysteresis (OVERVIEW_HYSTERESIS) across the overview
+## ramp (OVERVIEW_GRASS_START_M .. OVERVIEW_GRASS_END_M). Pass `current_keep < 0.0` for the
+## stateless curve, or the live `fraction` during zoom to prevent boundary flicker.
+static func overview_keep_fraction(
+	span_m: float, full_until: float = FULL_UNTIL_SIZE, current_keep: float = -1.0
+) -> float:
+	var out_keep := _raw_overview_grass_keep(span_m, full_until)
+	if current_keep < 0.0 or out_keep <= current_keep:
+		return out_keep
+	var base_here := keep_fraction(span_m, full_until)
+	if span_m <= OVERVIEW_GRASS_START_M and current_keep >= base_here:
+		return base_here
+	var shifted_span := span_m / (1.0 - OVERVIEW_HYSTERESIS)
+	if shifted_span <= OVERVIEW_GRASS_START_M:
+		return base_here
+	var in_keep := _raw_overview_grass_keep(shifted_span, full_until)
+	return maxf(in_keep, current_keep)
+
+
+## Vertical world span (m) of a perspective tabletop camera at `distance_m` with vertical FOV
+## `fov_deg` (inverse of PerspectiveOrbitView.distance_for_size). Pure.
+static func perspective_span_for_distance(distance_m: float, fov_deg: float) -> float:
+	if distance_m <= 0.0:
+		return 0.0
+	return 2.0 * distance_m * tan(deg_to_rad(clampf(fov_deg, 1.0, 179.0)) * 0.5)
+
+
+## Active vertical view span (m) driving overview culling for `camera`: orthographic Camera3D.size,
+## PerspectiveOrbitView's mirrored equivalent view height (camera.size), or 0.0 for street-level
+## EyeView (which never thins or culls).
+static func effective_camera_span(camera: Camera3D) -> float:
+	if camera == null or CameraRig.is_street_perspective(camera):
+		return 0.0
+	return maxf(camera.size, 0.0)
+
+
+## How many of `count` instances of a ground-cover chunk are drawn at `keep`: 0 when overview
+## culled (`keep <= 0.0`), all when `keep >= 1.0`, else ceil(count * keep) (at least 1).
 static func thinned_count(count: int, keep: float) -> int:
-	if count <= 0 or keep >= 1.0:
-		return maxi(count, 0)
+	if count <= 0 or keep <= 0.0:
+		return 0
+	if keep >= 1.0:
+		return count
 	return clampi(ceili(float(count) * keep), 1, count)
 
 
@@ -93,6 +190,36 @@ static func is_ground(chunk: MultiMeshInstance3D) -> bool:
 	return ground
 
 
+## True for a tiny non-structural ground-cover scatter chunk (pebbles, wildflowers, litter,
+## sprigs, small ferns). AuthoredScatter caches _META_TINY from the species' original mesh before
+## PainterGrassMarks can swap multimesh.mesh; GLB scatter chunks fall back to mesh AABB + name.
+static func is_tiny_ground_cover(chunk: MultiMeshInstance3D) -> bool:
+	if chunk.has_meta(_META_TINY):
+		return bool(chunk.get_meta(_META_TINY))
+	if chunk.multimesh == null or chunk.multimesh.mesh == null:
+		return false
+	var node_name := String(chunk.name)
+	if not node_name.contains(MULTIMESH_SUFFIX):
+		chunk.set_meta(_META_TINY, false)
+		return false
+	var cat := String(chunk.get_meta("wind_foliage_category", ""))
+	var aabb := chunk.multimesh.mesh.get_aabb()
+	var height := maxf(aabb.size.y, 0.0)
+	var footprint := maxf(aabb.size.x, aabb.size.z)
+	var tiny := ScatterChunker.is_tiny_ground_cover(cat, height, footprint, false, node_name)
+	chunk.set_meta(_META_TINY, tiny)
+	return tiny
+
+
+## Single conflict-free visibility rule combining tiny-cover hide and grass overview 0-cutoff.
+static func _chunk_should_be_visible(chunk: MultiMeshInstance3D) -> bool:
+	if is_tiny_ground_cover(chunk) and tiny_cover_hidden:
+		return false
+	if is_ground(chunk) and fraction <= 0.0:
+		return false
+	return true
+
+
 ## The visible_instance_count `chunk` should have now: all of its instances, except a
 ## ground-cover chunk at the current fraction. A ground chunk joins GROUP here.
 static func visible_count(chunk: MultiMeshInstance3D) -> int:
@@ -104,6 +231,25 @@ static func visible_count(chunk: MultiMeshInstance3D) -> int:
 	return thinned_count(count, fraction)
 
 
+## Registers `chunk` in its density/overview groups, ensures cast_shadow = OFF on tiny ground
+## cover, applies visible_instance_count and overview visibility, and returns the visible count.
+static func size_chunk(chunk: MultiMeshInstance3D) -> int:
+	var mm := chunk.multimesh
+	if mm == null:
+		return 0
+	var tiny := is_tiny_ground_cover(chunk)
+	if tiny:
+		if not chunk.is_in_group(TINY_GROUP):
+			chunk.add_to_group(TINY_GROUP)
+		if chunk.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var count := visible_count(chunk)
+	mm.visible_instance_count = count
+	if is_ground(chunk) or tiny:
+		chunk.visible = _chunk_should_be_visible(chunk)
+	return count
+
+
 ## Sizes every scatter chunk under `map_root` (the load-time pass: every node carrying the
 ## "wind_foliage_category" meta, deny-listed rocks included) and returns the ground chunks.
 static func apply(map_root: Node) -> int:
@@ -112,21 +258,20 @@ static func apply(map_root: Node) -> int:
 		if child is MultiMeshInstance3D and child.has_meta("wind_foliage_category"):
 			var chunk := child as MultiMeshInstance3D
 			if chunk.multimesh != null:
-				chunk.multimesh.visible_instance_count = visible_count(chunk)
+				size_chunk(chunk)
 				if is_ground(chunk):
 					ground += 1
 		ground += apply(child)
 	return ground
 
 
-## Moves the fraction to `keep` and re-sizes every ground chunk whose visible count changes;
-## returns how many it wrote. Does nothing when it is already there.
+## Moves the fraction to `keep` and re-sizes every ground chunk whose visible count or overview
+## visibility changes; returns how many it wrote. Does nothing when it is already there.
 static func set_fraction(tree: SceneTree, keep: float) -> int:
 	if is_equal_approx(keep, fraction):
 		return 0
 	fraction = keep
 	var written := 0
-	var full := keep >= 1.0
 	for node in tree.get_nodes_in_group(GROUP):
 		var chunk := node as MultiMeshInstance3D
 		if chunk == null:
@@ -134,13 +279,66 @@ static func set_fraction(tree: SceneTree, keep: float) -> int:
 		var mm := chunk.multimesh
 		if mm == null:
 			continue
-		var count := mm.instance_count
-		var want := (
-			maxi(count, 0)
-			if (count <= 0 or full)
-			else clampi(ceili(float(count) * keep), 1, count)
-		)
+		var want := thinned_count(mm.instance_count, keep)
+		var want_vis := _chunk_should_be_visible(chunk)
+		var changed := false
 		if mm.visible_instance_count != want:
 			mm.visible_instance_count = want
+			changed = true
+		if chunk.visible != want_vis:
+			chunk.visible = want_vis
+			changed = true
+		if changed:
 			written += 1
 	return written
+
+
+## Toggles overview hiding on all tiny ground-cover MultiMesh chunks; returns nodes updated.
+static func set_tiny_cover_hidden(tree: SceneTree, hidden: bool) -> int:
+	if hidden == tiny_cover_hidden:
+		return 0
+	tiny_cover_hidden = hidden
+	var written := 0
+	for node in tree.get_nodes_in_group(TINY_GROUP):
+		var chunk := node as MultiMeshInstance3D
+		if chunk == null:
+			continue
+		var want_vis := _chunk_should_be_visible(chunk)
+		if chunk.visible != want_vis:
+			chunk.visible = want_vis
+			written += 1
+	return written
+
+
+## Toggles overview hiding on all PainterDabs holder nodes (DABS_GROUP); returns nodes updated.
+static func set_dabs_hidden(tree: SceneTree, hidden: bool) -> int:
+	dabs_hidden = hidden
+	var written := 0
+	var want_vis := not hidden
+	for node in tree.get_nodes_in_group(DABS_GROUP):
+		var root := node as Node3D
+		if root != null and root.visible != want_vis:
+			root.visible = want_vis
+			written += 1
+	return written
+
+
+## Updates grass thinning, tiny ground-cover overview hiding and PainterDabs overview hiding from
+## camera vertical view span `span_m` (<= 0.0 for street-level EyeView restores 100% visibility).
+static func update_camera_span(
+	tree: SceneTree, span_m: float, full_until: float = FULL_UNTIL_SIZE
+) -> int:
+	if span_m <= 0.0:
+		return (
+			set_tiny_cover_hidden(tree, false)
+			+ set_fraction(tree, 1.0)
+			+ set_dabs_hidden(tree, false)
+		)
+	var next_tiny := hysteresis_hidden(span_m, tiny_cover_hidden, OVERVIEW_TINY_HIDE_M)
+	var next_keep := overview_keep_fraction(span_m, full_until, fraction)
+	var next_dabs := hysteresis_hidden(span_m, dabs_hidden, OVERVIEW_DABS_HIDE_M)
+	return (
+		set_tiny_cover_hidden(tree, next_tiny)
+		+ set_fraction(tree, next_keep)
+		+ set_dabs_hidden(tree, next_dabs)
+	)

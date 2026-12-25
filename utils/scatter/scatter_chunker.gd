@@ -80,6 +80,37 @@ const LARGE_MAP_EXTENT_M: float = 160.0
 const VERY_LARGE_MAP_EXTENT_M: float = 320.0
 const RENDER_FACTOR_MEDIUM: int = 2
 const RENDER_FACTOR_LARGE: int = 3
+## Base PainterDabs cell width (m) on maps smaller than VERY_LARGE_MAP_EXTENT_M.
+const DAB_BASE_CELL_M: float = 16.0
+## Bounding-size ceilings for tiny ground-cover scatter classification:
+## - Non-wind solids (pebbles, tiny stones): height <= 0.25 m and footprint <= 0.45 m.
+## - Wind-category "grass" low flora: flowers, flat litter (<= 0.22 m), compact sprigs/stubble
+##   (<= 0.36 m tall and <= 0.68 m wide), and named tiny flora (ferns, mushrooms, wildflowers)
+##   up to 0.60 m tall and 1.80 m wide. Wide meadow grass (Grass_Grass_*) stays out of tiny cover
+##   so it follows the smooth 50-130 m overview grass ramp.
+const TINY_SOLID_MAX_HEIGHT_M: float = 0.25
+const TINY_SOLID_MAX_FOOTPRINT_M: float = 0.45
+const TINY_FLAT_GRASS_MAX_HEIGHT_M: float = 0.22
+const TINY_COMPACT_GRASS_MAX_HEIGHT_M: float = 0.36
+const TINY_COMPACT_GRASS_MAX_FOOTPRINT_M: float = 0.68
+const TINY_NAMED_GRASS_MAX_HEIGHT_M: float = 0.60
+const TINY_NAMED_GRASS_MAX_FOOTPRINT_M: float = 1.80
+const _TINY_FLORA_TOKENS: PackedStringArray = [
+	"flower",
+	"wildflower",
+	"litter",
+	"stubble",
+	"sprig",
+	"fern",
+	"mushroom",
+	"pebble",
+	"daisy",
+	"poppy",
+	"bluebell",
+	"bellcluster",
+	"lavender",
+	"bloommound",
+]
 
 
 ## Integer multiple of CHUNK_SIZE_WORLD_UNITS used for render MultiMesh chunks on a map of
@@ -96,6 +127,54 @@ static func render_cell_factor_for_extent(extent_m: float) -> int:
 ## Render MultiMesh chunk width in world meters for a map of maximum extent `extent_m`.
 static func render_chunk_size_for_extent(extent_m: float) -> float:
 	return CHUNK_SIZE_WORLD_UNITS * float(render_cell_factor_for_extent(extent_m))
+
+
+## Adaptive PainterDabs cell width in world meters for a map of maximum extent `extent_m`:
+## keeps `base_cell_m` (16 m) below 320 m and steps up to 30 m on >= 320 m maps (cutting 512 m
+## max dab cells from 32x32 = 1,024 down to 18x18 = 324).
+static func dab_cell_size_for_extent(
+	extent_m: float, base_cell_m: float = DAB_BASE_CELL_M
+) -> float:
+	if extent_m >= VERY_LARGE_MAP_EXTENT_M:
+		return render_chunk_size_for_extent(extent_m)
+	return base_cell_m
+
+
+## True for tiny non-structural ground-cover scatter species (pebbles, wildflowers, litter,
+## stubble, sprigs, mushrooms, small ferns) that become sub-pixel at wide overview and should
+## never cast directional shadows. Trees, bushes, shrubs, climbers, boulders, medium rocks, logs,
+## stumps, structures, cliffs and tokens always return false.
+static func is_tiny_ground_cover(
+	wind_category: String,
+	height_m: float,
+	footprint_m: float,
+	is_flower: bool = false,
+	name_hint: String = ""
+) -> bool:
+	if wind_category == "tree" or wind_category == "climber":
+		return false
+	if height_m <= 0.0 and footprint_m <= 0.0:
+		return false
+	if wind_category == "grass":
+		if is_flower:
+			return true
+		if height_m <= TINY_FLAT_GRASS_MAX_HEIGHT_M:
+			return true
+		if (
+			height_m <= TINY_COMPACT_GRASS_MAX_HEIGHT_M
+			and footprint_m <= TINY_COMPACT_GRASS_MAX_FOOTPRINT_M
+		):
+			return true
+		if (
+			height_m <= TINY_NAMED_GRASS_MAX_HEIGHT_M
+			and footprint_m <= TINY_NAMED_GRASS_MAX_FOOTPRINT_M
+		):
+			var lower := name_hint.to_lower()
+			for token in _TINY_FLORA_TOKENS:
+				if lower.contains(token):
+					return true
+		return false
+	return height_m <= TINY_SOLID_MAX_HEIGHT_M and footprint_m <= TINY_SOLID_MAX_FOOTPRINT_M
 
 
 ## Maps a 10 m brush regen cell to its enclosing render MultiMesh cell for `factor` (>= 1).
