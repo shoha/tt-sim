@@ -252,6 +252,15 @@ func set_update(mode: SubViewport.UpdateMode) -> void:
 			vp.render_target_update_mode = mode
 
 
+## Map-frame XZ rectangle of a terrain ground node, honoring per-instance custom_aabb (shared
+## GroundGrid meshes) and non-identity node transforms.
+static func node_xz_rect(mi: MeshInstance3D) -> Rect2:
+	var aabb := mi.custom_aabb if mi.custom_aabb != AABB() else mi.get_aabb()
+	if mi.transform != Transform3D.IDENTITY:
+		aabb = mi.transform * aabb
+	return Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z)
+
+
 func _index_sources(terrain: AuthoredTerrain) -> void:
 	_src_nodes.clear()
 	_src_rects.clear()
@@ -260,16 +269,14 @@ func _index_sources(terrain: AuthoredTerrain) -> void:
 	if terrain.ground_grid != null:
 		for mi: MeshInstance3D in terrain.ground_grid.tiles().values():
 			if mi != null and mi.mesh != null:
-				var aabb := mi.get_aabb()
 				_src_nodes.append(mi)
-				_src_rects.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
+				_src_rects.append(node_xz_rect(mi))
 		return
 	for cell: Vector2i in terrain.chunk_cells():
 		var mi := terrain.get_chunk(cell)
 		if mi != null and mi.mesh != null:
-			var aabb := mi.get_aabb()
 			_src_nodes.append(mi)
-			_src_rects.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
+			_src_rects.append(node_xz_rect(mi))
 
 
 func _sync_pool(rect: Rect2) -> void:
@@ -315,6 +322,14 @@ func _sync_pool(rect: Rect2) -> void:
 				mi.mesh = src.mesh
 			if mi.transform != src.transform:
 				mi.transform = src.transform
+			if mi.custom_aabb != src.custom_aabb:
+				mi.custom_aabb = src.custom_aabb
+			var src_tile: Variant = src.get_instance_shader_parameter(&"grid_tile")
+			if src_tile != null:
+				if mi.get_instance_shader_parameter(&"grid_tile") != src_tile:
+					mi.set_instance_shader_parameter(&"grid_tile", src_tile)
+			elif mi.get_instance_shader_parameter(&"grid_tile") != null:
+				mi.set_instance_shader_parameter(&"grid_tile", Vector4.ZERO)
 			if not mi.visible:
 				mi.visible = true
 			out_k += 1

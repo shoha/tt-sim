@@ -15,6 +15,17 @@ const MAX_FRAMES := 600
 const DABS := 24
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
+var _prev_mirrors := false
+
+
+func before_each() -> void:
+	_prev_mirrors = GroundGrid.keep_layer_mirrors_for_tests
+	GroundGrid.keep_layer_mirrors_for_tests = true
+
+
+func after_each() -> void:
+	GroundGrid.keep_layer_mirrors_for_tests = _prev_mirrors
+
 
 func _settle(s: TerraSession) -> bool:
 	for i in MAX_FRAMES:
@@ -42,7 +53,7 @@ func _broken(grid: GroundGrid, derive: RefCounted) -> Array[String]:
 		if tile == null:
 			continue
 		var span: Vector2 = derive.call("tile_range", t, 2)
-		var aabb := (tile.mesh as ArrayMesh).custom_aabb
+		var aabb := tile.custom_aabb
 		# The AABB stores the size (hi - lo), so its end is hi to a float's rounding.
 		var off := absf(aabb.end.y - span.y) > 1e-5 * maxf(1.0, absf(span.y))
 		if aabb.position.y != span.x or off or grid.tile_span(t) != span:
@@ -178,7 +189,9 @@ func test_the_air_leaves_carved_water_beds_out_of_its_low() -> void:
 	# A river carves tile 2's bed to -1.7 m, its level 0.8 m below the banks.
 	ranges[2] = Vector2(-1.7, 0.5)
 	var wet := PackedByteArray([0, 0, 1, 0])
-	assert_eq(GroundGrid.air_span(ranges, tiles, wet, -0.8), Vector2(0.0, 1.5), "the bed is left out")
+	assert_eq(
+		GroundGrid.air_span(ranges, tiles, wet, -0.8), Vector2(0.0, 1.5), "the bed is left out"
+	)
 	# The same ground without the wet flag is a dry dig: the air follows it.
 	var dry := PackedByteArray([0, 0, 0, 0])
 	assert_eq(GroundGrid.air_span(ranges, tiles, dry, INF), Vector2(-1.7, 1.5), "a dig is counted")
@@ -230,10 +243,15 @@ func test_the_air_leaves_a_carved_bank_shoulder_out() -> void:
 	var wet := PackedByteArray([0, 1, 0, 0, 0, 0, 0, 0, 0])
 	var tiles := PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
 	assert_almost_eq(
-		GroundGrid.air_span(ranges, tiles, wet, -0.8).x, -0.34, 1e-5, "wet flags alone: the shoulder"
+		GroundGrid.air_span(ranges, tiles, wet, -0.8).x,
+		-0.34,
+		1e-5,
+		"wet flags alone: the shoulder"
 	)
 	var near := GroundGrid.wet_reach(wet, 3)
-	assert_eq(GroundGrid.air_span(ranges, tiles, near, -0.8), Vector2(0.0, 1.0), "shoulder left out")
+	assert_eq(
+		GroundGrid.air_span(ranges, tiles, near, -0.8), Vector2(0.0, 1.0), "shoulder left out"
+	)
 
 
 func test_a_dry_dig_and_a_hill_still_move_the_air_beside_water() -> void:

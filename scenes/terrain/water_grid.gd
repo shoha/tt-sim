@@ -36,8 +36,13 @@ const APRON := TILE + 2
 const KIND_WATER := 7
 ## The painted water material's per-instance switch and its uniforms (painter_water.gdshader).
 const ON_UNIFORM := &"wg_on"
+const TILE_UNIFORM := &"wg_tile"
 const LAYERS_UNIFORM := &"wg_layers"
 const TILES_X_UNIFORM := &"wg_tiles_x"
+## Sparse layer-pool sizing: layer 0 holds the tx x ty tile-to-slot LUT; layers 1..cap-1 hold
+## only wet tiles (tile_has_water == true). Grows by 2x on demand, capped at Metal's 2,048 limit.
+const INITIAL_POOL_LAYERS := 16
+const MAX_POOL_LAYERS := 2048
 ## How far above and below a tile's ground its AABB reaches (the water stands within it).
 const AABB_PAD_M := 20.0
 ## The grid's process priority: after the lockstep's Joiner (900) and every install of the painted
@@ -79,15 +84,24 @@ static var _fade_usec := 0
 static var _fade_gen := 0
 ## The handed layers a release's fade still reads, kept alive until it ends.
 static var _fading_layers: Texture2DArray = null
-## One layer array kept from grid to grid. live_water_tex is a global texture, and setting a
-## global texture (a new array, or the same one again) marks every material that reads it dirty:
-## every scatter plant's (live_water_hide), whose uniform sets a new array per grid rebuilt in the
-## two frames after each press (frame setup 2.5 and 13.6 ms, draws 18 and 29 ms). A new grid with
-## the same tile count refills this array in place (only the layers whose bytes differ) and the
-## global is set only when the array itself changes (a new map).
-static var _shared: Texture2DArray = null
-## The image each shared layer holds (the grid standing on the array writes it through _images).
+## One sparse layer pool kept from grid to grid. live_water_tex is a global texture, and setting
+## a global texture marks every scatter plant material dirty. Layer 0 holds the tx x ty tile-to-
+## slot LUT (0 = dry, >= 1 = wet layer index); layers 1..capacity-1 hold ONLY wet tiles.
+static var _shared: Texture2DArray = null:
+	set(value):
+		_shared = value
+		if value == null:
+			_clear_sparse_pool()
+## Retained empty for legacy teardown callers; sparse CPU images live in _shared_wet (wet only).
 static var _shared_images: Array[Image] = []
+static var _shared_wet: Dictionary[int, Image] = {}
+static var _shared_slots: Dictionary[int, int] = {}
+static var _shared_free := PackedInt32Array()
+static var _shared_next_slot := 1
+static var _shared_capacity := 0
+static var _shared_tx := 0
+static var _shared_ty := 0
+static var _shared_lut := PackedFloat32Array()
 ## The instance id of the derive the shared layers follow (follows()).
 static var _shared_owner := 0
 ## The array live_water_tex was last set to.
@@ -102,12 +116,14 @@ var last_layers := 0
 var behind := Callable()
 
 var _layers: Texture2DArray = null
-## The image each layer holds now (the bytes the grid law compares).
-var _images: Array[Image] = []
+## Active wet tile index -> uploaded RGF Image (reference to _shared_wet).
+var _wet_images: Dictionary[int, Image] = {}
 var _material: ShaderMaterial = null
 ## True when _material is the painted water's (shared: its tiles set ON_UNIFORM per instance).
 var _painted := false
 var _tiles: Dictionary[int, MeshInstance3D] = {}
+## Shared flat unit ArrayMesh per Vector2i(dx_samples, dz_samples) (freed with this grid).
+var _unit_meshes: Dictionary = {}
 var _tx := 0
 var _ty := 0
 var _w := 0
@@ -144,19 +160,27 @@ static func of(terrain: Node3D) -> WaterGrid:
 	return terrain.get_node_or_null(NAME) as WaterGrid if terrain != null else null
 
 
-## A landing: re-uploads the layer of every tile `wl_rect` (derive samples) touches and shows the
-## wet ones. Returns the layers uploaded.
+## A landing: re-uploads the sparse layer of every wet tile `wl_rect` (derive samples) touches,
+## reclaims any tile that dried out, and allocates/frees mesh nodes only for wet tiles.
 func upload(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var started := Time.get_ticks_usec()
 	var tiles := _tiles_in(wl_rect.grow(1) if wl_rect.has_area() else wl_rect)
+	var prev_shared := _shared
+	var uploaded := _sync_shared_tiles(tiles, derive)
+	if _shared != prev_shared and _shared != null:
+		_layers = _shared
+		_wet_images = _shared_wet
+		if _material != null and _material.get_shader_parameter(LAYERS_UNIFORM) != _layers:
+			_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
+		if plants_on and _layers != _global_layers:
+			RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
+			_global_layers = _layers
 	for t in tiles:
-		_images[t] = _image(derive, t)
-		_layers.update_layer(_images[t], t)
 		_show(t, derive.tile_has_water(t), derive)
-	layers_uploaded += tiles.size()
-	last_layers = tiles.size()
+	layers_uploaded += uploaded
+	last_layers = uploaded
 	last_upload_usec = Time.get_ticks_usec() - started
-	return tiles.size()
+	return uploaded
 
 
 ## Tiles drawn now (tests, the probe's log).
@@ -165,6 +189,49 @@ func shown() -> int:
 	for t in _tiles:
 		n += 1 if _tiles[t].visible else 0
 	return n
+
+
+## Number of allocated MeshInstance3D tile nodes (sparse: equals wet tiles only).
+func allocated_tile_nodes() -> int:
+	return _tiles.size()
+
+
+## Number of unique shared unit ArrayMesh resources cached by this grid.
+func shared_mesh_count() -> int:
+	return _unit_meshes.size()
+
+
+## Active wet tile count currently resident in the sparse GPU layer pool.
+static func active_wet_layers() -> int:
+	return _shared_slots.size()
+
+
+## Total layers currently allocated in the sparse GPU Texture2DArray (layer 0 LUT + wet slots).
+static func allocated_pool_layers() -> int:
+	return _shared_capacity
+
+
+## Sparse 1-based layer slot for tile `t`, or 0 when dry.
+static func slot_of_tile(t: int) -> int:
+	return int(_shared_slots.get(t, 0))
+
+
+## Total CPU bytes held by wet tile Images in the sparse pool (0 on dry maps).
+static func mirror_memory_bytes() -> int:
+	var total := 0
+	for img: Image in _shared_wet.values():
+		if img != null:
+			total += img.get_data_size()
+	return total
+
+
+## Clears the shared sparse pool and global bindings (tests and clean teardown).
+static func reset_shared() -> void:
+	_handed_layers = null
+	_fading_layers = null
+	_global_layers = null
+	_shared = null
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, null)
 
 
 ## Draws this frame only while `behind` says the painted water is behind the ground (see the
@@ -181,9 +248,10 @@ func is_painted() -> bool:
 	return _painted
 
 
-## The layer of tile `t` as uploaded (tests: the kind 7 bytes as an RGF image), or null.
+## The layer of wet tile `t` as uploaded (tests: the kind 7 bytes as an RGF image), or null when
+## tile `t` is dry (sparse pool allocates no layer or CPU image for dry tiles).
 func layer(t: int) -> Image:
-	return _images[t] if t >= 0 and t < _images.size() else null
+	return _wet_images.get(t, null)
 
 
 func _build(derive: TerraDeriveFace, painted: ShaderMaterial = null) -> void:
@@ -206,57 +274,249 @@ func _build(derive: TerraDeriveFace, painted: ShaderMaterial = null) -> void:
 		_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
 	if _material.get_shader_parameter(TILES_X_UNIFORM) != _tx:
 		_material.set_shader_parameter(TILES_X_UNIFORM, _tx)
-	for t in _tx * _ty:
-		if derive.tile_has_water(t):
-			_show(t, true, derive)
+	for t: int in _shared_slots:
+		_show(t, true, derive)
 
 
-## The layers from `derive`: the shared array, as the landings have kept it, or refilled when it
-## follows another derive.
+## The layers from `derive`: the shared sparse array, as the landings have kept it, or refilled
+## when it follows another derive.
 func _build_layers(derive: TerraDeriveFace) -> void:
 	if not follows(derive):
 		_fill_shared(derive)
 	_layers = _shared
-	_images = _shared_images
+	_wet_images = _shared_wet
 
 
-## Makes the shared layers hold `derive`'s water (see `_shared`): refilled in place where a layer's
-## bytes changed when the tile count matches, else made new. Returns the layers written.
+static func _clear_sparse_pool() -> void:
+	_shared_images.clear()
+	_shared_wet.clear()
+	_shared_slots.clear()
+	_shared_free = PackedInt32Array()
+	_shared_next_slot = 1
+	_shared_capacity = 0
+	_shared_tx = 0
+	_shared_ty = 0
+	_shared_lut = PackedFloat32Array()
+	_shared_owner = 0
+
+
+static func _pool_capacity(need: int) -> int:
+	var cap := INITIAL_POOL_LAYERS
+	var target := maxi(need, 2)
+	while cap < target and cap < MAX_POOL_LAYERS:
+		cap <<= 1
+	return mini(cap, MAX_POOL_LAYERS)
+
+
+static func _lut_set(t: int, slot: int) -> void:
+	if _shared_tx <= 0:
+		return
+	var lx := t % _shared_tx
+	var ly := t / _shared_tx
+	if lx >= 0 and ly >= 0 and lx < APRON and ly < APRON:
+		_shared_lut[(ly * APRON + lx) * 2] = float(slot)
+
+
+static func _lut_image() -> Image:
+	if _shared_lut.size() != APRON * APRON * 2:
+		_shared_lut.resize(APRON * APRON * 2)
+		_shared_lut.fill(0.0)
+	return Image.create_from_data(
+		APRON, APRON, false, Image.FORMAT_RGF, _shared_lut.to_byte_array()
+	)
+
+
+static func _alloc_slot() -> int:
+	if not _shared_free.is_empty():
+		var last := _shared_free.size() - 1
+		var slot := _shared_free[last]
+		_shared_free.resize(last)
+		return slot
+	if _shared_next_slot < _shared_capacity:
+		var slot := _shared_next_slot
+		_shared_next_slot += 1
+		return slot
+	return 0
+
+
+static func _grow_shared_pool(need: int) -> void:
+	var new_cap := _pool_capacity(need)
+	if new_cap <= _shared_capacity and _shared != null:
+		return
+	var empty_img := Image.create_empty(APRON, APRON, false, Image.FORMAT_RGF)
+	var imgs: Array[Image] = []
+	imgs.resize(new_cap)
+	imgs.fill(empty_img)
+	imgs[0] = _lut_image()
+	for t: int in _shared_slots:
+		var s := _shared_slots[t]
+		var img: Image = _shared_wet.get(t, null)
+		if s > 0 and s < new_cap and img != null:
+			imgs[s] = img
+	var grown := Texture2DArray.new()
+	grown.create_from_images(imgs)
+	_shared = grown
+	_shared_capacity = new_cap
+	if _global_layers != null:
+		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _shared)
+		_global_layers = _shared
+
+
+## Makes the shared sparse pool hold `derive`'s wet tiles only: refills in place when capacity
+## suffices (preserving `live_water_tex` identity so plant uniform sets do not rebuild), else
+## allocates a compact power-of-two Texture2DArray. Returns wet layers written.
 static func _fill_shared(derive: TerraDeriveFace) -> int:
-	var n := derive.tiles_x() * derive.tiles_y()
-	var fresh: Array[Image] = []
-	for t in n:
-		fresh.append(_image(derive, t))
-	if _shared != null and _shared_images.size() == n:
+	var tx := derive.tiles_x()
+	var ty := derive.tiles_y()
+	var total := tx * ty
+	var wet_ids := PackedInt32Array()
+	var fresh_wet: Dictionary[int, Image] = {}
+	for t in total:
+		if derive.tile_has_water(t):
+			wet_ids.append(t)
+			fresh_wet[t] = _image(derive, t)
+	var need := mini(wet_ids.size() + 1, MAX_POOL_LAYERS)
+	if _shared != null and _shared_capacity >= need:
+		var dims_changed := _shared_tx != tx or _shared_ty != ty
+		if dims_changed:
+			_shared_tx = tx
+			_shared_ty = ty
+			_shared_lut.resize(APRON * APRON * 2)
+			_shared_lut.fill(0.0)
+			_shared_wet.clear()
+			_shared_slots.clear()
+			_shared_free = PackedInt32Array()
+			_shared_next_slot = 1
+		var lut_dirty := dims_changed
+		var stale: Array[int] = []
+		for old_t: int in _shared_slots:
+			if not fresh_wet.has(old_t):
+				stale.append(old_t)
+		for old_t in stale:
+			var old_slot := _shared_slots[old_t]
+			_shared_slots.erase(old_t)
+			_shared_wet.erase(old_t)
+			_shared_free.append(old_slot)
+			_lut_set(old_t, 0)
+			lut_dirty = true
 		var written := 0
-		for t in n:
-			if fresh[t].get_data() != _shared_images[t].get_data():
-				_shared_images[t] = fresh[t]
-				_shared.update_layer(fresh[t], t)
+		for t in wet_ids:
+			var img := fresh_wet[t]
+			if _shared_slots.has(t):
+				var s := _shared_slots[t]
+				var prev_img: Image = _shared_wet.get(t, null)
+				if prev_img == null or prev_img.get_data() != img.get_data():
+					_shared_wet[t] = img
+					_shared.update_layer(img, s)
+					written += 1
+			else:
+				var s := _alloc_slot()
+				if s <= 0:
+					continue
+				_shared_slots[t] = s
+				_shared_wet[t] = img
+				_lut_set(t, s)
+				_shared.update_layer(img, s)
+				lut_dirty = true
 				written += 1
+		if lut_dirty:
+			_shared.update_layer(_lut_image(), 0)
 		_shared_owner = derive.get_instance_id()
 		return written
-	_shared = Texture2DArray.new()
-	_shared.create_from_images(fresh)
-	_shared_images = fresh
+	var cap := _pool_capacity(need)
+	_shared_tx = tx
+	_shared_ty = ty
+	_shared_lut.resize(APRON * APRON * 2)
+	_shared_lut.fill(0.0)
+	_shared_wet.clear()
+	_shared_slots.clear()
+	_shared_free = PackedInt32Array()
+	_shared_next_slot = 1
+	var empty_img := Image.create_empty(APRON, APRON, false, Image.FORMAT_RGF)
+	var imgs: Array[Image] = []
+	imgs.resize(cap)
+	imgs.fill(empty_img)
+	for t in wet_ids:
+		if _shared_next_slot >= cap:
+			break
+		var s := _shared_next_slot
+		_shared_next_slot += 1
+		var img := fresh_wet[t]
+		_shared_slots[t] = s
+		_shared_wet[t] = img
+		_lut_set(t, s)
+		imgs[s] = img
+	imgs[0] = _lut_image()
+	var tex := Texture2DArray.new()
+	tex.create_from_images(imgs)
+	_shared = tex
+	_shared_capacity = cap
 	_shared_owner = derive.get_instance_id()
-	return n
+	return _shared_slots.size()
 
 
-## True when the shared layers hold `derive`'s water as of its last landing: filled from it and
-## kept up by every landing since (follow_shared). A session keeps one derive for its life.
+## Incrementally syncs `tiles` in the shared sparse pool from `derive`: reclaims newly-dry slots
+## first, grows capacity only if active wet tiles overflow, uploads only wet tiles, and updates
+## the Layer-0 LUT when any slot mapping changed. Returns count of wet or transitioned tiles.
+static func _sync_shared_tiles(tiles: PackedInt32Array, derive: TerraDeriveFace) -> int:
+	if _shared == null or tiles.is_empty():
+		return 0
+	var wet_list := PackedInt32Array()
+	var lut_dirty := false
+	var touched := 0
+	for t in tiles:
+		if derive.tile_has_water(t):
+			wet_list.append(t)
+		elif _shared_slots.has(t):
+			var old_slot := _shared_slots[t]
+			_shared_slots.erase(t)
+			_shared_wet.erase(t)
+			_shared_free.append(old_slot)
+			_lut_set(t, 0)
+			lut_dirty = true
+			touched += 1
+	var newly_wet := 0
+	for t in wet_list:
+		if not _shared_slots.has(t):
+			newly_wet += 1
+	var avail := _shared_free.size() + (_shared_capacity - _shared_next_slot)
+	if newly_wet > avail:
+		_grow_shared_pool(_shared_slots.size() + newly_wet + 1)
+	for t in wet_list:
+		var slot: int
+		if _shared_slots.has(t):
+			slot = _shared_slots[t]
+		else:
+			slot = _alloc_slot()
+			if slot <= 0:
+				continue
+			_shared_slots[t] = slot
+			_lut_set(t, slot)
+			lut_dirty = true
+		var img := _image(derive, t)
+		_shared_wet[t] = img
+		_shared.update_layer(img, slot)
+		touched += 1
+	if lut_dirty:
+		_shared.update_layer(_lut_image(), 0)
+	return touched
+
+
+## True when the shared sparse layers hold `derive`'s water as of its last landing: filled from
+## it and kept up by every landing since (follow_shared).
 static func follows(derive: TerraDeriveFace) -> bool:
 	return (
 		_shared != null
 		and derive != null
 		and _shared_owner == derive.get_instance_id()
-		and _shared_images.size() == derive.tiles_x() * derive.tiles_y()
+		and _shared_tx == derive.tiles_x()
+		and _shared_ty == derive.tiles_y()
 	)
 
 
 ## A landing while no grid stands (TerraBridge._follow_tiles, prepare): re-uploads the shared
-## layers of every tile `wl_rect` (derive samples) touches, as upload() does for a standing grid.
-## Nothing when they follow another derive. Returns the layers uploaded.
+## sparse layers of every tile `wl_rect` (derive samples) touches, as upload() does for a standing
+## grid. Nothing when they follow another derive. Returns the layers uploaded.
 static func follow_shared(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	if not wl_rect.has_area() or not follows(derive):
 		return 0
@@ -269,14 +529,11 @@ static func follow_shared(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var t1 := Vector2i(
 		clampi((r.end.x - 1) / TILE, 0, tx - 1), clampi((r.end.y - 1) / TILE, 0, ty - 1)
 	)
-	var n := 0
+	var tiles := PackedInt32Array()
 	for y in range(t0.y, t1.y + 1):
 		for x in range(t0.x, t1.x + 1):
-			var t := y * tx + x
-			_shared_images[t] = _image(derive, t)
-			_shared.update_layer(_shared_images[t], t)
-			n += 1
-	return n
+			tiles.append(y * tx + x)
+	return _sync_shared_tiles(tiles, derive)
 
 
 ## The water's layers made at map load from `derive` (PainterWaterWarm) and the plants' global
@@ -296,8 +553,10 @@ static func prime(derive: TerraDeriveFace, painted: Material = null) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and not _handed:
-		_set_plant_hide(false)
+	if what == NOTIFICATION_PREDELETE:
+		_unit_meshes.clear()
+		if not _handed:
+			_set_plant_hide(false)
 
 
 ## Hands the plants' give-way over (TerraBridge.drop): the globals stay on this grid's layers,
@@ -435,14 +694,16 @@ func deep_at(at: Vector2) -> bool:
 	return depth_at(at) >= ScatterHide.DEPTH_M
 
 
-## The water's depth in the layers as uploaded at the derive sample nearest map point `at` (0 off
-## the grid).
+## The water's depth in the sparse layers as uploaded at the derive sample nearest map point `at`
+## (0 off the grid or on any dry tile without an allocated layer).
 func depth_at(at: Vector2) -> float:
 	var s := Vector2i(((at - _origin) / _step).round())
 	if s.x < 0 or s.y < 0 or s.x >= _w or s.y >= _h:
 		return 0.0
 	var t := s / TILE
-	var img := _images[t.y * _tx + t.x]
+	var img: Image = _wet_images.get(t.y * _tx + t.x, null)
+	if img == null:
+		return 0.0
 	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g
 
 
@@ -470,22 +731,36 @@ static func _image(derive: TerraDeriveFace, t: int) -> Image:
 
 
 func _show(t: int, wet: bool, derive: TerraDeriveFace) -> void:
-	if wet and not _tiles.has(t):
+	if not wet:
+		var dead: MeshInstance3D = _tiles.get(t, null)
+		if dead != null:
+			_tiles.erase(t)
+			if dead.get_parent() == self:
+				remove_child(dead)
+			dead.free()
+		return
+	var slot := int(_shared_slots.get(t, 0))
+	if slot <= 0:
+		return
+	if not _tiles.has(t):
 		var node := _make_tile(t)
 		if node == null:
 			return
 		_tiles[t] = node
-	var tile: MeshInstance3D = _tiles.get(t, null)
-	if tile == null:
-		return
-	tile.visible = wet
-	if wet:
-		var span := derive.tile_range(t, 2)
-		var flat := tile.mesh.get_aabb()
-		(tile.mesh as ArrayMesh).custom_aabb = AABB(
-			Vector3(flat.position.x, span.x - AABB_PAD_M, flat.position.z),
-			Vector3(flat.size.x, span.y - span.x + 2.0 * AABB_PAD_M, flat.size.z)
-		)
+	var tile: MeshInstance3D = _tiles[t]
+	var i0 := (t % _tx) * TILE
+	var j0 := (t / _tx) * TILE
+	var i1 := mini(i0 + TILE, _w - 1)
+	var j1 := mini(j0 + TILE, _h - 1)
+	var x0 := _origin.x + i0 * _step.x
+	var z0 := _origin.y + j0 * _step.y
+	tile.visible = true
+	tile.set_instance_shader_parameter(TILE_UNIFORM, Vector4(x0, z0, float(slot), 1.0))
+	var span := derive.tile_range(t, 2)
+	tile.custom_aabb = AABB(
+		Vector3(x0, span.x - AABB_PAD_M, z0),
+		Vector3((i1 - i0) * _step.x, span.y - span.x + 2.0 * AABB_PAD_M, (j1 - j0) * _step.y)
+	)
 
 
 ## The tiles `rect` (derive samples) touches (none for an empty rect).
@@ -505,37 +780,38 @@ func _tiles_in(rect: Rect2i) -> PackedInt32Array:
 	return out
 
 
-## The tile's static grid (GroundGrid._make_tile's layout), its tile index in UV2.x; null for a tile
-## with no area.
-func _make_tile(t: int) -> MeshInstance3D:
-	var i0 := (t % _tx) * TILE
-	var j0 := (t / _tx) * TILE
-	var i1 := mini(i0 + TILE, _w - 1)
-	var j1 := mini(j0 + TILE, _h - 1)
-	if i1 <= i0 or j1 <= j0:
-		return null
-	var columns := (i1 - i0) / 2 + 1
-	var rows := (j1 - j0) / 2 + 1
+## Shared flat unit grid mesh for a wet tile spanning `dx x dz` derive samples (reused across all
+## wet tiles of the same size; per-instance `wg_tile` provides map origin and sparse layer slot).
+func _get_unit_mesh(dx: int, dz: int) -> ArrayMesh:
+	var key := Vector2i(dx, dz)
+	var cached: Variant = _unit_meshes.get(key, null)
+	if cached != null:
+		return cached as ArrayMesh
+	var columns := dx / 2 + 1
+	var rows := dz / 2 + 1
+	var vcount := columns * rows
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var tile_uv := PackedVector2Array()
-	vertices.resize(columns * rows)
-	uvs.resize(columns * rows)
-	tile_uv.resize(columns * rows)
+	vertices.resize(vcount)
+	uvs.resize(vcount)
+	tile_uv.resize(vcount)
 	for row in rows:
-		var gz := mini(j0 + row * 2, j1)
+		var lz := mini(row * 2, dz)
+		var z_m := lz * _step.y
+		var base := row * columns
 		for column in columns:
-			var gx := mini(i0 + column * 2, i1)
-			var i := row * columns + column
-			vertices[i] = Vector3(_origin.x + gx * _step.x, 0.0, _origin.y + gz * _step.y)
-			uvs[i] = Vector2(gx, gz)
-			tile_uv[i] = Vector2(t, 0.0)
+			var lx := mini(column * 2, dx)
+			var i := base + column
+			vertices[i] = Vector3(lx * _step.x, 0.0, z_m)
+			uvs[i] = Vector2(lx, lz)
 	var indices := PackedInt32Array()
 	indices.resize((columns - 1) * (rows - 1) * 6)
 	var k := 0
 	for row in rows - 1:
+		var r0 := row * columns
 		for column in columns - 1:
-			var a := row * columns + column
+			var a := r0 + column
 			indices[k] = a
 			indices[k + 1] = a + 1
 			indices[k + 2] = a + columns
@@ -552,9 +828,21 @@ func _make_tile(t: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, _material)
+	_unit_meshes[key] = mesh
+	return mesh
+
+
+## Creates one sparse wet tile MeshInstance3D backed by the shared unit mesh; null for zero area.
+func _make_tile(t: int) -> MeshInstance3D:
+	var i0 := (t % _tx) * TILE
+	var j0 := (t / _tx) * TILE
+	var i1 := mini(i0 + TILE, _w - 1)
+	var j1 := mini(j0 + TILE, _h - 1)
+	if i1 <= i0 or j1 <= j0:
+		return null
 	var node := MeshInstance3D.new()
 	node.name = "%s%d" % [TILE_PREFIX, t]
-	node.mesh = mesh
+	node.mesh = _get_unit_mesh(i1 - i0, j1 - j0)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.set_meta(Constants.BOUNDS_EXEMPT_META, true)
 	add_child(node)

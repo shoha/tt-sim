@@ -18,6 +18,16 @@ const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const MAX_LAYERS_METAL := 2048
 const MAX_CLIPMAP_VRAM_BYTES := 96 * 1024 * 1024
 
+var _prev_mirrors := false
+
+
+func before_each() -> void:
+	_prev_mirrors = GroundGrid.keep_layer_mirrors_for_tests
+
+
+func after_each() -> void:
+	GroundGrid.keep_layer_mirrors_for_tests = _prev_mirrors
+
 
 func _doc_512m_plan(doc_side: int = 2049, extent_m: float = 512.0) -> Dictionary:
 	var step := Vector2(extent_m / float(doc_side - 1), extent_m / float(doc_side - 1))
@@ -139,6 +149,7 @@ func test_tiled_shd_and_zone_layers_match_whole_maps_and_skip_whole_map_uploads(
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
+	GroundGrid.keep_layer_mirrors_for_tests = true
 	var rig := await TerraRig.build(self)
 	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
 	var grid := terrain.ground_grid

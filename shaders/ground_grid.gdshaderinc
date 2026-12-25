@@ -19,6 +19,8 @@ const int GRID_TILE = 128;
 const int GRID_DOC_TILE = 64;
 
 uniform bool ground_grid = false;
+// Per-tile derive sample origin in xy (shared unit meshes; default 0 preserves global-UV meshes).
+instance uniform vec4 grid_tile = vec4(0.0);
 uniform sampler2DArray grid_h2 : filter_nearest, repeat_disable;
 uniform sampler2DArray grid_rf : filter_nearest, repeat_disable;
 uniform int grid_tiles_x = 1;

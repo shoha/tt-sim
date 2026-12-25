@@ -53,6 +53,10 @@ static func apply(
 		chunk.add_child(twin, false, Node.INTERNAL_MODE_BACK)
 	twin.material_override = material if material != null else _caster_material()
 	twin.mesh = chunk.mesh
+	twin.custom_aabb = chunk.custom_aabb
+	var grid_tile: Variant = chunk.get_instance_shader_parameter(&"grid_tile")
+	if grid_tile != null:
+		twin.set_instance_shader_parameter(&"grid_tile", grid_tile)
 	twin.visible = true
 
 
