@@ -52,7 +52,7 @@ const SKINNED_FACE_ACCESSORY_IDS: PackedStringArray = ["visor_scifi"]
 ## Wardrobe slots that gently ease the stage camera to a face/head Portrait view.
 const PORTRAIT_WARDROBE_SLOTS := ["hair", "facial_hair", "head", "accessory"]
 ## Prop slots that gently ease the stage camera to Portrait view.
-const PORTRAIT_PROP_SLOTS := ["head", "head_feature", "face_accessory"]
+const PORTRAIT_PROP_SLOTS := ["head", "head_feature", "face_accessory", "ear_accessory"]
 ## Body sliders that gently ease the stage camera to Portrait vs Full-Body.
 const PORTRAIT_SLIDERS := ["demeanor"]
 
@@ -97,6 +97,7 @@ var wardrobe_rows: Dictionary = {}
 var prop_rows: Dictionary = {}
 var headgear_tiles: TileRow
 var face_style_pills: SegmentPills
+var hair_filter_pills: SegmentPills
 var face_accessory_tiles: TileRow
 var face_mark_tiles: TileRow
 var clothing_filter_pills: SegmentPills
@@ -319,6 +320,20 @@ func pick_prop(slot_id: String, prop_id: String) -> void:
 		garments.erase("head")
 	elif slot_id == "face_accessory" and not prop_id.is_empty():
 		garments.erase("accessory")
+	elif slot_id == "weapon_main" and not prop_id.is_empty():
+		props.erase("aid_crutch_r")
+		if CharacterCreatorRecipe.is_two_handed_prop(prop_id):
+			props.erase("aid_crutch_l")
+			props.erase("weapon_offhand")
+	elif slot_id == "weapon_offhand" and not prop_id.is_empty():
+		props.erase("aid_crutch_l")
+	elif slot_id == "aid_crutch_r" and not prop_id.is_empty():
+		props.erase("weapon_main")
+	elif slot_id == "aid_crutch_l" and not prop_id.is_empty():
+		props.erase("weapon_offhand")
+		var mw := String(props.get("weapon_main", ""))
+		if not mw.is_empty() and CharacterCreatorRecipe.is_two_handed_prop(mw):
+			props.erase("weapon_main")
 	next["props"] = props
 	next["garments"] = garments
 	_apply(next)
@@ -330,8 +345,8 @@ func pick_prop(slot_id: String, prop_id: String) -> void:
 		set_portrait(false)
 
 
-## Unified headgear picker routing skinned headgear to `garments.head` and rigid props to
-## `props.head` (mutually exclusive so characters never wear two hats at once).
+## Unified headgear picker routing skinned headgear (from GarmentCatalog) to `garments.head`
+## and rigid props to `props.head` (mutually exclusive so characters never wear two hats at once).
 func pick_headgear(item_id: String) -> void:
 	if item_id.is_empty():
 		var next := recipe.duplicate(true)
@@ -344,14 +359,14 @@ func pick_headgear(item_id: String) -> void:
 		_apply(next)
 		set_portrait(true)
 		return
-	if SKINNED_HEADGEAR_IDS.has(item_id):
+	if SKINNED_HEADGEAR_IDS.has(item_id) or CharacterCreatorRecipe.is_skinned_garment(item_id):
 		pick_garment("head", item_id)
 	else:
 		pick_prop("head", item_id)
 
 
-## Unified face-accessory picker routing `visor_scifi` to `garments.accessory` and rigid face
-## props to `props.face_accessory`.
+## Unified face-accessory picker routing skinned accessories to `garments.accessory` and rigid
+## face props to `props.face_accessory` (leaving `ear_accessory` free to combine simultaneously).
 func pick_face_accessory(item_id: String) -> void:
 	if item_id.is_empty():
 		var next := recipe.duplicate(true)
@@ -364,7 +379,10 @@ func pick_face_accessory(item_id: String) -> void:
 		_apply(next)
 		set_portrait(true)
 		return
-	if SKINNED_FACE_ACCESSORY_IDS.has(item_id):
+	if (
+		SKINNED_FACE_ACCESSORY_IDS.has(item_id)
+		or CharacterCreatorRecipe.is_skinned_garment(item_id)
+	):
 		pick_garment("accessory", item_id)
 	else:
 		pick_prop("face_accessory", item_id)
@@ -378,10 +396,17 @@ func pick_face_style(style_id: String) -> void:
 	set_portrait(true)
 
 
-## Selects or clears the zero-geometry UV2 face mark (`scar_eye`, `freckles`, etc.).
+## Selects or clears the zero-geometry UV2 face mark (`scar_eye`, `vitiligo_face`, etc.)
+## and initializes `colors.face_mark` to the mark's curated default tint.
 func pick_face_mark(mark_id: String) -> void:
 	var next := recipe.duplicate(true)
 	next["face_mark"] = mark_id
+	var mdef := CharacterCreatorRecipe.face_mark_def(mark_id)
+	var def_col := String(mdef.get("default_color", "")).strip_edges()
+	if not def_col.is_empty():
+		var colors: Dictionary = (next.get("colors", {}) as Dictionary).duplicate(true)
+		colors["face_mark"] = def_col
+		next["colors"] = colors
 	_apply(next)
 	set_portrait(true)
 
@@ -671,6 +696,7 @@ func _build_hair_face_tab() -> Control:
 		pick_face_style, pick_garment, pick_prop, pick_face_accessory, pick_face_mark
 	)
 	face_style_pills = built.face_style_pills
+	hair_filter_pills = built.hair_filter_pills
 	for sid in (built.garment_rows as Dictionary).keys():
 		wardrobe_rows[sid] = built.garment_rows[sid]
 	for sid in (built.prop_rows as Dictionary).keys():

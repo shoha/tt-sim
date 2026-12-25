@@ -90,9 +90,16 @@
     "FlightsuitPanels": "leather",
     "FlightsuitPiping": "visor_glass"
   },
+  "material_roles": {
+    "FlightsuitShell": "primary",
+    "FlightsuitPanels": "secondary",
+    "FlightsuitPiping": "accent"
+  },
   "aesthetic_tags": [
     "scifi",
     "tactical",
-    "modern"
+    "modern",
+    "outfits",
+    "armor"
   ]
 }

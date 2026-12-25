@@ -90,10 +90,20 @@
     "NobleCoatLapel": "cloth_linen",
     "NobleCoatTrim": "metal_gold"
   },
+  "material_roles": {
+    "NobleCoatFabric": "primary",
+    "NobleCoatLapel": "secondary",
+    "NobleCoatTrim": "accent"
+  },
+  "flowing": true,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 340,
   "aesthetic_tags": [
     "fantasy",
     "noble",
     "alchemist",
-    "loose"
+    "loose",
+    "outfits",
+    "cloaks_boots"
   ]
 }

@@ -74,6 +74,10 @@
   "material_types": {
     "HairMohawk": "hair"
   },
+  "material_roles": {
+    "HairMohawk": "hair"
+  },
+  "tall_crown": true,
   "aesthetic_tags": [
     "grooming",
     "fantasy",

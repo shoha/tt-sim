@@ -74,6 +74,9 @@
   "material_types": {
     "BeardHandlebar": "hair"
   },
+  "material_roles": {
+    "BeardHandlebar": "hair"
+  },
   "aesthetic_tags": [
     "grooming",
     "fantasy",

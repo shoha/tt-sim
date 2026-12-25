@@ -82,6 +82,11 @@
     "HairTopBun": "hair",
     "HairTopBunTie": "cloth_velvet"
   },
+  "material_roles": {
+    "HairTopBun": "hair",
+    "HairTopBunTie": "secondary"
+  },
+  "tall_crown": true,
   "aesthetic_tags": [
     "grooming",
     "fantasy",

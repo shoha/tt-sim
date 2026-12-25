@@ -1,9 +1,9 @@
 class_name CharacterArchetypes
 extends RefCounted
 
-## Curated tabletop miniature archetype templates (12 total) for MPFB2 CharacterCreatorRecipe.
-## Combines the 6 original archetypes (upgraded with iconic Wave 10 gear) and 6 new archetypes
-## across Fantasy, Folk, and Sci-Fi genres.
+## Curated tabletop miniature archetype templates (16 total) for MPFB2 CharacterCreatorRecipe.
+## Combines the 12 core archetypes with 4 inclusive global & elder heroes across Fantasy, Folk,
+## and Sci-Fi genres.
 ## Loaded only from CharacterCreatorRecipe (lazy-loaded by path; +0 boot_graph scripts).
 
 const ARCHETYPE_DEFS: Array[Dictionary] = [
@@ -566,6 +566,187 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 			"face_mark": "#6458d8",
 		},
 		"stance": "idle_proud",
+		"base_style": "none",
+	},
+	{
+		"id": "desert_wayfarer",
+		"label": "Desert Wayfarer",
+		"genre": "folk",
+		"description":
+		"Sun-weathered caravan guide in keffiyeh, embroidered kaftan, draped sirwal, and curved blade.",
+		"sliders":
+		{
+			"build": -0.10,
+			"stature": 0.15,
+			"power": 0.50,
+			"frame": 0.30,
+			"lineage": 0.0,
+			"age": 0.10,
+			"demeanor": 0.25,
+		},
+		"garments":
+		{
+			"hair": "hair_short_crop",
+			"head": "head_keffiyeh",
+			"torso": "torso_kaftan",
+			"legs": "legs_sirwal",
+			"feet": "sandals_traveler",
+		},
+		"props":
+		{
+			"weapon_main": "dagger_curved",
+		},
+		"face_mark": "",
+		"colors":
+		{
+			"skin": "#8a583b",
+			"eyes": "#6b472e",
+			"hair": "#353d4f",
+			"primary": "#ded8c8",
+			"secondary": "#8c3b32",
+			"accent": "#e8c04e",
+			"metal": "#bcc7d6",
+			"leather": "#6e462a",
+			"wood": "#7a4e2d",
+			"face_mark": "#8c563a",
+		},
+		"stance": "pose_heroic",
+		"base_style": "none",
+	},
+	{
+		"id": "archivist_scholar",
+		"label": "Archivist Scholar",
+		"genre": "folk",
+		"description":
+		"Studious lorekeeper with draped hijab, square spectacles, flowing robe, satchel, and grimoire.",
+		"sliders":
+		{
+			"build": -0.15,
+			"stature": 0.0,
+			"power": 0.15,
+			"frame": -0.45,
+			"lineage": 0.0,
+			"age": 0.05,
+			"demeanor": 0.60,
+		},
+		"garments":
+		{
+			"hair": "hair_wavy_long",
+			"head": "head_hijab",
+			"torso": "torso_hanfu",
+			"legs": "trousers_basic",
+			"feet": "boots_leather",
+		},
+		"props":
+		{
+			"face_accessory": "glasses_square",
+			"weapon_offhand": "offhand_spellbook",
+			"back_item": "satchel_alchemist",
+		},
+		"face_mark": "",
+		"colors":
+		{
+			"skin": "#b37856",
+			"eyes": "#6b472e",
+			"hair": "#353d4f",
+			"primary": "#2f6b78",
+			"secondary": "#ded8c8",
+			"accent": "#e8c04e",
+			"metal": "#d8aa4c",
+			"leather": "#6e462a",
+			"wood": "#7a4e2d",
+			"face_mark": "#8c563a",
+		},
+		"stance": "idle_proud",
+		"base_style": "none",
+	},
+	{
+		"id": "silver_sage",
+		"label": "Silver-Haired Sage",
+		"genre": "fantasy",
+		"description":
+		"Seasoned elder mystic with silver locs, kimono, pleated hakama, laugh lines, and cane.",
+		"sliders":
+		{
+			"build": 0.05,
+			"stature": 0.05,
+			"power": 0.20,
+			"frame": 0.20,
+			"lineage": 0.0,
+			"age": 0.85,
+			"demeanor": 0.55,
+		},
+		"garments":
+		{
+			"hair": "hair_locs_short",
+			"torso": "torso_kimono",
+			"legs": "legs_hakama",
+			"feet": "sandals_traveler",
+		},
+		"props":
+		{
+			"weapon_main": "aid_walking_cane",
+		},
+		"face_mark": "laugh_lines_age",
+		"colors":
+		{
+			"skin": "#3b2318",
+			"eyes": "#c97e28",
+			"hair": "#ddd6c8",
+			"primary": "#4a3d6e",
+			"secondary": "#476a5c",
+			"accent": "#e8c04e",
+			"metal": "#e2b84a",
+			"leather": "#4e392a",
+			"wood": "#8a5832",
+			"face_mark": "#24140d",
+		},
+		"stance": "pose_relaxed",
+		"base_style": "none",
+	},
+	{
+		"id": "hearthstrider",
+		"label": "Hearthstrider",
+		"genre": "folk",
+		"description":
+		"Trail-savvy wayfarer with beaded box braids, woven poncho, vitiligo, and warm brass lantern.",
+		"sliders":
+		{
+			"build": 0.15,
+			"stature": 0.10,
+			"power": 0.35,
+			"frame": -0.25,
+			"lineage": 0.0,
+			"age": -0.05,
+			"demeanor": 0.75,
+		},
+		"garments":
+		{
+			"hair": "hair_box_braids",
+			"torso": "shirt_villager",
+			"legs": "trousers_basic",
+			"outer": "outer_poncho",
+			"feet": "boots_leather",
+		},
+		"props":
+		{
+			"weapon_offhand": "offhand_lantern",
+		},
+		"face_mark": "vitiligo_face",
+		"colors":
+		{
+			"skin": "#5b3724",
+			"eyes": "#6b472e",
+			"hair": "#241d1c",
+			"primary": "#c45a38",
+			"secondary": "#4a5c6e",
+			"accent": "#e8c04e",
+			"metal": "#e2b84a",
+			"leather": "#5c3b22",
+			"wood": "#7a4e2d",
+			"face_mark": "#d6ad92",
+		},
+		"stance": "wave",
 		"base_style": "none",
 	},
 ]

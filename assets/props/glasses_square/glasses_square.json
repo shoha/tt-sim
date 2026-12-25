@@ -1,0 +1,64 @@
+{
+  "id": "glasses_square",
+  "display_name": "Square Spectacles",
+  "slot": "face_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": false,
+  "glb_path": "res://assets/props/glasses_square/glasses_square.glb",
+  "tint_materials": [
+    "SquareGlassesFrame",
+    "SquareGlassesLens",
+    "SquareGlassesHinge"
+  ],
+  "material_types": {
+    "SquareGlassesFrame": "scifi_tech",
+    "SquareGlassesLens": "visor_glass",
+    "SquareGlassesHinge": "metal_gold"
+  },
+  "material_roles": {
+    "SquareGlassesFrame": "primary",
+    "SquareGlassesHinge": "accent"
+  },
+  "default_colors": {
+    "SquareGlassesFrame": [
+      0.24,
+      0.18,
+      0.15,
+      1.0
+    ],
+    "SquareGlassesLens": [
+      0.76,
+      0.89,
+      0.96,
+      1.0
+    ],
+    "SquareGlassesHinge": [
+      0.88,
+      0.7,
+      0.28,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "eyewear",
+    "scholar",
+    "everyday",
+    "face_accessory"
+  ],
+  "visual_tris": 562,
+  "proxy_tris": 0
+}

@@ -90,9 +90,15 @@
     "TunicTrim": "leather",
     "TunicBuckle": "metal_gold"
   },
+  "material_roles": {
+    "TunicCloth": "primary",
+    "TunicTrim": "accent",
+    "TunicBuckle": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",
-    "casual"
+    "casual",
+    "outfits"
   ]
 }

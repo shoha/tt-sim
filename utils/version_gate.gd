@@ -28,8 +28,9 @@ class_name VersionGate
 ## primitives and cave live edits; 7: TerraDerive kind 23 (Erode), brush falloff/noise stroke
 ## encoding, and hill/ridge stamp profile flags; 8: Wave 10 MPFB2 customization catalog (47
 ## garments, 42 rigid 1-bone props, 8 UV2 face marks, and 12 archetypes); 9: Wave 11 H4 planar
-## head & selectable 2D face styles (minimal_mini, graphic_cel, sculpted_iconic).
-const PROTOCOL := 9
+## head & selectable 2D face styles (minimal_mini, graphic_cel, sculpted_iconic); 10: Wave 12A
+## foundation (16-tile 4x4 UV2 face marks stride 32, combinable ear_accessory & aid prop slots).
+const PROTOCOL := 10
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

@@ -82,6 +82,12 @@
     "PauldronArmor": "metal_steel",
     "PauldronTrim": "metal_gold"
   },
+  "material_roles": {
+    "PauldronArmor": "metal",
+    "PauldronTrim": "accent"
+  },
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 210,
   "aesthetic_tags": [
     "fantasy",
     "armor",

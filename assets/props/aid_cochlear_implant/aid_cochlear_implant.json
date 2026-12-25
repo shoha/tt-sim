@@ -1,0 +1,64 @@
+{
+  "id": "aid_cochlear_implant",
+  "display_name": "Cochlear Implant",
+  "slot": "ear_accessory",
+  "attach_bone": "head",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": false,
+  "assistive_aid": true,
+  "glb_path": "res://assets/props/aid_cochlear_implant/aid_cochlear_implant.glb",
+  "tint_materials": [
+    "CochlearBody",
+    "CochlearCable",
+    "CochlearMagnet"
+  ],
+  "material_types": {
+    "CochlearBody": "scifi_tech",
+    "CochlearCable": "leather",
+    "CochlearMagnet": "metal_steel"
+  },
+  "material_roles": {
+    "CochlearBody": "accent",
+    "CochlearCable": "secondary",
+    "CochlearMagnet": "metal"
+  },
+  "default_colors": {
+    "CochlearBody": [
+      0.86,
+      0.68,
+      0.28,
+      1.0
+    ],
+    "CochlearCable": [
+      0.28,
+      0.28,
+      0.32,
+      1.0
+    ],
+    "CochlearMagnet": [
+      0.78,
+      0.82,
+      0.88,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "sensory",
+    "everyday",
+    "ear_accessory"
+  ],
+  "visual_tris": 592,
+  "proxy_tris": 0
+}

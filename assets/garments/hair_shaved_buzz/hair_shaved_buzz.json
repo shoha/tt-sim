@@ -74,6 +74,10 @@
   "material_types": {
     "HairShavedBuzz": "hair"
   },
+  "material_roles": {
+    "HairShavedBuzz": "hair"
+  },
+  "tall_crown": false,
   "aesthetic_tags": [
     "grooming",
     "versatile",

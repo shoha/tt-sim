@@ -946,7 +946,7 @@ func _collect_slot_meshes(slots: Array, only_flowing: bool = false) -> Array[Mes
 	var equipped := assembler.get_equipped_garments()
 	var iter_slots: Array = equipped.keys() if only_flowing else slots
 	for slot in iter_slots:
-		if only_flowing and not FLOWING_GARMENT_IDS.has(String(equipped[slot])):
+		if only_flowing and not CharacterCreatorRecipe.is_flowing_garment(String(equipped[slot])):
 			continue
 		for mi in assembler.get_equipped_meshes(String(slot)):
 			if not out.has(mi):

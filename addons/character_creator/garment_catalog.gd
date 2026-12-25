@@ -1,10 +1,14 @@
 class_name GarmentCatalog
 extends RefCounted
 
-## Discovers and loads garment manifests under assets/garments/<id>/<id>.json.
-## Gracefully handles 0 garments or N garments.
+## Discovers and loads skinned garment manifests under assets/garments/<id>/<id>.json.
+## Mirrors PropCatalog so Wave 12A/12B/13 lanes drop new garment folders into
+## assets/garments/ with zero edits to central tables; GarmentCatalog scans,
+## normalizes, and exposes metadata (display_name, slot, material_roles,
+## aesthetic_tags, hair_mode, tall_crown, flowing, proxy_silhouette, assistive_aid).
 
 const DEFAULT_GARMENTS_DIR := "res://assets/garments"
+const DEFAULT_PROXY_SILHOUETTE_TRIS := 240
 
 var garments_dir: String = DEFAULT_GARMENTS_DIR
 var _garments_by_id: Dictionary = {}
@@ -63,14 +67,40 @@ func register_manifest(manifest: Dictionary) -> bool:
 	normalized["fit_mode"] = str(manifest.get("fit_mode", "fitted"))
 	normalized["glb_path"] = glb_path
 	normalized["mask_path"] = str(manifest.get("mask_path", ""))
+	normalized["hair_mode"] = str(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
+	normalized["flowing"] = bool(manifest.get("flowing", false))
+	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", false))
+	var raw_ps: Variant = manifest.get("proxy_silhouette", false)
+	var ps_enabled := false
+	var ps_tris := 0
+	if raw_ps is int or raw_ps is float:
+		ps_tris = maxi(int(raw_ps), 0)
+		ps_enabled = ps_tris > 0
+	else:
+		ps_enabled = bool(raw_ps)
+		ps_tris = (
+			maxi(int(manifest.get("proxy_silhouette_tris", DEFAULT_PROXY_SILHOUETTE_TRIS)), 0)
+			if ps_enabled
+			else 0
+		)
+	normalized["proxy_silhouette"] = ps_enabled
+	normalized["proxy_silhouette_tris"] = ps_tris
 	if not (normalized.get("morphs", null) is Array):
 		normalized["morphs"] = []
 	if not (normalized.get("tint_materials", null) is Array):
 		normalized["tint_materials"] = []
+	if not (normalized.get("material_types", null) is Dictionary):
+		normalized["material_types"] = {}
+	if not (normalized.get("material_roles", null) is Dictionary):
+		normalized["material_roles"] = {}
 	if not (normalized.get("default_colors", null) is Dictionary):
 		normalized["default_colors"] = {}
 	if not (normalized.get("aesthetic_tags", null) is Array):
 		normalized["aesthetic_tags"] = []
+	if not (normalized.get("replaces_bones", null) is Array):
+		normalized["replaces_bones"] = []
+	var tags_arr: Array = normalized["aesthetic_tags"]
+	normalized["tall_crown"] = bool(manifest.get("tall_crown", tags_arr.has("tall_crown")))
 
 	_garments_by_id[gid] = normalized
 
@@ -124,6 +154,36 @@ func get_slots() -> PackedStringArray:
 	for k in keys:
 		slots.append(str(k))
 	return slots
+
+
+func is_assistive_aid(garment_id: String) -> bool:
+	if not _garments_by_id.has(garment_id):
+		return false
+	return bool((_garments_by_id[garment_id] as Dictionary).get("assistive_aid", false))
+
+
+func is_flowing(garment_id: String) -> bool:
+	if not _garments_by_id.has(garment_id):
+		return false
+	return bool((_garments_by_id[garment_id] as Dictionary).get("flowing", false))
+
+
+func is_tall_crown(garment_id: String) -> bool:
+	if not _garments_by_id.has(garment_id):
+		return false
+	return bool((_garments_by_id[garment_id] as Dictionary).get("tall_crown", false))
+
+
+func get_hair_mode(garment_id: String) -> String:
+	if not _garments_by_id.has(garment_id):
+		return "keep"
+	return str((_garments_by_id[garment_id] as Dictionary).get("hair_mode", "keep"))
+
+
+func get_proxy_silhouette_tris(garment_id: String) -> int:
+	if not _garments_by_id.has(garment_id):
+		return 0
+	return int((_garments_by_id[garment_id] as Dictionary).get("proxy_silhouette_tris", 0))
 
 
 static func _find_first_json(folder_path: String) -> String:

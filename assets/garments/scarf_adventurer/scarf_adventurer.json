@@ -82,10 +82,16 @@
     "ScarfCloth": "cloth_velvet",
     "ScarfTrim": "cloth_linen"
   },
+  "material_roles": {
+    "ScarfCloth": "secondary",
+    "ScarfTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "adventure",
     "cozy",
-    "winter"
+    "winter",
+    "outfits",
+    "cloaks_boots"
   ]
 }

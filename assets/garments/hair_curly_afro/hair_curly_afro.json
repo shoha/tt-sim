@@ -74,6 +74,10 @@
   "material_types": {
     "HairCurlyAfro": "hair"
   },
+  "material_roles": {
+    "HairCurlyAfro": "hair"
+  },
+  "tall_crown": true,
   "aesthetic_tags": [
     "grooming",
     "versatile",
