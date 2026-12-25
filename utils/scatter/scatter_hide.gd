@@ -156,9 +156,10 @@ func drop_all(scatter: AuthoredScatter) -> int:
 ## Collapses the hidden rows of `asset_id` in render cell `cell` in its settled node again (a
 ## rebuilt node, or a height edit's move_rows).
 func reapply(scatter: AuthoredScatter, cell: Vector2i, asset_id: String) -> void:
-	if scatter.render_cell_factor > 1:
+	var factor := scatter.render_cell_factor_for_asset(asset_id)
+	if factor > 1:
 		var held_all := {}
-		for sub: Vector2i in scatter.sub_cells_of(cell):
+		for sub: Vector2i in scatter.sub_cells_of(cell, asset_id):
 			var sub_held: Dictionary = _rows.get(sub, {}).get(asset_id, {})
 			if not sub_held.is_empty():
 				held_all.merge(sub_held)
@@ -209,7 +210,7 @@ func has_key(cell: Vector2i, asset_id: String, key: int) -> bool:
 func has_key_in_render_cell(
 	scatter: AuthoredScatter, rcell: Vector2i, asset_id: String, key: int
 ) -> bool:
-	var factor := scatter.render_cell_factor
+	var factor := scatter.render_cell_factor_for_asset(asset_id)
 	if factor <= 1:
 		return has_key(rcell, asset_id, key)
 	var base_x := rcell.x * factor
@@ -338,7 +339,7 @@ static func flags_of(
 static func _keys_of(
 	scatter: AuthoredScatter, cell: Vector2i, asset_id: String, rows: PackedFloat32Array
 ) -> PackedInt64Array:
-	if scatter.render_cell_factor <= 1:
+	if scatter.render_cell_factor_for_asset(asset_id) <= 1:
 		var keys: PackedInt64Array = scatter._keys.get(cell, {}).get(asset_id, PackedInt64Array())
 		if keys.size() * MapDocument.ROW_STRIDE == rows.size():
 			return keys
@@ -355,7 +356,7 @@ static func _apply_node(
 	flags: PackedByteArray,
 	hide: bool
 ) -> int:
-	if scatter.render_cell_factor <= 1:
+	if scatter.render_cell_factor_for_asset(asset_id) <= 1:
 		return _apply_render_node(scatter, cell, asset_id, rows, flags, hide)
 	var keys := _keys_of(scatter, cell, asset_id, rows)
 	var wanted := {}
@@ -364,7 +365,7 @@ static func _apply_node(
 			wanted[keys[r]] = true
 	if wanted.is_empty():
 		return 0
-	var rcell := scatter.render_cell_for(cell)
+	var rcell := scatter.render_cell_for(cell, asset_id)
 	var rrows := scatter.render_cell_rows(rcell, asset_id)
 	var rkeys: PackedInt64Array = scatter._keys.get(rcell, {}).get(asset_id, PackedInt64Array())
 	if rkeys.size() * MapDocument.ROW_STRIDE != rrows.size():

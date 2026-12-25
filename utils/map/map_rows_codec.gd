@@ -59,7 +59,7 @@ const MIN_ROTATION_SQ := 2
 ## Native C++17 codec class & version token (native/src/map_codec_core.{h,cpp} via
 ## TTMapCodecNative).
 const NATIVE_CLASS := "TTMapCodecNative"
-const EXPECTED_NATIVE_VERSION := "ttmapcodec 1 rows offsets snap"
+const EXPECTED_NATIVE_VERSION := "ttmapcodec 2 rows offsets snap grids"
 
 ## Test switches (registered in PainterStateReset.switches).
 static var force_gdscript := false
@@ -111,6 +111,56 @@ static func snap_rows(rows: PackedFloat32Array) -> PackedFloat32Array:
 	for i in copy.size():
 		copy[i] = snappedf(copy[i], MapDocumentIO.ROW_STEP)
 	return copy
+
+
+## Native C++17 fast path for SurfaceEntries.canonical(); returns {} when native is inactive.
+static func canonicalize_surfaces(planes: PackedByteArray, count: int, used: int) -> Dictionary:
+	if not native_active():
+		return {}
+	var inst := _native()
+	if inst != null and inst.has_method("canonicalize_surfaces"):
+		return inst.call("canonicalize_surfaces", planes, count, used) as Dictionary
+	return {}
+
+
+## Native C++17 fast path for MapDocumentIO._first_bad_height(); returns -2 when native inactive.
+static func first_bad_height(heights: PackedFloat32Array, max_abs: float) -> int:
+	if not native_active():
+		return -2
+	var inst := _native()
+	if inst != null and inst.has_method("first_bad_height"):
+		return int(inst.call("first_bad_height", heights, max_abs))
+	return -2
+
+
+## Native C++17 fast path for MapDocumentIO._parse_biomes(); returns {} when native inactive.
+static func deinterleave_biomes(rg: PackedByteArray, count: int, max_slot: int) -> Dictionary:
+	if not native_active():
+		return {}
+	var inst := _native()
+	if inst != null and inst.has_method("deinterleave_biomes"):
+		return inst.call("deinterleave_biomes", rg, count, max_slot) as Dictionary
+	return {}
+
+
+## Native C++17 fast path for MapDocumentIO._interleave(); returns empty when native inactive.
+static func interleave_biomes(slots: PackedByteArray, density: PackedByteArray) -> PackedByteArray:
+	if not native_active() or slots.is_empty():
+		return PackedByteArray()
+	var inst := _native()
+	if inst != null and inst.has_method("interleave_biomes"):
+		return inst.call("interleave_biomes", slots, density) as PackedByteArray
+	return PackedByteArray()
+
+
+## Native C++17 fast path for MapDocumentIO._rows_problem(); returns -2 when native inactive.
+static func first_bad_row(flat: PackedFloat32Array, max_component: float) -> int:
+	if not native_active():
+		return -2
+	var inst := _native()
+	if inst != null and inst.has_method("first_bad_row"):
+		return int(inst.call("first_bad_row", flat, max_component))
+	return -2
 
 
 # --- rows -----------------------------------------------------------------------------

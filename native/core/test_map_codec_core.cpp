@@ -198,11 +198,100 @@ static void test_1m_rows_benchmark() {
 			enc_ms, dec_ms, (double)body.size() / 1048576.0);
 }
 
+static void test_grid_validation_and_surfaces() {
+	using namespace ttmapcodec;
+
+	// 1. canonicalize_surfaces: already-canonical fast path (0 copy, fixed == 0).
+	const int64_t count = 4;
+	std::vector<uint8_t> planes((size_t)count * 8u, 0u);
+	// Sample 0: (1, 180), (0, 75) -> canonical
+	planes[0] = 1; planes[1] = 0;
+	planes[count * 4 + 0] = 180; planes[count * 4 + 1] = 75;
+	// Sample 1: empty -> canonical
+	// Sample 2: (2, 100), (0, 100) -> canonical
+	planes[8] = 2; planes[9] = 0;
+	planes[count * 4 + 8] = 100; planes[count * 4 + 9] = 100;
+	std::vector<uint8_t> out;
+	SurfaceCanonicalStats st;
+	assert(canonicalize_surfaces(planes.data(), planes.size(), count, 4, out, st));
+	assert(st.fixed == 0 && st.dropped == 0 && st.merged == 0 && st.over == 0);
+	assert(out.empty());
+
+	// 2. canonicalize_surfaces: unsorted, duplicate slot merge, out-of-range drop, sum > 255 scale,
+	//    and loose non-zero index with weight 0.
+	std::vector<uint8_t> dirty = planes;
+	// Sample 1: unsorted (0, 50), (2, 120) -> sorted (2, 120), (0, 50)
+	dirty[4] = 0; dirty[5] = 2;
+	dirty[count * 4 + 4] = 50; dirty[count * 4 + 5] = 120;
+	// Sample 3: duplicate slot 1 (150 + 150 -> 255), valid slot 0 (100), out-of-range slot 5 (80),
+	// plus loose index 3 with weight 0 -> dropped=1, merged=1, over=1.
+	dirty[12] = 1; dirty[13] = 1; dirty[14] = 0; dirty[15] = 5;
+	dirty[count * 4 + 12] = 150; dirty[count * 4 + 13] = 150; dirty[count * 4 + 14] = 100; dirty[count * 4 + 15] = 80;
+	assert(canonicalize_surfaces(dirty.data(), dirty.size(), count, 4, out, st));
+	assert(st.fixed == 2 && st.dropped == 1 && st.merged == 1 && st.over == 1);
+	assert(out.size() == dirty.size());
+	// Sample 1 sorted:
+	assert(out[4] == 2 && out[5] == 0 && out[count * 4 + 4] == 120 && out[count * 4 + 5] == 50);
+	// Sample 3: merged slot 1 = min(300, 255) = 255, slot 0 = 100, total = 355 > 255 ->
+	// scaled: 255*255/355 = 183, 100*255/355 = 71.
+	assert(out[12] == 1 && out[13] == 0 && out[14] == 0 && out[15] == 0);
+	assert(out[count * 4 + 12] == 183 && out[count * 4 + 13] == 71 && out[count * 4 + 14] == 0);
+
+	// Re-canonicalizing the output must be a 0-copy no-op.
+	std::vector<uint8_t> out2;
+	SurfaceCanonicalStats st2;
+	assert(canonicalize_surfaces(out.data(), out.size(), count, 4, out2, st2));
+	assert(st2.fixed == 0 && out2.empty());
+
+	// Hostile bounds checks on canonicalize_surfaces.
+	assert(!canonicalize_surfaces(planes.data(), planes.size() - 1, count, 4, out, st));
+	assert(!canonicalize_surfaces(planes.data(), planes.size(), -1, 4, out, st));
+	assert(!canonicalize_surfaces(planes.data(), planes.size(), count, -1, out, st));
+	assert(!canonicalize_surfaces(planes.data(), planes.size(), count, 257, out, st));
+
+	// 3. first_bad_height
+	std::vector<float> h = { 0.0f, -12.5f, 999.0f, -1000.0f };
+	assert(first_bad_height(h.data(), (int64_t)h.size(), 1000.0f) == -1);
+	h[2] = std::numeric_limits<float>::quiet_NaN();
+	assert(first_bad_height(h.data(), (int64_t)h.size(), 1000.0f) == 2);
+	h[2] = 1000.5f;
+	assert(first_bad_height(h.data(), (int64_t)h.size(), 1000.0f) == 2);
+	h[2] = -std::numeric_limits<float>::infinity();
+	assert(first_bad_height(h.data(), (int64_t)h.size(), 1000.0f) == 2);
+
+	// 4. deinterleave_biomes + interleave_biomes round-trip & unknown clamping
+	std::vector<uint8_t> rg = { 0, 10, 2, 200, 5, 128, 1, 255 };
+	std::vector<uint8_t> slots, density, rg_back;
+	int64_t unknown = -1;
+	assert(deinterleave_biomes(rg.data(), rg.size(), 4, 2, slots, density, unknown));
+	assert(unknown == 1);
+	assert(slots[0] == 0 && slots[1] == 2 && slots[2] == 0 && slots[3] == 1);
+	assert(density[0] == 10 && density[1] == 200 && density[2] == 128 && density[3] == 255);
+	assert(interleave_biomes(slots.data(), density.data(), 4, rg_back));
+	assert(rg_back.size() == 8 && rg_back[4] == 0 && rg_back[5] == 128);
+	assert(!deinterleave_biomes(rg.data(), rg.size() - 1, 4, 2, slots, density, unknown));
+
+	// 5. first_bad_row
+	std::vector<float> rows = {
+		1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+		-5.0f, 0.0f, 4.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.5f, 1.5f, 1.5f,
+	};
+	assert(first_bad_row(rows.data(), (int64_t)rows.size(), 100000.0f) == -1);
+	rows[13] = 0.0f; rows[14] = 0.0f; rows[15] = 0.0f; rows[16] = 0.0f;
+	assert(first_bad_row(rows.data(), (int64_t)rows.size(), 100000.0f) == 10);
+	rows[16] = 1.0f;
+	rows[10] = 100001.0f;
+	assert(first_bad_row(rows.data(), (int64_t)rows.size(), 100000.0f) == 10);
+	rows[10] = std::numeric_limits<float>::quiet_NaN();
+	assert(first_bad_row(rows.data(), (int64_t)rows.size(), 100000.0f) == 10);
+}
+
 } // namespace
 
 int main() {
 	test_rows_round_trip_and_edges();
 	test_offsets_and_hostile_inputs();
+	test_grid_validation_and_surfaces();
 	test_1m_rows_benchmark();
 	std::printf("ALL MAP_CODEC_CORE PURE C++17 TESTS PASSED.\n");
 	return 0;

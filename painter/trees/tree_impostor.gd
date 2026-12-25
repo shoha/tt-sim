@@ -11,7 +11,19 @@ extends RefCounted
 const SHADER := "res://painter/shaders/painter_tree_impostor.gdshader"
 const SWAP_ENTER_SIZE := 24.0
 const SWAP_EXIT_SIZE := 22.5
+## Bush overview impostor swap span (meters) with 6% Schmitt-trigger hysteresis: preserves 100%
+## live crisp PainterBush geometry across tabletop 18-60 m and swaps to 64 m impostor cells above
+## 70 m (exiting cleanly below 65.8 m).
+const BUSH_SWAP_ENTER_M := 70.0
+const BUSH_HYSTERESIS := 0.06
+const BUSH_SWAP_EXIT_M := BUSH_SWAP_ENTER_M * (1.0 - BUSH_HYSTERESIS)
+## Fallback sub-pixel live-bush overview cull (meters, 6% hysteresis) when a bush species has no
+## baked impostor atlas (e.g. headless runs or before GPU bake completes).
+const BUSH_FALLBACK_CULL_M := 140.0
+const BUSH_FALLBACK_CULL_EXIT_M := BUSH_FALLBACK_CULL_M * (1.0 - BUSH_HYSTERESIS)
 const NODE_NAME := "PainterTreeImpostors"
+const BUSH_NODE_NAME := "PainterBushImpostors"
+const SHADOW_PROXY_NODE_NAME := "PainterTreeShadowProxy"
 ## Frustum-cullable world cell size (meters) for impostor billboard MultiMeshes (512 m -> 8x8).
 const IMPOSTOR_CELL_M := 64.0
 ## At wide overview zoom >= this orthographic size (m), individual limb ribbons are sub-pixel in
@@ -22,6 +34,8 @@ const SCALE_MIN := 0.25
 const SCALE_MAX := 2.0
 
 static var _quad_mesh: ArrayMesh = null
+static var _shadow_proxy_mesh: ArrayMesh = null
+static var _shadow_proxy_mat: StandardMaterial3D = null
 ## Process-wide cache of baked/loaded archetype records keyed by "<species>:<0|1>".
 static var _session_cache: Dictionary = {}
 
@@ -32,10 +46,16 @@ var enabled := true
 var force_mode := 0
 ## Whether impostors are currently displayed.
 var active := false
+## Whether bush overview impostors are currently displayed (>= 70 m, 6% hysteresis).
+var bush_active := false
+## Whether un-impostored sub-pixel live bushes are overview-culled (>= 140 m, 6% hysteresis).
+var bush_fallback_culled := false
 ## Whether overview shadow-caster gating (>= 140 m) is active (6% hysteresis).
 var overview_shadows_gated := false
 ## Whether extreme-overview sparse-cell shadow thinning (>= 220 m) is active (6% hysteresis).
 var sparse_shadows_thinned := false
+## Whether full-board overview octahedron crown shadow proxies (>= 260 m) are active.
+var shadow_proxy_active := false
 ## The shared impostor ShaderMaterial (synced with PainterTrees._all_materials()).
 var material: ShaderMaterial = null
 ## Baked archetype metadata by atlas key ("<species>:0" or "<species>:1").
@@ -51,13 +71,21 @@ var _images_b: Array[Image] = []
 ## 64 m frustum-cullable impostor MultiMeshInstance3D nodes keyed by Vector2i cell.
 var _cell_nodes: Dictionary = {}
 var _impostored_cells: Dictionary = {}
+## 64 m frustum-cullable bush impostor MultiMeshInstance3D nodes keyed by Vector2i cell.
+var _bush_cell_nodes: Dictionary = {}
+var _impostored_bush_cells: Dictionary = {}
+## 64 m frustum-cullable low-poly octahedron crown shadow proxies keyed by Vector2i cell.
+var _shadow_proxy_nodes: Dictionary = {}
 var _bare := false
 var _needs_prepare := true
+var _needs_prepare_bushes := true
 
 
 ## Clears the process-wide baked atlas cache (called by PainterStateReset between test scripts).
 static func clear_cache() -> void:
 	_session_cache.clear()
+	_shadow_proxy_mesh = null
+	_shadow_proxy_mat = null
 
 
 ## Shared unit quad mesh (LAYOUT_TREE: vertex, uv, uv2, index) centered on the billboard.
@@ -81,6 +109,68 @@ static func quad_mesh() -> ArrayMesh:
 	mesh.custom_aabb = PainterTreeMeshes.BOUNDS
 	_quad_mesh = mesh
 	return _quad_mesh
+
+
+## Shared 8-triangle unit octahedron used for full-board overview crown shadow proxies (245x fewer
+## triangles than multi-ellipsoid crown shadow twins while preserving directional canopy shadows).
+static func shadow_proxy_mesh() -> ArrayMesh:
+	if _shadow_proxy_mesh != null:
+		return _shadow_proxy_mesh
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[
+			Vector3(0.0, 1.0, 0.0),
+			Vector3(1.0, 0.0, 0.0),
+			Vector3(0.0, 0.0, 1.0),
+			Vector3(-1.0, 0.0, 0.0),
+			Vector3(0.0, 0.0, -1.0),
+			Vector3(0.0, -1.0, 0.0),
+		]
+	)
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array(
+		[
+			0,
+			2,
+			1,
+			0,
+			3,
+			2,
+			0,
+			4,
+			3,
+			0,
+			1,
+			4,
+			5,
+			1,
+			2,
+			5,
+			2,
+			3,
+			5,
+			3,
+			4,
+			5,
+			4,
+			1,
+		]
+	)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
+	_shadow_proxy_mesh = mesh
+	return _shadow_proxy_mesh
+
+
+static func _shadow_proxy_material() -> StandardMaterial3D:
+	if _shadow_proxy_mat != null:
+		return _shadow_proxy_mat
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	_shadow_proxy_mat = m
+	return _shadow_proxy_mat
 
 
 ## Creates the impostor ShaderMaterial copying base tree uniforms from `source` (block-in slot 0).
@@ -150,56 +240,68 @@ func bake_species_list(
 		if not rec.is_empty():
 			add_baked(rec)
 			stats[sp] = float(rec.get("bake_ms", 0.0))
-		if include_bare and not PainterTreeSpecies.is_conifer(sp):
+		if include_bare and not _species_is_conifer(sp):
 			var rec_b := _obtain_atlas(host, sp, true, use_cache)
 			if not rec_b.is_empty():
 				add_baked(rec_b)
 				stats[sp + "_bare"] = float(rec_b.get("bake_ms", 0.0))
 	upload_atlases()
 	_needs_prepare = false
+	_needs_prepare_bushes = false
 	return stats
 
 
 ## Marks the species atlas check dirty after tree installs/removals or bare-season transitions.
 func mark_dirty() -> void:
 	_needs_prepare = true
+	_needs_prepare_bushes = true
 
 
 ## Lazily loads cached atlases (all cache hits at once) or bakes at most one missing species per
-## frame on real GPU windows once wide zoom wants impostors. Strictly inert headless.
+## frame on real GPU windows once wide zoom wants tree or bush impostors. Strictly inert headless.
 func prepare_for_camera(
 	trees_host: PainterTrees, host: Node, camera: Camera3D, bare: bool, fade_active: bool
 ) -> bool:
-	if not enabled or not _needs_prepare or host == null or not is_instance_valid(host):
+	if (
+		not enabled
+		or (not _needs_prepare and not _needs_prepare_bushes)
+		or host == null
+		or not is_instance_valid(host)
+	):
 		return false
-	if trees_host.cells.is_empty():
+	if trees_host.cells.is_empty() and trees_host.bush_cells.is_empty():
 		_needs_prepare = false
+		_needs_prepare_bushes = false
 		return false
-	var want_now := force_mode > 0
-	if not want_now:
-		if force_mode < 0 or fade_active:
+	var is_ortho := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var want_trees := force_mode > 0
+	var want_bushes := force_mode > 0
+	if not want_trees:
+		if force_mode < 0 or fade_active or not is_ortho:
 			return false
-		if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
-			return false
-		want_now = camera.size > SWAP_EXIT_SIZE if active else camera.size >= SWAP_ENTER_SIZE
-	if not want_now:
+		want_trees = camera.size > SWAP_EXIT_SIZE if active else camera.size >= SWAP_ENTER_SIZE
+		want_bushes = (
+			camera.size > BUSH_SWAP_EXIT_M if bush_active else camera.size >= BUSH_SWAP_ENTER_M
+		)
+	var check_trees := _needs_prepare and want_trees and not trees_host.cells.is_empty()
+	var check_bushes := (
+		_needs_prepare_bushes and want_bushes and not trees_host.bush_cells.is_empty()
+	)
+	if not check_trees and not check_bushes:
 		return false
 
 	var missing: Array[Array] = []
 	var seen := {}
-	for cell: Vector2i in trees_host.cells:
-		for key: Vector3i in trees_host.cells[cell]["keys"]:
-			var t: Dictionary = trees_host.trees[key]
-			var sp := str(t["species"])
-			var want_bare := bare and not PainterTreeSpecies.is_conifer(sp)
-			var akey := _atlas_key(sp, want_bare)
-			if seen.has(akey) or archetypes.has(akey):
-				continue
-			seen[akey] = true
-			missing.append([sp, want_bare, akey])
+	if check_trees:
+		_collect_missing_species(trees_host, trees_host.cells, bare, seen, missing)
+	if check_bushes:
+		_collect_missing_species(trees_host, trees_host.bush_cells, bare, seen, missing)
 
 	if missing.is_empty():
-		_needs_prepare = false
+		if check_trees:
+			_needs_prepare = false
+		if check_bushes:
+			_needs_prepare_bushes = false
 		return false
 
 	var added := false
@@ -228,13 +330,34 @@ func prepare_for_camera(
 			add_baked(rec)
 			added = true
 		if still_missing.size() == 1 or rec.is_empty():
-			_needs_prepare = false
+			if check_trees:
+				_needs_prepare = false
+			if check_bushes:
+				_needs_prepare_bushes = false
 	elif still_missing.is_empty() or not can_gpu:
-		_needs_prepare = false
+		if check_trees:
+			_needs_prepare = false
+		if check_bushes:
+			_needs_prepare_bushes = false
 
 	if added:
 		upload_atlases()
 	return added
+
+
+func _collect_missing_species(
+	trees_host: PainterTrees, store: Dictionary, bare: bool, seen: Dictionary, missing: Array[Array]
+) -> void:
+	for cell: Vector2i in store:
+		for key: Vector3i in store[cell]["keys"]:
+			var t: Dictionary = trees_host.trees[key]
+			var sp := str(t["species"])
+			var want_bare := bare and not _species_is_conifer(sp)
+			var akey := _atlas_key(sp, want_bare)
+			if seen.has(akey) or archetypes.has(akey):
+				continue
+			seen[akey] = true
+			missing.append([sp, want_bare, akey])
 
 
 ## Whether `species` has a baked atlas for season `bare` (conifers reuse their in-leaf atlas;
@@ -248,10 +371,12 @@ func has_any_atlas() -> bool:
 	return _atlas_a != null
 
 
-## Rebuilds the 64 m frustum-cullable impostor MultiMesh cells from `trees_host`'s current trees.
+## Rebuilds the 64 m frustum-cullable tree impostor, bush impostor, and crown shadow proxy
+## MultiMesh cells from `trees_host`'s current trees and bushes.
 func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 	_bare = bare
 	_impostored_cells.clear()
+	_impostored_bush_cells.clear()
 	if not enabled or _atlas_a == null or root == null or not is_instance_valid(root):
 		_free_nodes()
 		return
@@ -259,11 +384,49 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 	if material == null and not trees_host.materials().is_empty():
 		ensure_material(trees_host.materials()[0])
 	var held: Dictionary = trees_host.get("_held")
-	# Partition impostored trees into 64 m frustum-cullable world cells.
+
+	# 1. Partition impostored trees and their low-poly crown shadow proxies into 64 m cells.
 	var cell_bufs: Dictionary = {}
 	var cell_boxes: Dictionary = {}
-	for cell: Vector2i in trees_host.cells:
-		var c: Dictionary = trees_host.cells[cell]
+	var shadow_bufs: Dictionary = {}
+	var shadow_boxes: Dictionary = {}
+	_pack_impostor_store(
+		trees_host,
+		trees_host.cells,
+		held,
+		bare,
+		_impostored_cells,
+		cell_bufs,
+		cell_boxes,
+		shadow_bufs,
+		shadow_boxes
+	)
+	_sync_impostor_nodes(_cell_nodes, cell_bufs, cell_boxes, NODE_NAME, root, active)
+	_sync_shadow_proxy_nodes(shadow_bufs, shadow_boxes, root)
+
+	# 2. Partition impostored bushes into 64 m frustum-cullable overview cells.
+	var bush_bufs: Dictionary = {}
+	var bush_boxes: Dictionary = {}
+	_pack_impostor_store(
+		trees_host, trees_host.bush_cells, held, bare, _impostored_bush_cells, bush_bufs, bush_boxes
+	)
+	_sync_impostor_nodes(_bush_cell_nodes, bush_bufs, bush_boxes, BUSH_NODE_NAME, root, bush_active)
+
+
+func _pack_impostor_store(
+	trees_host: PainterTrees,
+	store: Dictionary,
+	held: Dictionary,
+	bare: bool,
+	covered_out: Dictionary,
+	cell_bufs: Dictionary,
+	cell_boxes: Dictionary,
+	shadow_bufs: Dictionary = {},
+	shadow_boxes: Dictionary = {}
+) -> void:
+	var pack_shadows := shadow_bufs != null and store == trees_host.cells
+	for cell: Vector2i in store:
+		var c: Dictionary = store[cell]
 		var keys: Dictionary = c["keys"]
 		if keys.is_empty():
 			continue
@@ -279,7 +442,7 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 				break
 		if live_keys.is_empty() or not all_covered:
 			continue
-		_impostored_cells[cell] = true
+		covered_out[cell] = true
 		for key: Vector3i in live_keys:
 			var t: Dictionary = trees_host.trees[key]
 			var arch := _archetype_for(str(t["species"]), bare)
@@ -337,23 +500,70 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 				cell_boxes[icell] = (cell_boxes[icell] as AABB).merge(b)
 			else:
 				cell_boxes[icell] = b
+			if pack_shadows:
+				var crown_local := (
+					tree_aabb.position
+					+ Vector3(
+						tree_aabb.size.x * 0.5, tree_aabb.size.y * 0.58, tree_aabb.size.z * 0.5
+					)
+				)
+				var crown_w: Vector3 = (t["pos"] as Vector3) + basis * crown_local
+				var prx := maxf(tree_aabb.size.x * 0.42 * inst_scale, 0.35)
+				var pry := maxf(tree_aabb.size.y * 0.38 * inst_scale, 0.35)
+				var prz := maxf(tree_aabb.size.z * 0.42 * inst_scale, 0.35)
+				var sbuf: PackedFloat32Array = shadow_bufs.get(icell, PackedFloat32Array())
+				(
+					sbuf
+					. append_array(
+						PackedFloat32Array(
+							[
+								prx,
+								0.0,
+								0.0,
+								crown_w.x,
+								0.0,
+								pry,
+								0.0,
+								crown_w.y,
+								0.0,
+								0.0,
+								prz,
+								crown_w.z,
+							]
+						)
+					)
+				)
+				shadow_bufs[icell] = sbuf
+				var sb := AABB(
+					crown_w - Vector3(prx, pry, prz), Vector3(prx * 2.0, pry * 2.0, prz * 2.0)
+				)
+				if shadow_boxes.has(icell):
+					shadow_boxes[icell] = (shadow_boxes[icell] as AABB).merge(sb)
+				else:
+					shadow_boxes[icell] = sb
 
-	if cell_bufs.is_empty():
-		_free_nodes()
-		return
-	for old_cell: Vector2i in _cell_nodes.keys():
+
+func _sync_impostor_nodes(
+	node_map: Dictionary,
+	cell_bufs: Dictionary,
+	cell_boxes: Dictionary,
+	prefix: String,
+	root: Node3D,
+	show_now: bool
+) -> void:
+	for old_cell: Vector2i in node_map.keys():
 		if not cell_bufs.has(old_cell):
-			_free_cell_node(old_cell)
+			_free_node_from(node_map, old_cell)
 	for icell: Vector2i in cell_bufs:
 		var buf: PackedFloat32Array = cell_bufs[icell]
-		var node: MultiMeshInstance3D = _cell_nodes.get(icell)
+		var node: MultiMeshInstance3D = node_map.get(icell)
 		if node == null or not is_instance_valid(node):
 			node = MultiMeshInstance3D.new()
-			node.name = "%s_%d_%d" % [NODE_NAME, icell.x, icell.y]
+			node.name = "%s_%d_%d" % [prefix, icell.x, icell.y]
 			node.set_meta(PainterTrees.META, true)
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(node)
-			_cell_nodes[icell] = node
+			node_map[icell] = node
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -363,22 +573,63 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 		node.multimesh = mm
 		node.material_override = material
 		node.custom_aabb = (cell_boxes[icell] as AABB).grow(PainterTrees.BOUND_GROW)
-		node.visible = active
+		node.visible = show_now
+
+
+func _sync_shadow_proxy_nodes(
+	shadow_bufs: Dictionary, shadow_boxes: Dictionary, root: Node3D
+) -> void:
+	for old_cell: Vector2i in _shadow_proxy_nodes.keys():
+		if not shadow_bufs.has(old_cell):
+			_free_node_from(_shadow_proxy_nodes, old_cell)
+	for icell: Vector2i in shadow_bufs:
+		var sbuf: PackedFloat32Array = shadow_bufs[icell]
+		var node: MultiMeshInstance3D = _shadow_proxy_nodes.get(icell)
+		if node == null or not is_instance_valid(node):
+			node = MultiMeshInstance3D.new()
+			node.name = "%s_%d_%d" % [SHADOW_PROXY_NODE_NAME, icell.x, icell.y]
+			node.set_meta(PainterTrees.META, true)
+			root.add_child(node)
+			_shadow_proxy_nodes[icell] = node
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = false
+		mm.mesh = shadow_proxy_mesh()
+		mm.instance_count = sbuf.size() / 12
+		MultiMeshCpu.set_buffer(mm, sbuf)
+		node.multimesh = mm
+		node.material_override = _shadow_proxy_material()
+		node.custom_aabb = (shadow_boxes[icell] as AABB).grow(PainterTrees.BOUND_GROW)
+		node.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			if shadow_proxy_active
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		node.visible = shadow_proxy_active
 
 
 ## Evaluates camera zoom and toggles impostor vs live cell camera nodes (shadows stay intact;
 ## at wide overview zoom >= WIDE_LIMB_SHADOW_CUTOFF_M sub-pixel limb shadows drop while crown
-## shadow twins remain active; at >= PainterTreeFast.OVERVIEW_SHADOW_ENTER_M sub-pixel bush
-## shadows drop, retained crown twins use discard-free fast_material, and solitary 1-tree cells
-## thin out past EXTREME_SHADOW_THIN_M).
+## shadow twins remain active; at >= BUSH_SWAP_ENTER_M bushes swap to 64 m impostors with 6%
+## hysteresis; at >= PainterTreeFast.OVERVIEW_SHADOW_ENTER_M sub-pixel bush shadows drop, retained
+## crown twins use discard-free fast_material, un-impostored bushes cull cleanly, and solitary
+## 1-tree cells thin out past EXTREME_SHADOW_THIN_M; at >= EXTREME_SHADOW_PROXY_M heavy
+## multi-ellipsoid crown twins swap to 8-triangle octahedron crown shadow proxies).
 func update_zoom(
 	trees_host: PainterTrees, camera: Camera3D, lod: float, fade_active: bool = false
 ) -> void:
 	var want := should_activate(camera, fade_active)
+	var want_bushes := should_activate_bushes(camera, fade_active)
+	var cull_bushes := should_fallback_cull_bushes(camera, fade_active)
 	active = want
+	bush_active = want_bushes
+	bush_fallback_culled = cull_bushes
 	for node: Variant in _cell_nodes.values():
 		if is_instance_valid(node):
 			(node as Node3D).visible = want
+	for node: Variant in _bush_cell_nodes.values():
+		if is_instance_valid(node):
+			(node as Node3D).visible = want_bushes
 	var drop_limb_shadows := (
 		want
 		and camera != null
@@ -392,8 +643,24 @@ func update_zoom(
 	var thin_sparse := (
 		gate_overview and PainterTreeFast.should_thin_sparse_shadows(camera, sparse_shadows_thinned)
 	)
+	var use_proxy := (
+		want
+		and gate_overview
+		and not _shadow_proxy_nodes.is_empty()
+		and PainterTreeFast.should_use_shadow_proxy(camera, shadow_proxy_active)
+	)
 	overview_shadows_gated = gate_overview
 	sparse_shadows_thinned = thin_sparse
+	shadow_proxy_active = use_proxy
+	for node: Variant in _shadow_proxy_nodes.values():
+		if is_instance_valid(node):
+			var gi := node as GeometryInstance3D
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				if use_proxy
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			gi.visible = use_proxy
 	var full_mat: ShaderMaterial = (
 		trees_host.materials()[0] if not trees_host.materials().is_empty() else null
 	)
@@ -425,11 +692,21 @@ func update_zoom(
 				)
 		var tree_count: int = (c["keys"] as Dictionary).size()
 		var cast_crown := (
-			not thin_sparse or tree_count >= PainterTreeFast.EXTREME_MIN_TREES_PER_CELL
+			not (use_proxy and _impostored_cells.has(cell))
+			and (not thin_sparse or tree_count >= PainterTreeFast.EXTREME_MIN_TREES_PER_CELL)
 		)
 		PainterTreeFast.set_shadow_twin_state(nodes, cast_crown, gate_overview, fast_mat, full_mat)
 	for bcell: Vector2i in trees_host.bush_cells:
 		var bnodes: Array = trees_host.bush_cells[bcell]["nodes"]
+		var bswapped := want_bushes and _impostored_bush_cells.has(bcell)
+		var bhidden := bswapped or cull_bushes
+		if not bnodes.is_empty() and is_instance_valid(bnodes[0]):
+			(bnodes[0] as Node3D).visible = not bhidden
+		for k in range(2, mini(bnodes.size(), 5)):
+			if bnodes[k] != null and is_instance_valid(bnodes[k]):
+				(bnodes[k] as Node3D).visible = (
+					false if bhidden else PainterTrees.level_shown(lod, k - 2)
+				)
 		PainterTreeFast.set_shadow_twin_state(
 			bnodes, not gate_overview, gate_overview, fast_mat, full_mat
 		)
@@ -452,10 +729,42 @@ func should_activate(camera: Camera3D, fade_active: bool = false) -> bool:
 	return camera.size >= SWAP_ENTER_SIZE
 
 
-## True when camera zoom or `fade_active` changes impostor activation or overview shadow-caster
-## gating state so PainterTrees._on_frame() never skips fade suspension on a steady zoom.
+## Whether bush overview impostors should be active for `camera` (6% hysteresis, suspended during
+## authoring canopy fades; always false below 65.8 m to keep tabletop 18-60 m bushes live).
+func should_activate_bushes(camera: Camera3D, fade_active: bool = false) -> bool:
+	if not enabled or _atlas_a == null or _impostored_bush_cells.is_empty():
+		return false
+	if force_mode > 0:
+		return true
+	if force_mode < 0 or fade_active:
+		return false
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if bush_active:
+		return camera.size > BUSH_SWAP_EXIT_M
+	return camera.size >= BUSH_SWAP_ENTER_M
+
+
+## Whether un-impostored live bushes should hide at wide overview (>= 140 m, 6% hysteresis).
+func should_fallback_cull_bushes(camera: Camera3D, fade_active: bool = false) -> bool:
+	if force_mode < 0 or fade_active:
+		return false
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	if bush_fallback_culled:
+		return camera.size > BUSH_FALLBACK_CULL_EXIT_M
+	return camera.size >= BUSH_FALLBACK_CULL_M
+
+
+## True when camera zoom or `fade_active` changes impostor activation, bush overview state, or
+## overview shadow-caster gating state so PainterTrees._on_frame() never skips an update.
 func needs_zoom_update(camera: Camera3D, fade_active: bool = false) -> bool:
-	if should_activate(camera, fade_active) != active:
+	var want := should_activate(camera, fade_active)
+	if want != active:
+		return true
+	if should_activate_bushes(camera, fade_active) != bush_active:
+		return true
+	if should_fallback_cull_bushes(camera, fade_active) != bush_fallback_culled:
 		return true
 	var want_gate := (
 		not fade_active
@@ -466,16 +775,25 @@ func needs_zoom_update(camera: Camera3D, fade_active: bool = false) -> bool:
 	var want_thin := (
 		want_gate and PainterTreeFast.should_thin_sparse_shadows(camera, sparse_shadows_thinned)
 	)
-	return want_thin != sparse_shadows_thinned
+	if want_thin != sparse_shadows_thinned:
+		return true
+	var want_proxy := (
+		want
+		and want_gate
+		and not _shadow_proxy_nodes.is_empty()
+		and PainterTreeFast.should_use_shadow_proxy(camera, shadow_proxy_active)
+	)
+	return want_proxy != shadow_proxy_active
 
 
 ## Number of impostored trees currently packed across all 64 m impostor cells.
 func instance_count() -> int:
-	var total := 0
-	for node: Variant in _cell_nodes.values():
-		if is_instance_valid(node) and (node as MultiMeshInstance3D).multimesh != null:
-			total += (node as MultiMeshInstance3D).multimesh.instance_count
-	return total
+	return _sum_instances(_cell_nodes)
+
+
+## Number of impostored bushes currently packed across all 64 m bush impostor cells.
+func bush_instance_count() -> int:
+	return _sum_instances(_bush_cell_nodes)
 
 
 ## Number of active 64 m frustum-cullable impostor MultiMesh cells.
@@ -483,9 +801,41 @@ func cell_count() -> int:
 	return _cell_nodes.size()
 
 
+## Number of active 64 m frustum-cullable bush impostor MultiMesh cells.
+func bush_cell_count() -> int:
+	return _bush_cell_nodes.size()
+
+
+## Number of active 64 m crown shadow proxy MultiMesh cells and instances.
+func shadow_proxy_cell_count() -> int:
+	return _shadow_proxy_nodes.size()
+
+
+func shadow_proxy_instance_count() -> int:
+	return _sum_instances(_shadow_proxy_nodes)
+
+
 ## The 64 m impostor cell nodes keyed by Vector2i (tests).
 func cell_nodes() -> Dictionary:
 	return _cell_nodes
+
+
+## The 64 m bush impostor cell nodes keyed by Vector2i (tests).
+func bush_cell_nodes() -> Dictionary:
+	return _bush_cell_nodes
+
+
+## The 64 m crown shadow proxy cell nodes keyed by Vector2i (tests).
+func shadow_proxy_nodes() -> Dictionary:
+	return _shadow_proxy_nodes
+
+
+static func _sum_instances(node_map: Dictionary) -> int:
+	var total := 0
+	for node: Variant in node_map.values():
+		if is_instance_valid(node) and (node as MultiMeshInstance3D).multimesh != null:
+			total += (node as MultiMeshInstance3D).multimesh.instance_count
+	return total
 
 
 ## VRAM used by the loaded G-buffer Texture2DArrays in megabytes.
@@ -498,16 +848,21 @@ func atlas_vram_mb() -> float:
 ## Frees the scene nodes while keeping loaded atlases cached for reuse on reload.
 func release_nodes() -> void:
 	active = false
+	bush_active = false
+	bush_fallback_culled = false
 	overview_shadows_gated = false
 	sparse_shadows_thinned = false
+	shadow_proxy_active = false
 	_impostored_cells.clear()
+	_impostored_bush_cells.clear()
 	_needs_prepare = true
+	_needs_prepare_bushes = true
 	_free_nodes()
 
 
-func _free_cell_node(icell: Vector2i) -> void:
-	var node: Variant = _cell_nodes.get(icell)
-	_cell_nodes.erase(icell)
+func _free_node_from(node_map: Dictionary, icell: Vector2i) -> void:
+	var node: Variant = node_map.get(icell)
+	node_map.erase(icell)
 	if is_instance_valid(node):
 		var n := node as Node
 		if n.get_parent() != null:
@@ -516,8 +871,9 @@ func _free_cell_node(icell: Vector2i) -> void:
 
 
 func _free_nodes() -> void:
-	for icell: Vector2i in _cell_nodes.keys():
-		_free_cell_node(icell)
+	for node_map: Dictionary in [_cell_nodes, _bush_cell_nodes, _shadow_proxy_nodes]:
+		for icell: Vector2i in node_map.keys():
+			_free_node_from(node_map, icell)
 
 
 func _obtain_atlas(host: Node, species: String, bare: bool, use_cache: bool) -> Dictionary:
@@ -545,8 +901,12 @@ static func _load_any_cache(species: String, bare: bool, akey: String) -> Dictio
 
 
 func _archetype_for(species: String, bare: bool) -> Dictionary:
-	var want_bare := bare and not PainterTreeSpecies.is_conifer(species)
+	var want_bare := bare and not _species_is_conifer(species)
 	return archetypes.get(_atlas_key(species, want_bare), {})
+
+
+static func _species_is_conifer(species: String) -> bool:
+	return not PainterTreeSpecies.is_bush(species) and PainterTreeSpecies.is_conifer(species)
 
 
 static func _atlas_key(species: String, bare: bool) -> String:

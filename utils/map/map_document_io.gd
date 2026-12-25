@@ -679,6 +679,9 @@ static func _png(data: PackedByteArray, doc: MapDocument, format: Image.Format) 
 
 
 static func _interleave(first: PackedByteArray, second: PackedByteArray) -> PackedByteArray:
+	var native_rg: PackedByteArray = codec().interleave_biomes(first, second)
+	if native_rg.size() == first.size() * 2:
+		return native_rg
 	var out := PackedByteArray()
 	out.resize(first.size() * 2)
 	for i in first.size():
@@ -786,6 +789,11 @@ static func _rows_problem(rows_by_asset: Dictionary[String, PackedFloat32Array])
 			return "asset '%s' has a partial row" % asset_id
 		if flat.size() / MapDocument.ROW_STRIDE > MAX_ROWS_PER_ASSET:
 			return "asset '%s' has more than %d rows" % [asset_id, MAX_ROWS_PER_ASSET]
+		var bad_native: int = codec().first_bad_row(flat, MAX_ROW_COMPONENT)
+		if bad_native != -2:
+			if bad_native >= 0:
+				return "asset '%s' has a non-finite or degenerate row" % asset_id
+			continue
 		for start in range(0, flat.size(), MapDocument.ROW_STRIDE):
 			if not row_ok(flat, start):
 				return "asset '%s' has a non-finite or degenerate row" % asset_id
@@ -1090,6 +1098,9 @@ static func _parse_heights(bytes: PackedByteArray, count: int, warn_log: _Warnin
 
 
 static func _first_bad_height(heights: PackedFloat32Array) -> int:
+	var bad_native: int = codec().first_bad_height(heights, MapDocument.MAX_ABS_HEIGHT_M)
+	if bad_native != -2:
+		return bad_native
 	for i in heights.size():
 		var h := heights[i]
 		if is_nan(h) or is_inf(h) or absf(h) > MapDocument.MAX_ABS_HEIGHT_M:
@@ -1223,6 +1234,16 @@ static func _parse_biomes(blobs: Dictionary, doc: MapDocument, warn_log: _Warnin
 	if data.is_empty():
 		return
 	var count := doc.sample_count()
+	var native_biomes: Dictionary = codec().deinterleave_biomes(data, count, ids.size())
+	if not native_biomes.is_empty():
+		var unknown_n := int(native_biomes["unknown"])
+		if unknown_n > 0:
+			warn_log.add(
+				"authoring/biomes.png: %d samples name no listed biome, cleared" % unknown_n
+			)
+		doc.biome_slots = native_biomes["slots"]
+		doc.biome_density = native_biomes["density"]
+		return
 	var slots := PackedByteArray()
 	var density := PackedByteArray()
 	slots.resize(count)

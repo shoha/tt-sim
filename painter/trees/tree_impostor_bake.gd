@@ -17,6 +17,10 @@ const DEFAULT_AGE := 0.6
 const DEFAULT_OPENNESS := 0.28
 const DEFAULT_SEED := 11
 const RADIUS_PAD_M := 0.55
+const BUSH_RADIUS_PAD_M := 0.15
+const DEFAULT_BUSH_RADIUS_M := 0.90
+const DEFAULT_BUSH_HEIGHT_M := 1.20
+const BUSH_SLOT_PER_INST := 10
 const BAKE_PX_M := 24.0 / 1080.0
 const BAKE_LOD := 0.207
 const BAKE_BLOCKIN_SHADER := "res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader"
@@ -67,7 +71,15 @@ static func cache_dir() -> String:
 ## Deterministic cache key for `(species, bare)` covering bake parameters, species form data,
 ## roles, uniforms, wide mode, and transitive bake shader sources.
 static func cache_key(species: String, bare: bool) -> String:
-	var sp_dict: Dictionary = PainterTreeSpecies.data().get("species", {}).get(species, {})
+	var is_bush := PainterTreeSpecies.is_bush(species)
+	var sp_sig := (
+		(
+			"bush:r=%.3f|h=%.3f|pad=%.3f"
+			% [DEFAULT_BUSH_RADIUS_M, DEFAULT_BUSH_HEIGHT_M, BUSH_RADIUS_PAD_M]
+		)
+		if is_bush
+		else JSON.stringify(PainterTreeSpecies.data().get("species", {}).get(species, {}), "", true)
+	)
 	var sig := (
 		"v%d|g%d|c%d|a%.3f|o%.3f|s%d|env=%s|%s|%d|%s"
 		% [
@@ -80,7 +92,7 @@ static func cache_key(species: String, bare: bool) -> String:
 			_bake_env_signature(),
 			species,
 			1 if bare else 0,
-			JSON.stringify(sp_dict, "", true),
+			sp_sig,
 		]
 	)
 	return "%s_%d_%s" % [_safe_stem(species), 1 if bare else 0, sig.sha256_text().substr(0, 16)]
@@ -301,16 +313,26 @@ static func bake_species(
 	):
 		return {}
 	var t0 := Time.get_ticks_usec()
-	var masses := PainterTreeGrowth.tree(
-		PainterTreeSpecies.architecture(species),
-		{"age": age, "openness": openness},
-		tree_seed,
-		PainterTreeSpecies.is_conifer(species)
-	)
-	var d := PainterTreePack.pack(masses, tree_seed, 3.0, PainterTreeSpecies.wide())
+	var is_bush := PainterTreeSpecies.is_bush(species)
+	var d: Dictionary
+	if is_bush:
+		var bush_r := DEFAULT_BUSH_RADIUS_M
+		var bush_h := DEFAULT_BUSH_HEIGHT_M * 0.5
+		var bush_box := {"c": bush_h * 0.92, "r": Vector3(bush_r, bush_h, bush_r)}
+		d = PainterTreePack.pack_bush(PainterTreeBush.masses(bush_box, tree_seed), tree_seed)
+		d["bush"] = true
+	else:
+		var masses := PainterTreeGrowth.tree(
+			PainterTreeSpecies.architecture(species),
+			{"age": age, "openness": openness},
+			tree_seed,
+			PainterTreeSpecies.is_conifer(species)
+		)
+		d = PainterTreePack.pack(masses, tree_seed, 3.0, PainterTreeSpecies.wide())
 	var box: AABB = d["aabb"]
 	var center := box.get_center()
-	var radius := box.size.length() * 0.5 + RADIUS_PAD_M
+	var pad := BUSH_RADIUS_PAD_M if is_bush else RADIUS_PAD_M
+	var radius := box.size.length() * 0.5 + pad
 
 	var vp := _make_viewport(host)
 	var paused := _pause_other_viewports(host, vp)
@@ -493,21 +515,27 @@ static func _build_tree_nodes(
 	vp: SubViewport, d: Dictionary, mats: Array[ShaderMaterial], bare: bool
 ) -> void:
 	var xf := Transform3D.IDENTITY
+	var is_bush := bool(d.get("bush", false))
+	var per_ell := PainterTreeBush.PADS if is_bush else PainterTreePack.ELL_PER_INST
+	var per_slot := BUSH_SLOT_PER_INST if is_bush else PainterTreePack.SLOT_PER_INST
 	var bufs: Array[PackedFloat32Array] = [
 		PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()
 	]
-	PainterTreePack.add_instances(bufs[0], xf, 0, int(d["n_ell"]), PainterTreePack.ELL_PER_INST)
-	PainterTreePack.add_instances(bufs[1], xf, 0, int(d["n_seg"]), PainterTreePack.SEG_PER_INST)
+	PainterTreePack.add_instances(bufs[0], xf, 0, int(d["n_ell"]), per_ell)
+	if not is_bush:
+		PainterTreePack.add_instances(bufs[1], xf, 0, int(d["n_seg"]), PainterTreePack.SEG_PER_INST)
 	var slots := int(d["n_slots"]) if bare else int(d["n_live"])
-	PainterTreePack.add_instances(bufs[2], xf, 0, slots, PainterTreePack.SLOT_PER_INST)
+	PainterTreePack.add_instances(bufs[2], xf, 0, slots, per_slot)
 	var meshes: Array[Mesh] = [
-		PainterTreeMeshes.block(PainterTreePack.ELL_PER_INST, false),
-		PainterTreeMeshes.ribbon(),
-		PainterTreeMeshes.strokes(0, PainterTreePack.SLOT_PER_INST),
-		PainterTreeMeshes.strokes(1, PainterTreePack.SLOT_PER_INST),
+		PainterTreeMeshes.block(per_ell, is_bush),
+		null if is_bush else PainterTreeMeshes.ribbon(),
+		PainterTreeMeshes.strokes(0, per_slot),
+		PainterTreeMeshes.strokes(1, per_slot),
 	]
 	var box: AABB = (d["aabb"] as AABB).grow(BOUND_GROW)
 	for k in mats.size():
+		if meshes[k] == null:
+			continue
 		var node := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -672,4 +700,6 @@ static func _resume_viewports(saved: Dictionary) -> void:
 		)
 	for entry: Array in saved.get("sub", []):
 		if is_instance_valid(entry[0]):
-			(entry[0] as SubViewport).render_target_update_mode = int(entry[1])
+			(entry[0] as SubViewport).render_target_update_mode = (
+				int(entry[1]) as SubViewport.UpdateMode
+			)

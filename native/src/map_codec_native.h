@@ -3,6 +3,7 @@
 #pragma once
 
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -44,6 +45,19 @@ public:
 			double max_abs) const;
 
 	PackedFloat32Array snap_rows(const PackedFloat32Array &flat, double step) const;
+
+	Dictionary canonicalize_surfaces(
+			const PackedByteArray &planes, int64_t count, int64_t used) const;
+
+	int64_t first_bad_height(const PackedFloat32Array &heights, double max_abs) const;
+
+	Dictionary deinterleave_biomes(
+			const PackedByteArray &rg, int64_t count, int64_t max_slot) const;
+
+	PackedByteArray interleave_biomes(
+			const PackedByteArray &slots, const PackedByteArray &density) const;
+
+	int64_t first_bad_row(const PackedFloat32Array &flat, double max_component) const;
 };
 
 } // namespace godot

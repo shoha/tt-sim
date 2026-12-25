@@ -80,6 +80,15 @@ const LARGE_MAP_EXTENT_M: float = 160.0
 const VERY_LARGE_MAP_EXTENT_M: float = 320.0
 const RENDER_FACTOR_MEDIUM: int = 2
 const RENDER_FACTOR_LARGE: int = 3
+## Macro render chunk factors for sparse non-wind solids (rocks, boulders, stumps, logs) on large
+## maps: 4x (40 m) on 160-319 m maps and 6x (60 m) on >= 320 m maps, cutting sparse solid nodes 4x
+## (1,851 -> ~500 on 512 m) while keeping 10 m regen cells intact and frustum culling tight.
+const SOLID_RENDER_FACTOR_MEDIUM: int = 4
+const SOLID_RENDER_FACTOR_LARGE: int = 6
+## Maximum height (m) of a non-tiny non-wind scatter solid treated as low/small overview clutter
+## (medium rocks, stone clusters, stumps, logs). Taller landmarks (boulders > 0.80 m) stay visible
+## at every zoom.
+const SMALL_SOLID_MAX_HEIGHT_M: float = 0.80
 ## Base PainterDabs cell width (m) on maps smaller than VERY_LARGE_MAP_EXTENT_M.
 const DAB_BASE_CELL_M: float = 16.0
 ## Bounding-size ceilings for tiny ground-cover scatter classification:
@@ -121,6 +130,17 @@ static func render_cell_factor_for_extent(extent_m: float) -> int:
 		return RENDER_FACTOR_LARGE
 	if extent_m >= LARGE_MAP_EXTENT_M:
 		return RENDER_FACTOR_MEDIUM
+	return 1
+
+
+## Integer multiple of CHUNK_SIZE_WORLD_UNITS used for sparse non-wind solid MultiMesh chunks
+## (rocks, boulders, stumps, logs) on a map of maximum extent `extent_m`: 1 (10 m) below 160 m,
+## 4 (40 m) for 160..319 m, 6 (60 m) for >= 320 m.
+static func solid_render_cell_factor_for_extent(extent_m: float) -> int:
+	if extent_m >= VERY_LARGE_MAP_EXTENT_M:
+		return SOLID_RENDER_FACTOR_LARGE
+	if extent_m >= LARGE_MAP_EXTENT_M:
+		return SOLID_RENDER_FACTOR_MEDIUM
 	return 1
 
 
@@ -175,6 +195,30 @@ static func is_tiny_ground_cover(
 					return true
 		return false
 	return height_m <= TINY_SOLID_MAX_HEIGHT_M and footprint_m <= TINY_SOLID_MAX_FOOTPRINT_M
+
+
+## True for non-tiny, non-wind scatter solid species (boulders, medium rocks, stone clusters,
+## stumps, logs) whose MultiMesh nodes use painter_solid and participate in overview shadow/chunk
+## budgeting.
+static func is_scatter_solid(
+	wind_category: String, height_m: float, footprint_m: float, name_hint: String = ""
+) -> bool:
+	if wind_category != "":
+		return false
+	if height_m <= 0.0 and footprint_m <= 0.0:
+		return false
+	return not is_tiny_ground_cover(wind_category, height_m, footprint_m, false, name_hint)
+
+
+## True for low/small scatter solid species (height <= SMALL_SOLID_MAX_HEIGHT_M: medium rocks,
+## stone clusters, stumps, fallen logs) that become sub-pixel ground clutter at >= 140 m overview.
+## Larger landmark rocks/boulders (> 0.80 m tall) return false and stay visible at every zoom.
+static func is_small_overview_solid(
+	wind_category: String, height_m: float, footprint_m: float, name_hint: String = ""
+) -> bool:
+	if not is_scatter_solid(wind_category, height_m, footprint_m, name_hint):
+		return false
+	return height_m > 0.0 and height_m <= SMALL_SOLID_MAX_HEIGHT_M
 
 
 ## Maps a 10 m brush regen cell to its enclosing render MultiMesh cell for `factor` (>= 1).

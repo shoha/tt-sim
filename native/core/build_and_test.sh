@@ -148,9 +148,9 @@ fi
 "$CXX" "${CXXFLAGS[@]}" "$SCRIPT_DIR/test_map_codec_core.cpp" "${LINK_LIB[@]}" -lpthread -o "$BUILD_DIR/test_map_codec_core"
 "$BUILD_DIR/test_map_codec_core"
 
-# Verify zero arm64 FMA instructions in fire_core.o, terra_open_core.o, and occlusion_core.o on arm64.
+# Verify zero arm64 FMA instructions in fire_core.o, terra_open_core.o, occlusion_core.o, and map_codec_core.o on arm64.
 if [[ "$(uname -m)" == "arm64" || "$(uname -m)" == "aarch64" ]] && command -v objdump >/dev/null 2>&1; then
-	for obj_name in fire_core.o terra_open_core.o occlusion_core.o; do
+	for obj_name in fire_core.o terra_open_core.o occlusion_core.o map_codec_core.o; do
 		FMA_COUNT="$(objdump -d "$BUILD_DIR/$obj_name" | grep -cE '\b(fmadd|fmsub|fnmadd|fnmsub|fmla|fmls)\b' || true)"
 		if [[ "$FMA_COUNT" != "0" ]]; then
 			echo "ERROR: $obj_name emitted $FMA_COUNT arm64 FMA instructions (-ffp-contract=off required)" >&2
@@ -193,3 +193,6 @@ fi
 
 "$CXX" "${SAN_FLAGS[@]}" "$SCRIPT_DIR/occlusion_core.cpp" "$SCRIPT_DIR/tests/occlusion_core_test.cpp" -lpthread -o "$BUILD_DIR/occlusion_core_test_san"
 "$BUILD_DIR/occlusion_core_test_san"
+
+"$CXX" "${SAN_FLAGS[@]}" "$SRC_DIR/map_codec_core.cpp" "$SCRIPT_DIR/test_map_codec_core.cpp" -lpthread -o "$BUILD_DIR/map_codec_core_test_san"
+"$BUILD_DIR/map_codec_core_test_san"

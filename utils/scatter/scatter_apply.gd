@@ -29,6 +29,11 @@ extends RefCounted
 ## The rebuild time a frame may spend landing results, in microseconds. Chosen from cover_perf
 ## (docs/history/performance_log.md "Ground cover under the brush").
 const BUDGET_USEC := 2000
+## Expanded frame budget (us) for bulk non-live landings (initial map fill / large unanimated
+## rebuilds) so 512 m starting cover settles in seconds instead of starving at 1 cell/frame.
+const BULK_BUDGET_USEC := 12000
+## Pending + ready backlog threshold above which default non-live landings use BULK_BUDGET_USEC.
+const BULK_BACKLOG_CELLS := 32
 ## A provisional landing outside the brush that changes at most this many rows is skipped.
 const NEAR_NOTHING_ROWS := 2
 ## Starting estimate of the rebuild cost per carried row, before any landing is measured.
@@ -97,9 +102,28 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 				return _distance(a, center) < _distance(b, center)
 		)
 	var started := Time.get_ticks_usec()
-	var spent := 0.0
+	var has_live := false
+	for entry in ready:
+		if bool(entry.job.get("lead", false)):
+			has_live = true
+			break
+	var eff_budget := budget_usec
+	if (
+		eff_budget == BUDGET_USEC
+		and not legacy
+		and not has_live
+		and (
+			scatter.grow_seconds <= 0.0
+			or finished.size() + regen.pending_count() > BULK_BACKLOG_CELLS
+		)
+	):
+		eff_budget = BULK_BUDGET_USEC
+	var est_spent := 0.0
 	var leads := 0
-	var cells: Array[Vector2i] = []
+	var batch_by_cell := {}
+	var batch_centers := {}
+	var batch_rows := 0
+	var batch_entries := 0
 	for entry in ready:
 		var job: Dictionary = entry.job
 		var lead: bool = job.get("lead", false)
@@ -107,8 +131,9 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 			counts.deferred += 1
 			continue
 		var carried := _rows_carried(entry)
+		var est_cost := maxf(float(carried) * _usec_per_row, 1.0)
 		# The first landing of a frame always goes, so the queue never stalls.
-		if budget_usec >= 0 and spent > 0.0 and spent + carried * _usec_per_row > budget_usec:
+		if eff_budget >= 0 and batch_entries > 0 and est_spent + est_cost > float(eff_budget):
 			counts.deferred += 1
 			continue
 		finished.erase(entry)
@@ -123,26 +148,33 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 		var shown: Array[Vector2i] = []
 		if not entry.get("canceled", false):
 			shown = regen.provisional(job)
-		var by_cell := {}
+		var entry_centers: Dictionary = job.get("centers", {})
+		var added_any := false
 		for cell in current + shown:
-			var base := scatter.cell_rows(cell)
+			var base: Dictionary = (
+				batch_by_cell[cell] if batch_by_cell.has(cell) else scatter.cell_rows(cell)
+			)
 			var merged := ScatterRegen.merge_cell(base, job.regenerated[cell], fresh.get(cell, {}))
 			if not legacy and cell in shown and _skip(cell, base, merged, regen.focus):
 				counts.skipped += 1
 				continue
-			by_cell[cell] = merged
-		if by_cell.is_empty():
-			continue
+			batch_by_cell[cell] = merged
+			if entry_centers.has(cell):
+				batch_centers[cell] = entry_centers[cell]
+			added_any = true
+		if added_any:
+			batch_entries += 1
+			batch_rows += carried
+			est_spent += est_cost
+			counts.landed += 1
+	if not batch_by_cell.is_empty():
 		var t := Time.get_ticks_usec()
-		scatter.rebuild_cells(by_cell, true, job.get("centers", {}))
+		scatter.rebuild_cells(batch_by_cell, true, batch_centers)
 		var cost := float(Time.get_ticks_usec() - t)
-		spent += cost
-		counts.landed += 1
-		if carried > 0:
-			_usec_per_row = lerpf(_usec_per_row, cost / carried, 0.2)
-		for cell in by_cell:
-			cells.append(cell)
-	if not cells.is_empty():
+		if batch_rows > 0:
+			_usec_per_row = lerpf(_usec_per_row, cost / float(batch_rows), 0.2)
+		var cells: Array[Vector2i] = []
+		cells.assign(batch_by_cell.keys())
 		scatter.finish_cells(cells, started)
 
 

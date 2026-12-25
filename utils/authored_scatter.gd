@@ -67,6 +67,9 @@ const DENSITY_CONTROLLER := "res://scenes/states/playing/foliage_density_control
 ## Node metadata caching whether a chunk holds tiny ground-cover scatter (pebbles, flowers, litter,
 ## sprigs, small ferns) before PainterGrassMarks can swap multimesh.mesh.
 const META_TINY_GROUND_COVER := &"is_tiny_ground_cover_chunk"
+## Node metadata caching solid chunk classification before PainterSurfaces swaps surface materials.
+const META_OVERVIEW_SOLID := &"is_overview_solid_chunk"
+const META_SMALL_SOLID := &"is_small_overview_solid_chunk"
 const GROWING_INFIX := "_grow"
 ## The held give-way's per-node sand ring clear (shaders/live_water_hide.gdshaderinc).
 const SHORE_CLEAR_UNIFORM := &"live_shore_clear"
@@ -124,6 +127,9 @@ var mass_anchors: Dictionary = ScatterMass.new_compact()
 ## 160 m, 2 = 20 m on 160-319 m maps, 3 = 30 m on >= 320 m maps). Keeps 10 m brush regen
 ## granularity intact while cutting foliage scene nodes 4x-9x on large maps.
 var render_cell_factor: int = 1
+## Macro render MultiMesh factor for sparse non-wind solids (rocks, boulders, stumps, logs):
+## 1 (< 160 m), 4 (40 m on 160-319 m), 6 (60 m on >= 320 m). Cuts solid nodes 4x on 512 m maps.
+var solid_render_cell_factor: int = 1
 ## Rows drawn collapsed where new water stands until their regeneration lands: a ScatterHide that
 ## TerraBridge makes on its first hide (by path, so the start-up graph holds no ScatterHide), or
 ## null. TerraBridge hides and shows the rows; the painted trees read its shown_rows.
@@ -163,6 +169,8 @@ var _budget_deferred: bool = false
 ## render_cell -> {regen_cell: true}: occupied 10 m cells inside each macro render cell (when
 ## render_cell_factor > 1), so aggregating a render chunk is O(factor^2), never O(total cells).
 var _render_subcells: Dictionary = {}
+## solid_render_cell -> {regen_cell: true}: occupied 10 m cells inside each macro solid cell.
+var _solid_render_subcells: Dictionary = {}
 ## Created on first use (never in a headless run, so tests see no extra child).
 var _warmer: PipelineWarmer = null
 
@@ -260,9 +268,11 @@ func build_all(asset_rows: Dictionary) -> void:
 
 
 ## Configures adaptive render MultiMesh chunking for a map of maximum horizontal extent `extent_m`
-## (10 m < 160 m, 20 m on 160-319 m, 30 m on >= 320 m) while keeping 10 m brush regen cells intact.
+## (10 m < 160 m, 20 m on 160-319 m, 30 m on >= 320 m; sparse solids 40 m / 60 m) while keeping
+## 10 m brush regen cells intact.
 func configure_for_extent(extent_m: float) -> void:
 	render_cell_factor = ScatterChunker.render_cell_factor_for_extent(extent_m)
+	solid_render_cell_factor = ScatterChunker.solid_render_cell_factor_for_extent(extent_m)
 
 
 ## Configures adaptive render chunking from `doc`'s extent.
@@ -278,19 +288,33 @@ func render_cell_size_m() -> float:
 	return ScatterChunker.CHUNK_SIZE_WORLD_UNITS * float(render_cell_factor)
 
 
-## Maps a 10 m brush regen cell to its enclosing render MultiMesh cell.
-func render_cell_for(cell: Vector2i) -> Vector2i:
-	return ScatterChunker.render_cell_for(cell, render_cell_factor)
+## Render MultiMesh cell factor used by `asset_id` (macro solid factor for non-tiny non-wind
+## solids on large maps, else `render_cell_factor`).
+func render_cell_factor_for_asset(asset_id: String = "") -> int:
+	if solid_render_cell_factor > render_cell_factor and not asset_id.is_empty():
+		var sp: Variant = _species.get(asset_id)
+		if sp is Dictionary and bool((sp as Dictionary).get("overview_solid", false)):
+			return solid_render_cell_factor
+	return render_cell_factor
+
+
+## Maps a 10 m brush regen cell to its enclosing render MultiMesh cell (for `asset_id` when given).
+func render_cell_for(cell: Vector2i, asset_id: String = "") -> Vector2i:
+	return ScatterChunker.render_cell_for(cell, render_cell_factor_for_asset(asset_id))
 
 
 ## Occupied 10 m regen cells inside render cell `rcell`, in deterministic sorted order.
-func sub_cells_of(rcell: Vector2i) -> Array[Vector2i]:
+func sub_cells_of(rcell: Vector2i, asset_id: String = "") -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	if render_cell_factor <= 1:
+	var factor := render_cell_factor_for_asset(asset_id)
+	if factor <= 1:
 		if _cells.has(rcell):
 			out.append(rcell)
 		return out
-	var subs: Dictionary = _render_subcells.get(rcell, {})
+	var table: Dictionary = (
+		_solid_render_subcells if factor > render_cell_factor else _render_subcells
+	)
+	var subs: Dictionary = table.get(rcell, {})
 	if subs.is_empty():
 		return out
 	var raw := subs.keys()
@@ -301,9 +325,9 @@ func sub_cells_of(rcell: Vector2i) -> Array[Vector2i]:
 
 ## Combined rows of `asset_id` across all occupied 10 m sub-cells inside render cell `rcell`.
 func render_cell_rows(rcell: Vector2i, asset_id: String) -> PackedFloat32Array:
-	if render_cell_factor <= 1:
+	if render_cell_factor_for_asset(asset_id) <= 1:
 		return _cells.get(rcell, {}).get(asset_id, PackedFloat32Array())
-	var subs := sub_cells_of(rcell)
+	var subs := sub_cells_of(rcell, asset_id)
 	if subs.is_empty():
 		return PackedFloat32Array()
 	if subs.size() == 1:
@@ -338,7 +362,7 @@ func rebuild_cells(
 ) -> void:
 	var grow := animate and grow_seconds > 0.0 and is_inside_tree()
 	_centers = centers
-	if render_cell_factor <= 1:
+	if render_cell_factor <= 1 and solid_render_cell_factor <= 1:
 		for cell in rows_by_cell:
 			_rebuild_cell(cell, rows_by_cell[cell], grow)
 	else:
@@ -346,20 +370,26 @@ func rebuild_cells(
 	_centers = {}
 
 
-## Macro-chunked rebuild (render_cell_factor > 1): updates 10 m regen cells in `_cells`, then
-## rebuilds each affected 20-30 m render MultiMesh cell ONCE across its occupied sub-cells.
+## Macro-chunked rebuild (render_cell_factor > 1 or solid_render_cell_factor > 1): updates 10 m
+## regen cells in `_cells`, then rebuilds each affected render MultiMesh cell ONCE across its
+## occupied sub-cells (30 m for grass/flora, 60 m for sparse solids on 512 m maps).
 func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 	var touched_render: Dictionary = {}
 	var old_render_rows: Dictionary = {}
 	var old_render_keys: Dictionary = {}
+	var use_solid := solid_render_cell_factor > render_cell_factor
 	for cell: Vector2i in rows_by_cell:
-		var rcell := render_cell_for(cell)
-		if _centers.has(cell) and not _centers.has(rcell):
-			_centers[rcell] = _centers[cell]
-		if not touched_render.has(rcell):
-			touched_render[rcell] = {}
-			old_render_rows[rcell] = {}
-			old_render_keys[rcell] = (_keys.get(rcell, {}) as Dictionary).duplicate()
+		var base_rcell := render_cell_for(cell)
+		var solid_rcell := (
+			ScatterChunker.render_cell_for(cell, solid_render_cell_factor)
+			if use_solid
+			else base_rcell
+		)
+		if _centers.has(cell):
+			if not _centers.has(base_rcell):
+				_centers[base_rcell] = _centers[cell]
+			if use_solid and not _centers.has(solid_rcell):
+				_centers[solid_rcell] = _centers[cell]
 		var old_sub: Dictionary = _cells.get(cell, {})
 		var fresh: Dictionary = rows_by_cell[cell]
 		var kept := {}
@@ -372,6 +402,9 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 			for asset_id in source:
 				changed_assets[asset_id] = true
 		for asset_id in changed_assets:
+			if use_solid and _mapped_tree_kind(str(asset_id)) == 0 and not _species.has(asset_id):
+				_species_for(str(asset_id))
+			var rcell := render_cell_for(cell, str(asset_id))
 			var prev_r: PackedFloat32Array = old_sub.get(asset_id, PackedFloat32Array())
 			var next_r: PackedFloat32Array = kept.get(asset_id, PackedFloat32Array())
 			if (
@@ -380,26 +413,29 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 				and (_keys.get(rcell, {}) as Dictionary).has(asset_id)
 			):
 				continue
+			if not touched_render.has(rcell):
+				touched_render[rcell] = {}
+				old_render_rows[rcell] = {}
+				old_render_keys[rcell] = (_keys.get(rcell, {}) as Dictionary).duplicate()
 			if not (old_render_rows[rcell] as Dictionary).has(asset_id):
-				old_render_rows[rcell][asset_id] = render_cell_rows(rcell, asset_id)
+				old_render_rows[rcell][asset_id] = render_cell_rows(rcell, str(asset_id))
 			touched_render[rcell][asset_id] = true
 		if kept.is_empty():
 			_cells.erase(cell)
-			if _render_subcells.has(rcell):
-				(_render_subcells[rcell] as Dictionary).erase(cell)
-				if (_render_subcells[rcell] as Dictionary).is_empty():
-					_render_subcells.erase(rcell)
+			_erase_subcell(_render_subcells, base_rcell, cell)
+			if use_solid:
+				_erase_subcell(_solid_render_subcells, solid_rcell, cell)
 		else:
 			_cells[cell] = kept
-			if not _render_subcells.has(rcell):
-				_render_subcells[rcell] = {}
-			_render_subcells[rcell][cell] = true
+			_note_subcell(_render_subcells, base_rcell, cell)
+			if use_solid:
+				_note_subcell(_solid_render_subcells, solid_rcell, cell)
 
 	for rcell: Vector2i in touched_render:
 		var dirty_assets: Dictionary = touched_render[rcell]
 		for source in [_nodes.get(rcell, {}), _growing.get(rcell, {})]:
 			for asset_id in source:
-				if render_cell_rows(rcell, asset_id).is_empty():
+				if render_cell_rows(rcell, str(asset_id)).is_empty():
 					if not (old_render_rows[rcell] as Dictionary).has(asset_id):
 						old_render_rows[rcell][asset_id] = PackedFloat32Array()
 					dirty_assets[asset_id] = true
@@ -417,6 +453,19 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 	if hidden != null:
 		for cell: Vector2i in rows_by_cell:
 			hidden.prune(self, cell)
+
+
+static func _note_subcell(table: Dictionary, rcell: Vector2i, cell: Vector2i) -> void:
+	if not table.has(rcell):
+		table[rcell] = {}
+	table[rcell][cell] = true
+
+
+static func _erase_subcell(table: Dictionary, rcell: Vector2i, cell: Vector2i) -> void:
+	if table.has(rcell):
+		(table[rcell] as Dictionary).erase(cell)
+		if (table[rcell] as Dictionary).is_empty():
+			table.erase(rcell)
 
 
 ## The brush center of `cell` in the landing being applied (Vector2, map XZ), or null.
@@ -463,11 +512,12 @@ func move_rows(
 	if _mapped_tree_kind(asset_id) != 0 or (_species.get(asset_id, {}) as Dictionary).is_empty():
 		return true
 	var stride := MapDocument.ROW_STRIDE
-	var rcell := render_cell_for(cell)
+	var factor := render_cell_factor_for_asset(asset_id)
+	var rcell := render_cell_for(cell, asset_id)
 	var rrows := rows
 	var row_offset := 0
-	if render_cell_factor > 1:
-		for sub: Vector2i in sub_cells_of(rcell):
+	if factor > 1:
+		for sub: Vector2i in sub_cells_of(rcell, asset_id):
 			if sub == cell:
 				break
 			var part: PackedFloat32Array = _cells.get(sub, {}).get(asset_id, PackedFloat32Array())
@@ -523,6 +573,7 @@ func clear() -> void:
 	_cells.clear()
 	_keys.clear()
 	_render_subcells.clear()
+	_solid_render_subcells.clear()
 	mass_anchors = ScatterMass.new_compact()
 	if hidden != null:
 		hidden.clear()
@@ -572,13 +623,13 @@ func cell_rows(cell: Vector2i) -> Dictionary:
 
 ## The settled node of `asset_id` in `cell` (or its enclosing render cell), or null.
 func get_cell_node(cell: Vector2i, asset_id: String) -> MultiMeshInstance3D:
-	return _nodes.get(render_cell_for(cell), {}).get(asset_id)
+	return _nodes.get(render_cell_for(cell, asset_id), {}).get(asset_id)
 
 
 ## The temporary nodes of `asset_id` in `cell` (or its enclosing render cell) still growing in.
 func get_growing_nodes(cell: Vector2i, asset_id: String) -> Array[MultiMeshInstance3D]:
 	var nodes: Array[MultiMeshInstance3D] = []
-	for entry in _growing.get(render_cell_for(cell), {}).get(asset_id, []):
+	for entry in _growing.get(render_cell_for(cell, asset_id), {}).get(asset_id, []):
 		nodes.append(entry.node)
 	return nodes
 
@@ -800,11 +851,20 @@ func _dispatch_jobs() -> void:
 	var batch: Array[Dictionary] = []
 	var union_window := Rect2()
 	var need_water_dist := false
+	var any_live := false
+	var group_factor := render_cell_factor if render_cell_factor > 1 else 1
+	var max_cells := (
+		group_factor * group_factor
+		if group_factor > 1
+		else (4 if _regen.pending_count() >= 16 else ScatterRegen.DEFAULT_CELLS_PER_JOB)
+	)
 	while _jobs.size() + batch.size() < limit and _regen.has_pending():
-		var job := _regen.take_job()
+		var job := _regen.take_job(max_cells, -1, group_factor)
 		if job.is_empty():  # only cells the brush is still on, their lead jobs out
 			break
 		batch.append(job)
+		if bool(job.get("lead", false)):
+			any_live = true
 		var w := ScatterRegen.work_window(job.work)
 		if w.has_area():
 			union_window = w if not union_window.has_area() else union_window.merge(w)
@@ -812,14 +872,20 @@ func _dispatch_jobs() -> void:
 			need_water_dist = true
 	if batch.is_empty():
 		return
-	# Share one cropped snapshot when the batch's windows are local; otherwise crop per job so two
-	# distant edits on a 512 m map never merge into a full-map COW snapshot.
+	# Bulk non-live regeneration without water_dist shares one zero-copy COW full snapshot
+	# (0.0 ms vs per-job GDScript row slicing). Live/local or water_dist jobs stay cropped so
+	# active brush edits never trigger full-map COW copies or full-map distance grids.
 	var shared_snapshot: MapDocument = null
-	var shared_rect := (
-		ScatterRegen.crop_rect_for(_document, union_window) if union_window.has_area() else Rect2i()
-	)
-	if batch.size() == 1 or (shared_rect.has_area() and shared_rect.get_area() <= 65536):
-		shared_snapshot = ScatterRegen.snapshot(_document, union_window, need_water_dist)
+	if not any_live and not need_water_dist and (_regen.pending_count() > 16 or batch.size() >= 4):
+		shared_snapshot = ScatterRegen.snapshot(_document, Rect2(), false)
+	else:
+		var shared_rect := (
+			ScatterRegen.crop_rect_for(_document, union_window)
+			if union_window.has_area()
+			else Rect2i()
+		)
+		if batch.size() == 1 or (shared_rect.has_area() and shared_rect.get_area() <= 65536):
+			shared_snapshot = ScatterRegen.snapshot(_document, union_window, need_water_dist)
 	for job in batch:
 		var snapshot := shared_snapshot
 		if snapshot == null:
@@ -889,7 +955,7 @@ func _rebuild_asset(
 			node_name_for(asset_id, cell),
 			mass_anchors,
 			null,
-			sub_cells_of(cell),
+			sub_cells_of(cell, asset_id),
 			asset_id
 		)
 		_keys[cell][asset_id] = built.keys
@@ -1012,7 +1078,7 @@ func _set_settled(
 		node_name_for(asset_id, cell),
 		mass_anchors,
 		keys,
-		sub_cells_of(cell),
+		sub_cells_of(cell, asset_id),
 		asset_id
 	)
 	_place_settled(cell, asset_id, built)
@@ -1125,6 +1191,8 @@ func _new_chunk_node(
 static func _tag_chunk_node(node: MultiMeshInstance3D, species: Dictionary) -> void:
 	var tiny: bool = species.get("tiny_ground_cover", false) == true
 	node.set_meta(META_TINY_GROUND_COVER, tiny)
+	node.set_meta(META_OVERVIEW_SOLID, species.get("overview_solid", false) == true)
+	node.set_meta(META_SMALL_SOLID, species.get("small_solid", false) == true)
 	if tiny:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -1198,13 +1266,19 @@ func _species_for(asset_id: String) -> Dictionary:
 		else:
 			all_wind = false
 	var aabb := mesh.get_aabb()
+	var aabb_h := maxf(aabb.size.y, 0.0)
+	var aabb_fp := maxf(aabb.size.x, aabb.size.z)
 	var is_flower: bool = template.get("flower", false) == true
 	var tiny_cover := ScatterChunker.is_tiny_ground_cover(
-		category,
-		maxf(aabb.size.y, 0.0),
-		maxf(aabb.size.x, aabb.size.z),
-		is_flower,
-		asset_id.get_file()
+		category, aabb_h, aabb_fp, is_flower, asset_id.get_file()
+	)
+	var overview_solid := (
+		not tiny_cover
+		and ScatterChunker.is_scatter_solid(category, aabb_h, aabb_fp, asset_id.get_file())
+	)
+	var small_solid := (
+		overview_solid
+		and ScatterChunker.is_small_overview_solid(category, aabb_h, aabb_fp, asset_id.get_file())
 	)
 	var rule := RockKeep.rule_for_asset(asset_id, palette_root)
 	_species[asset_id] = {
@@ -1217,6 +1291,8 @@ func _species_for(asset_id: String) -> Dictionary:
 		"stage": ScatterArrival.stage_for(asset_id, palette_root),
 		"flower": is_flower,
 		"tiny_ground_cover": tiny_cover,
+		"overview_solid": overview_solid,
+		"small_solid": small_solid,
 		"shore_clear": ScatterGround.shore_clear_of(rule),
 		"shoulder": ScatterGround.shoulder_of(rule),
 		"rock": ScatterGround.rock_size_of(asset_id, rule, palette_root),

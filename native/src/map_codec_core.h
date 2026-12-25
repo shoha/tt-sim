@@ -92,4 +92,50 @@ int64_t decode_rows_entry(
 		int64_t max_id_length,
 		std::vector<AssetRows> &out_assets);
 
+/// Per-call counts returned by canonicalize_surfaces() (exact match with SurfaceEntries.canonical).
+struct SurfaceCanonicalStats {
+	int64_t dropped = 0;
+	int64_t merged = 0;
+	int64_t over = 0;
+	int64_t fixed = 0;
+};
+
+/// Validates and canonicalizes two RGBA8 surface planes (`count * 8` bytes: index plane then
+/// weight plane) for `used` surface slots. When every sample is already canonical (`stats.fixed ==
+/// 0`), leaves `out_planes` empty so callers can reuse `planes` with zero copy. Returns false on
+/// size/argument mismatch.
+bool canonicalize_surfaces(
+		const uint8_t *planes,
+		size_t plane_bytes,
+		int64_t count,
+		int32_t used,
+		std::vector<uint8_t> &out_planes,
+		SurfaceCanonicalStats &stats);
+
+/// Returns the first sample index in `heights[0..count)` that is NaN, Inf, or has `|h| > max_abs`,
+/// or -1 if every sample is valid (exact match with MapDocumentIO._first_bad_height).
+int64_t first_bad_height(const float *heights, int64_t count, float max_abs);
+
+/// Deinterleaves an RG8 biome buffer (`count * 2` bytes) into separate `slots` and `density`
+/// buffers, clamping any slot > `max_slot` to 0 and counting them in `out_unknown`.
+bool deinterleave_biomes(
+		const uint8_t *rg,
+		size_t rg_bytes,
+		int64_t count,
+		int32_t max_slot,
+		std::vector<uint8_t> &out_slots,
+		std::vector<uint8_t> &out_density,
+		int64_t &out_unknown);
+
+/// Interleaves `slots[0..count)` and `density[0..count)` into an RG8 buffer (`count * 2` bytes).
+bool interleave_biomes(
+		const uint8_t *slots,
+		const uint8_t *density,
+		int64_t count,
+		std::vector<uint8_t> &out_rg);
+
+/// Returns the starting float index of the first invalid row in `flat[0..float_count)` (non-finite,
+/// `|v| > max_component`, or degenerate rotation quaternion `len_sq <= 1e-6`), or -1 if all valid.
+int64_t first_bad_row(const float *flat, int64_t float_count, float max_component);
+
 } // namespace ttmapcodec
