@@ -369,6 +369,7 @@ func take_job(
 			break
 		if not found:
 			return {}
+		var seed_blockers: PackedFloat32Array = _blockers.get(seed_cell, PackedFloat32Array())
 		var rcell := ScatterChunker.render_cell_for(seed_cell, group_factor)
 		var base_x := rcell.x * group_factor
 		var base_z := rcell.y * group_factor
@@ -377,13 +378,24 @@ func take_job(
 				if cells.size() >= cap:
 					break
 				var c := Vector2i(base_x + dx, base_z + dz)
-				if _pending.has(c) and not (whole_leads and _held(c, now)):
-					cells.append(c)
+				if not _pending.has(c) or (whole_leads and _held(c, now)):
+					continue
+				if _blockers.get(c, PackedFloat32Array()) != seed_blockers:
+					continue
+				cells.append(c)
 	else:
+		var have_seed := false
+		var seed_blockers := PackedFloat32Array()
 		for cell in _pending:
 			if cells.size() >= cap:
 				break
 			if whole_leads and _held(cell, now):
+				continue
+			var b: PackedFloat32Array = _blockers.get(cell, PackedFloat32Array())
+			if not have_seed:
+				have_seed = true
+				seed_blockers = b
+			elif b != seed_blockers:
 				continue
 			cells.append(cell)
 	if cells.is_empty():
@@ -754,27 +766,98 @@ static func run(frozen: MapDocument, work: Dictionary, cancel: Semaphore = null)
 		if ScatterGenerator.canceled(cancel):
 			break
 		var entry := own_rules(work[biome_id])
-		# The native generator when it is built and covers the job (ScatterNative), with
-		# rows equal to GDScript's; otherwise the whole biome runs in GDScript.
-		var rows: Variant = ScatterNative.run_biome(frozen, biome_id, entry, anchors)
-		if rows == null:
-			rows = _generate(frozen, biome_id, entry, anchors, cancel)
-		if not keep.is_empty():
-			rows = load(ROOM_GROUND).off_rock(keep, rows)
-		for asset_id in rows:
-			var split := split_by_cell(rows[asset_id])
-			for cell in split:
-				if not rows_by_cell.has(cell):
-					rows_by_cell[cell] = {}
-				var cell_rows: Dictionary = rows_by_cell[cell]
-				var joined: PackedFloat32Array = cell_rows.get(asset_id, PackedFloat32Array())
-				joined.append_array(split[cell])
-				cell_rows[asset_id] = joined
+		# Partition requested cells into up to 4 parity buckets ((cx & 1) | ((cz & 1) << 1)) so
+		# no two cells in one generator pass are 8-adjacent. A candidate within 0.5*ROW_STEP of a
+		# cell's upper 10 m edge snaps onto its +X/+Z neighbor's boundary; isolating parity buckets
+		# and keeping only requested bucket cells guarantees bit-exact job-grouping invariance
+		# across 1-cell, 4-cell, 9-cell and 16-cell batches (undo, peer, late-joiner, reload).
+		var buckets := _parity_buckets(entry["cells_by_species"])
+		if buckets.is_empty():
+			continue
+		var native_results: Variant = ScatterNative.run_biome_buckets(
+			frozen, biome_id, entry, buckets
+		)
+		var chunk_size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+		for b_idx in buckets.size():
+			if ScatterGenerator.canceled(cancel):
+				break
+			var bucket: Dictionary = buckets[b_idx]
+			var bucket_cells: Dictionary = bucket["cells"]
+			var rows: Dictionary
+			var bucket_anchors: Dictionary
+			if native_results != null:
+				var nr: Dictionary = native_results[b_idx]
+				rows = nr["rows"]
+				bucket_anchors = nr["anchors"]
+			else:
+				var bucket_entry := entry
+				if buckets.size() > 1:
+					bucket_entry = entry.duplicate()
+					bucket_entry["cells_by_species"] = bucket["cells_by_species"]
+				bucket_anchors = {}
+				rows = _generate(frozen, biome_id, bucket_entry, bucket_anchors, cancel)
+			if not keep.is_empty():
+				rows = load(ROOM_GROUND).off_rock(keep, rows)
+			for asset_id in rows:
+				var split := split_by_cell(rows[asset_id])
+				for cell in split:
+					if not bucket_cells.has(cell):
+						continue
+					if not rows_by_cell.has(cell):
+						rows_by_cell[cell] = {}
+					var cell_rows: Dictionary = rows_by_cell[cell]
+					var joined: PackedFloat32Array = cell_rows.get(asset_id, PackedFloat32Array())
+					joined.append_array(split[cell])
+					cell_rows[asset_id] = joined
+			for pos: Variant in bucket_anchors:
+				var p: Vector2 = pos
+				var acell := Vector2i(floori(p.x / chunk_size), floori(p.y / chunk_size))
+				if bucket_cells.has(acell):
+					anchors[p] = bucket_anchors[pos]
 	return {
 		"rows_by_cell": rows_by_cell,
 		"anchors": anchors,
 		"usec": Time.get_ticks_usec() - started,
 	}
+
+
+## Splits `cells_by_species` into non-empty 2x2 parity buckets ((cx & 1) | ((cz & 1) << 1)).
+## Returns Array of {"cells": {Vector2i: true}, "cells_by_species": Array[Array[Vector2i]]}.
+static func _parity_buckets(cells_by_species: Array) -> Array[Dictionary]:
+	var n_species := cells_by_species.size()
+	var bucket_cells: Array[Dictionary] = [{}, {}, {}, {}]
+	var bucket_lists: Array = [[], [], [], []]
+	var used_mask := 0
+	for s in n_species:
+		var list: Array = cells_by_species[s]
+		for cell: Vector2i in list:
+			var k := (cell.x & 1) | ((cell.y & 1) << 1)
+			bucket_cells[k][cell] = true
+			used_mask |= 1 << k
+	if used_mask == 0:
+		return []
+	# Single parity bucket (every 1-cell job and any non-adjacent set): zero copy fast path.
+	if (used_mask & (used_mask - 1)) == 0:
+		for k in 4:
+			if (used_mask & (1 << k)) != 0:
+				return [{"cells": bucket_cells[k], "cells_by_species": cells_by_species}]
+	for k in 4:
+		if (used_mask & (1 << k)) == 0:
+			continue
+		var per_sp: Array = []
+		per_sp.resize(n_species)
+		for s in n_species:
+			var sub: Array[Vector2i] = []
+			for cell: Vector2i in cells_by_species[s]:
+				if ((cell.x & 1) | ((cell.y & 1) << 1)) == k:
+					sub.append(cell)
+			per_sp[s] = sub
+		bucket_lists[k] = per_sp
+	var out: Array[Dictionary] = []
+	for k in 4:
+		if (used_mask & (1 << k)) != 0:
+			out.append({"cells": bucket_cells[k], "cells_by_species": bucket_lists[k]})
+	return out
 
 
 ## One biome of a job in GDScript (generate_species_cells over document_fields).
