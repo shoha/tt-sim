@@ -50,7 +50,7 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 			{
 				"id": "hat_wizard",
 				"label": "Wizard Hat",
-				"hair_mode": "keep",
+				"hair_mode": "tuck",
 				"aesthetic_tags": ["outfits"],
 			},
 			{
@@ -288,7 +288,7 @@ const FACE_MARK_DEFS: Array[Dictionary] = [
 		"default_color": "#7e3d24"
 	},
 	{"id": "freckles_heavy", "label": "Full Freckles", "index": 15, "default_color": "#844e34"},
-	{"id": "laugh_lines_age", "label": "Laugh Lines", "index": 16, "default_color": "#6e4736"},
+	{"id": "laugh_lines_age", "label": "Laugh Lines", "index": 16, "default_color": "#2c1810"},
 ]
 
 const DEFAULT_FACE_STYLE := "minimal_mini"
@@ -338,7 +338,7 @@ const TWO_HANDED_PROP_IDS: PackedStringArray = [
 const HEADGEAR_HAIR_MODES: Dictionary = {
 	"circlet_royal": "keep",
 	"crown_flower": "keep",
-	"hat_wizard": "keep",
+	"hat_wizard": "tuck",
 	"hat_kippah": "keep",
 	"hat_wide_brim": "tuck",
 	"hat_tricorn": "tuck",

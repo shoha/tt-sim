@@ -59,7 +59,9 @@ static func compute_prop_anchor_transform(
 
 	var bone := String(manifest.get("attach_bone", ""))
 	var slot := String(manifest.get("slot", ""))
+	var prop_id := String(manifest.get("id", ""))
 	var build := clampf(float(sliders.get("build", 0.0)), -1.0, 1.0)
+	var stature := clampf(float(sliders.get("stature", 0.0)), -1.0, 1.0)
 	var power := clampf(float(sliders.get("power", 0.25)), 0.0, 1.0)
 	var lineage := clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0)
 	var stout := maxf(0.0, lineage)
@@ -72,10 +74,9 @@ static func compute_prop_anchor_transform(
 		torso_id in ["robe_archmage", "torso_kaftan", "torso_hanfu", "torso_kimono"]
 	)
 	var outer_id := String(equipped_garments.get("outer", ""))
-	var has_cloak := (
-		outer_id == "cloak_traveler" or outer_id == "outer_poncho" or outer_id.begins_with("cape_")
-	)
-	var has_coat := not outer_id.is_empty() and not has_cloak
+	var has_poncho := outer_id == "outer_poncho"
+	var has_cloak := outer_id == "cloak_traveler" or outer_id.begins_with("cape_")
+	var has_coat := not outer_id.is_empty() and not has_cloak and not has_poncho
 
 	var scale_vec := Vector3.ONE
 	if bone == "spine_03" and slot == "back_item":
@@ -85,19 +86,28 @@ static func compute_prop_anchor_transform(
 			pad_z += 0.036 + 0.012 * bulk
 		if has_cloak:
 			pad_z += 0.072
+		elif has_poncho:
+			pad_z += 0.042
 		elif has_coat:
 			pad_z += 0.024
 		offset = Vector3(offset.x, offset.y + 0.008 * stout, base_z - pad_z)
+	elif bone == "hand_r" and slot == "weapon_main" and prop_id.ends_with("_cane"):
+		# Scale mobility canes smoothly with stature and Stout Dwarf proportions so shafts stay
+		# above y = 0 during upright stances and walk cycles without shrinking palm grip fit.
+		var cane_len := clampf(1.0 + 0.18 * stature - 0.26 * stout, 0.66, 1.16)
+		scale_vec = Vector3(cane_len, cane_len, cane_len)
 	elif bone == "lowerarm_l" and slot == "weapon_offhand":
 		offset = Vector3(offset.x - 0.014 * bulk, offset.y, offset.z)
 	elif (
 		(bone == "lowerarm_r" and slot == "aid_crutch_r")
 		or (bone == "lowerarm_l" and slot == "aid_crutch_l")
 	):
-		# Open forearm crutch cuff radially around bone Y so Heavy/Stout arms stay unclipped
-		# while preserving exact crutch shaft length along bone Y.
+		# Open forearm crutch cuff radially around bone Y for Heavy/Stout arms and scale shaft
+		# length along bone Y with stature/stoutness so tips stay clear of y = 0 in idle & walk.
 		var cuff_rad := 1.0 + 0.06 * bulk
-		scale_vec = Vector3(cuff_rad, 1.0, cuff_rad)
+		var crutch_len := clampf(1.0 + 0.18 * stature - 0.24 * stout, 0.68, 1.16)
+		scale_vec = Vector3(cuff_rad, crutch_len, cuff_rad)
+		offset = Vector3(offset.x, offset.y + (1.0 - crutch_len) * 0.065, offset.z)
 	elif bone == "pelvis" and (slot == "aid_body" or slot == "hip_item"):
 		# Clear hip/waist medical & comfort gear cleanly across Heavy, Stout, Robed, and Armored builds.
 		var hip_pad := (
@@ -205,9 +215,13 @@ static func prop_signature(
 	)
 	var outer_id := String(equipped_garments.get("outer", ""))
 	var b := roundi(clampf(float(sliders.get("build", 0.0)), -1.0, 1.0) * 100.0)
+	var st := roundi(clampf(float(sliders.get("stature", 0.0)), -1.0, 1.0) * 100.0)
 	var p := roundi(clampf(float(sliders.get("power", 0.25)), 0.0, 1.0) * 100.0)
 	var l := roundi(clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0) * 100.0)
-	return "%s|a%d|r%d|o%s|s%d,%d,%d" % [";".join(parts), has_armor, has_robe, outer_id, b, p, l]
+	return (
+		"%s|a%d|r%d|o%s|s%d,%d,%d,%d"
+		% [";".join(parts), has_armor, has_robe, outer_id, b, st, p, l]
+	)
 
 
 ## Deterministic tint cache signature for equipped rigid props.

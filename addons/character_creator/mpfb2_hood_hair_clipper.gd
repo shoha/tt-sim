@@ -317,6 +317,17 @@ static func _plan_clip(
 			if to_core.length_squared() > 1.0e-6:
 				tuck += to_core.normalized() * (0.0050 * t_b)
 
+		# Forward cowl brow-rim tuck keeping extra-voluminous curls (hair_curly_afro,
+		# hair_afro_puffs) neatly framed inside the hood opening instead of floating past front_z.
+		var safe_front_z := front_z - 0.006 - 0.014 * minf(xn2, 1.2)
+		if v.z + tuck.z > safe_front_z:
+			var excess := (v.z + tuck.z) - safe_front_z
+			tuck.z -= excess + 0.003
+			if dy > -0.105:
+				var brow_w := smoothstep(-0.105, -0.055, dy)
+				tuck.z -= minf(excess * 1.4 + 0.010, 0.032) * brow_w
+				tuck.y -= minf(excess * 0.45, 0.008) * brow_w
+
 		tucks[i] = tuck
 
 	# Keep triangles whose 3 vertices all pass the front-opening gate (0 stretched spike tris!).

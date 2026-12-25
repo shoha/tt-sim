@@ -37,6 +37,11 @@ const FLARED_SKIRT_IDS: Array[String] = [
 	"dress_pleated",
 	"kilt_highland",
 	"coat_noble",
+	"torso_kaftan",
+	"torso_kimono",
+	"torso_hanfu",
+	"outer_poncho",
+	"legs_hakama",
 ]
 const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 	"feet",

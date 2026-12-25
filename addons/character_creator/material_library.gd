@@ -735,6 +735,11 @@ static func apply_garment_materials(
 							"kilt_highland",
 							"coat_tactical",
 							"coat_noble",
+							"torso_kaftan",
+							"torso_kimono",
+							"torso_hanfu",
+							"outer_poncho",
+							"legs_hakama",
 						]
 					)
 				)

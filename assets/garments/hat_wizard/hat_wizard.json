@@ -82,16 +82,16 @@
     "WizardHatFelt": "cloth_velvet",
     "WizardHatBand": "metal_gold"
   },
-  "material_roles": {
-    "WizardHatFelt": "primary",
-    "WizardHatBand": "accent"
-  },
-  "hair_mode": "keep",
-  "proxy_silhouette": true,
-  "proxy_silhouette_tris": 450,
+  "hair_mode": "tuck",
   "aesthetic_tags": [
     "fantasy",
     "arcane",
     "outfits"
-  ]
+  ],
+  "material_roles": {
+    "WizardHatFelt": "primary",
+    "WizardHatBand": "accent"
+  },
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 450
 }

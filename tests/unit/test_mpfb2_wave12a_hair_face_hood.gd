@@ -253,6 +253,40 @@ func test_hood_front_clips_all_11_hairstyles_with_zero_extra_draws_and_no_poke()
 					% [hair_id, v.z - front_z]
 				)
 			)
+			assert_lte(
+				v.z,
+				front_z - 0.004,
+				(
+					"%s kept vertex tucks cleanly behind hood front_z (dz_front=%.4f)"
+					% [hair_id, v.z - front_z]
+				)
+			)
+
+	# Verify morphed (style_miniature=1.0, head_large=0.72) hair_curly_afro tucks cleanly behind
+	# morphed hood_ranger front_z with zero floating brow hoop.
+	var ranger_morphs := CharacterCreatorRecipe.resolve_morphs(
+		CharacterCreatorRecipe.from_archetype("woodland_ranger")
+	)
+	var hood_src := (hood_tpl["meshes"][0] as Dictionary)["mesh"] as Mesh
+	var hood_baked := Mpfb2AssetCache.bake_mesh_ephemeral(hood_src, ranger_morphs)
+	var morphed_frame := Mpfb2HoodHairClipper.compute_hood_frame_from_verts(
+		hood_baked.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	)
+	var afro_m := gcat.get_garment("hair_curly_afro")
+	var afro_tpl := Mpfb2AssetCache.get_garment_template(String(afro_m["glb_path"]), true)
+	var afro_src := (afro_tpl["meshes"][0] as Dictionary)["mesh"] as Mesh
+	var afro_baked := Mpfb2AssetCache.bake_mesh_ephemeral(afro_src, ranger_morphs)
+	var afro_clipped := Mpfb2HoodHairClipper.clip_surface_arrays(
+		afro_baked.surface_get_arrays(0), morphed_frame
+	)
+	assert_false(afro_clipped.is_empty(), "morphed hair_curly_afro keeps inner curly bangs")
+	var m_front_z := float(morphed_frame["front_z"])
+	for v in afro_clipped[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		assert_lte(
+			v.z,
+			m_front_z - 0.005,
+			"morphed hair_curly_afro tucks behind hood front_z (dz=%.4f)" % [v.z - m_front_z]
+		)
 
 	# Verify baked board tokens across distinct archetypes stay <= 3 visible surfaces (+0 draws!)
 	for case_d in [

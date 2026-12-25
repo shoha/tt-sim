@@ -689,3 +689,179 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 		saw_coily_hair, "surprise_recipe freely samples new Wave 12A coily/protective hairs"
 	)
 	assert_gte(VersionGate.PROTOCOL, 10, "VersionGate.PROTOCOL bumped to >= 10 for Wave 12A")
+
+
+# --- 6. QA Round 1 Rework Regressions (hat_wizard tuck, aids grounding, poncho, marks) -------
+
+
+func test_rework1_hat_wizard_tuck_poncho_padding_aid_grounding_and_laugh_lines() -> void:
+	var gcat := GarmentCatalog.new()
+	assert_eq(gcat.load_catalog(), 65)
+	var pcat := PropCatalog.new()
+	assert_eq(pcat.load_catalog(), 58)
+
+	# 1. hat_wizard declares hair_mode == "tuck" (hides afro puffs/curly afro, keeps long/braids).
+	assert_eq(gcat.get_hair_mode("hat_wizard"), "tuck", "hat_wizard.json sets hair_mode = tuck")
+	assert_eq(
+		String(CharacterCatalogData.HEADGEAR_HAIR_MODES.get("hat_wizard", "")),
+		"tuck",
+		"fallback HEADGEAR_HAIR_MODES sets hat_wizard = tuck"
+	)
+	for tall_id in ["hair_afro_puffs", "hair_curly_afro", "hair_top_bun"]:
+		var r_t := CharacterCreatorRecipe.from_archetype("archmage")
+		r_t["garments"]["head"] = "hat_wizard"
+		r_t["garments"]["hair"] = tall_id
+		assert_eq(CharacterCreatorRecipe.resolve_hair_mode(r_t, pcat, gcat), "tuck")
+		assert_true(
+			CharacterCreatorRecipe.should_hide_hair(r_t, "", pcat, gcat),
+			"hat_wizard tucks tall_crown %s" % tall_id
+		)
+	for keep_id in ["hair_long_flowing", "hair_box_braids"]:
+		var r_k := CharacterCreatorRecipe.from_archetype("archmage")
+		r_k["garments"]["head"] = "hat_wizard"
+		r_k["garments"]["hair"] = keep_id
+		assert_false(
+			CharacterCreatorRecipe.should_hide_hair(r_k, "", pcat, gcat),
+			"hat_wizard preserves non-tall %s below brim" % keep_id
+		)
+
+	# 2. outer_poncho back-item padding sits closer than cloak_traveler, and FLARED_SKIRT_IDS
+	#    includes all 5 Wave 12A flowing garments.
+	var carrier_m := pcat.get_prop("pack_baby_carrier")
+	var dwarf_sl := {"build": 0.6, "power": 0.7, "lineage": 0.9, "stature": -0.35}
+	var xf_cloak := Mpfb2PropAttacher.compute_prop_anchor_transform(
+		carrier_m, dwarf_sl, {"outer": "cloak_traveler"}
+	)
+	var xf_poncho := Mpfb2PropAttacher.compute_prop_anchor_transform(
+		carrier_m, dwarf_sl, {"outer": "outer_poncho"}
+	)
+	assert_gt(
+		xf_poncho.origin.z,
+		xf_cloak.origin.z + 0.020,
+		"outer_poncho seats back_item >= 20 mm closer than cloak_traveler"
+	)
+	var view_script: Variant = load(MPFB2_VIEW_PATH)
+	var flared_ids: Array = view_script.get("FLARED_SKIRT_IDS")
+	for fid in ["torso_kaftan", "torso_kimono", "torso_hanfu", "outer_poncho", "legs_hakama"]:
+		assert_true(flared_ids.has(fid), "FLARED_SKIRT_IDS includes %s" % fid)
+
+	# 3. laugh_lines_age default mark tint stays subtly darker than #3b2318 Ebony skin.
+	var ll_def := CharacterCreatorRecipe.face_mark_def("laugh_lines_age")
+	var ll_col := Color.html(String(ll_def.get("default_color", "#ffffff")))
+	var ebony_col := Color.html("#3b2318")
+	assert_lt(
+		ll_col.get_luminance(),
+		ebony_col.get_luminance(),
+		"laugh_lines_age default tint is strictly darker than #3b2318 Ebony skin"
+	)
+
+	# 4. Mobility canes & forearm crutches scale smoothly with stature/stout and stay strictly
+	#    above y = 0 across battlewait01, idle, pose_relaxed, and walk on Human & Stout Dwarf.
+	var cr_m := pcat.get_prop("aid_forearm_crutch_r")
+	var cr_human := Mpfb2PropAttacher.compute_prop_anchor_transform(
+		cr_m, {"build": 0.0, "stature": 0.0, "power": 0.25, "lineage": 0.0}, {}
+	)
+	var cr_dwarf := Mpfb2PropAttacher.compute_prop_anchor_transform(cr_m, dwarf_sl, {})
+	assert_lt(
+		cr_dwarf.basis.get_scale().y,
+		cr_human.basis.get_scale().y - 0.20,
+		"Stout Dwarf forearm crutch shaft Y scales down cleanly for short stature"
+	)
+	var sig_short := Mpfb2PropAttacher.prop_signature(
+		{"aid_crutch_r": "aid_forearm_crutch_r"}, {"stature": -1.0}, {}
+	)
+	var sig_tall := Mpfb2PropAttacher.prop_signature(
+		{"aid_crutch_r": "aid_forearm_crutch_r"}, {"stature": 1.0}, {}
+	)
+	assert_ne(sig_short, sig_tall, "prop_signature invalidates cache when stature slider changes")
+
+	for case_d in [
+		{
+			"name": "villager_white_cane",
+			"arch": "town_villager",
+			"props": {"weapon_main": "aid_white_cane"},
+		},
+		{
+			"name": "dwarf_white_cane",
+			"arch": "stout_dwarf",
+			"props": {"weapon_main": "aid_white_cane"},
+		},
+		{
+			"name": "dwarf_crutches",
+			"arch": "stout_dwarf",
+			"props":
+			{
+				"aid_crutch_r": "aid_forearm_crutch_r",
+				"aid_crutch_l": "aid_forearm_crutch_l",
+			},
+		},
+		{
+			"name": "hearth_crutches",
+			"arch": "hearthstrider",
+			"props":
+			{
+				"aid_crutch_r": "aid_forearm_crutch_r",
+				"aid_crutch_l": "aid_forearm_crutch_l",
+			},
+		},
+	]:
+		var rec := CharacterCreatorRecipe.from_archetype(String(case_d["arch"]))
+		rec["props"] = (case_d["props"] as Dictionary).duplicate(true)
+		rec = CharacterCreatorRecipe.normalized(rec, pcat)
+		var view: Node3D = view_script.new()
+		view.set("keep_live_morphs", true)
+		view.call("set_living_idle_enabled", false)
+		_scene.add_child(view)
+		assert_true(view.call("apply_recipe", rec), "%s applies cleanly" % String(case_d["name"]))
+		var asm: CharacterAssembler = view.get("assembler")
+		var skel: Skeleton3D = asm.skeleton
+		for clip in ["battlewait01", "idle", "walk"]:
+			asm.play_animation(clip, 1.0, 0.0)
+			var ap: AnimationPlayer = asm.animation_player
+			var anim: Animation = ap.get_animation(clip)
+			var dur := anim.length if anim != null else 1.0
+			var steps := 9 if clip == "walk" else 1
+			var worst_y := 999.0
+			for si in steps:
+				var t := dur * float(si) / float(maxi(steps - 1, 1)) if steps > 1 else 0.0
+				ap.seek(t, true)
+				if view.get("ground_modifier") != null:
+					view.get("ground_modifier").call("request_snap")
+				skel.force_update_all_bone_transforms()
+				var my := _measure_live_prop_min_y(asm, view)
+				if my < worst_y:
+					worst_y = my
+			assert_gt(
+				worst_y,
+				0.0,
+				"%s stays above y=0 in %s (minY=%.4f)" % [String(case_d["name"]), clip, worst_y]
+			)
+		_scene.remove_child(view)
+		view.free()
+
+
+static func _measure_live_prop_min_y(asm: CharacterAssembler, view: Node3D) -> float:
+	var min_y := 999.0
+	var skel := asm.skeleton
+	var skel_to_view := view.global_transform.affine_inverse() * skel.global_transform
+	for child in skel.get_children():
+		if not (child is BoneAttachment3D):
+			continue
+		var ba := child as BoneAttachment3D
+		var bi := skel.find_bone(ba.bone_name)
+		if bi < 0:
+			continue
+		var bone_xf := skel_to_view * skel.get_bone_global_pose(bi)
+		for pc in ba.get_children():
+			if pc is MeshInstance3D and (pc as MeshInstance3D).mesh != null:
+				var pmi := pc as MeshInstance3D
+				var xf := bone_xf * pmi.transform
+				for s in pmi.mesh.get_surface_count():
+					var verts: PackedVector3Array = pmi.mesh.surface_get_arrays(s)[
+						Mesh.ARRAY_VERTEX
+					]
+					for v in verts:
+						var wv := xf * v
+						if wv.y < min_y:
+							min_y = wv.y
+	return min_y
