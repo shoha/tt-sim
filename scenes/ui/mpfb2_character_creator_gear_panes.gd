@@ -136,6 +136,20 @@ static func build_hair_face_pane(
 		func(id: String) -> void: on_face_accessory.call(id)
 	)
 
+	if prop_by_slot.has("ear_accessory"):
+		var ear_items: Array = (
+			(prop_by_slot["ear_accessory"] as Dictionary).get("items", []) as Array
+		)
+		if not ear_items.is_empty():
+			var built_ear := _build_slot_section(
+				pane,
+				"ear_accessory",
+				"Ear & Hearing",
+				ear_items,
+				func(id: String) -> void: on_prop.call("ear_accessory", id)
+			)
+			prop_rows["ear_accessory"] = built_ear["tiles"]
+
 	pane.add_child(HSeparator.new())
 
 	var mark_items: Array[Dictionary] = []
@@ -253,17 +267,23 @@ static func build_gear_pane(on_prop: Callable) -> Dictionary:
 	var offhand_item_ids: Array[String] = []
 
 	for spec in [
-		["weapon_main", "Main Hand"],
-		["weapon_offhand", "Off-Hand"],
-		["back_item", "Back & Packs"],
+		["weapon_main", "Main Hand", false],
+		["weapon_offhand", "Off-Hand", false],
+		["back_item", "Back & Packs", false],
+		["aid_body", "Body & Medical Gear", true],
+		["aid_crutch_r", "Right Crutch", true],
+		["aid_crutch_l", "Left Crutch", true],
 	]:
 		var sid := String(spec[0])
 		var title := String(spec[1])
+		var hide_if_empty := bool(spec[2])
 		var items: Array = (
 			(prop_by_slot[sid] as Dictionary).get("items", []) as Array
 			if prop_by_slot.has(sid)
 			else []
 		)
+		if hide_if_empty and items.is_empty():
+			continue
 		var built := _build_slot_section(
 			pane, sid, title, items, func(id: String) -> void: on_prop.call(sid, id), true
 		)
@@ -415,7 +435,7 @@ static func _item_matches_filter(item: Dictionary, filter_key: String, is_gear: 
 
 static func _wardrobe_slots_by_id() -> Dictionary:
 	var out: Dictionary = {}
-	for sdef in CharacterCreatorRecipe.WARDROBE_SLOTS:
+	for sdef in CharacterCreatorRecipe.wardrobe_slots_with_items():
 		out[String(sdef.id)] = sdef
 	return out
 

@@ -90,10 +90,16 @@
     "SabatonsTrim": "metal_gold",
     "SabatonsLeather": "leather"
   },
+  "material_roles": {
+    "SabatonsSteel": "metal",
+    "SabatonsTrim": "accent",
+    "SabatonsLeather": "leather"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",
     "knight",
-    "armor"
+    "armor",
+    "cloaks_boots"
   ]
 }

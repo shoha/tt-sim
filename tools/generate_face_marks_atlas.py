@@ -2,19 +2,22 @@
 
 Art direction: Wildermyth / Firewatch / hand-painted matte resin miniature decals.
   - Supersampled 2x (512x512 -> premultiplied Lanczos downsample to 256x256 per tile)
-  - 1024x512 RGBA (4x2 grid of 256x256 tiles) calibrated 1:1 from
+  - 1024x1024 RGBA (4x4 grid of 256x256 tiles) calibrated 1:1 from
     tools/artist_guides/h4_face_uv2_landmarks.json:
       brow_v=0.2498, eye_v=0.3900, eye_u=0.2831/0.7169,
       nose_tip_v=0.5786, nose_base_v=0.6521, mouth_v=0.7970
   - Composited BEFORE face_atlas_2d and BEFORE ttsim_skin_gouache_ramp() in body_cutout.gdshader
-    so scars, freckles, blush, warpaint, and nose bandages sit naturally UNDER eyes/brows
-    and obey live Season/Mood shadows, PainterAir, and GM-hidden Bayer fade at 0 draw calls!
+    so scars, freckles, blush, warpaint, vitiligo, cultural marks, and laugh lines sit naturally
+    UNDER eyes/brows and obey live Season/Mood shadows, PainterAir, and GM-hidden Bayer fade at
+    0 draw calls!
   - RGB encodes painterly shading value (neutral warm luminance ~0.55..1.00) multiplied by
     the recipe's `face_mark_color` instance uniform (slot 9/16); Alpha encodes coverage.
 
-Production tile layout (col, row) matching `face_state.w % 16` (1..8):
-  1 (0,0) scar_eye          2 (1,0) scar_cheek        3 (2,0) freckles          4 (3,0) blush_rosy
-  5 (0,1) warpaint_stripes  6 (1,1) warpaint_arcane   7 (2,1) beauty_mark       8 (3,1) nose_bandage
+Production tile layout (col, row) matching `mod(face_state.w, 32.0)` (1..16):
+   1 (0,0) scar_eye            2 (1,0) scar_cheek          3 (2,0) freckles            4 (3,0) blush_rosy
+   5 (0,1) warpaint_stripes    6 (1,1) warpaint_arcane     7 (2,1) beauty_mark         8 (3,1) nose_bandage
+   9 (0,2) vitiligo_face      10 (1,2) birthmark_cheek    11 (2,2) scar_burn_temple   12 (3,2) cultural_bindi_tilak
+  13 (0,3) cultural_kohl_dots 14 (1,3) cultural_henna_brows 15 (2,3) freckles_heavy   16 (3,3) laugh_lines_age
 
 Run with:
   uv run --with pillow --with numpy python3 tools/generate_face_marks_atlas.py
@@ -37,7 +40,7 @@ DEFAULT_OUT = os.path.join(REPO_ROOT, "assets/materials/face_marks_atlas.png")
 TS = 512  # 2x supersampled tile -> downsamples cleanly to 256x256
 OUT_TILE = 256
 COLS = 4
-ROWS = 2
+ROWS = 4
 
 
 def load_landmarks(path: str) -> dict:
@@ -328,6 +331,433 @@ def _draw_nose_bandage(lm: dict) -> Image.Image:
     return img
 
 
+def _bezier_quad(
+    p0: tuple[float, float], p1: tuple[float, float], p2: tuple[float, float], steps: int = 20
+) -> list[tuple[float, float]]:
+    """Sample a smooth quadratic Bezier curve so henna & laugh lines never show polyline kinks."""
+    out: list[tuple[float, float]] = []
+    for i in range(steps + 1):
+        t = i / float(steps)
+        mt = 1.0 - t
+        x = mt * mt * p0[0] + 2.0 * mt * t * p1[0] + t * t * p2[0]
+        y = mt * mt * p0[1] + 2.0 * mt * t * p1[1] + t * t * p2[1]
+        out.append((x, y))
+    return out
+
+
+def _soft_fbm(u: np.ndarray, v: np.ndarray, seed: int = 1) -> np.ndarray:
+    """Isotropic low-frequency organic wash variation (zero regular grid/stripe artifacts)."""
+    rng = np.random.default_rng(seed)
+    acc = np.zeros_like(u, dtype=np.float32)
+    amp = 0.5
+    total = 0.0
+    for freq in (7.0, 13.0, 23.0):
+        for _ in range(3):
+            ang = float(rng.uniform(0.0, math.tau))
+            ph = float(rng.uniform(0.0, math.tau))
+            proj = (u * math.cos(ang) + v * math.sin(ang)) * freq + ph
+            acc += np.sin(proj) * amp
+            total += amp
+        amp *= 0.55
+    return acc / max(total, 1e-4)
+
+
+def _draw_vitiligo_face(lm: dict) -> Image.Image:
+    """(0,2) Organic soft warm-cream facial depigmentation patches across cheek/brow/chin."""
+    y_idx, x_idx = np.mgrid[0:TS, 0:TS].astype(np.float32)
+    u = (x_idx + 0.5) / TS
+    v = (y_idx + 0.5) / TS
+
+    # Smooth isotropic gouache contour warp so patches curve naturally without stripes.
+    wu = 0.022 * _soft_fbm(u, v, seed=901)
+    wv = 0.022 * _soft_fbm(u, v, seed=902)
+    uu = u + wu
+    vv = v + wv
+
+    def blob(u0: float, v0: float, su: float, sv: float, rot: float = 0.0) -> np.ndarray:
+        du = uu - u0
+        dv = vv - v0
+        cr, sr = math.cos(rot), math.sin(rot)
+        ru = (du * cr - dv * sr) / su
+        rv = (du * sr + dv * cr) / sv
+        return np.exp(-0.5 * (ru * ru + rv * rv))
+
+    eye_l = lm["eye_u_left"]
+    eye_v = lm["eye_v"]
+    brow_v = lm["brow_v"]
+    nose_b = lm["nose_base_v"]
+    mouth_v = lm["mouth_v"]
+
+    # Primary organic patch wrapping left orbital cheek, temple & outer brow arch.
+    f_left = (
+        blob(eye_l - 0.015, eye_v + 0.090, 0.112, 0.102, 0.35) * 1.15
+        + blob(eye_l - 0.062, brow_v + 0.042, 0.084, 0.088, -0.25) * 0.96
+        + blob(eye_l + 0.082, eye_v + 0.138, 0.068, 0.058, 0.15) * 0.84
+    )
+    # Secondary organic patch curving softly on right lower cheek / chin (clear of bottom UV edge).
+    f_chin = (
+        blob(0.665, mouth_v + 0.052, 0.096, 0.068, -0.26) * 1.08
+        + blob(0.568, min(mouth_v + 0.092, 0.885), 0.072, 0.048, 0.18) * 0.92
+    )
+    f_bridge = blob(0.452, nose_b - 0.078, 0.044, 0.038, 0.10) * 0.78
+
+    field = np.maximum(np.maximum(f_left, f_chin), f_bridge)
+    t = np.clip((field - 0.43) / (0.69 - 0.43), 0.0, 1.0)
+    alpha = t * t * (3.0 - 2.0 * t)
+    edge = (
+        np.clip((u - 0.04) / 0.07, 0.0, 1.0)
+        * np.clip((0.96 - u) / 0.07, 0.0, 1.0)
+        * np.clip((v - 0.06) / 0.07, 0.0, 1.0)
+        * np.clip((0.94 - v) / 0.07, 0.0, 1.0)
+    )
+    wash = 0.96 + 0.04 * _soft_fbm(u * 1.8, v * 1.8, seed=903)
+    alpha = np.clip(alpha * edge * 0.86 * wash, 0.0, 0.88)
+
+    rgba = np.zeros((TS, TS, 4), dtype=np.uint8)
+    shade = np.clip(248.0 + 7.0 * wash, 240.0, 255.0).astype(np.uint8)
+    rgba[:, :, 0] = shade
+    rgba[:, :, 1] = np.clip(shade.astype(np.int16) - 2, 0, 255).astype(np.uint8)
+    rgba[:, :, 2] = np.clip(shade.astype(np.int16) - 5, 0, 255).astype(np.uint8)
+    rgba[:, :, 3] = np.clip(np.round(alpha * 255.0), 0, 255).astype(np.uint8)
+    return Image.fromarray(rgba, mode="RGBA")
+
+
+def _draw_birthmark_cheek(lm: dict) -> Image.Image:
+    """(1,2) Natural soft organic cheek/temple birthmark on H4 right upper cheekbone."""
+    y_idx, x_idx = np.mgrid[0:TS, 0:TS].astype(np.float32)
+    u = (x_idx + 0.5) / TS
+    v = (y_idx + 0.5) / TS
+
+    wu = 0.020 * _soft_fbm(u, v, seed=1001)
+    wv = 0.020 * _soft_fbm(u, v, seed=1002)
+    uu = u + wu
+    vv = v + wv
+
+    def blob(u0: float, v0: float, su: float, sv: float, rot: float = 0.0) -> np.ndarray:
+        du = uu - u0
+        dv = vv - v0
+        cr, sr = math.cos(rot), math.sin(rot)
+        ru = (du * cr - dv * sr) / su
+        rv = (du * sr + dv * cr) / sv
+        return np.exp(-0.5 * (ru * ru + rv * rv))
+
+    erx = lm["eye_u_right"]
+    cheek_v = lm["eye_v"] + (lm["nose_base_v"] - lm["eye_v"]) * 0.58
+    field = (
+        blob(erx + 0.048, cheek_v + 0.008, 0.084, 0.064, -0.30) * 1.15
+        + blob(erx + 0.108, cheek_v - 0.040, 0.060, 0.054, 0.25) * 0.90
+        + blob(erx + 0.008, cheek_v + 0.050, 0.052, 0.040, -0.15) * 0.78
+    )
+    t = np.clip((field - 0.36) / (0.76 - 0.36), 0.0, 1.0)
+    soft = t * t * (3.0 - 2.0 * t)
+    mottle = 0.92 + 0.08 * _soft_fbm(u * 2.0, v * 2.0, seed=1003)
+    edge = np.clip((0.95 - u) / 0.07, 0.0, 1.0)
+    alpha = np.clip(soft * edge * mottle * 0.66, 0.0, 0.70)
+
+    rgba = np.zeros((TS, TS, 4), dtype=np.uint8)
+    val = np.clip(226.0 + 16.0 * mottle, 205.0, 246.0).astype(np.uint8)
+    rgba[:, :, 0] = val
+    rgba[:, :, 1] = np.clip(val.astype(np.int16) - 10, 0, 255).astype(np.uint8)
+    rgba[:, :, 2] = np.clip(val.astype(np.int16) - 15, 0, 255).astype(np.uint8)
+    rgba[:, :, 3] = np.clip(np.round(alpha * 255.0), 0, 255).astype(np.uint8)
+    return Image.fromarray(rgba, mode="RGBA")
+
+
+def _draw_scar_burn_temple(lm: dict) -> Image.Image:
+    """(2,2) Subtle sculpted painterly healed scar sweeping across H4 left temple & outer brow."""
+    y_idx, x_idx = np.mgrid[0:TS, 0:TS].astype(np.float32)
+    u = (x_idx + 0.5) / TS
+    v = (y_idx + 0.5) / TS
+
+    wu = 0.018 * _soft_fbm(u, v, seed=1101)
+    wv = 0.018 * _soft_fbm(u, v, seed=1102)
+    uu = u + wu
+    vv = v + wv
+
+    def blob(u0: float, v0: float, su: float, sv: float, rot: float = 0.0) -> np.ndarray:
+        du = uu - u0
+        dv = vv - v0
+        cr, sr = math.cos(rot), math.sin(rot)
+        ru = (du * cr - dv * sr) / su
+        rv = (du * sr + dv * cr) / sv
+        return np.exp(-0.5 * (ru * ru + rv * rv))
+
+    brow_v = lm["brow_v"]
+    eye_v = lm["eye_v"]
+    # Keep strictly inside [0.16..0.56] vertically so the top edge tapers naturally on the forehead.
+    field = (
+        blob(0.162, brow_v + 0.010, 0.056, 0.054, -0.35) * 1.08
+        + blob(0.128, eye_v + 0.005, 0.052, 0.072, 0.16) * 1.12
+        + blob(0.168, eye_v + 0.095, 0.058, 0.056, 0.42) * 0.94
+    )
+    t = np.clip((field - 0.38) / (0.74 - 0.38), 0.0, 1.0)
+    mask = t * t * (3.0 - 2.0 * t)
+    rim = np.clip(4.0 * mask * (1.0 - mask), 0.0, 1.0)
+    organic = 0.5 + 0.5 * _soft_fbm(u * 2.2, v * 2.2, seed=1103)
+    edge = np.clip((u - 0.04) / 0.06, 0.0, 1.0) * np.clip((v - 0.12) / 0.07, 0.0, 1.0)
+    alpha = np.clip(mask * edge * (0.58 + 0.20 * organic + 0.10 * rim), 0.0, 0.78)
+
+    lum = np.clip(186.0 + 48.0 * organic - 30.0 * rim, 140.0, 246.0)
+    rgba = np.zeros((TS, TS, 4), dtype=np.uint8)
+    rgba[:, :, 0] = np.clip(np.round(lum), 0, 255).astype(np.uint8)
+    rgba[:, :, 1] = np.clip(np.round(lum * 0.92), 0, 255).astype(np.uint8)
+    rgba[:, :, 2] = np.clip(np.round(lum * 0.89), 0, 255).astype(np.uint8)
+    rgba[:, :, 3] = np.clip(np.round(alpha * 255.0), 0, 255).astype(np.uint8)
+    img = Image.fromarray(rgba, mode="RGBA")
+
+    # Add smooth curved painterly healed ridge highlights along the temple contour.
+    ridge_pts = _bezier_quad(
+        (TS * 0.172, TS * (brow_v - 0.015)),
+        (TS * 0.118, TS * (eye_v + 0.005)),
+        (TS * 0.172, TS * (eye_v + 0.095)),
+        steps=18,
+    )
+    _brush_stroke(img, ridge_pts, 1.5, 4.0, 1.4, (246, 234, 226), 130, blur=1.9)
+    return img
+
+
+def _draw_cultural_bindi_tilak(lm: dict) -> Image.Image:
+    """(3,2) Crisp centered forehead bindi/tilak dot & slender vertical ceremonial mark."""
+    img = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    cx = TS * 0.500
+    brow_y = TS * lm["brow_v"]
+
+    # Crisp centered lower glabella bindi (refined teardrop/almond dot right between brows).
+    bindi_y = brow_y - TS * 0.004
+    layer = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(layer)
+    rx, ry = 10.5, 13.0
+    draw.ellipse((cx - rx, bindi_y - ry, cx + rx, bindi_y + ry), fill=(238, 230, 224, 248))
+    draw.ellipse(
+        (cx - rx * 0.55, bindi_y - ry * 0.65, cx + rx * 0.45, bindi_y + ry * 0.35),
+        fill=(255, 250, 244, 235),
+    )
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=0.9))
+    img.alpha_composite(layer)
+
+    # Slender tapered vertical tilak mark rising gently above the bindi + tiny crown accent dot.
+    tilak_pts = [
+        (cx, bindi_y - 19.0),
+        (cx, bindi_y - 34.0),
+        (cx, max(TS * 0.148, bindi_y - 47.0)),
+    ]
+    _brush_stroke(img, tilak_pts, 4.6, 5.4, 2.0, (242, 236, 230), 244, blur=0.9)
+    _brush_stroke(
+        img,
+        [(cx, tilak_pts[0][1] - 3.0), (cx, tilak_pts[2][1] + 5.0)],
+        1.6,
+        2.4,
+        1.0,
+        (255, 252, 246),
+        180,
+        blur=0.8,
+    )
+    dot_y = max(TS * 0.128, tilak_pts[2][1] - 10.0)
+    dot_layer = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    ddraw = ImageDraw.Draw(dot_layer)
+    ddraw.ellipse((cx - 4.0, dot_y - 4.0, cx + 4.0, dot_y + 4.0), fill=(246, 240, 234, 238))
+    dot_layer = dot_layer.filter(ImageFilter.GaussianBlur(radius=0.7))
+    img.alpha_composite(dot_layer)
+    return img
+
+
+def _draw_cultural_kohl_dots(lm: dict) -> Image.Image:
+    """(0,3) Delicate traditional ornamental brow, cheek, and chin dotwork."""
+    img = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    layer = Image.new("RGBA", (TS, TS), (240, 236, 232, 0))
+    draw = ImageDraw.Draw(layer)
+
+    brow_v = lm["brow_v"]
+    eye_v = lm["eye_v"]
+    eye_l = lm["eye_u_left"]
+    eye_r = lm["eye_u_right"]
+    mouth_v = lm["mouth_v"]
+
+    dots: list[tuple[float, float, float, int]] = []
+    for eu, sgn in ((eye_l, -1.0), (eye_r, 1.0)):
+        dots.extend(
+            [
+                (TS * (eu - sgn * 0.055), TS * (brow_v - 0.046), 4.6, 235),
+                (TS * eu, TS * (brow_v - 0.060), 6.0, 245),
+                (TS * (eu + sgn * 0.055), TS * (brow_v - 0.046), 4.6, 235),
+                (TS * (0.500 + sgn * 0.360), TS * (eye_v + 0.105), 5.6, 240),
+                (TS * (0.500 + sgn * 0.320), TS * (eye_v + 0.132), 4.2, 224),
+            ]
+        )
+
+    dots.extend(
+        [
+            (TS * 0.500, TS * (mouth_v + 0.076), 5.8, 244),
+            (TS * 0.500, TS * (mouth_v + 0.104), 4.8, 232),
+            (TS * 0.500, TS * (mouth_v + 0.128), 3.8, 215),
+        ]
+    )
+
+    for x, y, r, a in dots:
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=(238, 234, 230, a))
+        draw.ellipse(
+            (x - r * 0.45, y - r * 0.45, x + r * 0.35, y + r * 0.35),
+            fill=(255, 252, 248, int(a * 0.72)),
+        )
+
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=0.85))
+    img.alpha_composite(layer)
+    return img
+
+
+def _draw_cultural_henna_brows(lm: dict) -> Image.Image:
+    """(1,3) Graceful ornamental temple & brow henna filigree accents (silky Bezier curves)."""
+    img = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    brow_v = lm["brow_v"]
+    eye_v = lm["eye_v"]
+
+    for side in (-1.0, 1.0):
+        # Smooth calligraphic Bezier arch above brow sweeping into graceful outer temple scroll.
+        arch_top = _bezier_quad(
+            (TS * (0.500 + side * 0.132), TS * (brow_v - 0.036)),
+            (TS * (0.500 + side * 0.245), TS * (brow_v - 0.068)),
+            (TS * (0.500 + side * 0.348), TS * (brow_v - 0.018)),
+            steps=18,
+        )
+        arch_tail = _bezier_quad(
+            (TS * (0.500 + side * 0.348), TS * (brow_v - 0.018)),
+            (TS * (0.500 + side * 0.398), TS * (brow_v + 0.038)),
+            (TS * (0.500 + side * 0.365), TS * (eye_v - 0.018)),
+            steps=14,
+        )
+        _brush_stroke(
+            img, arch_top + arch_tail[1:], 1.8, 4.2, 1.6, (238, 230, 222), 232, blur=0.95
+        )
+
+        # Secondary delicate temple filigree scroll curving cleanly beside outer brow.
+        curl_pts = _bezier_quad(
+            (TS * (0.500 + side * 0.352), TS * (brow_v + 0.012)),
+            (TS * (0.500 + side * 0.415), TS * (brow_v + 0.072)),
+            (TS * (0.500 + side * 0.378), TS * (eye_v + 0.036)),
+            steps=14,
+        )
+        _brush_stroke(img, curl_pts, 1.4, 3.0, 1.2, (244, 236, 228), 214, blur=0.95)
+
+        # Tiny teardrop dot accent above brow arch crest.
+        dot_layer = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+        ddraw = ImageDraw.Draw(dot_layer)
+        dx = TS * (0.500 + side * 0.240)
+        dy = TS * (brow_v - 0.076)
+        ddraw.ellipse((dx - 4.0, dy - 4.0, dx + 4.0, dy + 4.0), fill=(246, 238, 230, 228))
+        dot_layer = dot_layer.filter(ImageFilter.GaussianBlur(radius=0.75))
+        img.alpha_composite(dot_layer)
+
+    # Central forehead delicate lotus-petal filigree above glabella.
+    cx = TS * 0.500
+    cy = TS * max(brow_v - 0.058, 0.175)
+    for side in (-1.0, 1.0):
+        wing = _bezier_quad(
+            (cx, cy - 14.0),
+            (cx + side * 12.0, cy - 4.0),
+            (cx + side * 26.0, cy + 8.0),
+            steps=14,
+        )
+        _brush_stroke(img, wing, 2.2, 3.6, 1.4, (242, 234, 226), 228, blur=0.9)
+    _brush_stroke(
+        img, [(cx, cy + 1.0), (cx, cy + 13.0)], 2.2, 3.6, 1.5, (248, 240, 232), 226, blur=0.85
+    )
+    return img
+
+
+def _draw_freckles_heavy(lm: dict) -> Image.Image:
+    """(2,3) Rich sun-kissed full nose-bridge, upper & mid-cheek freckles."""
+    img = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    layer = Image.new("RGBA", (TS, TS), (225, 210, 198, 0))
+    draw = ImageDraw.Draw(layer)
+    rng = np.random.default_rng(1015)
+
+    elx = TS * lm["eye_u_left"]
+    erx = TS * lm["eye_u_right"]
+    cheek_y = TS * (lm["eye_v"] + (lm["nose_base_v"] - lm["eye_v"]) * 0.56)
+    bridge_y = TS * (lm["eye_v"] + (lm["nose_tip_v"] - lm["eye_v"]) * 0.64)
+
+    clusters = [
+        (elx - TS * 0.015, cheek_y, TS * 0.145, TS * 0.088, 60),
+        (TS * 0.500, bridge_y, TS * 0.105, TS * 0.056, 38),
+        (erx + TS * 0.015, cheek_y, TS * 0.145, TS * 0.088, 60),
+    ]
+    for cx, cy, rx, ry, count in clusters:
+        for _ in range(count):
+            ang = float(rng.uniform(0.0, math.tau))
+            rad = math.sqrt(float(rng.uniform(0.03, 1.0)))
+            x = cx + math.cos(ang) * rx * rad
+            y = cy + math.sin(ang) * ry * rad
+            if x < TS * 0.07 or x > TS * 0.93 or y < TS * 0.43 or y > TS * 0.74:
+                continue
+            r = float(rng.uniform(2.5, 5.8))
+            val = int(rng.integers(184, 240))
+            a = int(rng.integers(135, 228))
+            draw.ellipse(
+                (x - r, y - r * 0.88, x + r, y + r * 0.88), fill=(val, val - 8, val - 14, a)
+            )
+
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=1.05))
+    img.alpha_composite(layer)
+    return img
+
+
+def _draw_laugh_lines_age(lm: dict) -> Image.Image:
+    """(3,3) Gentle warm-umber crow's feet, smooth curved smile laugh lines & forehead creases."""
+    img = Image.new("RGBA", (TS, TS), (255, 255, 255, 0))
+    brow_v = lm["brow_v"]
+    eye_v = lm["eye_v"]
+    nose_b = lm["nose_base_v"]
+    mouth_v = lm["mouth_v"]
+
+    for side in (-1.0, 1.0):
+        # Soft 3-stroke crow's feet radiating smoothly from outer eye corners.
+        for dy0, dym, dy1, w_mid, alpha in (
+            (-0.010, -0.022, -0.028, 2.8, 145),
+            (0.008, 0.010, 0.016, 3.4, 174),
+            (0.026, 0.038, 0.056, 2.8, 150),
+        ):
+            pts = _bezier_quad(
+                (TS * (0.500 + side * 0.342), TS * (eye_v + dy0)),
+                (TS * (0.500 + side * 0.382), TS * (eye_v + dym)),
+                (TS * (0.500 + side * 0.422), TS * (eye_v + dy1)),
+                steps=12,
+            )
+            _brush_stroke(img, pts, 1.0, w_mid, 1.0, (192, 178, 170), alpha, blur=1.8)
+
+        # Smooth quadratic Bezier nasolabial smile creases framing outer corners of mouth.
+        smile_pts = _bezier_quad(
+            (TS * (0.500 + side * 0.145), TS * (nose_b + 0.018)),
+            (TS * (0.500 + side * 0.194), TS * (nose_b + (mouth_v - nose_b) * 0.56)),
+            (TS * (0.500 + side * 0.168), TS * (mouth_v + 0.050)),
+            steps=18,
+        )
+        _brush_stroke(img, smile_pts, 1.2, 4.6, 1.1, (188, 174, 166), 172, blur=2.4)
+        hi_pts = [(x + side * 4.2, y) for x, y in smile_pts]
+        _brush_stroke(img, hi_pts, 1.0, 2.6, 1.0, (248, 240, 234), 82, blur=2.2)
+
+        # Soft under-eye warmth crease.
+        under_pts = _bezier_quad(
+            (TS * (0.500 + side * 0.158), TS * (eye_v + 0.088)),
+            (TS * (0.500 + side * 0.222), TS * (eye_v + 0.104)),
+            (TS * (0.500 + side * 0.286), TS * (eye_v + 0.086)),
+            steps=14,
+        )
+        _brush_stroke(img, under_pts, 1.0, 2.8, 1.0, (198, 184, 176), 120, blur=2.2)
+
+    # Gentle double warm forehead expression lines above brows.
+    for dy, span, alpha in ((0.088, 0.150, 128), (0.058, 0.125, 108)):
+        fy = TS * max(brow_v - dy, 0.142)
+        f_pts = _bezier_quad(
+            (TS * (0.500 - span), fy + 4.0),
+            (TS * 0.500, fy - 3.0),
+            (TS * (0.500 + span), fy + 4.0),
+            steps=16,
+        )
+        _brush_stroke(img, f_pts, 1.0, 3.0, 1.0, (194, 180, 172), alpha, blur=2.3)
+
+    return img
+
+
 def generate_atlas(out_path: str = DEFAULT_OUT, landmarks_path: str = DEFAULT_LANDMARKS) -> None:
     lm = load_landmarks(landmarks_path)
     tiles = [
@@ -339,6 +769,14 @@ def generate_atlas(out_path: str = DEFAULT_OUT, landmarks_path: str = DEFAULT_LA
         (1, 1, _draw_warpaint_arcane(lm)),
         (2, 1, _draw_beauty_mark(lm)),
         (3, 1, _draw_nose_bandage(lm)),
+        (0, 2, _draw_vitiligo_face(lm)),
+        (1, 2, _draw_birthmark_cheek(lm)),
+        (2, 2, _draw_scar_burn_temple(lm)),
+        (3, 2, _draw_cultural_bindi_tilak(lm)),
+        (0, 3, _draw_cultural_kohl_dots(lm)),
+        (1, 3, _draw_cultural_henna_brows(lm)),
+        (2, 3, _draw_freckles_heavy(lm)),
+        (3, 3, _draw_laugh_lines_age(lm)),
     ]
     atlas = Image.new("RGBA", (COLS * OUT_TILE, ROWS * OUT_TILE), (255, 255, 255, 0))
     for col, row, hi_tile in tiles:

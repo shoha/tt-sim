@@ -2,9 +2,10 @@ class_name CharacterCatalogData
 extends RefCounted
 
 ## Static catalog, slot, swatch, face-mark, and material-role tables for MPFB2 recipes.
-## Separated from utils/character_creator_recipe.gd to keep core recipe logic compact
-## and register all 47 skinned garments, 42 rigid props (via PropCatalog), and 8 face marks.
-## Loaded only from CharacterCreatorRecipe (lazy-loaded by path; +0 boot_graph scripts).
+## Separated from utils/character_creator_recipe.gd to keep core recipe logic compact.
+## Existing 47 garments stay registered here for 100% backward compatibility while
+## GarmentCatalog and PropCatalog scan assets/{garments,props}/*/*.json lazily so
+## Wave 12A/12B/13 additions register with zero edits to this file (+0 boot_graph scripts).
 
 ## Grouped wardrobe slots covering all 47 synced skinned garments.
 const WARDROBE_SLOTS: Array[Dictionary] = [
@@ -219,7 +220,11 @@ const PROP_SLOTS: Array[Dictionary] = [
 	{"id": "back_item", "label": "Back & Packs", "optional": true},
 	{"id": "head", "label": "Headgear Props", "optional": true},
 	{"id": "face_accessory", "label": "Face Accessories", "optional": true},
+	{"id": "ear_accessory", "label": "Ear & Hearing", "optional": true},
 	{"id": "head_feature", "label": "Horns & Features", "optional": true},
+	{"id": "aid_body", "label": "Body & Medical Gear", "optional": true},
+	{"id": "aid_crutch_r", "label": "Right Crutch", "optional": true},
+	{"id": "aid_crutch_l", "label": "Left Crutch", "optional": true},
 ]
 
 const VALID_PROP_SLOT_IDS: PackedStringArray = [
@@ -228,11 +233,35 @@ const VALID_PROP_SLOT_IDS: PackedStringArray = [
 	"back_item",
 	"head",
 	"face_accessory",
+	"ear_accessory",
 	"head_feature",
+	"aid_body",
+	"aid_crutch_r",
+	"aid_crutch_l",
 	"hip_item",
 ]
 
-## Zero-geometry UV2 face detail marks (1..8 index matches face_marks_atlas.png 4x2 grid).
+## Slots reserved exclusively for mobility, prosthetic, or medical assistive aids.
+## Ethical randomizer policy: surprise_recipe() NEVER populates these slots.
+const ASSISTIVE_SLOT_IDS: PackedStringArray = [
+	"aid_body",
+	"aid_crutch_r",
+	"aid_crutch_l",
+	"mobility_chair",
+	"prosthetic_arm_l",
+	"prosthetic_arm_r",
+	"prosthetic_leg_l",
+	"prosthetic_leg_r",
+]
+
+## Legacy face_accessory prop IDs migrated cleanly into ear_accessory on load.
+const LEGACY_FACE_TO_EAR_PROP_IDS: PackedStringArray = [
+	"earrings_hoop",
+	"aid_hearing_aids",
+	"aid_cochlear_implant",
+]
+
+## Zero-geometry UV2 face detail marks (1..16 index matches face_marks_atlas.png 4x4 grid).
 const FACE_MARK_DEFS: Array[Dictionary] = [
 	{"id": "scar_eye", "label": "Eye Scar", "index": 1, "default_color": "#b0564e"},
 	{"id": "scar_cheek", "label": "Cheek Scar", "index": 2, "default_color": "#b0564e"},
@@ -242,6 +271,24 @@ const FACE_MARK_DEFS: Array[Dictionary] = [
 	{"id": "warpaint_arcane", "label": "Arcane Rune", "index": 6, "default_color": "#6458d8"},
 	{"id": "beauty_mark", "label": "Beauty Mark", "index": 7, "default_color": "#422b24"},
 	{"id": "nose_bandage", "label": "Nose Bandage", "index": 8, "default_color": "#efe4ce"},
+	{"id": "vitiligo_face", "label": "Vitiligo", "index": 9, "default_color": "#f0ddd0"},
+	{"id": "birthmark_cheek", "label": "Birthmark", "index": 10, "default_color": "#945a4c"},
+	{"id": "scar_burn_temple", "label": "Temple Scar", "index": 11, "default_color": "#a85c52"},
+	{
+		"id": "cultural_bindi_tilak",
+		"label": "Bindi / Tilak",
+		"index": 12,
+		"default_color": "#b8322a"
+	},
+	{"id": "cultural_kohl_dots", "label": "Kohl Dots", "index": 13, "default_color": "#362824"},
+	{
+		"id": "cultural_henna_brows",
+		"label": "Henna Filigree",
+		"index": 14,
+		"default_color": "#7e3d24"
+	},
+	{"id": "freckles_heavy", "label": "Full Freckles", "index": 15, "default_color": "#844e34"},
+	{"id": "laugh_lines_age", "label": "Laugh Lines", "index": 16, "default_color": "#6e4736"},
 ]
 
 const DEFAULT_FACE_STYLE := "minimal_mini"
@@ -309,6 +356,18 @@ const TALL_CROWN_HAIR_IDS: PackedStringArray = [
 	"hair_curly_afro",
 ]
 
+## Fallback flowing garments receiving inertia hem sway & supine down01 floor clamping
+## (dynamic GarmentCatalog manifests also declare `flowing: true`).
+const FLOWING_GARMENT_IDS: PackedStringArray = [
+	"cloak_traveler",
+	"cape_short_shoulder",
+	"robe_archmage",
+	"dress_pleated",
+	"kilt_highland",
+	"coat_tactical",
+	"coat_noble",
+]
+
 ## Tabletop stances & idle animations exposed in the creator UI.
 const STANCE_DEFS: Array[Dictionary] = [
 	{"id": "battlewait01", "label": "Tabletop Ready", "is_pose": false},
@@ -358,13 +417,25 @@ const BASE_STYLE_DEFS: Array[Dictionary] = [
 	},
 ]
 
-## Curated warm sunlit storybook gouache color slots & 7 swatches each for the creator UI.
+## Curated warm sunlit storybook gouache color slots (10 skin tones; 7 swatches for other slots).
 const COLOR_SLOTS: Array[Dictionary] = [
 	{
 		"id": "skin",
 		"label": "Skin",
 		"default": "#e0ae88",
-		"swatches": ["#ecc5a8", "#e2b18d", "#e0ae88", "#d49f79", "#b37856", "#7c4f36", "#a8ba9e"],
+		"swatches":
+		[
+			"#f2d2bc",
+			"#ecc5a8",
+			"#e0ae88",
+			"#d49f79",
+			"#b37856",
+			"#8a583b",
+			"#5b3724",
+			"#3b2318",
+			"#a8ba9e",
+			"#9eaac4",
+		],
 	},
 	{
 		"id": "eyes",
@@ -422,8 +493,9 @@ const COLOR_SLOTS: Array[Dictionary] = [
 	},
 ]
 
-## Semantic material-name -> color-slot map covering all 47 skinned garments & 42 rigid props.
-## Every tintable material across the Wave 10 catalog maps cleanly to its semantic color role.
+## Fallback semantic material-name -> color-slot map for the 47 baseline garments.
+## GarmentCatalog and PropCatalog manifests declare `material_roles` directly so new
+## Wave 12A/12B/13 garments and rigid props require zero entries here.
 const MATERIAL_COLOR_ROLES: Dictionary = {
 	# Hair & Facial Hair
 	"HairShortCrop": "hair",
@@ -527,138 +599,6 @@ const MATERIAL_COLOR_ROLES: Dictionary = {
 	"HoodTrim": "leather",
 	"VisorFrame": "metal",
 	"VisorLens": "accent",
-	# Rigid Weapons & Off-Hand Props (W10-1)
-	"SwordBlade": "metal",
-	"SwordGuard": "accent",
-	"SwordGrip": "leather",
-	"GreatswordBlade": "metal",
-	"GreatswordGuard": "accent",
-	"GreatswordGrip": "leather",
-	"AxeHead": "metal",
-	"AxeCollar": "accent",
-	"AxeHaft": "wood",
-	"AxeGrip": "leather",
-	"HammerHead": "metal",
-	"HammerTrim": "accent",
-	"HammerHaft": "wood",
-	"HammerGrip": "leather",
-	"MaceHead": "metal",
-	"MaceTrim": "accent",
-	"MaceHaft": "wood",
-	"MaceGrip": "leather",
-	"DaggerBlade": "metal",
-	"DaggerGuard": "accent",
-	"DaggerGrip": "leather",
-	"HalberdHead": "metal",
-	"HalberdTrim": "accent",
-	"HalberdShaft": "wood",
-	"HalberdGrip": "leather",
-	"SpearBlade": "metal",
-	"SpearCollar": "accent",
-	"SpearShaft": "wood",
-	"SpearWrap": "primary",
-	"BowWood": "wood",
-	"BowGrip": "leather",
-	"BowTips": "accent",
-	"BowString": "secondary",
-	"StaffWood": "wood",
-	"StaffCrown": "accent",
-	"StaffCrystal": "accent",
-	"StaffGrip": "leather",
-	"WandWood": "wood",
-	"WandTrim": "accent",
-	"WandCrystal": "accent",
-	"SaberHilt": "metal",
-	"SaberBlade": "accent",
-	"SaberGrip": "leather",
-	"SaberTrim": "accent",
-	"CarbineBody": "metal",
-	"CarbineAccent": "accent",
-	"CarbineGrip": "leather",
-	"ShieldWood": "wood",
-	"ShieldRim": "metal",
-	"ShieldBoss": "accent",
-	"ShieldStraps": "leather",
-	"HeaterField": "primary",
-	"HeaterRim": "metal",
-	"HeaterEmblem": "accent",
-	"HeaterStraps": "leather",
-	"BucklerPlate": "metal",
-	"BucklerBoss": "accent",
-	"BucklerStraps": "leather",
-	"BookCover": "leather",
-	"BookClasps": "accent",
-	"BookRibbon": "primary",
-	"LanternFrame": "metal",
-	"LanternCap": "accent",
-	"LanternGlass": "accent",
-	"OrbCrystal": "accent",
-	"OrbRings": "accent",
-	"OrbCradle": "metal",
-	"OffDaggerBlade": "metal",
-	"OffDaggerGuard": "accent",
-	"OffDaggerGrip": "leather",
-	"TorchWood": "wood",
-	"TorchCage": "metal",
-	"TorchFlame": "accent",
-	"TorchGrip": "leather",
-	# Rigid Headgear, Back, Face & Horn Props (W10-2)
-	"PackLeather": "leather",
-	"PackBedroll": "secondary",
-	"PackBuckles": "accent",
-	"QuiverLeather": "leather",
-	"QuiverTrim": "metal",
-	"QuiverWood": "wood",
-	"QuiverFletching": "accent",
-	"SatchelLeather": "leather",
-	"SatchelBrass": "metal",
-	"PotionGlass": "accent",
-	"SatchelScroll": "secondary",
-	"AngelFeathers": "secondary",
-	"AngelTips": "accent",
-	"AngelMount": "metal",
-	"BatMembrane": "primary",
-	"BatRibs": "leather",
-	"BatClaws": "accent",
-	"FairyGlass": "accent",
-	"FairyVeins": "metal",
-	"FairyTrim": "primary",
-	"SalletSteel": "metal",
-	"SalletTrim": "accent",
-	"SalletLining": "leather",
-	"VikingSteel": "metal",
-	"VikingTrim": "accent",
-	"VikingHorns": "wood",
-	"WideBrimFelt": "primary",
-	"WideBrimBand": "leather",
-	"WideBrimBuckle": "accent",
-	"TricornFelt": "primary",
-	"TricornTrim": "accent",
-	"TricornCockade": "secondary",
-	"CapVelvet": "primary",
-	"CapCuff": "secondary",
-	"CapFeather": "accent",
-	"CrownVines": "wood",
-	"CrownLeaves": "secondary",
-	"CrownBlooms": "accent",
-	"GlassesFrame": "metal",
-	"GlassesLens": "accent",
-	"MonocleBrass": "accent",
-	"MonocleLens": "secondary",
-	"EyepatchLeather": "leather",
-	"EyepatchStud": "accent",
-	"MaskFabric": "primary",
-	"MaskTrim": "accent",
-	"BandanaCloth": "primary",
-	"BandanaPattern": "accent",
-	"EarringGold": "accent",
-	"EarringGem": "primary",
-	"RamHorn": "leather",
-	"RamBands": "accent",
-	"TieflingHorn": "primary",
-	"TieflingHornRings": "accent",
-	"AntlerWood": "wood",
-	"AntlerLeaves": "secondary",
 }
 
 ## Maps garment_id -> material names belonging to all 47 skinned garments for semantic tinting.

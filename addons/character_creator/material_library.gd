@@ -58,6 +58,11 @@ const MERGED_GARMENT_PRESET_ORDER: PackedStringArray = [
 ]
 
 const FACE_STYLE_LAYER_COUNT := 3
+## Packing stride in `face_state.w = mark_idx + style_idx * FACE_STATE_STYLE_STRIDE`
+## (supports mark indices 0..31 and face style layers 0..2 at 10/16 instance uniforms).
+const FACE_STATE_STYLE_STRIDE := 32
+const FACE_MARKS_GRID := Vector2(4.0, 4.0)
+const FACE_MARKS_COUNT := 16
 const FACE_STYLE_ATLAS_PATHS: PackedStringArray = [
 	"%s/face_atlas_2d.png" % MATERIALS_DIR,
 	"%s/face_atlas_2d_graphic_cel.png" % MATERIALS_DIR,
@@ -718,11 +723,22 @@ static func apply_garment_materials(
 				continue
 			if not preset.is_empty():
 				var gid := str(manifest.get("id", ""))
-				var hem_w := (
-					0.85
-					if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]
-					else 0.0
+				var is_flowing := (
+					bool(manifest.get("flowing", false))
+					or (
+						gid
+						in [
+							"cloak_traveler",
+							"cape_short_shoulder",
+							"robe_archmage",
+							"dress_pleated",
+							"kilt_highland",
+							"coat_tactical",
+							"coat_noble",
+						]
+					)
 				)
+				var hem_w := 0.85 if is_flowing else 0.0
 				var slot_idx := clampi(surf_idx, 0, 2)
 				var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
 					preset, std.resource_name, slot_idx, hem_w, std.albedo_texture

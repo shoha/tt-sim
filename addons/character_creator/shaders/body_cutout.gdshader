@@ -9,7 +9,7 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 //   - Shared 3-layer sampler2DArray face atlas & R/G/B mask (0=minimal_mini, 1=graphic_cel,
 //     2=sculpted_iconic) with per-style H4 band tuning on ONE shared ShaderMaterial (+0 draw calls!)
 //   - Exactly 10/16 instance uniforms total (slots 0..9; TokenGhost pins 14..15):
-//     face_state.w packs mark_idx (0..8) + style_idx (0..2) * 16
+//     face_state.w packs mark_idx (0..16, max 31) + style_idx (0..2) * 32
 //   - Preserves live PR #16 Season/Air globals, light pools, GM-hidden Bayer fade, and UV0 cutout
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
@@ -21,7 +21,7 @@ instance uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.
 // Packed 2D face state:
 //   xy = atlas tile (col, row)
 //   z  = arcane eye glow [0..1.5]
-//   w  = packed mark_idx (0=none, 1..8) + face_style_index (0..2) * 16.0
+//   w  = packed mark_idx (0=none, 1..16, max 31) + face_style_index (0..2) * 32.0
 instance uniform vec4 face_state = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform vec4 face_mark_color : source_color = vec4(0.66, 0.27, 0.22, 1.0);
 
@@ -37,7 +37,7 @@ uniform bool face_atlas_enabled = false;
 uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
 uniform sampler2D face_marks_tex : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform bool face_marks_enabled = false;
-uniform vec2 face_marks_grid = vec2(4.0, 2.0);
+uniform vec2 face_marks_grid = vec2(4.0, 4.0);
 uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
 
 group_uniforms head_landmarks;
@@ -170,9 +170,9 @@ void fragment() {
 		albedo *= texture(albedo_texture, UV).rgb;
 	}
 
-	int packed_w = max(int(round(face_state.w)), 0);
-	int mark_code = packed_w % 16;
-	int style_idx = clamp(packed_w / 16, 0, 2);
+	float packed_w = max(floor(face_state.w + 0.5), 0.0);
+	int mark_code = int(mod(packed_w, 32.0));
+	int style_idx = clamp(int(floor(packed_w / 32.0)), 0, 2);
 
 	// Per-style validated H4 tuning on one shared immutable ShaderMaterial:
 	//   0 = minimal_mini (default), 1 = graphic_cel, 2 = sculpted_iconic
@@ -263,7 +263,7 @@ void fragment() {
 		// BEFORE face_atlas_2d and BEFORE ttsim_skin_gouache_ramp() so marks sit naturally under
 		// eyes/brows and inherit live Season/Mood shadows, PainterAir, and hidden_fade.
 		if (face_marks_enabled && mark_code > 0) {
-			int mark_idx = clamp(mark_code - 1, 0, 7);
+			int mark_idx = clamp(mark_code - 1, 0, 15);
 			vec2 mark_tile = vec2(float(mark_idx % 4), float(mark_idx / 4));
 			vec2 mark_uv = (mark_tile + cell_uv) / max(face_marks_grid, vec2(1.0));
 			vec4 mark_px = texture(face_marks_tex, mark_uv, face_mip_bias);

@@ -87,12 +87,16 @@
     "ranger",
     "rogue",
     "medieval",
-    "headgear"
+    "headgear",
+    "cloaks_boots",
+    "outfits"
   ],
   "hair_mode": "hood_front",
   "material_roles": {
     "HoodCloth": "primary",
     "HoodTrim": "leather"
   },
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 220,
   "visual_tris": 1376
 }

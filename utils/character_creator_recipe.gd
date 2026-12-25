@@ -15,6 +15,7 @@ const DEFAULT_ARCHETYPE := "paladin"
 const DEFAULT_STANCE := "battlewait01"
 const DEFAULT_BASE_STYLE := "none"
 const DEFAULT_FACE_STYLE := CharacterCatalogData.DEFAULT_FACE_STYLE
+const GARMENT_CATALOG_PATH := "res://addons/character_creator/garment_catalog.gd"
 const PROP_CATALOG_PATH := "res://addons/character_creator/prop_catalog.gd"
 
 ## Sculpted miniature round plinth dimensions (meters). Wide enough to keep all stances'
@@ -125,7 +126,14 @@ const COLOR_SLOTS: Array[Dictionary] = CharacterCatalogData.COLOR_SLOTS
 const MATERIAL_COLOR_ROLES: Dictionary = CharacterCatalogData.MATERIAL_COLOR_ROLES
 const GARMENT_MATERIALS: Dictionary = CharacterCatalogData.GARMENT_MATERIALS
 
+static var _garment_catalog_cache: RefCounted = null
 static var _prop_catalog_cache: RefCounted = null
+
+
+## Clears lazy catalog caches (used by tests scanning custom scratch directories).
+static func clear_catalog_caches() -> void:
+	_garment_catalog_cache = null
+	_prop_catalog_cache = null
 
 
 ## True when `data` is an MPFB2 character creator recipe Dictionary.
@@ -214,7 +222,7 @@ static func is_pose_stance(stance_id: String) -> bool:
 	return false
 
 
-## Returns the 1-based shader atlas index (`face_state.w % 16`) for `face_mark_id`, or `0` if none.
+## Returns the 1-based shader atlas index (`face_state.w % 32`) for `face_mark_id`, or `0` if none.
 static func face_mark_index(face_mark_id: String) -> int:
 	var fid := face_mark_id.strip_edges()
 	if fid.is_empty():
@@ -223,6 +231,17 @@ static func face_mark_index(face_mark_id: String) -> int:
 		if String(entry.get("id", "")) == fid:
 			return int(entry.get("index", 0))
 	return 0
+
+
+## Returns a copy of the face mark definition for `face_mark_id`, or empty if not found.
+static func face_mark_def(face_mark_id: String) -> Dictionary:
+	var fid := face_mark_id.strip_edges()
+	if fid.is_empty():
+		return {}
+	for entry in FACE_MARK_DEFS:
+		if String(entry.get("id", "")) == fid:
+			return entry.duplicate(true)
+	return {}
 
 
 ## Canonical valid H4 face style ID (`"minimal_mini"`, `"graphic_cel"`, `"sculpted_iconic"`),
@@ -257,7 +276,9 @@ static func is_two_handed_prop(prop_id: String, prop_catalog: RefCounted = null)
 
 
 ## Resolves active headgear `hair_mode` (`"keep"`, `"tuck"`, `"hood_front"`, or `"hide"`).
-static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = null) -> String:
+static func resolve_hair_mode(
+	recipe: Dictionary, prop_catalog: RefCounted = null, garment_catalog: RefCounted = null
+) -> String:
 	var head_ids: PackedStringArray = []
 	var props: Variant = recipe.get("props", {})
 	if props is Dictionary:
@@ -272,13 +293,17 @@ static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = nul
 			if not gid.is_empty():
 				head_ids.append(gid)
 
-	var cat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	var pcat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
 	var mode := "keep"
 	for hid in head_ids:
 		var item_mode := ""
-		if cat != null and bool(cat.call("has_prop", hid)):
-			var manifest: Dictionary = cat.call("get_prop", hid)
+		if pcat != null and bool(pcat.call("has_prop", hid)):
+			var manifest: Dictionary = pcat.call("get_prop", hid)
 			item_mode = String(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
+		elif gcat != null and bool(gcat.call("has_garment", hid)):
+			var gmanifest: Dictionary = gcat.call("get_garment", hid)
+			item_mode = String(gmanifest.get("hair_mode", "keep")).strip_edges().to_lower()
 		elif CharacterCatalogData.HEADGEAR_HAIR_MODES.has(hid):
 			item_mode = String(CharacterCatalogData.HEADGEAR_HAIR_MODES[hid])
 		if item_mode == "hide":
@@ -290,10 +315,92 @@ static func resolve_hair_mode(recipe: Dictionary, prop_catalog: RefCounted = nul
 	return mode
 
 
+## True when `hair_id` declares `tall_crown: true` in its manifest or fallback list.
+static func is_tall_crown_hair(hair_id: String, garment_catalog: RefCounted = null) -> bool:
+	var hid := hair_id.strip_edges()
+	if hid.is_empty():
+		return false
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
+	if gcat != null and bool(gcat.call("has_garment", hid)):
+		return bool(gcat.call("is_tall_crown", hid))
+	return CharacterCatalogData.TALL_CROWN_HAIR_IDS.has(hid)
+
+
+## True when `garment_id` is a flowing garment (manifest `flowing: true` or fallback list).
+static func is_flowing_garment(garment_id: String, garment_catalog: RefCounted = null) -> bool:
+	var gid := garment_id.strip_edges()
+	if gid.is_empty():
+		return false
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
+	if gcat != null and bool(gcat.call("has_garment", gid)):
+		if bool(gcat.call("is_flowing", gid)):
+			return true
+	return CharacterCatalogData.FLOWING_GARMENT_IDS.has(gid)
+
+
+## True when `item_id` exists in the lazy `GarmentCatalog` (or legacy `WARDROBE_SLOTS`).
+static func is_skinned_garment(item_id: String, garment_catalog: RefCounted = null) -> bool:
+	var gid := item_id.strip_edges()
+	if gid.is_empty():
+		return false
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
+	if gcat != null and bool(gcat.call("has_garment", gid)):
+		return true
+	return GARMENT_MATERIALS.has(gid)
+
+
+## True when `slot_id` is reserved for mobility, prosthetic, or medical assistive aids.
+static func is_assistive_slot(slot_id: String) -> bool:
+	var sid := slot_id.strip_edges().to_lower()
+	return CharacterCatalogData.ASSISTIVE_SLOT_IDS.has(sid) or sid.begins_with("aid_")
+
+
+## True when `prop_id` is a mobility, assistive, or medical aid (manifest `assistive_aid: true`,
+## assistive slot, or explicit assistive ID prefix). Used by Ethical Randomizer policy.
+static func is_assistive_prop(prop_id: String, prop_catalog: RefCounted = null) -> bool:
+	var pid := prop_id.strip_edges()
+	if pid.is_empty():
+		return false
+	var pcat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+	if pcat != null and bool(pcat.call("has_prop", pid)):
+		var manifest: Dictionary = pcat.call("get_prop", pid)
+		if bool(manifest.get("assistive_aid", false)):
+			return true
+		if is_assistive_slot(String(manifest.get("slot", ""))):
+			return true
+	var low := pid.to_lower()
+	return (
+		low.begins_with("aid_")
+		or low.begins_with("blindfold")
+		or low.begins_with("wheelchair")
+		or low.begins_with("prosthetic_")
+	)
+
+
+## True when `garment_id` is an assistive or prosthetic garment (manifest `assistive_aid: true`
+## or assistive slot). Used by Ethical Randomizer policy.
+static func is_assistive_garment(garment_id: String, garment_catalog: RefCounted = null) -> bool:
+	var gid := garment_id.strip_edges()
+	if gid.is_empty():
+		return false
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
+	if gcat != null and bool(gcat.call("has_garment", gid)):
+		var manifest: Dictionary = gcat.call("get_garment", gid)
+		if bool(manifest.get("assistive_aid", false)):
+			return true
+		if is_assistive_slot(String(manifest.get("slot", ""))):
+			return true
+	var low := gid.to_lower()
+	return low.begins_with("aid_") or low.begins_with("prosthetic_")
+
+
 ## True when equipped headgear requires hiding `hair_id` completely (`"hide"`, or `"tuck"` on
 ## tall crowns). `"hood_front"` keeps the hair garment so `Mpfb2HoodHairClipper` preserves bangs.
 static func should_hide_hair(
-	recipe: Dictionary, hair_id: String = "", prop_catalog: RefCounted = null
+	recipe: Dictionary,
+	hair_id: String = "",
+	prop_catalog: RefCounted = null,
+	garment_catalog: RefCounted = null
 ) -> bool:
 	var hid := hair_id.strip_edges()
 	if hid.is_empty():
@@ -302,12 +409,104 @@ static func should_hide_hair(
 			hid = String((garments as Dictionary).get("hair", "")).strip_edges()
 	if hid.is_empty():
 		return false
-	var mode := resolve_hair_mode(recipe, prop_catalog)
+	var mode := resolve_hair_mode(recipe, prop_catalog, garment_catalog)
 	if mode == "hide":
 		return true
 	if mode == "tuck":
-		return CharacterCatalogData.TALL_CROWN_HAIR_IDS.has(hid)
+		return is_tall_crown_hair(hid, garment_catalog)
 	return false
+
+
+## Returns merged wardrobe slot definitions populated dynamically from `GarmentCatalog`
+## (`assets/garments/*/*.json`), preserving canonical slot order and curated Wave 10 item order
+## while automatically appending any newly added garments with zero central table edits.
+static func wardrobe_slots_with_items(garment_catalog: RefCounted = null) -> Array[Dictionary]:
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
+	var out: Array[Dictionary] = []
+	var seen_slots: Dictionary = {}
+
+	for slot_def in WARDROBE_SLOTS:
+		var sid := String(slot_def["id"])
+		seen_slots[sid] = true
+		var entry := {
+			"id": sid,
+			"label": String(slot_def.get("label", sid.capitalize())),
+			"optional": bool(slot_def.get("optional", true)),
+			"items": _merge_wardrobe_slot_items(sid, slot_def.get("items", []) as Array, gcat),
+		}
+		out.append(entry)
+
+	if gcat != null:
+		var extra_slots: PackedStringArray = gcat.call("get_slots")
+		for sid in extra_slots:
+			if seen_slots.has(sid):
+				continue
+			seen_slots[sid] = true
+			(
+				out
+				. append(
+					{
+						"id": sid,
+						"label": sid.replace("_", " ").capitalize(),
+						"optional": true,
+						"items": _merge_wardrobe_slot_items(sid, [], gcat),
+					}
+				)
+			)
+	return out
+
+
+static func _merge_wardrobe_slot_items(
+	slot_id: String, static_items: Array, gcat: RefCounted
+) -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	var manifest_by_id: Dictionary = {}
+	var manifest_order: Array[String] = []
+	if gcat != null:
+		var raw_list: Array = gcat.call("get_garments_for_slot", slot_id)
+		for g_v in raw_list:
+			var gm := g_v as Dictionary
+			var gid := String(gm.get("id", ""))
+			if not gid.is_empty():
+				manifest_by_id[gid] = gm
+				manifest_order.append(gid)
+
+	var seen: Dictionary = {}
+	for s_v in static_items:
+		var sitem := s_v as Dictionary
+		var gid := String(sitem.get("id", ""))
+		if gid.is_empty():
+			continue
+		seen[gid] = true
+		if manifest_by_id.has(gid):
+			var gm := manifest_by_id[gid] as Dictionary
+			items.append(_wardrobe_item_from_manifest(gm, String(sitem.get("label", ""))))
+		else:
+			items.append(sitem.duplicate(true))
+
+	for gid in manifest_order:
+		if seen.has(gid):
+			continue
+		seen[gid] = true
+		items.append(_wardrobe_item_from_manifest(manifest_by_id[gid] as Dictionary, ""))
+	return items
+
+
+static func _wardrobe_item_from_manifest(gm: Dictionary, label_override: String) -> Dictionary:
+	var gid := String(gm.get("id", ""))
+	var label := (
+		label_override if not label_override.is_empty() else String(gm.get("display_name", gid))
+	)
+	return {
+		"id": gid,
+		"label": label,
+		"hair_mode": String(gm.get("hair_mode", "keep")),
+		"tall_crown": bool(gm.get("tall_crown", false)),
+		"flowing": bool(gm.get("flowing", false)),
+		"proxy_silhouette": bool(gm.get("proxy_silhouette", false)),
+		"assistive_aid": bool(gm.get("assistive_aid", false)),
+		"aesthetic_tags": (gm.get("aesthetic_tags", []) as Array).duplicate(),
+	}
 
 
 ## Returns merged prop slot definitions populated dynamically from `PropCatalog` (`assets/props/`).
@@ -330,6 +529,7 @@ static func prop_slots_with_items(prop_catalog: RefCounted = null) -> Array[Dict
 							"label": String(pm.get("display_name", pm.get("id", ""))),
 							"two_handed": bool(pm.get("two_handed", false)),
 							"hair_mode": String(pm.get("hair_mode", "keep")),
+							"assistive_aid": bool(pm.get("assistive_aid", false)),
 							"aesthetic_tags": (pm.get("aesthetic_tags", []) as Array).duplicate(),
 						}
 					)
@@ -360,6 +560,32 @@ static func normalized(recipe: Dictionary, prop_catalog: RefCounted = null) -> D
 	var props := _normalize_slot_map(
 		recipe.get("props", {}), CharacterCatalogData.VALID_PROP_SLOT_IDS
 	)
+	# Legacy migration: promote ear-slot props (e.g. earrings_hoop) saved under face_accessory
+	# into ear_accessory so glasses/masks + earrings/hearing aids combine simultaneously.
+	var face_acc := String(props.get("face_accessory", ""))
+	if not face_acc.is_empty():
+		var promote_to_ear := CharacterCatalogData.LEGACY_FACE_TO_EAR_PROP_IDS.has(face_acc)
+		if not promote_to_ear:
+			var pcat := prop_catalog if prop_catalog != null else _get_prop_catalog()
+			if pcat != null and bool(pcat.call("has_prop", face_acc)):
+				var pm: Dictionary = pcat.call("get_prop", face_acc)
+				promote_to_ear = String(pm.get("slot", "")) == "ear_accessory"
+		if promote_to_ear:
+			props.erase("face_accessory")
+			if not props.has("ear_accessory"):
+				props["ear_accessory"] = face_acc
+
+	# Forearm crutch & hand mutual-exclusion rules:
+	# - aid_crutch_r coexists with aid_crutch_l OR weapon_offhand, clearing right weapon_main.
+	# - aid_crutch_l coexists with aid_crutch_r OR 1H weapon_main, clearing weapon_offhand & 2H main.
+	if props.has("aid_crutch_r"):
+		props.erase("weapon_main")
+	if props.has("aid_crutch_l"):
+		props.erase("weapon_offhand")
+		var mw_l := String(props.get("weapon_main", ""))
+		if not mw_l.is_empty() and is_two_handed_prop(mw_l, prop_catalog):
+			props.erase("weapon_main")
+
 	var main_weapon := String(props.get("weapon_main", ""))
 	if not main_weapon.is_empty() and is_two_handed_prop(main_weapon, prop_catalog):
 		props.erase("weapon_offhand")
@@ -535,22 +761,33 @@ static func ensure_brow_contrast(hair_color: Color, skin_color: Color) -> Color:
 	return brow
 
 
-## Expands semantic colors + optional explicit garment_material_tints overrides into
-## CharacterAssembler's {garment_id -> {material_name -> Color}} dictionary.
-static func resolve_garment_material_tints(recipe: Dictionary) -> Dictionary:
+## Expands semantic colors + manifest `material_roles` + optional explicit `garment_material_tints`
+## overrides into CharacterAssembler's {garment_id -> {material_name -> Color}} dictionary.
+static func resolve_garment_material_tints(
+	recipe: Dictionary, garment_catalog: RefCounted = null
+) -> Dictionary:
 	var norm := normalized(recipe)
 	var palette := resolve_colors(norm)
 	var garments: Dictionary = norm.garments
 	var overrides: Dictionary = norm.garment_material_tints
+	var gcat := garment_catalog if garment_catalog != null else _get_garment_catalog()
 	var out: Dictionary = {}
 
 	for slot in garments.keys():
 		var gid := String(garments[slot])
-		var mats: Array = GARMENT_MATERIALS.get(gid, [])
+		var manifest: Dictionary = (
+			gcat.call("get_garment", gid)
+			if (gcat != null and bool(gcat.call("has_garment", gid)))
+			else {}
+		)
+		var mats: Array = manifest.get("tint_materials", [])
+		if mats.is_empty():
+			mats = GARMENT_MATERIALS.get(gid, [])
+		var manifest_roles: Dictionary = manifest.get("material_roles", {})
 		var sub: Dictionary = {}
 		for mat_name_v in mats:
 			var mat_name := String(mat_name_v)
-			var role := String(MATERIAL_COLOR_ROLES.get(mat_name, ""))
+			var role := String(manifest_roles.get(mat_name, MATERIAL_COLOR_ROLES.get(mat_name, "")))
 			if not role.is_empty() and palette.has(role):
 				sub[mat_name] = palette[role] as Color
 		if overrides.has(gid) and overrides[gid] is Dictionary:
@@ -621,6 +858,21 @@ static func parse_color(value: Variant, fallback: Color) -> Color:
 ## Formats a Color as a lowercase #rrggbb hex string.
 static func color_to_hex(color: Color) -> String:
 	return "#" + color.to_html(false).to_lower()
+
+
+static func _get_garment_catalog() -> RefCounted:
+	if _garment_catalog_cache != null:
+		return _garment_catalog_cache
+	if not ResourceLoader.exists(GARMENT_CATALOG_PATH):
+		return null
+	var script: Variant = load(GARMENT_CATALOG_PATH)
+	if script == null:
+		return null
+	var inst: Variant = script.new()
+	if inst is RefCounted:
+		(inst as RefCounted).call("load_catalog")
+		_garment_catalog_cache = inst as RefCounted
+	return _garment_catalog_cache
 
 
 static func _get_prop_catalog() -> RefCounted:

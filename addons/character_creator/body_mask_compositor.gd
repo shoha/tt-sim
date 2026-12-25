@@ -12,6 +12,9 @@ const FACE_ATLAS_PATH := "res://assets/materials/face_atlas_2d.png"
 const FACE_ATLAS_MASK_PATH := "res://assets/materials/face_atlas_2d_mask.png"
 const FACE_MARKS_PATH := "res://assets/materials/face_marks_atlas.png"
 const FACE_ATLAS_GRID := Vector2(4.0, 2.0)
+const FACE_MARKS_GRID := MaterialLibrary.FACE_MARKS_GRID
+const FACE_STATE_STYLE_STRIDE := MaterialLibrary.FACE_STATE_STYLE_STRIDE
+const FACE_MARKS_COUNT := MaterialLibrary.FACE_MARKS_COUNT
 
 var resolution: int = DEFAULT_RESOLUTION
 var composite_image: Image
@@ -87,12 +90,12 @@ static func build_body_shader_material(
 		mat.set_shader_parameter("face_atlas_mask", face_mask)
 	mat.set_shader_parameter("face_atlas_grid", FACE_ATLAS_GRID)
 
-	# Bind optional 4x2 2D painted gouache face detail marks decal atlas on UV2.
+	# Bind optional 4x4 2D painted gouache face detail marks decal atlas on UV2 (16 marks).
 	var face_marks := MaterialLibrary.load_texture(FACE_MARKS_PATH)
 	mat.set_shader_parameter("face_marks_enabled", face_marks != null)
 	if face_marks != null:
 		mat.set_shader_parameter("face_marks_tex", face_marks)
-	mat.set_shader_parameter("face_marks_grid", FACE_ATLAS_GRID)
+	mat.set_shader_parameter("face_marks_grid", FACE_MARKS_GRID)
 
 	if cutout_tex != null:
 		mat.set_shader_parameter("cutout_mask", cutout_tex)
@@ -180,7 +183,7 @@ func set_face_arcane_glow(glow: float) -> void:
 
 
 func set_face_mark(mark_index: int, color: Color) -> void:
-	var clamped_idx := clampi(mark_index, 0, 8)
+	var clamped_idx := clampi(mark_index, 0, FACE_MARKS_COUNT)
 	_face_mark_index = clamped_idx
 	set_face_mark_color(color)
 	_push_face_state()
@@ -190,7 +193,10 @@ func set_face_style(style_index: int) -> void:
 	var clamped_idx := clampi(style_index, 0, 2)
 	if _face_style_index == clamped_idx and _bound_mesh != null and is_instance_valid(_bound_mesh):
 		var cur: Variant = _bound_mesh.get_instance_shader_parameter(&"face_state")
-		if cur is Vector4 and int(round((cur as Vector4).w)) / 16 == clamped_idx:
+		if (
+			cur is Vector4
+			and int(round((cur as Vector4).w)) / FACE_STATE_STYLE_STRIDE == clamped_idx
+		):
 			return
 	_face_style_index = clamped_idx
 	_push_face_state()
@@ -276,7 +282,7 @@ func _push_all_instance_params() -> void:
 func _push_face_state() -> void:
 	if _bound_mesh == null or not is_instance_valid(_bound_mesh):
 		return
-	var packed_w := float(_face_mark_index + _face_style_index * 16)
+	var packed_w := float(_face_mark_index + _face_style_index * FACE_STATE_STYLE_STRIDE)
 	_bound_mesh.set_instance_shader_parameter(
 		&"face_state", Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, packed_w)
 	)

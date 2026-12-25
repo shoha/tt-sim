@@ -90,9 +90,15 @@
     "DoubletPuff": "cloth_linen",
     "DoubletTrim": "metal_gold"
   },
+  "material_roles": {
+    "DoubletCloth": "primary",
+    "DoubletPuff": "secondary",
+    "DoubletTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "medieval",
-    "bard"
+    "bard",
+    "outfits"
   ]
 }

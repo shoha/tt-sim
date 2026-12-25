@@ -90,9 +90,15 @@
     "MonkSash": "cloth_velvet",
     "MonkTrim": "cloth_velvet"
   },
+  "material_roles": {
+    "MonkWrapCloth": "primary",
+    "MonkSash": "secondary",
+    "MonkTrim": "accent"
+  },
   "aesthetic_tags": [
     "fantasy",
     "monk",
-    "martial"
+    "martial",
+    "outfits"
   ]
 }
