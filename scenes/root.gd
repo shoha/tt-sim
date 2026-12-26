@@ -157,9 +157,86 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_in_state(State.AUTHORING):
+		_exit_authoring_state()
+	if is_in_state(State.PLAYING):
+		_exit_playing_state()
+	_state_stack.clear()
 	GraphicsWarmup.finish_behind()
 	RenderStyle.release_warmup()
 	GraphicsWarmup.release_materials()
+	_release_static_caches()
+
+
+## Releases lazily-loaded static GPU textures, materials, queues, and native singletons before
+## RenderingDevice::finalize(). Uses ResourceLoader.has_cached() + load() so none of these paths
+## enter the start-up script graph (test_boot_graph).
+static func _release_static_caches() -> void:
+	for call_pair: Array in [
+		["res://painter/painter_occlusion_gpu.gd", &"begin_shutdown"],
+		["res://utils/light/light_pool_field.gd", &"release_shared"],
+		["res://painter/painter_tuft_atlas.gd", &"clear_cache"],
+		["res://utils/water/water_glb_utils.gd", &"clear_cache"],
+		["res://utils/environment_presets.gd", &"clear_cache"],
+		["res://utils/library/surface_store.gd", &"clear_textures"],
+		["res://scenes/states/playing/token_spawn_queue.gd", &"clear_shared"],
+		["res://scenes/terrain/water_grid.gd", &"reset_shared"],
+		["res://painter/trees/tree_impostor.gd", &"clear_cache"],
+		["res://painter/sheet.gd", &"clear_cache"],
+		["res://scenes/effects/fire_look.gd", &"release_book"],
+		["res://scenes/terrain/fire_field_smoke.gd", &"release_book"],
+	]:
+		var path: String = call_pair[0]
+		if ResourceLoader.has_cached(path):
+			(load(path) as GDScript).call(call_pair[1] as StringName)
+	for null_prop: Array in [
+		["res://scenes/terrain/ground_grid.gd", &"_plant_wet"],
+		["res://scenes/terrain/authored_water.gd", &"_fall_material"],
+		["res://scenes/terrain/authored_water.gd", &"_carrier_keeper"],
+		["res://painter/painter_brushes.gd", &"_texture"],
+		["res://painter/trees/tree_brushes.gd", &"_texture"],
+		["res://painter/sky_noise_lut.gd", &"_texture"],
+		["res://painter/sky_noise_lut.gd", &"_image"],
+		["res://utils/terrain/ground_accents.gd", &"_noise_texture"],
+		["res://scenes/effects/fire_look.gd", &"_material"],
+		["res://scenes/effects/fire_look.gd", &"_flame_mesh"],
+		["res://scenes/effects/fire_look.gd", &"_mesh"],
+		["res://scenes/terrain/fire_field_smoke.gd", &"_material"],
+		["res://scenes/states/playing/events/ground_burn.gd", &"_lobe_texture"],
+	]:
+		var path: String = null_prop[0]
+		if ResourceLoader.has_cached(path):
+			(load(path) as GDScript).set(null_prop[1] as StringName, null)
+	if ResourceLoader.has_cached("res://scenes/terrain/ground_grid.gd"):
+		RenderingServer.global_shader_parameter_set(&"live_wet_tex", null)
+	for dict_prop: Array in [
+		["res://scenes/states/playing/avatar_thumbnails.gd", &"_cache"],
+		["res://utils/swatch_textures.gd", &"_cache"],
+		["res://utils/biome_thumbnail.gd", &"_cache"],
+		["res://utils/structure/structure_thumbnail.gd", &"_cache"],
+	]:
+		var path: String = dict_prop[0]
+		if ResourceLoader.has_cached(path):
+			var held: Variant = (load(path) as GDScript).get(dict_prop[1] as StringName)
+			if held is Dictionary:
+				(held as Dictionary).clear()
+	for native_entry: Array in [
+		["res://utils/scatter/scatter_native.gd", &"_native", &""],
+		["res://utils/terraform/water_bodies_native.gd", &"_native", &"_checked"],
+		["res://painter/trees/tree_tables_native.gd", &"_native", &"_checked"],
+		["res://painter/buildings/manner_native.gd", &"_native", &"_checked"],
+		["res://utils/visibility/visibility_native.gd", &"_cached", &"_checked"],
+		["res://utils/fire/fire_native.gd", &"_cached", &"_checked"],
+		["res://utils/map/map_rows_codec.gd", &"_native_inst", &"_native_checked"],
+		["res://utils/terraform/terra_core.gd", &"_open_core_inst", &"_open_core_checked"],
+	]:
+		var path: String = native_entry[0]
+		if ResourceLoader.has_cached(path):
+			var scr := load(path) as GDScript
+			scr.set(native_entry[1] as StringName, null)
+			var flag := native_entry[2] as StringName
+			if flag != &"":
+				scr.set(flag, false)
 
 
 ## A launch that does not warm compiles the covered shaders behind the idle title once the
@@ -199,6 +276,7 @@ func _start_warmup() -> void:
 func _on_warmup_finished() -> void:
 	_warmup_pending = false
 	IdleThrottle.set_busy(false)
+	GraphicsWarmup.warm_compute_pipelines()
 	_start_painter_warmup()
 	var screen := _warmup_screen
 	_warmup_screen = null
@@ -602,20 +680,21 @@ func _exit_state(state: State) -> void:
 
 func _exit_playing_state() -> void:
 	# Disconnect network signals
-	_level_flow.stop_client_table()
+	if is_instance_valid(_level_flow):
+		_level_flow.stop_client_table()
 
 	# The session file keeps the table as it stands; a move counting down goes with it.
-	if _table_mover:
+	if is_instance_valid(_table_mover):
 		_table_mover.table_closing()
 
 	# Clear the level and reset loading state
-	if _level_play_controller:
+	if is_instance_valid(_level_play_controller):
 		_level_play_controller.reset_loading_state()
 		_level_play_controller.clear_level_tokens()
 		_level_play_controller.clear_level_map()
 
 	# Remove GameMap
-	if _game_map:
+	if is_instance_valid(_game_map):
 		_game_map.queue_free()
 		_game_map = null
 
@@ -739,12 +818,13 @@ func _enter_authoring_state() -> void:
 
 
 func _exit_authoring_state() -> void:
-	if _authoring_controller:
+	if is_instance_valid(_authoring_controller):
 		_authoring_controller.teardown()
 		_authoring_controller.queue_free()
 		_authoring_controller = null
-	_level_flow.end_loading()
-	if _game_map:
+	if is_instance_valid(_level_flow):
+		_level_flow.end_loading()
+	if is_instance_valid(_game_map):
 		_game_map.queue_free()
 		_game_map = null
 

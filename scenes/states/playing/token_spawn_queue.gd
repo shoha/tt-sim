@@ -52,6 +52,13 @@ static func shared() -> TokenSpawnQueue:
 	return _shared
 
 
+## Drops any waiting jobs and releases the process-wide shared queue (exit teardown & tests).
+static func clear_shared() -> void:
+	if _shared != null:
+		_shared.clear()
+		_shared = null
+
+
 ## Seconds after the cascade's start that token `index` of `total` pops in: the time of its beat
 ## plus the token's ripple (pop_in_jitter times POP_IN_RIPPLE of a beat), none for the first beat.
 static func pop_in_delay(index: int, total: int) -> float:

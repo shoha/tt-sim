@@ -19,6 +19,7 @@ var _frames := 0
 var _start_msec := 0
 var _temp_folder := ""
 var _run_errors := PackedStringArray()
+var _prewarmed_resources: Array[Resource] = []
 
 
 func _initialize() -> void:
@@ -131,6 +132,7 @@ func _run_cli() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 	current_scene = host
+	_prewarm_worker_scripts()
 	_s("utils/foliage/foliage_library.gd").call("apply_saved")
 
 	var cr := _measure_creation_cpu(spec, host)
@@ -831,25 +833,100 @@ static func _release_static_grid_textures() -> void:
 		RenderingServer.global_shader_parameter_set(&"live_water_tex", null)
 
 
+## Pre-loads lazy scripts and shaders on the main thread before WorkerThreadPool tasks touch them
+## (avoids Godot 4.7 worker-thread first-load RefCounted exit leaks).
+func _prewarm_worker_scripts() -> void:
+	for rel: String in [
+		"procgen/graph/structure_registry.gd",
+		"procgen/graph/graph_evaluator.gd",
+		"procgen/gen/row_gen.gd",
+		"procgen/nodes/row_node.gd",
+		"procgen/gen/settlement.gd",
+		"procgen/gen/props.gd",
+		"procgen/gen/ornaments.gd",
+		"procgen/graph/recipes_ornaments.gd",
+		"painter/buildings/manner_native.gd",
+		"painter/shaders/painter_structure_manner.gdshader",
+	]:
+		var res := _s(rel)
+		if res != null:
+			_prewarmed_resources.append(res)
+
+
 func _shutdown_caches() -> void:
+	_prewarmed_resources.clear()
 	if ResourceLoader.has_cached("res://utils/graphics_warmup.gd"):
 		var gw := _s("utils/graphics_warmup.gd")
 		gw.call("finish_behind")
 		gw.call("release_materials")
 	if ResourceLoader.has_cached("res://painter/render_style.gd"):
 		_s("painter/render_style.gd").call("release_warmup")
-	if ResourceLoader.has_cached("res://painter/trees/tree_impostor.gd"):
-		_s("painter/trees/tree_impostor.gd").call("clear_cache")
-	if ResourceLoader.has_cached("res://painter/painter_sheet.gd"):
-		_s("painter/painter_sheet.gd").call("clear_cache")
+	for call_pair: Array in [
+		["painter/painter_occlusion_gpu.gd", &"begin_shutdown"],
+		["utils/light/light_pool_field.gd", &"release_shared"],
+		["painter/painter_tuft_atlas.gd", &"clear_cache"],
+		["utils/water/water_glb_utils.gd", &"clear_cache"],
+		["utils/environment_presets.gd", &"clear_cache"],
+		["utils/library/surface_store.gd", &"clear_textures"],
+		["scenes/states/playing/token_spawn_queue.gd", &"clear_shared"],
+		["scenes/terrain/water_grid.gd", &"reset_shared"],
+		["painter/trees/tree_impostor.gd", &"clear_cache"],
+		["painter/sheet.gd", &"clear_cache"],
+		["scenes/effects/fire_look.gd", &"release_book"],
+		["scenes/terrain/fire_field_smoke.gd", &"release_book"],
+		["addons/character_creator/mpfb2_asset_cache.gd", &"clear_caches"],
+	]:
+		var rel: String = call_pair[0]
+		if ResourceLoader.has_cached("res://" + rel):
+			_s(rel).call(call_pair[1] as StringName)
 	for pair: Array in [
 		["painter/painter_brushes.gd", "_texture"],
 		["painter/trees/tree_brushes.gd", "_texture"],
 		["painter/sky_noise_lut.gd", "_texture"],
+		["painter/sky_noise_lut.gd", "_image"],
 		["utils/terrain/ground_accents.gd", "_noise_texture"],
+		["scenes/terrain/authored_water.gd", "_fall_material"],
+		["scenes/terrain/authored_water.gd", "_carrier_keeper"],
+		["scenes/effects/fire_look.gd", "_material"],
+		["scenes/effects/fire_look.gd", "_flame_mesh"],
+		["scenes/effects/fire_look.gd", "_mesh"],
+		["scenes/terrain/fire_field_smoke.gd", "_material"],
+		["scenes/states/playing/events/ground_burn.gd", "_lobe_texture"],
 	]:
 		if ResourceLoader.has_cached("res://" + String(pair[0])):
 			_s(String(pair[0])).set(String(pair[1]), null)
+	for dict_pair: Array in [
+		["scenes/states/playing/avatar_thumbnails.gd", &"_cache"],
+		["utils/swatch_textures.gd", &"_cache"],
+		["utils/biome_thumbnail.gd", &"_cache"],
+		["utils/structure/structure_thumbnail.gd", &"_cache"],
+	]:
+		var rel: String = dict_pair[0]
+		if ResourceLoader.has_cached("res://" + rel):
+			var held: Variant = _s(rel).get(dict_pair[1] as StringName)
+			if held is Dictionary:
+				(held as Dictionary).clear()
+	for native_entry: Array in [
+		["utils/scatter/scatter_native.gd", &"_native", &""],
+		["utils/terraform/water_bodies_native.gd", &"_native", &"_checked"],
+		["painter/trees/tree_tables_native.gd", &"_native", &"_checked"],
+		["painter/buildings/manner_native.gd", &"_native", &"_checked"],
+		["utils/visibility/visibility_native.gd", &"_cached", &"_checked"],
+		["utils/fire/fire_native.gd", &"_cached", &"_checked"],
+		["utils/map/map_rows_codec.gd", &"_native_inst", &"_native_checked"],
+		["utils/terraform/terra_core.gd", &"_open_core_inst", &"_open_core_checked"],
+	]:
+		var rel: String = native_entry[0]
+		if ResourceLoader.has_cached("res://" + rel):
+			var scr := _s(rel)
+			scr.set(native_entry[1] as StringName, null)
+			var flag := native_entry[2] as StringName
+			if flag != &"":
+				scr.set(flag, false)
+	var avatars: Node = root.get_node_or_null("AvatarThumbnails")
+	if avatars != null:
+		root.remove_child(avatars)
+		avatars.free()
 	var am: Node = root.get_node_or_null("AssetManager")
 	if am != null and am.has_method("clear_model_cache"):
 		am.call("clear_model_cache")

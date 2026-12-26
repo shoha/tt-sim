@@ -77,6 +77,13 @@ const EXCLUDED_SHADERS := {
 	"res://shaders/sharpen.gdshader": "no references in the code",
 	"res://shaders/selected_indicator.gdshader": "no references in the code",
 }
+## Main-RD #[compute] GLSL shaders warmed onto the driver pipeline cache alongside spatial shaders.
+const COMPUTE_SHADERS := [
+	"res://painter/shaders/painter_occ_bin.glsl",
+	"res://painter/shaders/painter_occ_raster.glsl",
+]
+## Loaded by path so utils/ keeps zero static edges into painter/ (test_boot_graph).
+const OCC_GPU_SCRIPT := "res://painter/painter_occlusion_gpu.gd"
 ## A user argument (after `--`) that forces the warm-up, whatever the skip rules say.
 const FORCE_ARG := "--warm-graphics"
 const MARKER_SECTION := "warmup"
@@ -119,14 +126,26 @@ static func kept_material_count() -> int:
 	return _held_materials.size()
 
 
-## Lets the kept materials go. Root calls it on its way out of the tree, while the engine's
-## worker threads still run: a material freed with the script statics at exit waited for them
-## after they had stopped, and the game never quit (measured, a dev run).
+## Lets the kept materials and held shaders go. Root calls it on its way out of the tree, while
+## the engine's worker threads still run: a material freed with the script statics at exit waited
+## for them after they had stopped, and the game never quit (measured, a dev run).
 static func release_materials() -> void:
 	_held_materials.clear()
+	_held.clear()
 	for task in _late_tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_late_tasks.clear()
+
+
+## Pre-compiles Main-RD compute pipelines (PainterOcclusionGpu) during graphics warmup so the
+## first map load pays no cold Vulkan/Metal compute PSO compilation hitch. Safe headless (no-op).
+static func warm_compute_pipelines() -> bool:
+	if DisplayServer.get_name() == "headless" or RenderingServer.get_rendering_device() == null:
+		return false
+	var occ_gpu: Variant = load(OCC_GPU_SCRIPT)
+	if occ_gpu == null:
+		return false
+	return bool(occ_gpu.call(&"warm_pipelines"))
 
 
 ## Waits for WorkerThreadPool task `task` (every task must be waited for once) at the session's
@@ -145,6 +164,7 @@ static func wait_later(task: int) -> void:
 static func compile_behind() -> bool:
 	if _behind != null or _behind_stop or DisplayServer.get_name() == "headless":
 		return false
+	warm_compute_pipelines()
 	var shaders: Array[Shader] = []
 	for path: String in COVERED_SHADERS:
 		var shader := load(path) as Shader
@@ -231,7 +251,29 @@ static func shader_sources_for(paths: Array, read: Callable) -> PackedStringArra
 
 
 static func shader_sources() -> PackedStringArray:
-	return shader_sources_for(COVERED_SHADERS, _source_of)
+	var out := shader_sources_for(COVERED_SHADERS, _source_of)
+	for path: String in COMPUTE_SHADERS:
+		var digest := _compute_source_of(path)
+		if not digest.is_empty():
+			out.append(path + "\n" + digest)
+	out.sort()
+	return out
+
+
+## A compute shader's compiled SPIR-V digest (works in exported PCKs where raw .glsl files are
+## omitted and only the imported RDShaderFile ships), falling back to raw file text pre-import.
+static func _compute_source_of(path: String) -> String:
+	var sf := load(path) as RDShaderFile
+	if sf != null:
+		var sp := sf.get_spirv()
+		if sp != null and not sp.bytecode_compute.is_empty():
+			var ctx := HashingContext.new()
+			ctx.start(HashingContext.HASH_SHA256)
+			ctx.update(sp.bytecode_compute)
+			return ctx.finish().hex_encode()
+	if FileAccess.file_exists(path):
+		return FileAccess.get_file_as_string(path)
+	return ""
 
 
 ## A Shader's or ShaderInclude's code. Loading does not compile: the RID, and with it the

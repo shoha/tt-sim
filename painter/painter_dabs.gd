@@ -183,11 +183,19 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 		_cell_m = cell_m
 		_overview_hidden = was_hidden
 	var t_ground := Time.get_ticks_usec()
-	var grid := TerrainMeshBuilder.collision_heights(doc)
-	var moved := _ground_moved(grid, columns, rows)
-	# A copy: the grid is the document's own array, which a sculpt writes in place.
-	if _whole or _dirty.has_area() or _grid.size() != grid.size():
-		_grid = grid.duplicate()
+	var grid := PackedFloat32Array()
+	var moved := {}
+	var need_ground_check := _whole or _dirty.has_area() or _grid.size() != columns * rows
+	if need_ground_check:
+		grid = TerrainMeshBuilder.collision_heights(doc)
+		moved = _ground_moved(grid, columns, rows)
+		# A copy: the grid is the document's own array, which a sculpt writes in place.
+		if (
+			not moved.is_empty()
+			or _grid.size() != grid.size()
+			or (_held.is_empty() and grid != _grid)
+		):
+			_grid = grid.duplicate()
 	_whole = false
 	_dirty = Rect2i()
 	var t_sites := Time.get_ticks_usec()
@@ -201,6 +209,8 @@ func sync(map: Node3D, terrain: AuthoredTerrain, material: ShaderMaterial, sites
 	if todo.is_empty() and changed.is_empty():
 		parts = {}
 		return 0
+	if grid.is_empty():
+		grid = TerrainMeshBuilder.collision_heights(doc)
 	if _holder == null:
 		_holder = Node3D.new()
 		_holder.name = NODE_NAME

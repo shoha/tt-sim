@@ -87,6 +87,11 @@ static func clear_libraries() -> void:
 	_textures.clear()
 
 
+## Releases cached thumbnail ImageTextures while preserving surface/thumbnail registrations.
+static func clear_textures() -> void:
+	_textures.clear()
+
+
 ## Forgets what was registered for the palette at `root` only (LibraryRegistry.apply serving one
 ## root leaves another root's registrations alone).
 static func clear_libraries_of(root: String) -> void:

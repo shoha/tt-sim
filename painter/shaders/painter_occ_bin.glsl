@@ -60,11 +60,11 @@ void main() {
 	float ez = -1.0;
 
 	if (m.m0.x < 0.5) {
-		if (m.m0.y < 0.0 || m.m0.y >= 2.0) {
+		if (!(m.m0.y >= 0.0 && m.m0.y < 2.0)) {
 			return;
 		}
 		float r = m.m1.w;
-		if (r < 0.0) {
+		if (!(r >= 0.0)) {
 			return;
 		}
 		float reach = r + occ_soft(r, params.step_m);
@@ -73,7 +73,7 @@ void main() {
 	} else {
 		float hx = m.m1.y;
 		float hz = m.m1.z;
-		if (hx < 0.0 || hz < 0.0) {
+		if (!(hx >= 0.0 && hz >= 0.0)) {
 			return;
 		}
 		float rx = m.m1.w;
@@ -98,7 +98,7 @@ void main() {
 		ez = sn * hx + cs * hz + far_m;
 	}
 
-	if (ex < 0.0 || ez < 0.0) {
+	if (!(ex >= 0.0 && ez >= 0.0)) {
 		return;
 	}
 
@@ -107,15 +107,16 @@ void main() {
 	float fx1 = (x + ex - params.origin_x) * inv;
 	float fz0 = (z - ez - params.origin_z) * inv;
 	float fz1 = (z + ez - params.origin_z) * inv;
-	if (fx1 < 0.0 || fx0 > float(params.size_x - 1)
-			|| fz1 < 0.0 || fz0 > float(params.size_z - 1)) {
+	float max_fx = float(params.size_x - 1);
+	float max_fz = float(params.size_z - 1);
+	if (!(fx1 >= 0.0 && fx0 <= max_fx && fz1 >= 0.0 && fz0 <= max_fz)) {
 		return;
 	}
 
-	int i0 = max(clamp(int(floor(fx0)), 0, params.size_x - 1), params.rect_x0);
-	int i1 = min(clamp(int(floor(fx1)), 0, params.size_x - 1), params.rect_x1 - 1);
-	int j0 = max(clamp(int(floor(fz0)), 0, params.size_z - 1), params.rect_y0);
-	int j1 = min(clamp(int(floor(fz1)), 0, params.size_z - 1), params.rect_y1 - 1);
+	int i0 = max(int(clamp(floor(fx0), 0.0, max_fx)), params.rect_x0);
+	int i1 = min(int(clamp(floor(fx1), 0.0, max_fx)), params.rect_x1 - 1);
+	int j0 = max(int(clamp(floor(fz0), 0.0, max_fz)), params.rect_y0);
+	int j1 = min(int(clamp(floor(fz1), 0.0, max_fz)), params.rect_y1 - 1);
 	if (i1 < i0 || j1 < j0) {
 		return;
 	}

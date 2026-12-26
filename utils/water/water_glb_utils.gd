@@ -40,6 +40,13 @@ const FALL_SETTINGS_KEYS: Array[String] = [
 static var _water_material: ShaderMaterial = null
 
 
+## Releases the shared water ShaderMaterial and its flow-map texture reference (exit teardown).
+static func clear_cache() -> void:
+	if _water_material != null:
+		_water_material.set_shader_parameter(FLOW_MAP_PARAM, null)
+		_water_material = null
+
+
 ## Get the shared water ShaderMaterial, building it once on first use. Every "-water"
 ## suffixed mesh across every loaded map shares this single instance -- there's no
 ## per-map tuning, matching the naming-convention-only water feature (see

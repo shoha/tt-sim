@@ -73,6 +73,7 @@ void main() {
 	if (tid == 0u) {
 		s_count = min(tile_counts[tile_id], MAX_PER_TILE);
 	}
+	memoryBarrierShared();
 	barrier();
 
 	uint count = s_count;
@@ -89,6 +90,7 @@ void main() {
 
 	uint base = tile_id * MAX_PER_TILE;
 	s_indices[tid] = (tid < count) ? tile_indices[base + tid] : 0xFFFFFFFFu;
+	memoryBarrierShared();
 	barrier();
 
 	// Sort mark indices in ascending canonical order (uniform loop bounds so every thread hits
@@ -112,6 +114,7 @@ void main() {
 						}
 					}
 				}
+				memoryBarrierShared();
 				barrier();
 			}
 		}
@@ -129,6 +132,7 @@ void main() {
 			s_m1[tid] = gm.m1;
 			s_m2[tid] = gm.m2;
 		}
+		memoryBarrierShared();
 		barrier();
 
 		if (in_bounds) {
@@ -211,6 +215,7 @@ void main() {
 				}
 			}
 		}
+		memoryBarrierShared();
 		barrier();
 	}
 

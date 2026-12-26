@@ -476,7 +476,7 @@ func _sync_solid_mmi(
 		if buffer.is_empty():
 			buffer = mm.buffer
 		var own_sites: Array = []
-		var own := solids_of(mm, to_world, bool(meshes[id]), all_sites, own_sites)
+		var own := solids_of(mm, to_world, bool(meshes[id]), all_sites, own_sites, buffer)
 		was = [to_world, mm_id, id, own, inst_n, own_sites, buffer]
 		target[nid] = was
 		return true
@@ -484,9 +484,31 @@ func _sync_solid_mmi(
 	return false
 
 
+## Decodes instance `index` from a `MultiMesh.TRANSFORM_3D` CPU buffer (`stride` floats/instance).
+static func transform_from_buffer(
+	buffer: PackedFloat32Array, index: int, stride: int
+) -> Transform3D:
+	var o := index * stride
+	return Transform3D(
+		Basis(
+			Vector3(buffer[o], buffer[o + 4], buffer[o + 8]),
+			Vector3(buffer[o + 1], buffer[o + 5], buffer[o + 9]),
+			Vector3(buffer[o + 2], buffer[o + 6], buffer[o + 10]),
+		),
+		Vector3(buffer[o + 3], buffer[o + 7], buffer[o + 11]),
+	)
+
+
 ## Marks and sites of one scatter MultiMesh with per-mesh invariants hoisted outside the loop.
+## Reads transforms directly from `buffer` (already CPU-cached via MultiMeshCpu / mm.buffer) when
+## its layout matches `mm`, avoiding per-instance `get_instance_transform()` calls on cold collect.
 func solids_of(
-	mm: MultiMesh, to_world: Transform3D, leafy: bool, all_sites: bool, sites: Array
+	mm: MultiMesh,
+	to_world: Transform3D,
+	leafy: bool,
+	all_sites: bool,
+	sites: Array,
+	buffer: PackedFloat32Array = PackedFloat32Array()
 ) -> Array:
 	var out: Array = []
 	var mesh := mm.mesh
@@ -513,8 +535,17 @@ func solids_of(
 	var min_m := PainterSites.MIN_M
 	var up_k := PainterSites.UP
 	var bx_sz := box.size
-	for i in mm.instance_count:
-		var raw_xf := mm.get_instance_transform(i)
+	var inst_n := mm.instance_count
+	var stride := 12 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
+	var use_buf := (
+		mm.transform_format == MultiMesh.TRANSFORM_3D
+		and inst_n > 0
+		and buffer.size() == inst_n * stride
+	)
+	for i in inst_n:
+		var raw_xf := (
+			transform_from_buffer(buffer, i, stride) if use_buf else mm.get_instance_transform(i)
+		)
 		var xf := raw_xf if is_ident else to_world * raw_xf
 		var bx := xf.basis.x
 		var by := xf.basis.y

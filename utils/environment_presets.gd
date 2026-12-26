@@ -425,6 +425,11 @@ const PRESET_GROUPS := {
 static var _sky_cache: Dictionary = {}
 
 
+## Releases all cached procedural Sky resources (exit teardown & tests).
+static func clear_cache() -> void:
+	_sky_cache.clear()
+
+
 ## Get list of all available sky preset names. Read by tests: every sky is checked.
 static func get_sky_preset_names() -> Array[String]:
 	var names: Array[String] = []
@@ -561,9 +566,7 @@ static func apply_to_world_environment(
 		world_env.environment = env
 
 	# Apply all settings
-	_apply_config_to_environment(
-		env, config, map_sky, glow_reference(preset_name, map_defaults)
-	)
+	_apply_config_to_environment(env, config, map_sky, glow_reference(preset_name, map_defaults))
 
 
 ## The preset's own glow_intensity, without a level's overrides: what EnvironmentGlow reads a

@@ -144,6 +144,7 @@ var _origin := Vector2.ZERO
 var _size := Vector2i.ZERO
 var _tex: ImageTexture = null
 var _gpu: PainterOcclusionGpu = null
+var _gpu_disabled := false
 var _queued := false
 var _tokens := PackedVector4Array()
 ## The tokens' cast shadows under the pools (PoolTokenShadows), in _tokens' order.
@@ -221,6 +222,7 @@ func release() -> void:
 	if _gpu != null:
 		_gpu.release()
 		_gpu = null
+	_gpu_disabled = false
 	_map = null
 	_tex = null
 	_tokens = PackedVector4Array()
@@ -363,14 +365,25 @@ func _apply() -> void:
 		material.set_shader_parameter(&"base_dark", base)
 
 
-func _clear_ground() -> void:
+func _unbind_occ_map() -> void:
 	if _surfaces == null:
 		return
-	var zero := PackedVector4Array()
-	zero.resize(LEGACY_MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_present", false)
 		material.set_shader_parameter(&"occ_map", null)
+	var yard := _yard_material()
+	if yard != null:
+		yard.set_shader_parameter(&"occ_present", false)
+		yard.set_shader_parameter(&"occ_map", null)
+
+
+func _clear_ground() -> void:
+	if _surfaces == null:
+		return
+	_unbind_occ_map()
+	var zero := PackedVector4Array()
+	zero.resize(LEGACY_MAX_TOKENS)
+	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 		material.set_shader_parameter(&"tok_cast", zero)
@@ -378,10 +391,6 @@ func _clear_ground() -> void:
 		material.set_shader_parameter(&"tok_grid_present", false)
 		material.set_shader_parameter(&"tok_grid", null)
 		material.set_shader_parameter(&"tok_data", null)
-	var yard := _yard_material()
-	if yard != null:
-		yard.set_shader_parameter(&"occ_present", false)
-		yard.set_shader_parameter(&"occ_map", null)
 	for material: ShaderMaterial in _surfaces.base_materials():
 		material.set_shader_parameter(&"base_dark", 0.0)
 
@@ -493,7 +502,7 @@ func _rebuild_impl(use_worker: bool) -> void:
 		_dabs_synced = true
 	var dabs_ms := (Time.get_ticks_usec() - dabs_t0) / 1000.0
 	_dabs_dirty = false
-	if PainterOcclusionGpu.available():
+	if not _gpu_disabled and PainterOcclusionGpu.available():
 		if _rebuild_gpu(
 			layout.position,
 			size,
@@ -508,7 +517,7 @@ func _rebuild_impl(use_worker: bool) -> void:
 		):
 			return
 	elif _gpu != null:
-		_clear_ground()
+		_unbind_occ_map()
 		_gpu.release()
 		_gpu = null
 	if use_worker and WaterBodiesNative.occlusion_active():
@@ -551,6 +560,9 @@ func _rebuild_gpu(
 	moving: bool
 ) -> bool:
 	var t_b0 := Time.get_ticks_usec()
+	if _gpu != null and _gpu.has_failed():
+		_recover_from_gpu_failure(false)
+		return false
 	var eff_step := maxf(step, TEXEL_M)
 	var same_field := (
 		_gpu != null
@@ -565,9 +577,7 @@ func _rebuild_gpu(
 		if _gpu == null:
 			_gpu = PainterOcclusionGpu.new()
 		if not _gpu.dispatch(origin, size, eff_step, flat):
-			_clear_ground()
-			_gpu.release()
-			_gpu = null
+			_recover_from_gpu_failure(false)
 			return false
 		_tex = null
 		_data = PackedFloat32Array()
@@ -1142,11 +1152,25 @@ func _watch() -> void:
 	(Engine.get_main_loop() as SceneTree).process_frame.connect(_on_frame)
 
 
+func _recover_from_gpu_failure(trigger_rebuild: bool = true) -> void:
+	_gpu_disabled = true
+	_unbind_occ_map()
+	if _gpu != null:
+		_gpu.release()
+		_gpu = null
+	_marks_flat = PackedFloat32Array()
+	_last_sig = []
+	if trigger_rebuild and _map != null and _surfaces != null:
+		rebuild()
+
+
 func _on_frame() -> void:
 	if _map == null or _surfaces == null:
 		_watching = false
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_on_frame)
 		return
+	if _gpu != null and _gpu.has_failed():
+		_recover_from_gpu_failure(true)
 	var tree := _map.get_tree()
 	if tree == null:
 		return
