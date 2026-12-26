@@ -523,7 +523,8 @@ static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = n
 			occluded_map[id] = false
 			deep_map[id] = false
 			continue
-		var chest := token.rigid_body.global_position + Vector3.UP * CHEST_HEIGHT_M
+		var sample_h := _token_sample_heights(token)
+		var chest := token.rigid_body.global_position + Vector3.UP * sample_h.x
 		if not camera.is_position_in_frustum(chest):
 			_occluded_until.erase(id)
 			_deep_occluded_until.erase(id)
@@ -640,6 +641,27 @@ static func _collect_painted_trees(tree: SceneTree) -> Array[PaintedTreesView]:
 	return out
 
 
+## Returns `(chest_height_m, head_height_m)` for occlusion rays, adapting to seated tokens
+## whose `measure_bounds().top` (~1.25 m) sits below standing `HEAD_HEIGHT_M` (1.40 m).
+static func _token_sample_heights(token: BoardToken) -> Vector2:
+	if token != null and token.rigid_body != null:
+		var mv := token.rigid_body.get_node_or_null("Mpfb2View")
+		if (
+			mv != null
+			and mv.has_method(&"is_seated")
+			and bool(mv.call(&"is_seated"))
+			and mv.has_method(&"measure_bounds")
+		):
+			var bounds: Variant = mv.call(&"measure_bounds")
+			if bounds is Dictionary:
+				var top := float((bounds as Dictionary).get("top", 1.25))
+				return Vector2(
+					clampf(top * 0.56, 0.48, CHEST_HEIGHT_M),
+					clampf(top * 0.88, 0.82, HEAD_HEIGHT_M)
+				)
+	return Vector2(CHEST_HEIGHT_M, HEAD_HEIGHT_M)
+
+
 ## Counts how many of the token's vertical sample points (chest and head) are occluded along
 ## the camera ray by Layer-1 physics (walls, buildings, terrain), PaintedTreesView (trunk
 ## cylinder + tight crown ellipsoid), or AvatarShadeCache visual occluders (0 = clear,
@@ -655,9 +677,10 @@ static func _token_occlusion_hits(
 	var is_ortho := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	var cam_fwd := -camera.global_basis.z.normalized()
 	var cam_pos := camera.global_position
+	var sample_h := _token_sample_heights(token)
 	var hits := 0
 
-	for h: float in [CHEST_HEIGHT_M, HEAD_HEIGHT_M]:
+	for h: float in [sample_h.x, sample_h.y]:
 		var pt := base + Vector3.UP * h
 		var from: Vector3
 		var to: Vector3

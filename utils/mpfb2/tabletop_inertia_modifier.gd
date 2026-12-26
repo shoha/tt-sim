@@ -43,6 +43,8 @@ var damping_zeta: float = 0.72
 var landing_drop_m: float = 0.046
 var hip_ratio: float = 1.0
 var current_clip_id: String = ""
+## Non-zero while seated in a mobility_chair: keeps flowing robes/capes clamped above footrests.
+var seated_floor_clamp_clearance_m: float = 0.0
 
 ## Optional sibling ProportionPelvisGroundModifier informed of active drop squash so
 ## TwoBoneIK3D bends knees smoothly around the planted feet.
@@ -131,7 +133,8 @@ func sync_floor_clamp(force: bool = false, delta: float = -1.0) -> void:
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		_last_gmod_clip_id = String(ground_modifier.get("current_clip_id"))
 	var skel := _resolve_skeleton()
-	var target_w := 1.0 if DAMPED_HEM_CLIPS.has(current_clip_id) else 0.0
+	var seated_clamp := seated_floor_clamp_clearance_m > 0.001
+	var target_w := 1.0 if (seated_clamp or DAMPED_HEM_CLIPS.has(current_clip_id)) else 0.0
 	var snap := (
 		force
 		or delta < 0.0
@@ -518,10 +521,15 @@ func _resolve_skeleton() -> Skeleton3D:
 
 
 func _compute_floor_clamp_y(skel: Skeleton3D) -> float:
+	var clearance := (
+		seated_floor_clamp_clearance_m
+		if seated_floor_clamp_clearance_m > 0.001
+		else FLOOR_CLAMP_CUSHION_M
+	)
 	if skel != null and is_instance_valid(skel) and skel.is_inside_tree():
 		var scale_y := maxf(skel.global_transform.basis.y.length(), 0.01)
-		return skel.global_position.y + FLOOR_CLAMP_CUSHION_M * scale_y
-	return FLOOR_CLAMP_CUSHION_M
+		return skel.global_position.y + clearance * scale_y
+	return clearance
 
 
 func _push_floor_clamp(weight: float, floor_y: float, force: bool) -> void:

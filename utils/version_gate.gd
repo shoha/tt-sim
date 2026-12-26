@@ -31,8 +31,11 @@ class_name VersionGate
 ## head & selectable 2D face styles (minimal_mini, graphic_cel, sculpted_iconic); 10: Wave 12A
 ## foundation (16-tile 4x4 UV2 face marks stride 32, combinable ear_accessory & aid prop slots);
 ## 11: Wave 12B prosthetics foundation (prosthetic_arm_l/r & prosthetic_leg_l/r skinned slots,
-## manifest replaces_bones bilateral garment/proxy limb culling, shared UV0 cutout masks).
-const PROTOCOL := 11
+## manifest replaces_bones bilateral garment/proxy limb culling, shared UV0 cutout masks);
+## 12: Wave 13-0 seated mobility & animated wheelchair foundation (props.mobility_chair slot,
+## procedural wheel_l/wheel_r axle bones under Root, multi-bone wheelchair prop skinning,
+## lazy SeatedMobilityModifier, differential wheel spin, seated KO slump & seated bounds).
+const PROTOCOL := 12
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

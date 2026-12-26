@@ -133,6 +133,7 @@ var current_clip_id: String = ""
 var current_contact_windows: Dictionary = {}
 var current_clip_norm_t: float = 0.0
 var is_focused_or_highlighted: bool = false
+var seated_override: bool = false
 
 ## External vertical drop offset requested by TabletopInertiaModifier (negative = crouch).
 var external_pelvis_drop_y: float = 0.0
@@ -379,6 +380,17 @@ func measure_lowest_body_or_sole_y(skel: Skeleton3D) -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
+	if seated_override:
+		if leg_ik != null and is_instance_valid(leg_ik) and leg_ik.active:
+			leg_ik.active = false
+		if leg_vel_limit != null and is_instance_valid(leg_vel_limit) and leg_vel_limit.active:
+			leg_vel_limit.active = false
+		ik_planted_active = false
+		ik_planted_weight = 0.0
+		_prev_ik_active = false
+		_pelvis_y_offset = 0.0
+		last_pelvis_y_offset = 0.0
+		return
 	var skel := get_skeleton()
 	if skel == null or not is_instance_valid(skel):
 		return

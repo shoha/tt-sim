@@ -22,6 +22,7 @@
 		"res://tests/unit/test_mpfb2_wave12a_hair_face_hood.gd",
 		"res://tests/unit/test_mpfb2_wave12a_foundation.gd",
 		"res://tests/unit/test_mpfb2_wave12b_prosthetics.gd",
+		"res://tests/unit/test_mpfb2_wave13_wheelchairs.gd",
 		"res://tests/unit/test_mpfb2_weighted_motion.gd",
 		"res://tests/unit/test_board_token_health.gd",
 		"res://tests/unit/test_board_token_spawn_scale.gd",

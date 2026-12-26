@@ -120,6 +120,7 @@ var posture_enabled: bool = true
 var hip_ratio: float = 1.0
 var current_clip_id: String = ""
 var is_dragging: bool = false
+var seated_mode: bool = false
 var grip_right: bool = false
 var grip_left: bool = false
 
@@ -302,7 +303,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var shift_x := sway * SWAY_PELVIS_X_M * clampf(hip_ratio, 0.55, 1.2)
 		last_sway_x_m = shift_x
 		if _pelvis_idx >= 0:
-			var ik_on := _is_ik_active()
+			var ik_on := _is_ik_active() or seated_mode
 			if not ik_on:
 				var local_dx := Vector3(shift_x, 0.0, 0.0)
 				if _pelvis_parent_idx >= 0:

@@ -169,7 +169,7 @@ static func _count_tris_with_bones(
 
 
 func test_four_prosthetic_slots_protocol_11_and_legacy_recipe_migration() -> void:
-	assert_eq(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to 11 for Wave 12B")
+	assert_gte(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to >= 11 for Wave 12B")
 	assert_eq(
 		_count_instance_uniforms(BODY_SHADER_PATH),
 		10,
