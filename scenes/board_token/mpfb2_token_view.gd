@@ -52,6 +52,10 @@ const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 	"hands",
 	"head",
 	"accessory",
+	"prosthetic_arm_l",
+	"prosthetic_arm_r",
+	"prosthetic_leg_l",
+	"prosthetic_leg_r",
 ]
 
 static var _catalog: GarmentCatalog = null
@@ -836,20 +840,12 @@ func _refresh_motion_profile_and_contacts(mesh_changed: bool = true) -> void:
 			)
 		ground_modifier.set("has_base_disc", has_base_disc())
 		if mesh_changed:
-			var foot_key := (
-				"%s|%s|%s"
-				% [
-					_last_morph_sig,
-					String(_equipped_garments.get("feet", "")),
-					"live" if keep_live_morphs else "baked",
-				]
+			var foot_key := Mpfb2LimbCuller.foot_contact_cache_key(
+				_last_morph_sig, _equipped_garments, keep_live_morphs
 			)
 			var foot_data := Mpfb2AssetCache.get_cached_foot_contacts(foot_key)
 			if foot_data.is_empty():
-				var foot_meshes: Array[MeshInstance3D] = []
-				if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
-					foot_meshes.append(assembler.body_mesh)
-				foot_meshes.append_array(assembler.get_equipped_meshes("feet"))
+				var foot_meshes := Mpfb2LimbCuller.collect_foot_sole_meshes(assembler)
 				foot_data = ground_modifier.call("extract_foot_sole_contacts", skel, foot_meshes)
 				Mpfb2AssetCache.store_cached_foot_contacts(foot_key, foot_data)
 

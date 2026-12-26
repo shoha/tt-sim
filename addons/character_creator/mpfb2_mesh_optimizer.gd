@@ -137,10 +137,17 @@ static func merge_baked_garments(
 	var accent_tints := PackedColorArray()
 	var hair_tints := PackedColorArray()
 
+	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
+	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+
 	for item in garment_items:
 		var gid := String(item["id"])
 		var slot := String(item["slot"])
 		var manifest: Dictionary = item["manifest"]
+		var cull_for_limbs := (
+			not replaced_bone_indices.is_empty()
+			and Mpfb2LimbCuller.is_cullable_garment(slot, manifest)
+		)
 		var baked_meshes: Array = item.get("baked_meshes", [])
 		var baked_surfaces: Array = item.get("baked_surfaces", [])
 		var use_cpu_surfaces := not baked_surfaces.is_empty()
@@ -193,6 +200,12 @@ static func merge_baked_garments(
 					continue
 				if hood_front_active and slot == "hair":
 					arr = Mpfb2HoodHairClipper.clip_surface_arrays(arr, hood_frame)
+					if arr.is_empty():
+						continue
+				if cull_for_limbs:
+					arr = Mpfb2LimbCuller.cull_surface_arrays_for_replaced_bones(
+						arr, remap, replaced_bone_indices
+					)
 					if arr.is_empty():
 						continue
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -511,20 +524,32 @@ static func build_shadow_ghost_proxy_fast(
 	var p_weights := PackedFloat32Array()
 	var p_indices := PackedInt32Array()
 
+	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
+	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+
 	if not unstripped_body_arrays.is_empty() and not body_topo.is_empty():
-		_append_proxy_from_topo(
-			unstripped_body_arrays,
-			body_topo,
-			PackedInt32Array(),
-			p_verts,
-			p_src_norms,
-			p_bones,
-			p_weights,
-			p_indices
+		var eff_body_topo := (
+			Mpfb2LimbCuller.filter_proxy_topology_for_replaced_bones(
+				body_topo, replaced_bone_indices
+			)
+			if not replaced_bone_indices.is_empty()
+			else body_topo
 		)
+		if not eff_body_topo.is_empty():
+			_append_proxy_from_topo(
+				unstripped_body_arrays,
+				eff_body_topo,
+				PackedInt32Array(),
+				p_verts,
+				p_src_norms,
+				p_bones,
+				p_weights,
+				p_indices
+			)
 
 	for item in garment_items:
 		var gid := String(item["id"])
+		var gslot := String(item.get("slot", ""))
 		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
 		var default_target := proxy_silhouette_target(gid, gmanifest)
 		if default_target <= 0:
@@ -568,6 +593,15 @@ static func build_shadow_ghost_proxy_fast(
 		if g_topo.is_empty():
 			continue
 		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
+		if (
+			not replaced_bone_indices.is_empty()
+			and Mpfb2LimbCuller.is_cullable_garment(gslot, gmanifest)
+		):
+			g_topo = Mpfb2LimbCuller.filter_proxy_topology_for_replaced_bones(
+				g_topo, replaced_bone_indices, remap
+			)
+			if g_topo.is_empty():
+				continue
 		_append_proxy_from_topo(
 			arr, g_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
 		)
@@ -682,6 +716,9 @@ static func build_shadow_ghost_proxy(
 	var p_weights := PackedFloat32Array()
 	var p_indices := PackedInt32Array()
 
+	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
+	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+
 	# 1. Watertight decimated BaseBody hull (~1.5K tris) with bone-radial outward winding fix
 	# (base_body.glb has inward winding on garment-covered torso/limb shells; flipping those
 	# triangles outward makes both SHADOWS_ONLY shadow maps and A2 normal-extruded outlines solid).
@@ -689,6 +726,10 @@ static func build_shadow_ghost_proxy(
 		var barr := unstripped_baked_body.surface_get_arrays(0)
 		var b_idx := _decimate_indices_importer(barr, PROXY_BODY_TARGET_TRIS)
 		var id_remap := PackedInt32Array()
+		if not replaced_bone_indices.is_empty():
+			b_idx = Mpfb2LimbCuller.filter_indices_for_replaced_bones(
+				barr, b_idx, id_remap, replaced_bone_indices
+			)
 		_append_proxy_part(
 			barr, b_idx, id_remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
 		)
@@ -699,6 +740,7 @@ static func build_shadow_ghost_proxy(
 	# pauldrons) — excluding hair cards & fitted inner garments already covered by BaseBody.
 	for item in garment_items:
 		var gid := String(item["id"])
+		var gslot := String(item.get("slot", ""))
 		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
 		var target_tris := proxy_silhouette_target(gid, gmanifest)
 		if target_tris <= 0:
@@ -721,6 +763,13 @@ static func build_shadow_ghost_proxy(
 		if arr.is_empty():
 			continue
 		var g_idx := _decimate_indices_importer(arr, target_tris)
+		if (
+			not replaced_bone_indices.is_empty()
+			and Mpfb2LimbCuller.is_cullable_garment(gslot, gmanifest)
+		):
+			g_idx = Mpfb2LimbCuller.filter_indices_for_replaced_bones(
+				arr, g_idx, remap, replaced_bone_indices
+			)
 		_append_proxy_part(arr, g_idx, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices)
 
 	if p_verts.is_empty() or p_indices.is_empty():
@@ -742,6 +791,8 @@ static func build_shadow_ghost_proxy(
 
 
 static func proxy_silhouette_target(gid: String, manifest: Dictionary) -> int:
+	if bool(manifest.get("mask_only", false)):
+		return 0
 	if PROXY_SILHOUETTE_GARMENTS.has(gid):
 		return int(PROXY_SILHOUETTE_GARMENTS[gid])
 	var raw_tris := int(manifest.get("proxy_silhouette_tris", 0))
@@ -749,6 +800,8 @@ static func proxy_silhouette_target(gid: String, manifest: Dictionary) -> int:
 		return raw_tris
 	if bool(manifest.get("proxy_silhouette", false)):
 		return GarmentCatalog.DEFAULT_PROXY_SILHOUETTE_TRIS
+	if Mpfb2LimbCuller.is_prosthetic_slot(String(manifest.get("slot", ""))):
+		return Mpfb2LimbCuller.DEFAULT_PROSTHETIC_PROXY_TRIS
 	return 0
 
 
