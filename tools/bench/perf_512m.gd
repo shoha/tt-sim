@@ -862,7 +862,7 @@ func _shutdown_caches() -> void:
 	if ResourceLoader.has_cached("res://painter/render_style.gd"):
 		_s("painter/render_style.gd").call("release_warmup")
 	for call_pair: Array in [
-		["painter/painter_occlusion_gpu.gd", &"flush_deferred_frees"],
+		["painter/painter_occlusion_gpu.gd", &"begin_shutdown"],
 		["utils/light/light_pool_field.gd", &"release_shared"],
 		["painter/painter_tuft_atlas.gd", &"clear_cache"],
 		["utils/water/water_glb_utils.gd", &"clear_cache"],
@@ -871,7 +871,9 @@ func _shutdown_caches() -> void:
 		["scenes/states/playing/token_spawn_queue.gd", &"clear_shared"],
 		["scenes/terrain/water_grid.gd", &"reset_shared"],
 		["painter/trees/tree_impostor.gd", &"clear_cache"],
-		["painter/painter_sheet.gd", &"clear_cache"],
+		["painter/sheet.gd", &"clear_cache"],
+		["scenes/effects/fire_look.gd", &"release_book"],
+		["scenes/terrain/fire_field_smoke.gd", &"release_book"],
 		["addons/character_creator/mpfb2_asset_cache.gd", &"clear_caches"],
 	]:
 		var rel: String = call_pair[0]
@@ -885,10 +887,9 @@ func _shutdown_caches() -> void:
 		["utils/terrain/ground_accents.gd", "_noise_texture"],
 		["scenes/terrain/authored_water.gd", "_fall_material"],
 		["scenes/terrain/authored_water.gd", "_carrier_keeper"],
-		["scenes/effects/fire_look.gd", "_book_texture"],
 		["scenes/effects/fire_look.gd", "_material"],
 		["scenes/effects/fire_look.gd", "_flame_mesh"],
-		["scenes/terrain/fire_field_smoke.gd", "_book_texture"],
+		["scenes/effects/fire_look.gd", "_mesh"],
 		["scenes/terrain/fire_field_smoke.gd", "_material"],
 		["scenes/states/playing/events/ground_burn.gd", "_lobe_texture"],
 	]:

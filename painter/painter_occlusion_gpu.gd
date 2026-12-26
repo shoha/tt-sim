@@ -33,6 +33,7 @@ static var force_cpu := false
 
 static var _deferred_mutex := Mutex.new()
 static var _deferred_batches: Array[Dictionary] = []
+static var _exiting := false
 static var _ticker_connected := false
 static var _exit_connected := false
 static var _warm_mutex := Mutex.new()
@@ -168,6 +169,41 @@ static func pending_deferred_frees() -> int:
 	return total
 
 
+## True once process shutdown has started (`begin_shutdown()` / `root.tree_exiting`).
+static func is_exiting() -> bool:
+	_deferred_mutex.lock()
+	var v := _exiting
+	_deferred_mutex.unlock()
+	return v
+
+
+## Latches shutdown mode so any subsequent `_retire_on_rt()` frees RD RIDs directly on the render
+## thread instead of deferring into a pump that will never tick again, then flushes pending frees.
+## Called from `root.tree_exiting`, `Root._exit_tree()`, and benchmark shutdown hooks (never by
+## mid-process `flush_deferred_frees()` test calls).
+static func begin_shutdown() -> void:
+	_deferred_mutex.lock()
+	_exiting = true
+	_deferred_mutex.unlock()
+	var tree := Engine.get_main_loop() as SceneTree
+	if (
+		_exit_connected
+		and tree != null
+		and tree.root != null
+		and tree.root.tree_exiting.is_connected(PainterOcclusionGpu.begin_shutdown)
+	):
+		tree.root.tree_exiting.disconnect(PainterOcclusionGpu.begin_shutdown)
+	_exit_connected = false
+	flush_deferred_frees()
+
+
+## Test-only seam: clears the shutdown latch after a test verifies direct-free shutdown teardown.
+static func _reset_shutdown_for_test() -> void:
+	_deferred_mutex.lock()
+	_exiting = false
+	_deferred_mutex.unlock()
+
+
 ## Immediately flushes all queued deferred RD frees on the render thread (called at engine exit
 ## and in teardown tests before `RenderingDevice::finalize()`).
 static func flush_deferred_frees() -> void:
@@ -178,14 +214,7 @@ static func flush_deferred_frees() -> void:
 			and tree.process_frame.is_connected(PainterOcclusionGpu._on_deferred_frame)
 		):
 			tree.process_frame.disconnect(PainterOcclusionGpu._on_deferred_frame)
-		if (
-			_exit_connected
-			and tree.root != null
-			and tree.root.tree_exiting.is_connected(PainterOcclusionGpu.flush_deferred_frees)
-		):
-			tree.root.tree_exiting.disconnect(PainterOcclusionGpu.flush_deferred_frees)
 	_ticker_connected = false
-	_exit_connected = false
 	if RenderingServer.get_rendering_device() == null:
 		_deferred_mutex.lock()
 		_deferred_batches.clear()
@@ -243,8 +272,12 @@ func dispatch(
 		if bin_spirv == null or ras_spirv == null:
 			return false
 		_tex_rd = Texture2DRD.new()
+		# Materialize Texture2DRD's RenderingServer texture_rid on the main thread before any
+		# render-thread bind so set_texture_rd_rid() only performs texture_replace().
+		_tex_rd.get_rid()
 		_host = _RtHost.new(_tex_rd)
 		_spirv_sent = false
+		_ensure_exit_hook()
 	if _host.is_failed():
 		return false
 	var full := Rect2i(Vector2i.ZERO, size)
@@ -296,11 +329,7 @@ func _simulate_rt_failure_for_test(reason: String = "simulated vulkan error") ->
 	if _host == null:
 		return
 	var target := _host
-	var frame := Engine.get_process_frames()
-	RenderingServer.call_on_render_thread(
-		PainterOcclusionGpu._fail_host_on_rt.bind(target, reason, frame)
-	)
-	_ensure_deferred_pump()
+	RenderingServer.call_on_render_thread(PainterOcclusionGpu._fail_host_on_rt.bind(target, reason))
 
 
 ## Validates both production #[compute] GLSL shaders (works under --headless CI via RDShaderFile).
@@ -418,21 +447,40 @@ static func _enqueue_deferred_on_rt(rids: Array[RID], enqueue_frame: int) -> voi
 	if valid.is_empty():
 		return
 	_deferred_mutex.lock()
-	(
-		_deferred_batches
-		. append(
-			{
-				"rids": valid,
-				"frames_left": DEFER_FREE_FRAMES,
-				"last_tick_frame": enqueue_frame,
-			}
+	var exiting := _exiting
+	if not exiting:
+		(
+			_deferred_batches
+			. append(
+				{
+					"rids": valid,
+					"frames_left": DEFER_FREE_FRAMES,
+					"last_tick_frame": enqueue_frame,
+				}
+			)
 		)
-	)
 	_deferred_mutex.unlock()
+	if exiting:
+		_free_rids_on_rt(valid)
+		return
 	PainterOcclusionGpu._ensure_deferred_pump.call_deferred()
 
 
+static func _ensure_exit_hook() -> void:
+	if _exit_connected:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if (
+		tree != null
+		and tree.root != null
+		and not tree.root.tree_exiting.is_connected(PainterOcclusionGpu.begin_shutdown)
+	):
+		tree.root.tree_exiting.connect(PainterOcclusionGpu.begin_shutdown, CONNECT_ONE_SHOT)
+		_exit_connected = true
+
+
 static func _ensure_deferred_pump() -> void:
+	_ensure_exit_hook()
 	if pending_deferred_frees() == 0:
 		return
 	var tree := Engine.get_main_loop() as SceneTree
@@ -444,13 +492,6 @@ static func _ensure_deferred_pump() -> void:
 	):
 		tree.process_frame.connect(PainterOcclusionGpu._on_deferred_frame)
 		_ticker_connected = true
-	if (
-		not _exit_connected
-		and tree.root != null
-		and not tree.root.tree_exiting.is_connected(PainterOcclusionGpu.flush_deferred_frees)
-	):
-		tree.root.tree_exiting.connect(PainterOcclusionGpu.flush_deferred_frees, CONNECT_ONE_SHOT)
-		_exit_connected = true
 
 
 static func _on_deferred_frame() -> void:
@@ -601,24 +642,27 @@ static func _create_ras_uniform_set(
 
 
 static func _ensure_pipelines(
-	rd: RenderingDevice, host: _RtHost, bin_sp: RDShaderSPIRV, ras_sp: RDShaderSPIRV, frame: int
+	rd: RenderingDevice, host: _RtHost, bin_sp: RDShaderSPIRV, ras_sp: RDShaderSPIRV
 ) -> bool:
 	if host.p_bin.is_valid() and host.p_ras.is_valid():
 		return true
 	if bin_sp == null or ras_sp == null:
-		_fail_host_on_rt(host, "missing compute SPIR-V", frame)
+		_fail_host_on_rt(host, "missing compute SPIR-V")
 		return false
 	var s_bin := rd.shader_create_from_spirv(bin_sp)
 	var p_bin := rd.compute_pipeline_create(s_bin) if s_bin.is_valid() else RID()
 	var s_ras := rd.shader_create_from_spirv(ras_sp)
 	var p_ras := rd.compute_pipeline_create(s_ras) if s_ras.is_valid() else RID()
+	if not (s_bin.is_valid() and p_bin.is_valid() and s_ras.is_valid() and p_ras.is_valid()):
+		for r: RID in [p_bin, p_ras, s_bin, s_ras]:
+			if r.is_valid():
+				rd.free_rid(r)
+		_fail_host_on_rt(host, "compute pipeline creation failed")
+		return false
 	host.s_bin = s_bin
 	host.p_bin = p_bin
 	host.s_ras = s_ras
 	host.p_ras = p_ras
-	if not (s_bin.is_valid() and p_bin.is_valid() and s_ras.is_valid() and p_ras.is_valid()):
-		_fail_host_on_rt(host, "compute pipeline creation failed", frame)
-		return false
 	_warm_mutex.lock()
 	_warmed = true
 	_warm_mutex.unlock()
@@ -658,7 +702,7 @@ static func _ensure_buffers(
 				if r.is_valid():
 					rd.free_rid(r)
 			_enqueue_deferred_on_rt(retired, frame)
-			_fail_host_on_rt(host, "texture or tile buffer allocation failed", frame)
+			_fail_host_on_rt(host, "texture or tile buffer allocation failed")
 			return false
 		if host.tex_rd != null and host.is_alive():
 			host.tex_rd.texture_rd_rid = new_tex
@@ -679,7 +723,7 @@ static func _ensure_buffers(
 		var new_bm := rd.storage_buffer_create(new_cap)
 		if not new_bm.is_valid():
 			_enqueue_deferred_on_rt(retired, frame)
-			_fail_host_on_rt(host, "marks buffer allocation failed", frame)
+			_fail_host_on_rt(host, "marks buffer allocation failed")
 			return false
 		if old_bm.is_valid():
 			retired.append(old_bm)
@@ -693,11 +737,14 @@ static func _ensure_buffers(
 	var u_ras := _create_ras_uniform_set(
 		rd, host.s_ras, host.b_marks, host.b_counts, host.b_indices, host.tex_occ
 	)
+	if not (u_bin.is_valid() and u_ras.is_valid()):
+		for r: RID in [u_bin, u_ras]:
+			if r.is_valid():
+				rd.free_rid(r)
+		_fail_host_on_rt(host, "uniform set creation failed")
+		return false
 	host.u_bin = u_bin
 	host.u_ras = u_ras
-	if not (u_bin.is_valid() and u_ras.is_valid()):
-		_fail_host_on_rt(host, "uniform set creation failed", frame)
-		return false
 	return true
 
 
@@ -747,11 +794,11 @@ static func _dispatch_on_rt(host: _RtHost, req: Dictionary) -> void:
 	var frame := int(req["frame"])
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
-		_fail_host_on_rt(host, "RenderingDevice unavailable on render thread", frame)
+		_fail_host_on_rt(host, "RenderingDevice unavailable on render thread")
 		return
 	var bin_sp: RDShaderSPIRV = req["bin_spirv"]
 	var ras_sp: RDShaderSPIRV = req["ras_spirv"]
-	if not _ensure_pipelines(rd, host, bin_sp, ras_sp, frame):
+	if not _ensure_pipelines(rd, host, bin_sp, ras_sp):
 		return
 	var marks_bytes: PackedByteArray = req["marks_bytes"]
 	if not _ensure_buffers(rd, host, req["size"], marks_bytes.size(), frame):
@@ -769,9 +816,12 @@ static func _readback_on_rt(host: _RtHost, box: _ReadbackBox) -> void:
 	box.sem.post()
 
 
-static func _fail_host_on_rt(host: _RtHost, reason: String, frame: int) -> void:
+## Records render-thread failure without clearing Texture2DRD or retiring bound RIDs: the main
+## thread must unbind `occ_map` from every ShaderMaterial first (ordered ahead of `_retire_on_rt`
+## in RenderingServer's FIFO command queue), then call `release()` (or drop via PREDELETE).
+static func _fail_host_on_rt(host: _RtHost, reason: String) -> void:
 	host.fail(reason)
-	_retire_on_rt(host, frame)
+	host.mark_dead()
 
 
 static func _retire_on_rt(host: _RtHost, frame: int) -> void:

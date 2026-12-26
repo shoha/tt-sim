@@ -253,10 +253,27 @@ static func shader_sources_for(paths: Array, read: Callable) -> PackedStringArra
 static func shader_sources() -> PackedStringArray:
 	var out := shader_sources_for(COVERED_SHADERS, _source_of)
 	for path: String in COMPUTE_SHADERS:
-		if FileAccess.file_exists(path):
-			out.append(path + "\n" + FileAccess.get_file_as_string(path))
+		var digest := _compute_source_of(path)
+		if not digest.is_empty():
+			out.append(path + "\n" + digest)
 	out.sort()
 	return out
+
+
+## A compute shader's compiled SPIR-V digest (works in exported PCKs where raw .glsl files are
+## omitted and only the imported RDShaderFile ships), falling back to raw file text pre-import.
+static func _compute_source_of(path: String) -> String:
+	var sf := load(path) as RDShaderFile
+	if sf != null:
+		var sp := sf.get_spirv()
+		if sp != null and not sp.bytecode_compute.is_empty():
+			var ctx := HashingContext.new()
+			ctx.start(HashingContext.HASH_SHA256)
+			ctx.update(sp.bytecode_compute)
+			return ctx.finish().hex_encode()
+	if FileAccess.file_exists(path):
+		return FileAccess.get_file_as_string(path)
+	return ""
 
 
 ## A Shader's or ShaderInclude's code. Loading does not compile: the RID, and with it the

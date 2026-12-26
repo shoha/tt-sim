@@ -9,11 +9,13 @@ const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
 func before_each() -> void:
 	PainterOcclusionGpu.force_cpu = false
+	PainterOcclusionGpu._reset_shutdown_for_test()
 	WaterBodiesNative.force_gdscript = false
 
 
 func after_each() -> void:
 	PainterOcclusionGpu.force_cpu = false
+	PainterOcclusionGpu._reset_shutdown_for_test()
 	WaterBodiesNative.force_gdscript = false
 	PainterOcclusionGpu.flush_deferred_frees()
 	for _i in 4:
@@ -68,15 +70,19 @@ func test_compute_shaders_have_vulkan_barriers_and_clamped_float_to_int() -> voi
 func test_graphics_warmup_registers_compute_shaders_and_clears_held_shaders() -> void:
 	assert_has(GraphicsWarmup.COMPUTE_SHADERS, PainterOcclusionGpu.BIN_SHADER)
 	assert_has(GraphicsWarmup.COMPUTE_SHADERS, PainterOcclusionGpu.RASTER_SHADER)
-	var joined := "\n".join(GraphicsWarmup.shader_sources())
-	assert_string_contains(
-		joined, PainterOcclusionGpu.BIN_SHADER + "\n", "bin .glsl included in warmup cache key"
-	)
-	assert_string_contains(
-		joined,
-		PainterOcclusionGpu.RASTER_SHADER + "\n",
-		"raster .glsl included in warmup cache key"
-	)
+	var sources := GraphicsWarmup.shader_sources()
+	for path: String in GraphicsWarmup.COMPUTE_SHADERS:
+		var sf := load(path) as RDShaderFile
+		assert_not_null(sf, "%s loads via ResourceLoader (PCK-safe)" % path)
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		ctx.update(sf.get_spirv().bytecode_compute)
+		var expected_entry := path + "\n" + ctx.finish().hex_encode()
+		assert_has(
+			sources,
+			expected_entry,
+			"%s hashed from RDShaderFile SPIR-V bytecode rather than raw FileAccess" % path
+		)
 
 	var shader := load("res://shaders/fire_ground_bake.gdshader") as Shader
 	GraphicsWarmup.hold(shader)
@@ -129,14 +135,19 @@ func test_gpu_deferred_free_ring_resize_extreme_marks_and_failure_fallback() -> 
 			non_finite += 1
 	assert_eq(non_finite, 0, "zero NaN/Inf texels even with NaN/INF/1e20 input marks")
 
-	# 2. Rapid resize & 2-frame deferred free ring verification.
+	# 2. Rapid resize, main-thread Texture2DRD RID materialization & 2-frame deferred ring.
 	PainterOcclusionGpu.flush_deferred_frees()
+	assert_false(PainterOcclusionGpu.is_exiting(), "flush_deferred_frees does not latch shutdown")
 	await get_tree().process_frame
 	var gpu := PainterOcclusionGpu.new()
 	var valid_mark := PackedFloat32Array(
 		[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.5, 0.0, 1.0, 0.0, 0.0]
 	)
 	assert_true(gpu.dispatch(Vector2(-16.0, -16.0), Vector2i(64, 64), 0.5, valid_mark))
+	assert_true(
+		gpu.texture().get_rid().is_valid(),
+		"Texture2DRD texture_rid materialized on main thread before render-thread bind"
+	)
 	await get_tree().process_frame
 	assert_eq(PainterOcclusionGpu.pending_deferred_frees(), 0, "initial alloc retires nothing")
 
@@ -170,10 +181,12 @@ func test_gpu_deferred_free_ring_resize_extreme_marks_and_failure_fallback() -> 
 		"release holds retired RD RIDs past frame N+1 before rd.free_rid()"
 	)
 	PainterOcclusionGpu.flush_deferred_frees()
+	assert_false(PainterOcclusionGpu.is_exiting(), "mid-process flush keeps shutdown latch clear")
 	await get_tree().process_frame
 	assert_eq(PainterOcclusionGpu.pending_deferred_frees(), 0, "explicit flush empties ring")
 
-	# 3. Asynchronous render-thread failure triggers clean CPU ImageTexture fallback.
+	# 3. Asynchronous render-thread failure: keeps Texture2DRD intact until main-thread unbind,
+	#    recovers cleanly to CPU ImageTexture, and preserves existing token shadow uniforms.
 	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "p5a_gpu_fail", 11)
 	var map := Node3D.new()
 	map.name = "LevelMap"
@@ -183,10 +196,17 @@ func test_gpu_deferred_free_ring_resize_extreme_marks_and_failure_fallback() -> 
 	assert_true(surfaces.paint(map, STATE))
 	var occ := surfaces.occlusion()
 	occ.rebuild()
+	await get_tree().process_frame
 	assert_true(occ.uses_gpu(), "starts on Main-RD GPU Texture2DRD")
 	assert_true(surfaces.ground_material().get_shader_parameter(&"occ_map") is Texture2DRD)
+	surfaces.ground_material().set_shader_parameter(&"tok_n", 3)
 
 	occ._gpu._simulate_rt_failure_for_test("simulated vulkan pipeline error")
+	assert_eq(
+		PainterOcclusionGpu.pending_deferred_frees(),
+		0,
+		"_fail_host_on_rt does not retire Texture2DRD before main thread unbinds occ_map"
+	)
 	for _i in 3:
 		await get_tree().process_frame
 	assert_false(occ.uses_gpu(), "render-thread failure disables GPU and falls back to CPU")
@@ -195,10 +215,31 @@ func test_gpu_deferred_free_ring_resize_extreme_marks_and_failure_fallback() -> 
 		"ground material recovers to C++17 CPU ImageTexture automatically"
 	)
 	assert_true(bool(surfaces.ground_material().get_shader_parameter(&"occ_present")))
+	assert_eq(
+		int(surfaces.ground_material().get_shader_parameter(&"tok_n")),
+		3,
+		"GPU failure fallback preserves active token shadow uniforms"
+	)
 	surfaces.release()
 	PainterOcclusionGpu.flush_deferred_frees()
 	await get_tree().process_frame
 	assert_eq(PainterOcclusionGpu.pending_deferred_frees(), 0, "0 deferred RD RIDs after teardown")
+
+	# 4. Shutdown latch: after begin_shutdown(), retiring a live host frees directly (0 queued).
+	var live_gpu := PainterOcclusionGpu.new()
+	assert_true(live_gpu.dispatch(Vector2(-16.0, -16.0), Vector2i(64, 64), 0.5, valid_mark))
+	await get_tree().process_frame
+	PainterOcclusionGpu.begin_shutdown()
+	assert_true(PainterOcclusionGpu.is_exiting(), "begin_shutdown latches shutdown mode")
+	live_gpu.release()
+	await get_tree().process_frame
+	assert_eq(
+		PainterOcclusionGpu.pending_deferred_frees(),
+		0,
+		"release() during shutdown frees RD RIDs directly without queuing deferred batches"
+	)
+	PainterOcclusionGpu._reset_shutdown_for_test()
+	assert_false(PainterOcclusionGpu.is_exiting(), "shutdown latch reset cleanly")
 
 
 # --- 3. Static Cache Teardown Hooks -------------------------------------------------
@@ -252,6 +293,41 @@ func test_static_cache_teardown_hooks_clear_caches_and_recreate_cleanly() -> voi
 	assert_eq(q.pending(), 1)
 	TokenSpawnQueue.clear_shared()
 	assert_null(TokenSpawnQueue._shared, "TokenSpawnQueue.clear_shared releases singleton")
+
+	# Root._release_static_caches(): clears PainterSheet (painter/sheet.gd), releases FireLook /
+	# FireFieldSmoke cleanly back to Book.NONE so reopens stay valid, and uses no stale paths.
+	PainterSheet.load_sheet("core")
+	assert_gt(PainterSheet._cache.size(), 0, "PainterSheet cached core sheet")
+	FireLook.material()
+	FireLook.mesh()
+	FireLook.flame_mesh()
+	FireFieldSmoke.material()
+	FireLook._book = FireLook.Book.READY
+	FireFieldSmoke._book = FireLook.Book.READY
+	var root_script := load("res://scenes/root.gd") as GDScript
+	root_script.call(&"_release_static_caches")
+	PainterOcclusionGpu._reset_shutdown_for_test()
+	assert_eq(PainterSheet._cache.size(), 0, "Root teardown clears painter/sheet.gd cache")
+	assert_eq(FireLook.book_state(), FireLook.Book.NONE, "FireLook resets book state to NONE")
+	assert_null(FireLook._material, "FireLook._material nulled")
+	assert_null(FireLook._flame_mesh, "FireLook._flame_mesh nulled")
+	assert_null(FireLook._mesh, "FireLook._mesh nulled")
+	assert_eq(FireFieldSmoke._book, FireLook.Book.NONE, "FireFieldSmoke resets book state to NONE")
+	assert_null(FireFieldSmoke._material, "FireFieldSmoke._material nulled")
+	assert_not_null(FireLook.material(), "FireLook recreates cleanly after teardown")
+	assert_not_null(FireLook.mesh(), "FireLook.mesh recreates cleanly after teardown")
+	assert_not_null(FireLook.flame_mesh(), "FireLook.flame_mesh recreates cleanly after teardown")
+	assert_not_null(FireFieldSmoke.material(), "FireFieldSmoke recreates cleanly after teardown")
+	assert_false(
+		FileAccess.get_file_as_string("res://scenes/root.gd").contains("painter_sheet.gd"),
+		"scenes/root.gd references painter/sheet.gd, not non-existent painter_sheet.gd"
+	)
+	assert_false(
+		FileAccess.get_file_as_string("res://tools/bench/perf_512m.gd").contains(
+			"painter_sheet.gd"
+		),
+		"tools/bench/perf_512m.gd references painter/sheet.gd, not non-existent painter_sheet.gd"
+	)
 
 
 # --- 4. Collector Buffer Decode & PainterDabs Unchanged-Sync Fast Path --------------

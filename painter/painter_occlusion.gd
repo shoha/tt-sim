@@ -365,14 +365,25 @@ func _apply() -> void:
 		material.set_shader_parameter(&"base_dark", base)
 
 
-func _clear_ground() -> void:
+func _unbind_occ_map() -> void:
 	if _surfaces == null:
 		return
-	var zero := PackedVector4Array()
-	zero.resize(LEGACY_MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_present", false)
 		material.set_shader_parameter(&"occ_map", null)
+	var yard := _yard_material()
+	if yard != null:
+		yard.set_shader_parameter(&"occ_present", false)
+		yard.set_shader_parameter(&"occ_map", null)
+
+
+func _clear_ground() -> void:
+	if _surfaces == null:
+		return
+	_unbind_occ_map()
+	var zero := PackedVector4Array()
+	zero.resize(LEGACY_MAX_TOKENS)
+	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 		material.set_shader_parameter(&"tok_cast", zero)
@@ -380,10 +391,6 @@ func _clear_ground() -> void:
 		material.set_shader_parameter(&"tok_grid_present", false)
 		material.set_shader_parameter(&"tok_grid", null)
 		material.set_shader_parameter(&"tok_data", null)
-	var yard := _yard_material()
-	if yard != null:
-		yard.set_shader_parameter(&"occ_present", false)
-		yard.set_shader_parameter(&"occ_map", null)
 	for material: ShaderMaterial in _surfaces.base_materials():
 		material.set_shader_parameter(&"base_dark", 0.0)
 
@@ -510,7 +517,7 @@ func _rebuild_impl(use_worker: bool) -> void:
 		):
 			return
 	elif _gpu != null:
-		_clear_ground()
+		_unbind_occ_map()
 		_gpu.release()
 		_gpu = null
 	if use_worker and WaterBodiesNative.occlusion_active():
@@ -1147,7 +1154,7 @@ func _watch() -> void:
 
 func _recover_from_gpu_failure(trigger_rebuild: bool = true) -> void:
 	_gpu_disabled = true
-	_clear_ground()
+	_unbind_occ_map()
 	if _gpu != null:
 		_gpu.release()
 		_gpu = null
