@@ -134,18 +134,43 @@ static func shared() -> LightPoolField:
 	if _shared == null:
 		_shared = LightPoolField.new()
 		var tree := Engine.get_main_loop() as SceneTree
-		if tree != null and tree.root != null:
+		if (
+			tree != null
+			and tree.root != null
+			and not tree.root.tree_exiting.is_connected(_drop_shared)
+		):
 			tree.root.tree_exiting.connect(_drop_shared, CONNECT_ONE_SHOT)
 	return _shared
 
 
+## Releases the process-wide shared LightPoolField and unbinds its global shader texture.
+static func release_shared() -> void:
+	_drop_shared()
+
+
 static func _drop_shared() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null and tree.root.tree_exiting.is_connected(_drop_shared):
+		tree.root.tree_exiting.disconnect(_drop_shared)
 	if _shared == null:
+		RenderingServer.global_shader_parameter_set(&"light_pool_tex", null)
+		RenderingServer.global_shader_parameter_set(&"light_pool_on", 0.0)
+		RenderingServer.global_shader_parameter_set(GLOBAL_OUTDOOR, Vector4.ZERO)
 		return
+	if tree != null and tree.process_frame.is_connected(_shared.flush):
+		tree.process_frame.disconnect(_shared.flush)
+	_shared._queued = false
 	_shared._lights.clear()
+	_shared._occluders.clear()
+	_shared._occluder_segs = PackedVector2Array()
+	_shared._occluder_polys.clear()
+	_shared._depths.clear()
+	_shared._spans.clear()
+	_shared._dirty.clear()
 	_shared._data = PackedByteArray()
 	_shared._tex = null
 	_shared._source = Callable()
+	RenderingServer.global_shader_parameter_set(&"light_pool_tex", null)
 	RenderingServer.global_shader_parameter_set(&"light_pool_on", 0.0)
 	RenderingServer.global_shader_parameter_set(GLOBAL_OUTDOOR, Vector4.ZERO)
 	_shared = null

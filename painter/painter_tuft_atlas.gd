@@ -37,6 +37,11 @@ const ROW: Array[float] = [-0.75, -0.25, 0.25, 0.75]
 static var _cache: Dictionary = {}
 
 
+## Releases all cached tuft atlas Texture2DArrays (exit teardown & tests).
+static func clear_cache() -> void:
+	_cache.clear()
+
+
 ## The half width in tuft heights the shader reads for a tuft of `extent` (its mesh's half size)
 ## and `height` (painter_selector's tuft_half_w).
 static func half_width(extent: Vector3, height: float) -> float:
