@@ -1,0 +1,126 @@
+{
+  "id": "prosthetic_leg_blade_l",
+  "display_name": "Left Running Blade",
+  "slot": "prosthetic_leg_l",
+  "layer": 1,
+  "mask_mode": "conservative",
+  "fit_mode": "fitted",
+  "bind_target": "BaseBody",
+  "glb_path": "res://assets/garments/prosthetic_leg_blade_l/prosthetic_leg_blade_l.glb",
+  "mask_path": "res://assets/materials/prosthetic_masks/mask_cutout_leg_l.png",
+  "replaces_bones": [
+    "calf_l",
+    "foot_l",
+    "ball_l"
+  ],
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "BladeLegCarbon",
+    "BladeLegSteel",
+    "BladeLegStripe",
+    "BladeLegGrip"
+  ],
+  "default_colors": {
+    "BladeLegCarbon": [
+      0.14,
+      0.15,
+      0.18,
+      1.0
+    ],
+    "BladeLegSteel": [
+      0.6,
+      0.64,
+      0.7,
+      1.0
+    ],
+    "BladeLegStripe": [
+      0.92,
+      0.74,
+      0.22,
+      1.0
+    ],
+    "BladeLegGrip": [
+      0.16,
+      0.15,
+      0.16,
+      1.0
+    ]
+  },
+  "material_types": {
+    "BladeLegCarbon": "scifi_tech",
+    "BladeLegSteel": "metal_steel",
+    "BladeLegStripe": "scifi_tech",
+    "BladeLegGrip": "leather"
+  },
+  "material_roles": {
+    "BladeLegCarbon": "secondary",
+    "BladeLegSteel": "metal",
+    "BladeLegStripe": "accent",
+    "BladeLegGrip": "leather"
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "prosthetics",
+    "modern",
+    "scifi",
+    "athletic"
+  ],
+  "hair_mode": "keep",
+  "tall_crown": false,
+  "flowing": false,
+  "proxy_silhouette": true,
+  "proxy_silhouette_tris": 220,
+  "assistive_aid": true,
+  "visual_tris": 1396
+}
