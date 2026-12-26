@@ -63,7 +63,7 @@ static func tactical_keep_fraction(
 static func apply_camera_span(
 	tree: SceneTree, span_m: float, full_until: float = FoliageDensityController.FULL_UNTIL_SIZE
 ) -> int:
-	if span_m <= FoliageDensityController.OVERVIEW_GRASS_START_M:
+	if span_m <= 0.0:
 		return FoliageDensityController.update_camera_span(tree, span_m, full_until)
 	var next_tiny := FoliageDensityController.hysteresis_hidden(
 		span_m, FoliageDensityController.tiny_cover_hidden, TACTICAL_TINY_HIDE_M

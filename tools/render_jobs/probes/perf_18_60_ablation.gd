@@ -57,6 +57,18 @@ static func _s(rel: String) -> Resource:
 	return load("res://" + rel)
 
 
+## Validates `--reuse-folder` as a single folder segment with no path separators or traversal.
+static func is_valid_reuse_folder(folder_name: String) -> bool:
+	return (
+		not folder_name.is_empty()
+		and folder_name != "."
+		and folder_name != ".."
+		and not folder_name.contains("/")
+		and not folder_name.contains("\\")
+		and not folder_name.contains("..")
+	)
+
+
 func _parse_opts() -> Dictionary:
 	var out := {
 		"out": "",
@@ -111,6 +123,11 @@ func _run() -> void:
 	var lvl: Resource = null
 	var reuse := String(opts["reuse_folder"])
 	if not reuse.is_empty():
+		if not is_valid_reuse_folder(reuse):
+			printerr("ABL1860| invalid --reuse-folder '%s': must be a single folder name" % reuse)
+			host.free()
+			quit(2)
+			return
 		var lm: Node = root.get_node_or_null("LevelManager")
 		var folder := String(lm.call("folder_path", reuse))
 		if FileAccess.file_exists(folder.path_join("level.json")):
@@ -289,21 +306,22 @@ func _build_512m_play_level(
 	for k: String in ["scatter", "props"]:
 		if ctrl.get(k) != null:
 			doc.set(k, ctrl.get(k).call("rows_by_asset"))
-	_temp_folder = (
-		custom_folder if not custom_folder.is_empty() else "_abl1860_%d" % OS.get_process_id()
-	)
+	var folder_name := custom_folder
+	if folder_name.is_empty():
+		folder_name = "_abl1860_%d" % OS.get_process_id()
+		_temp_folder = folder_name
 	var lm: Node = root.get_node_or_null("LevelManager")
-	var folder := String(lm.call("folder_path", _temp_folder))
+	var folder := String(lm.call("folder_path", folder_name))
 	DirAccess.make_dir_recursive_absolute(folder)
 	var ttmap := folder.path_join("map.ttmap")
 	_s("utils/map/map_document_io.gd").call("write", doc, ttmap)
-	lvl.set("level_folder", _temp_folder)
+	lvl.set("level_folder", folder_name)
 	lvl.set("map_document", "map.ttmap")
 	var jf := FileAccess.open(folder.path_join("level.json"), FileAccess.WRITE)
 	if jf != null:
 		jf.store_string(JSON.stringify(lvl.call("to_dict"), "\t"))
 		jf.close()
-	var rel: Resource = lm.call("load_level_folder", _temp_folder, false)
+	var rel: Resource = lm.call("load_level_folder", folder_name, false)
 	if ctrl.get("editor") != null:
 		ctrl.get("editor").call("finish_height_work")
 	ctrl.call("teardown")
@@ -650,7 +668,12 @@ func _cleanup_temp_level() -> void:
 	var auto_p := ProjectSettings.globalize_path(String(auto_cls.get("directory"))).trim_suffix("/")
 	if auto_p.contains("_abl1860_auto_"):
 		DirAccess.remove_absolute(auto_p)
-	var lm: Node = root.get_node_or_null("LevelManager") if not _temp_folder.is_empty() else null
+	var can_clean := (
+		not _temp_folder.is_empty()
+		and _temp_folder.begins_with("_abl1860_")
+		and is_valid_reuse_folder(_temp_folder)
+	)
+	var lm: Node = root.get_node_or_null("LevelManager") if can_clean else null
 	if lm != null:
 		var folder := String(lm.call("folder_path", _temp_folder))
 		var d := DirAccess.open(folder)

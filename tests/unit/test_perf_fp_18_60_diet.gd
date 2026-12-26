@@ -337,12 +337,47 @@ func test_ground_thinner_apply_camera_span_idempotence_tiny_hide_and_eye_restore
 	GroundThinner.apply_camera_span(get_tree(), 54.0)
 	assert_true(daisy_n.visible and pebble_n.visible, "54 m (< 54.52 m) restores tiny flora")
 
+	# Zoom-in continuity across 50 m boundary: 50.1 -> 50.0 -> 49.0 -> 47.0 m rises smoothly
+	# through tactical_keep_fraction() with no 1-frame snap to 21/32 at 50.0 m.
+	GroundThinner.apply_camera_span(get_tree(), 60.0)
+	assert_eq(FoliageDensityController.fraction, 6.0 / 32.0)
+	GroundThinner.apply_camera_span(get_tree(), 50.1)
+	var f_50_1 := FoliageDensityController.fraction
+	assert_lt(f_50_1, 21.0 / 32.0, "50.1 m pullback stays below tabletop floor under 6% hysteresis")
+	GroundThinner.apply_camera_span(get_tree(), 50.0)
+	var f_50_0 := FoliageDensityController.fraction
+	assert_eq(f_50_0, f_50_1, "50.0 m matches 50.1 m smoothly without snapping to 21/32")
+	assert_eq(
+		f_50_0,
+		GroundThinner.tactical_keep_fraction(
+			50.0, FoliageDensityController.FULL_UNTIL_SIZE, f_50_1
+		),
+		"apply_camera_span agrees with tactical_keep_fraction at 50.0 m"
+	)
+	GroundThinner.apply_camera_span(get_tree(), 49.0)
+	var f_49_0 := FoliageDensityController.fraction
+	assert_gt(f_49_0, f_50_0, "49.0 m continues ramping smoothly upward")
+	assert_lt(f_49_0, 21.0 / 32.0, "49.0 m still inside 6% pullback band")
+	GroundThinner.apply_camera_span(get_tree(), 47.0)
+	assert_eq(FoliageDensityController.fraction, 21.0 / 32.0, "47.0 m reaches full 21/32 floor")
+
 	# Street EyeView (span = 0.0) restores 1.0 and 100% visibility.
 	GroundThinner.apply_camera_span(get_tree(), 90.0)
 	assert_false(grass_n.visible)
 	GroundThinner.apply_camera_span(get_tree(), 0.0)
 	assert_eq(FoliageDensityController.fraction, 1.0)
 	assert_true(grass_n.visible and daisy_n.visible and pebble_n.visible and boulder_n.visible)
+
+
+func test_ablation_probe_rejects_unsafe_reuse_folder_paths() -> void:
+	var probe_script: GDScript = load("res://tools/render_jobs/probes/perf_18_60_ablation.gd")
+	assert_not_null(probe_script)
+	assert_true(bool(probe_script.call("is_valid_reuse_folder", "_p5b_abl_512m")))
+	for bad: String in ["", ".", "..", "../escape", "a/b", "a\\b", "foo..bar"]:
+		assert_false(
+			bool(probe_script.call("is_valid_reuse_folder", bad)),
+			"rejects unsafe --reuse-folder '%s'" % bad
+		)
 
 
 # =============================================================================
