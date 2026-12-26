@@ -21,7 +21,7 @@ extends RefCounted
 ## leave vsync off: LoadingOverlay uncovers in hide_loading() and again on leaving the tree.
 
 ## The per-frame budget of a load slice while covered.
-const COVERED_BUDGET_USEC := 12000
+const COVERED_BUDGET_USEC := 40000
 ## The frame-rate cap while covered (Engine.max_fps, when the player's is off or higher). Without
 ## vsync a frame that only waits on a worker thread takes about 0.5 ms, so an authoring open spun
 ## about 3500 frames of the backdrop (measured), a core and the GPU busy for nothing; at

@@ -145,11 +145,45 @@ func _land_dressing(spec: Dictionary, result: Dictionary) -> void:
 	if is_instance_valid(e.terrain) and result.has("dressing"):
 		e.terrain.refresh_water_dressing()
 	if is_instance_valid(e.map_root):
-		AuthoredWater.refresh_map(e.map_root, e.document)
+		refresh_authored_water(e.map_root, e.document)
 	timings["dressing_upload"] = Time.get_ticks_usec() - t0
 	var then: Callable = spec.then
 	if then.is_valid():
 		then.call()
+
+
+## Refreshes `AuthoredWater` under `map_root`, skipping the full GDScript refresh worker when
+## `AuthoredWater.drawn` is false on a `TerraSession`-derived Painted map (updating `levels`,
+## `wet` and `version` directly from native `TerraSession.water_levels_wet()` and refreshing
+## skirt river exits only when exits exist).
+static func refresh_authored_water(map_root: Node3D, doc: MapDocument) -> void:
+	if not is_instance_valid(map_root):
+		return
+	var water := map_root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
+	if water != null and not water.drawn and water.derived:
+		var session := map_root.get_node_or_null(^"TerraSession") as TerraSession
+		if session != null and session.is_ready():
+			var lw := session.water_levels_wet()
+			if not lw.is_empty():
+				water.levels = lw["levels"]
+				water.wet = lw["wet"]
+				water.version += 1
+				var terrain := map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+				if (
+					terrain != null
+					and (not terrain.river_exits().is_empty() or RiverExitMesh.has_exits(doc))
+				):
+					terrain.apply_river_exits(
+						RiverExitMesh.skirt_parts(
+							doc,
+							AuthoredTerrain.skirt_width_m(),
+							AuthoredTerrain.SKIRT_FADE_M,
+							AuthoredTerrain.SKIRT_WOBBLE,
+							terrain.river_exits()
+						)
+					)
+				return
+	AuthoredWater.refresh_map(map_root, doc)
 
 
 ## Re-bakes the flow map on the map's existing AuthoredWater when rivers exist (after an edit
@@ -211,10 +245,14 @@ func finish_work() -> void:
 ## (document samples), the followers and the regrowth. Nothing is recorded: `record` (the caller's
 ## gesture entry; "water_before" set by the caller) gets _finish()'s keys, "bytes" and "landed"
 ## true as the landing finishes, perhaps frames later. What plays is TerraWaterBodies'. `prior`:
-## the dressing before the edit, when the caller has drawn the new bed into it already.
-func land_external(rect: Rect2i, record: Dictionary, prior: Variant = null) -> void:
+## the dressing before the edit, when the caller has drawn the new bed into it already. `rects`:
+## optional tight sub-rects (from TerraBridge.changed_water_region) so scatter regenerates only
+## along the changed corridor instead of empty diagonal AABB corners.
+func land_external(
+	rect: Rect2i, record: Dictionary, prior: Variant = null, rects: Array[Rect2i] = []
+) -> void:
 	finish_work()
-	var spec := {"kind": "external", "region": rect, "record": record}
+	var spec := {"kind": "external", "region": rect, "rects": rects, "record": record}
 	_start(spec, record.get("water_before", {}), prior)
 
 
@@ -241,8 +279,9 @@ static func snapshot_of(doc: MapDocument) -> MapDocument:
 
 ## The pure half of a landing (see the header) on `snapshot` (snapshot_of()): `spec.kind` is
 ## "external" (a landing) or "dressing" (a refresh). Fills `out` with "dressing" (the WaterDressing
-## field, unless the derive writes it: spec.derived), "owners" (WaterMeshBuilder.sample_owners, a
-## landing only), "parts" (microseconds by part) and "usec". Touches no Node; safe on any thread.
+## field, unless the derive writes it: spec.derived), "owners" (WaterMeshBuilder.sample_owners,
+## scoped to the scatter cells covering spec.region when provided), "parts" (microseconds by part)
+## and "usec". Touches no Node; safe on any thread.
 static func compute(snapshot: MapDocument, spec: Dictionary, out: Dictionary) -> void:
 	var started := Time.get_ticks_usec()
 	var parts := {}
@@ -252,10 +291,54 @@ static func compute(snapshot: MapDocument, spec: Dictionary, out: Dictionary) ->
 	parts["dressing"] = Time.get_ticks_usec() - at
 	at = Time.get_ticks_usec()
 	if String(spec.kind) != "dressing":
-		out["owners"] = WaterMeshBuilder.sample_owners(snapshot)
+		if spec.has("region"):
+			var req: Rect2i = spec.region
+			if req.has_area():
+				out["owners"] = WaterMeshBuilder.sample_owners(
+					snapshot, _owners_scan_region(snapshot, req)
+				)
+			else:
+				out["owners"] = PackedInt32Array()
+		else:
+			out["owners"] = WaterMeshBuilder.sample_owners(snapshot)
 	parts["owners"] = Time.get_ticks_usec() - at
 	out["parts"] = parts
 	out["usec"] = Time.get_ticks_usec() - started
+
+
+## Sample rect covering every 10 m scatter cell WaterWetRocks.drop() visits for `region` (grown
+## by the shore band), so region-scoped sample_owners() is bit-identical at every queried prop.
+static func _owners_scan_region(doc: MapDocument, region: Rect2i) -> Rect2i:
+	if not region.has_area():
+		return Rect2i()
+	var grown := _grow_shore(doc, region)
+	if not grown.has_area():
+		return Rect2i()
+	var world := MaskBrush.sample_rect_to_world(doc, grown)
+	var cells := ScatterGenerator.cells_in_bounds(world)
+	if cells.is_empty():
+		return grown
+	var cell_m := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for c: Vector2i in cells:
+		var p := Vector2(c) * cell_m
+		lo = lo.min(p)
+		hi = hi.max(p + Vector2(cell_m, cell_m))
+	var first := Vector2i(doc.world_to_sample(lo).floor()) - Vector2i.ONE
+	var last := Vector2i(doc.world_to_sample(hi).ceil()) + Vector2i.ONE
+	return Rect2i(first, last - first + Vector2i.ONE).intersection(
+		Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	)
+
+
+static func _grow_shore(doc: MapDocument, rect: Rect2i) -> Rect2i:
+	if not rect.has_area():
+		return Rect2i()
+	var cell_step := doc.sample_step()
+	var shore := WaterDressing.SHORE_FAR_M + WaterDressing.SHORE_NOISE_M + 0.5
+	var pad := ceili(shore / minf(cell_step.x, cell_step.y))
+	return rect.grow(pad).intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
 
 
 ## Starts a landing (compute() on a snapshot; see the header). `before` is the water model the
@@ -309,15 +392,10 @@ func _land() -> void:
 		_land_dressing(spec, result)
 		return
 	# The shore band reaches past the water's area.
-	var cell_step := doc.sample_step()
-	var shore := WaterDressing.SHORE_FAR_M + WaterDressing.SHORE_NOISE_M + 0.5
-	var region: Rect2i = spec.region
-	region = region.grow(ceili(shore / minf(cell_step.x, cell_step.y))).intersection(
-		Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	)
+	var region := _grow_shore(doc, spec.region as Rect2i)
 	doc.water_dressing = result.get("dressing", doc.water_dressing)
 	if is_instance_valid(e.map_root):
-		AuthoredWater.refresh_map(e.map_root, doc)
+		refresh_authored_water(e.map_root, doc)
 	_then(_settle.bind(job, region))
 
 
@@ -388,7 +466,14 @@ func _finish(job: Dictionary, region: Rect2i) -> void:
 		props_bytes += PropRows.rows_bytes(record.props_before[cell]) * 2
 	timings["rocks"] = Time.get_ticks_usec() - t0
 	t0 = Time.get_ticks_usec()
-	e.heights.regenerate(region)
+	var sub_rects: Array = job.spec.get("rects", [])
+	if not sub_rects.is_empty():
+		for sub: Rect2i in sub_rects:
+			var grown := _grow_shore(doc, sub)
+			if grown.has_area():
+				e.heights.regenerate(grown)
+	else:
+		e.heights.regenerate(region)
 	timings["regenerate"] = Time.get_ticks_usec() - t0
 	var bytes := props_bytes
 	bytes += WaterEdit.model_bytes(before) + WaterEdit.model_bytes(after)

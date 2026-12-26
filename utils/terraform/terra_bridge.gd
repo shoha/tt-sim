@@ -890,18 +890,21 @@ func _start_water(wet := Rect2i()) -> void:
 
 
 ## The conversion (pure, any thread): TerraWaterBridge.bodies of `records` and `falls` on `doc`'s
-## grid and section and the region it changes against `doc`'s water, into `out` ({"bodies",
-## "pond_mask", "region", "usec"} or {"error", "usec"}); with `bed` ({"doc", "h", "wl", "rect"})
-## also out["bed"]: {"rect", "bytes": WaterDressing.block over it, "wet": a sample of it is wet}.
+## grid and section and the region/sub-rects it changes against `doc`'s water (ignoring pure
+## pond-ID renumbering), into `out` ({"bodies", "pond_mask", "region", "rects", "usec"} or
+## {"error", "usec"}); with `bed` ({"doc", "h", "wl", "rect"}) also out["bed"]: {"rect", "bytes":
+## WaterDressing.block over it, "wet": a sample of it is wet}.
 static func _convert(
 	records: Dictionary, falls: PackedFloat32Array, doc: MapDocument, out: Dictionary, bed := {}
 ) -> void:
 	var started := Time.get_ticks_usec()
 	var water := TerraWaterBridge.bodies(records, falls, doc)
 	if not water.has("error"):
-		water["region"] = TerraWaterBridge.region(
+		var diff := WaterMeshBuilder.changed_water_region(
 			doc, doc.water_bodies, doc.pond_mask, water["bodies"], water["pond_mask"]
 		)
+		water["region"] = diff["region"]
+		water["rects"] = diff["rects"]
 	out.merge(water)
 	out["usec"] = Time.get_ticks_usec() - started
 	if bed.is_empty():
@@ -954,7 +957,7 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 	doc.pond_mask = mask
 	water_landings += 1
 	last_water_usec = usec + Time.get_ticks_usec() - started
-	return {"region": result["region"], "before": before}
+	return {"region": result["region"], "rects": result.get("rects", []), "before": before}
 
 
 ## Lands water _write_water() wrote: the authoring editor's WaterEditor.land_external (its
@@ -962,6 +965,8 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 func _land_water(water: Dictionary) -> void:
 	var editor := _editor_now()
 	var region: Rect2i = water["region"]
+	var rects: Array[Rect2i] = []
+	rects.assign(water.get("rects", []))
 	if editor != null:
 		var water_editor: WaterEditor = editor.water
 		# An earlier landing's dressing lands first (as land_external would), so it does not write
@@ -970,7 +975,7 @@ func _land_water(water: Dictionary) -> void:
 		last_water_record = {"water_before": water["before"]}
 		var prior := session.doc.water_dressing
 		_draw_bed(water.get("bed", {}))
-		water_editor.land_external(region, last_water_record, prior)
+		water_editor.land_external(region, last_water_record, prior, rects)
 		return
 	if session == null or not is_instance_valid(session) or session.get_parent() == null:
 		return
@@ -982,7 +987,7 @@ func _land_water(water: Dictionary) -> void:
 			terrain.refresh_water_dressing()
 	var root := session.get_parent() as Node3D
 	if root != null and (not doc.water_bodies.is_empty() or root.has_node(AuthoredWater.NODE_NAME)):
-		AuthoredWater.refresh_map(root, doc)
+		WaterEditor.refresh_authored_water(root, doc)
 
 
 ## Hands the written rect on: the authoring editor's queue (an external stroke's frame while one
