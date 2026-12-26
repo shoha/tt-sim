@@ -187,10 +187,10 @@ func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_cont
 func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	var creator: Node = _creator_script.open_for_new(_scene)
 	assert_eq(
-		(creator.get("archetype_buttons") as Dictionary).size(), 18, "all 18 archetype cards built"
+		(creator.get("archetype_buttons") as Dictionary).size(), 19, "all 19 archetype cards built"
 	)
 
-	# Genre filter SegmentPills filters the 18 archetype cards cleanly.
+	# Genre filter SegmentPills filters the 19 archetype cards cleanly.
 	var genre_pills := creator.get("archetype_genre_pills") as SegmentPills
 	assert_not_null(genre_pills, "Archetypes tab exposes Genre SegmentPills")
 	genre_pills.segment(&"scifi").pressed.emit()
@@ -217,6 +217,16 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_eq(String(creator.recipe.garments.prosthetic_leg_l), "prosthetic_leg_blade_l")
 	assert_eq(String(creator.recipe.garments.hair), "hair_afro_puffs")
 	assert_eq(String(creator.recipe.garments.feet), "boots_leather")
+
+	creator.pick_archetype("arcane_navigator")
+	assert_eq(String(creator.recipe.archetype), "arcane_navigator")
+	assert_eq(String(creator.recipe.props.mobility_chair), "chair_clockwork_brass")
+	assert_eq(String(creator.recipe.garments.head), "head_turban")
+	assert_eq(String(creator.recipe.garments.torso), "torso_kaftan")
+	assert_eq(String(creator.recipe.props.face_accessory), "glasses_round")
+	assert_eq(String(creator.recipe.props.weapon_main), "wand_crystal")
+	assert_eq(String(creator.recipe.props.weapon_offhand), "offhand_spellbook")
+	assert_true(creator.preview.view.is_seated(), "arcane_navigator seats live Creator preview")
 
 	creator.pick_archetype("archmage")
 	assert_eq(String(creator.recipe.archetype), "archmage")
@@ -323,6 +333,10 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	var body_aid_tiles := (creator.get("prop_rows") as Dictionary)["aid_body"] as TileRow
 	var crutch_r_tiles := (creator.get("prop_rows") as Dictionary)["aid_crutch_r"] as TileRow
 	var crutch_l_tiles := (creator.get("prop_rows") as Dictionary)["aid_crutch_l"] as TileRow
+	var chair_tiles := (creator.get("prop_rows") as Dictionary)["mobility_chair"] as TileRow
+	assert_not_null(chair_tiles, "Gear tab exposes Mobility Chair TileRow")
+	for cid in ["chair_wood_iron", "chair_clockwork_brass", "chair_all_terrain"]:
+		assert_true(_tile_visible(chair_tiles, cid), "Mobility & Aids shows wheelchair %s" % cid)
 	assert_true(_tile_visible(main_tiles, "aid_walking_cane"), "Mobility & Aids shows walking cane")
 	assert_true(_tile_visible(body_aid_tiles, "aid_insulin_pump"), "Mobility & Aids shows pump")
 	assert_true(
@@ -350,8 +364,56 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_false(_tile_visible(main_tiles, "sword_longsword"), "Mobility & Aids hides sword")
 	gear_pills.segment(&"all").pressed.emit()
 	assert_true(
+		_tile_visible(chair_tiles, "chair_wood_iron"),
+		"All filter shows chair_wood_iron in Mobility Chair picker"
+	)
+	assert_true(
 		_tile_visible(wrows["prosthetic_arm_r"] as TileRow, "prosthetic_arm_clockwork_r"),
 		"All filter shows prosthetic_arm_clockwork_r"
+	)
+	# Live Creator wheelchair toggle ON -> Tab 7 Stance auto-map -> OFF restores standing cleanly.
+	creator.pick_archetype("paladin")
+	assert_false(creator.preview.view.is_seated(), "standing paladin starts unseated")
+	assert_eq(String(creator.recipe.stance), "pose_heroic")
+	creator.pick_prop("mobility_chair", "chair_all_terrain")
+	assert_eq(String(creator.recipe.props.mobility_chair), "chair_all_terrain")
+	assert_true(creator.preview.view.is_seated(), "picking chair immediately seats live preview")
+	assert_gte(
+		creator.preview.view.assembler.skeleton.find_bone("wheel_l"),
+		0,
+		"live Creator injects wheel_l axle bone"
+	)
+	assert_gte(
+		creator.preview.view.assembler.skeleton.find_bone("wheel_r"),
+		0,
+		"live Creator injects wheel_r axle bone"
+	)
+	assert_eq(
+		String(creator.recipe.stance), "pose_heroic", "equipping wheelchair preserves chosen stance"
+	)
+	creator.select_tab(&"stance")
+	assert_true(
+		(creator.get("seated_stance_note") as Label).visible,
+		"Tab 7 Stance shows seated auto-map note when Mobility Chair is equipped"
+	)
+	for st_id in ["cast_spell", "wave", "battlewait01", "pose_heroic"]:
+		creator.pick_stance(st_id)
+		assert_eq(String(creator.recipe.stance), st_id, "seated stance %s remains valid" % st_id)
+		assert_true(creator.preview.view.is_seated(), "preview stays seated on stance %s" % st_id)
+	creator.pick_prop("mobility_chair", "")
+	assert_false(
+		(creator.recipe.props as Dictionary).has("mobility_chair"),
+		"clearing mobility_chair removes slot from recipe"
+	)
+	assert_false(creator.preview.view.is_seated(), "clearing chair stands live preview back up")
+	assert_false(
+		(creator.get("seated_stance_note") as Label).visible,
+		"clearing chair hides Tab 7 seated auto-map note"
+	)
+	assert_eq(
+		String(creator.recipe.stance),
+		"pose_heroic",
+		"clearing wheelchair preserves chosen stance without invalidation"
 	)
 	# Live Creator preview updates both UV0 body cutout AND unilateral boot/trouser culling on
 	# equip and restores full bilateral boots/trousers immediately on clear.

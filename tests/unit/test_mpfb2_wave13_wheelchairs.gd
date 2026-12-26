@@ -634,23 +634,21 @@ func test_seated_modifier_pose_ik_off_ko_slump_cloak_shadow_and_bounds() -> void
 	token.free()
 
 
-# --- 6. Ethical Randomizer Policy: 0/500 Wheelchair Hits --------------------------------------
+# --- 6. Ethical Randomizer Policy: 0/500 Wheelchair Hits (Real 142-Item Catalog) --------------
 
 
 func test_ethical_randomizer_never_rolls_wheelchairs_in_500_trials() -> void:
 	var pcat := PropCatalog.new()
-	pcat.load_catalog()
-	for cid in ["wheelchair_wood", "wheelchair_arcane", "wheelchair_terrain"]:
-		(
-			pcat
-			. register_manifest(
-				{
-					"id": cid,
-					"display_name": cid.capitalize(),
-					"slot": "mobility_chair",
-					"glb_path": "res://assets/props/%s/%s.glb" % [cid, cid],
-				}
-			)
+	assert_eq(
+		pcat.load_catalog(), 61, "PropCatalog discovers all 61 real props incl. 3 wheelchairs"
+	)
+	var gcat := GarmentCatalog.new()
+	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog discovers all 81 real garments (142 total)")
+	for cid in ["chair_wood_iron", "chair_clockwork_brass", "chair_all_terrain"]:
+		assert_true(pcat.has_prop(cid), "real catalog includes %s" % cid)
+		assert_true(
+			bool(pcat.get_prop(cid).get("assistive_aid", false)),
+			"%s declares assistive_aid=true" % cid
 		)
 	var moods: Variant = load(MOODS_PATH)
 	var rng := RandomNumberGenerator.new()
@@ -658,7 +656,7 @@ func test_ethical_randomizer_never_rolls_wheelchairs_in_500_trials() -> void:
 	var chair_hits := 0
 	var any_aid_hits := 0
 	for _i in 500:
-		var rec: Dictionary = moods.call("surprise_recipe", rng, pcat, null)
+		var rec: Dictionary = moods.call("surprise_recipe", rng, pcat, gcat)
 		if CharacterCreatorRecipe.has_mobility_chair(rec):
 			chair_hits += 1
 		var props: Dictionary = rec.get("props", {})
@@ -668,8 +666,19 @@ func test_ethical_randomizer_never_rolls_wheelchairs_in_500_trials() -> void:
 				or CharacterCreatorRecipe.is_assistive_prop(String(props[pslot]), pcat)
 			):
 				any_aid_hits += 1
+		var garments: Dictionary = rec.get("garments", {})
+		for gslot in garments.keys():
+			if (
+				CharacterCreatorRecipe.is_assistive_slot(String(gslot))
+				or CharacterCreatorRecipe.is_assistive_garment(String(garments[gslot]), gcat)
+			):
+				any_aid_hits += 1
 	assert_eq(chair_hits, 0, "Ethical Randomizer Policy: strictly 0/500 wheelchair hits")
-	assert_eq(any_aid_hits, 0, "Ethical Randomizer Policy: strictly 0/500 assistive aid hits")
+	assert_eq(
+		any_aid_hits,
+		0,
+		"Ethical Randomizer Policy: strictly 0/500 assistive aid hits across all 142 items"
+	)
 
 
 # --- 7. Canonical Wheelchair Seat & Axle Landmarks JSON ---------------------------------------
@@ -699,3 +708,93 @@ func test_wheelchair_seat_landmarks_json_exists_and_fits_inside_plinth() -> void
 		)
 		var ko: Dictionary = pdata.get("seated_ko_slump", {})
 		assert_gt(float(ko.get("min_bone_y_m", 0.0)), 0.10, "%s KO min_bone_y > 10 cm" % pname)
+
+
+# --- 8. Wave 13-2 Full Integration: 3 Real Wheelchairs, 143-Entry Pack & Arcane Navigator -----
+
+
+func test_all_three_real_wheelchairs_143_pack_and_arcane_navigator_integrate_cleanly() -> void:
+	var gcat := GarmentCatalog.new()
+	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog discovers all 81 garments")
+	var pcat := PropCatalog.new()
+	assert_eq(pcat.load_catalog(), 61, "PropCatalog discovers all 61 props (58 + 3 wheelchairs)")
+	assert_true(Mpfb2BoardPack.is_available(), "143-entry mpfb2_board_pack is available")
+	assert_eq(
+		(Mpfb2BoardPack._pack_toc.get("entries", {}) as Dictionary).size(),
+		143,
+		"mpfb2_board_pack holds all 143 entries (base_body + 81 garments + 61 props)"
+	)
+
+	var chair_ids: Array[String] = [
+		"chair_wood_iron",
+		"chair_clockwork_brass",
+		"chair_all_terrain",
+	]
+	for cid in chair_ids:
+		assert_true(pcat.has_prop(cid), "PropCatalog has %s" % cid)
+		var pm := pcat.get_prop(cid)
+		assert_eq(String(pm.get("slot", "")), "mobility_chair", "%s slot is mobility_chair" % cid)
+		assert_true(bool(pm.get("assistive_aid", false)), "%s has assistive_aid=true" % cid)
+		assert_true(bool(pm.get("proxy_silhouette", false)), "%s has proxy_silhouette=true" % cid)
+		assert_true(
+			Mpfb2BoardPack.has_entry(String(pm.get("glb_path", ""))),
+			"%s packed in mpfb2_board_pack" % cid
+		)
+		var rec := CharacterCreatorRecipe.from_archetype("paladin")
+		rec["props"]["mobility_chair"] = cid
+		var tok := AvatarTokenFactory.create(rec, "Board_%s" % cid)
+		_scene.add_child(tok)
+		var view := AvatarTokenFactory.mpfb2_view_of(tok)
+		var asm: CharacterAssembler = view.assembler
+		assert_true(view.is_seated(), "%s seats board token" % cid)
+		assert_between(asm.get_all_character_meshes().size(), 2, 3, "%s keeps <= 3 draws" % cid)
+		assert_not_null(asm.shadow_proxy_mesh, "%s builds ShadowProxy" % cid)
+		assert_not_null(asm.ghost_proxy_mesh, "%s builds GhostProxy" % cid)
+		var p_idx := (
+			asm.shadow_proxy_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array
+		)
+		var p_tris := p_idx.size() / 3
+		assert_lte(
+			p_tris,
+			Mpfb2MeshOptimizer.PROXY_TOTAL_CAP_TRIS_WHEELCHAIR,
+			(
+				"%s ShadowProxy %d <= %d cap"
+				% [cid, p_tris, Mpfb2MeshOptimizer.PROXY_TOTAL_CAP_TRIS_WHEELCHAIR]
+			)
+		)
+		_scene.remove_child(tok)
+		tok.free()
+
+	# Verify all 19 archetypes normalize cleanly with zero slot conflicts & Arcane Navigator has
+	# a distinct primary palette and full seated board rendering.
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 19, "all 19 archetypes defined")
+	var nav_rec := CharacterCreatorRecipe.from_archetype("arcane_navigator")
+	assert_eq(String(nav_rec.props.mobility_chair), "chair_clockwork_brass")
+	assert_eq(String(nav_rec.garments.head), "head_turban")
+	assert_eq(String(nav_rec.garments.torso), "torso_kaftan")
+	assert_eq(String(nav_rec.props.face_accessory), "glasses_round")
+	assert_eq(String(nav_rec.props.weapon_main), "wand_crystal")
+	assert_eq(String(nav_rec.props.weapon_offhand), "offhand_spellbook")
+	assert_true(CharacterCreatorRecipe.has_mobility_chair(nav_rec))
+	var nav_primary := String((nav_rec.colors as Dictionary).get("primary", "")).to_lower()
+	for adef in CharacterCreatorRecipe.ARCHETYPE_DEFS:
+		var aid := String(adef["id"])
+		var norm := CharacterCreatorRecipe.normalized(CharacterCreatorRecipe.from_archetype(aid))
+		assert_eq(String(norm.archetype), aid, "%s normalizes without drift" % aid)
+		if aid != "arcane_navigator":
+			assert_ne(
+				String((norm.colors as Dictionary).get("primary", "")).to_lower(),
+				nav_primary,
+				"arcane_navigator primary %s distinct from %s" % [nav_primary, aid]
+			)
+
+	var nav_tok := AvatarTokenFactory.create(nav_rec, "ArcaneNavigator")
+	_scene.add_child(nav_tok)
+	var nav_view := AvatarTokenFactory.mpfb2_view_of(nav_tok)
+	var nav_asm: CharacterAssembler = nav_view.assembler
+	assert_true(nav_view.is_seated(), "Arcane Navigator spawns seated")
+	assert_between(nav_asm.get_all_character_meshes().size(), 2, 3, "Arcane Navigator <= 3 draws")
+	assert_gte(nav_asm.skeleton.find_bone("wheel_l"), 0, "Arcane Navigator has wheel_l")
+	assert_gte(nav_asm.skeleton.find_bone("wheel_r"), 0, "Arcane Navigator has wheel_r")
+	_scene.remove_child(nav_tok)
+	nav_tok.free()

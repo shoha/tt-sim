@@ -293,7 +293,7 @@ const PROP_SLOTS: Array[Dictionary] = [
 	{"id": "aid_body", "label": "Body & Medical Gear", "optional": true},
 	{"id": "aid_crutch_r", "label": "Right Crutch", "optional": true},
 	{"id": "aid_crutch_l", "label": "Left Crutch", "optional": true},
-	{"id": "mobility_chair", "label": "Wheelchair", "optional": true, "assistive_aid": true},
+	{"id": "mobility_chair", "label": "Mobility Chair", "optional": true, "assistive_aid": true},
 ]
 
 const VALID_PROP_SLOT_IDS: PackedStringArray = [

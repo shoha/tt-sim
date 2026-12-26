@@ -32,6 +32,7 @@ const EXPECTED_ARCHETYPES: Array[String] = [
 	"hearthstrider",
 	"clockwork_artificer",
 	"swift_strider",
+	"arcane_navigator",
 ]
 const EXPECTED_SLIDERS: Array[String] = [
 	"build",
@@ -131,7 +132,7 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	var arch_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		arch_ids.append(String(def.id))
-	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 18 tabletop archetypes defined")
+	assert_eq(arch_ids, EXPECTED_ARCHETYPES, "all 19 tabletop archetypes defined")
 
 	var base_ids: Array[String] = []
 	for def in CharacterCreatorRecipe.BASE_STYLE_DEFS:
@@ -250,14 +251,14 @@ func test_locked_defaults_cannot_be_altered_by_tampered_json() -> void:
 	_assert_locked_defaults(CharacterCreatorRecipe.resolve_morphs(norm), "normalized_tampered")
 
 
-func test_all_eighteen_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
+func test_all_nineteen_archetypes_resolve_cleanly_against_manifest_and_catalog() -> void:
 	var manifest_ids := _manifest_morph_ids()
 	var catalog := GarmentCatalog.new()
 	catalog.load_catalog()
 	assert_eq(catalog.count(), 81, "all 81 skinned garments loaded")
 	var prop_catalog := PropCatalog.new()
 	prop_catalog.load_catalog()
-	assert_eq(prop_catalog.count(), 58, "all 58 rigid props loaded")
+	assert_eq(prop_catalog.count(), 61, "all 61 props loaded (58 rigid + 3 animated wheelchairs)")
 
 	for arch_id in EXPECTED_ARCHETYPES:
 		var recipe := CharacterCreatorRecipe.from_archetype(arch_id)

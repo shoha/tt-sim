@@ -3,7 +3,7 @@ extends RefCounted
 ## Builders for the Paper-themed Archetypes, Body, Colors, and Stance panes of the
 ## MPFB2 Character Creator (Hair & Face, Clothing, and Gear panes live in lazy-loaded
 ## scenes/ui/mpfb2_character_creator_gear_panes.gd):
-## 1. Archetypes (Genre SegmentPills + 18 tabletop cards + Surprise me)
+## 1. Archetypes (Genre SegmentPills + 19 tabletop cards + Surprise me)
 ## 2. Body (ONLY the 7 macro sliders from CharacterCreatorRecipe.SLIDER_DEFS + Reset body)
 ## 6. Colors (10 skin swatches + 8 semantic swatch rows + Face Mark tint + ColorPickerButton)
 ## 7. Stance (tabletop stances + sculpted miniature base plinth picker)
@@ -14,7 +14,7 @@ extends RefCounted
 const MOODS_PATH := "res://utils/mpfb2_preview_moods.gd"
 
 const ARCHETYPE_GENRES := [
-	[&"all", "All", "Show all 18 tabletop archetypes"],
+	[&"all", "All", "Show all 19 tabletop archetypes"],
 	[&"fantasy", "Fantasy", "Show heroic fantasy classes"],
 	[&"folk", "Folk", "Show everyday folk, bards, and wanderers"],
 	[&"scifi", "Sci-Fi", "Show sci-fi operatives"],
@@ -68,7 +68,7 @@ class PaletteDots:
 			draw_arc(center, DOT_RADIUS, 0.0, TAU, 24, rim, RIM_WIDTH, true)
 
 
-## Builds Tab 1: Genre SegmentPills + 18 one-click tabletop archetype cards + Surprise me.
+## Builds Tab 1: Genre SegmentPills + 19 one-click tabletop archetype cards + Surprise me.
 static func build_archetypes_pane(on_pick: Callable, on_surprise: Callable) -> Dictionary:
 	var pane := _pane_box("ArchetypesPane")
 	var surprise_btn := _pane_action_button(
@@ -236,6 +236,10 @@ static func build_stance_pane(on_stance: Callable, on_base: Callable) -> Diction
 	pane.add_child(_title_row("Stance & Base", null))
 
 	pane.add_child(_caption("Tabletop stance"))
+	var seated_note := _caption("Seated in Mobility Chair — upper-body stances auto-adapt.")
+	seated_note.name = "SeatedStanceNote"
+	seated_note.visible = false
+	pane.add_child(seated_note)
 	var stance_tiles := TileRow.new()
 	stance_tiles.name = "StanceTiles"
 	stance_tiles.columns = 2
@@ -262,7 +266,12 @@ static func build_stance_pane(on_stance: Callable, on_base: Callable) -> Diction
 	base_tiles.selection_changed.connect(func(id: StringName) -> void: on_base.call(String(id)))
 	pane.add_child(base_tiles)
 
-	return {"pane": pane, "stance_tiles": stance_tiles, "base_tiles": base_tiles}
+	return {
+		"pane": pane,
+		"stance_tiles": stance_tiles,
+		"base_tiles": base_tiles,
+		"seated_stance_note": seated_note,
+	}
 
 
 static func _pane_box(node_name: String) -> VBoxContainer:

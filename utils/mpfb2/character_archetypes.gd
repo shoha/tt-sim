@@ -1,9 +1,9 @@
 class_name CharacterArchetypes
 extends RefCounted
 
-## Curated tabletop miniature archetype templates (18 total) for MPFB2 CharacterCreatorRecipe.
-## Combines the 12 core archetypes with 6 inclusive global, elder, and prosthetic heroes across
-## Fantasy, Folk, and Sci-Fi genres.
+## Curated tabletop miniature archetype templates (19 total) for MPFB2 CharacterCreatorRecipe.
+## Combines the 12 core archetypes with 7 inclusive global, elder, prosthetic, and wheelchair
+## heroes across Fantasy, Folk, and Sci-Fi genres.
 ## Loaded only from CharacterCreatorRecipe (lazy-loaded by path; +0 boot_graph scripts).
 
 const ARCHETYPE_DEFS: Array[Dictionary] = [
@@ -835,6 +835,54 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 			"face_mark": "#24140d",
 		},
 		"stance": "pose_heroic",
+		"base_style": "none",
+	},
+	{
+		"id": "arcane_navigator",
+		"label": "Arcane Navigator",
+		"genre": "fantasy",
+		"description":
+		"Arcane navigator in a clockwork brass chair with turban, spectacles, kaftan, wand, and book.",
+		"sliders":
+		{
+			"build": 0.0,
+			"stature": 0.05,
+			"power": 0.25,
+			"frame": -0.15,
+			"lineage": 0.0,
+			"age": 0.20,
+			"demeanor": 0.55,
+		},
+		"garments":
+		{
+			"hair": "hair_wavy_long",
+			"head": "head_turban",
+			"torso": "torso_kaftan",
+			"legs": "trousers_basic",
+			"feet": "boots_leather",
+		},
+		"props":
+		{
+			"mobility_chair": "chair_clockwork_brass",
+			"face_accessory": "glasses_round",
+			"weapon_main": "wand_crystal",
+			"weapon_offhand": "offhand_spellbook",
+		},
+		"face_mark": "",
+		"colors":
+		{
+			"skin": "#b37856",
+			"eyes": "#c97e28",
+			"hair": "#353d4f",
+			"primary": "#6e2c52",
+			"secondary": "#1e6b70",
+			"accent": "#eab842",
+			"metal": "#d8aa4c",
+			"leather": "#5c3a24",
+			"wood": "#7a4e2d",
+			"face_mark": "#8c563a",
+		},
+		"stance": "idle_proud",
 		"base_style": "none",
 	},
 ]

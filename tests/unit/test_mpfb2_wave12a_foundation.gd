@@ -1,11 +1,11 @@
 extends GutTest
 
 ## Unit & integration tests for Wave 12A Foundation & Full Integration (Tickets 72 & 76):
-## 1. Manifest-driven lazy GarmentCatalog covering all 81 garments + 58 props (139 3D items)
+## 1. Manifest-driven lazy GarmentCatalog covering all 81 garments + 61 props (142 3D items)
 ## 2. 16-tile 4x4 UV2 face/skin marks atlas (1024x1024) x all 3 H4 face styles (stride 32, 10/16 IU)
 ## 3. 10 curated skin swatches (porcelain -> deep brown -> ebony + sage/slate-fae) & Colors UI fit
 ## 4. Combinable inclusive prop slots (ear_accessory, aid_body, aid_crutch_r/l) + aid combos
-## 5. 500-iteration Ethical Randomizer test asserting 0/500 aids across the full 139-item catalog
+## 5. 500-iteration Ethical Randomizer test asserting 0/500 aids across the full 142-item catalog
 
 const FACE_MARKS_ATLAS_PATH := "res://assets/materials/face_marks_atlas.png"
 const BODY_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
@@ -458,7 +458,7 @@ func test_ear_accessory_combines_with_face_accessory_and_migrates_legacy_earring
 
 func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() -> void:
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 58, "PropCatalog loads all 58 Wave 12A rigid props")
+	assert_eq(pcat.load_catalog(), 61, "PropCatalog loads all 61 props (58 rigid + 3 wheelchairs)")
 	for required_aid in [
 		"aid_insulin_pump",
 		"aid_forearm_crutch_r",
@@ -590,15 +590,15 @@ func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() ->
 	creator.cancel()
 
 
-# --- 5. 500-Iteration Ethical Randomizer Test across FULL 139-Item Catalog -------------------
+# --- 5. 500-Iteration Ethical Randomizer Test across FULL 142-Item Catalog -------------------
 
 
 func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iterations() -> void:
 	var moods: Variant = load(MOODS_PATH)
 
-	# Exercise the REAL full 139-item Wave 12B catalog (81 garments + 58 props) on disk!
+	# Exercise the REAL full 142-item Wave 13 catalog (81 garments + 61 props) on disk!
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 58, "full 58-prop catalog loaded for ethical randomizer test")
+	assert_eq(pcat.load_catalog(), 61, "full 61-prop catalog loaded for ethical randomizer test")
 	var gcat := GarmentCatalog.new()
 	assert_eq(gcat.load_catalog(), 81, "full 81-garment catalog loaded for ethical randomizer test")
 
@@ -614,8 +614,8 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 			real_garment_aid_ids[String(gm["id"])] = true
 	assert_gte(
 		real_aid_ids.size(),
-		9,
-		"real catalog declares >= 9 assistive props (canes, crutches, hearing, cochlear, pump, blindfold)"
+		12,
+		"real catalog declares >= 12 assistive props (3 chairs + canes, crutches, aids)"
 	)
 	assert_eq(
 		real_garment_aid_ids.size(),
@@ -682,7 +682,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 	assert_eq(
 		assistive_hits,
 		0,
-		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids across all 139 items"
+		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids across all 142 items"
 	)
 	assert_eq(
 		skin_seen.size(),
@@ -709,7 +709,7 @@ func test_rework1_hat_wizard_tuck_poncho_padding_aid_grounding_and_laugh_lines()
 	var gcat := GarmentCatalog.new()
 	assert_eq(gcat.load_catalog(), 81)
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 58)
+	assert_eq(pcat.load_catalog(), 61)
 
 	# 1. hat_wizard declares hair_mode == "tuck" (hides afro puffs/curly afro, keeps long/braids).
 	assert_eq(gcat.get_hair_mode("hat_wizard"), "tuck", "hat_wizard.json sets hair_mode = tuck")

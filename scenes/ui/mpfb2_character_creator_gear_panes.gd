@@ -9,7 +9,8 @@ extends RefCounted
 ##   Torso, Bottoms, Armor, Shoulders, Wrists & Gloves, Cloaks & Coats, unified Headgear, Footwear
 ## - Gear: SegmentPills sub-filter (All, Melee, Ranged, Arcane, Sci-Fi, Mobility & Aids) over
 ##   Main Hand (16), Off-Hand (8, auto-disabled with badge on 2H weapons), Back & Packs (7),
-##   Body & Medical Gear, bilateral Forearm Crutches, and single-sided L/R Arm & Leg Prosthetics
+##   Mobility Chair (3 animated wheelchairs), Body & Medical Gear, bilateral Forearm Crutches,
+##   and single-sided L/R Arm & Leg Prosthetics
 ##
 ## Loaded lazily by path from mpfb2_character_creator.gd (+0 boot_graph scripts; 0 theme bypasses).
 
@@ -75,9 +76,15 @@ const GEAR_FILTERS := [
 	[
 		&"mobility_aids",
 		"Mobility & Aids",
-		"Show walking canes, crutches, prosthetics, and medical body gear"
+		"Show mobility chairs, walking canes, crutches, prosthetics, and medical body gear"
 	],
 ]
+
+const MOBILITY_CHAIR_LABELS: Dictionary = {
+	"chair_wood_iron": "Wood & Iron Chair",
+	"chair_clockwork_brass": "Clockwork Brass Chair",
+	"chair_all_terrain": "All-Terrain Chair",
+}
 
 const RIGID_HEADGEAR_TAGS: Dictionary = {
 	"helm_open_sallet": ["armor"],
@@ -327,7 +334,7 @@ static func build_gear_pane(on_prop: Callable, on_garment: Callable = Callable()
 		["weapon_main", "Main Hand", false],
 		["weapon_offhand", "Off-Hand", false],
 		["back_item", "Back & Packs", false],
-		["mobility_chair", "Wheelchair", true],
+		["mobility_chair", "Mobility Chair", true],
 		["aid_body", "Body & Medical Gear", true],
 		["aid_crutch_r", "Right Crutch", true],
 		["aid_crutch_l", "Left Crutch", true],
@@ -473,10 +480,15 @@ static func _build_slot_section(
 	for item_v in items:
 		var item := item_v as Dictionary
 		var item_id := String(item.get("id", ""))
-		var item_label := String(item.get("label", item_id))
-		var tip := item_label
+		var full_label := String(item.get("label", item_id))
+		var item_label := (
+			String(MOBILITY_CHAIR_LABELS.get(item_id, full_label))
+			if slot_id == "mobility_chair"
+			else full_label
+		)
+		var tip := full_label
 		if annotate_two_handed and bool(item.get("two_handed", false)):
-			tip = "%s (Two-Handed)" % item_label
+			tip = "%s (Two-Handed)" % full_label
 		tiles.add_tile(StringName(item_id), item_label, "", tip)
 
 	tiles.selection_changed.connect(func(id: StringName) -> void: on_pick.call(String(id)))

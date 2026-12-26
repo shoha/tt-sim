@@ -108,6 +108,7 @@ var color_swatch_rows: Dictionary = {}
 var color_pickers: Dictionary = {}
 var stance_tiles: TileRow
 var base_tiles: TileRow
+var seated_stance_note: Label
 var surprise_button: Button
 var reset_body_button: Button
 
@@ -255,7 +256,7 @@ func select_tab(tab_id: StringName) -> void:
 		rail.select(tab_id)
 
 
-## Applies one of the 12 tabletop archetype templates.
+## Applies one of the 19 tabletop archetype templates.
 func pick_archetype(archetype_id: String) -> void:
 	var next := CharacterCreatorRecipe.from_archetype(archetype_id)
 	if not _name_edited:
@@ -738,6 +739,7 @@ func _build_stance_tab() -> Control:
 	var built: Dictionary = _panes().build_stance_pane(pick_stance, pick_base_style)
 	stance_tiles = built.stance_tiles
 	base_tiles = built.base_tiles
+	seated_stance_note = built.get("seated_stance_note") as Label
 	return built.pane as Control
 
 
@@ -843,6 +845,8 @@ func _sync_controls() -> void:
 
 	if stance_tiles != null:
 		stance_tiles.select(StringName(String(recipe.get("stance", ""))))
+	if seated_stance_note != null:
+		seated_stance_note.visible = CharacterCreatorRecipe.has_mobility_chair(recipe)
 	if base_tiles != null:
 		base_tiles.select(StringName(String(recipe.get("base_style", ""))))
 
