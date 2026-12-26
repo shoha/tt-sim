@@ -9,7 +9,7 @@ extends RefCounted
 ##   Torso, Bottoms, Armor, Shoulders, Wrists & Gloves, Cloaks & Coats, unified Headgear, Footwear
 ## - Gear: SegmentPills sub-filter (All, Melee, Ranged, Arcane, Sci-Fi, Mobility & Aids) over
 ##   Main Hand (16), Off-Hand (8, auto-disabled with badge on 2H weapons), Back & Packs (7),
-##   Body & Medical Gear, and bilateral Forearm Crutches
+##   Body & Medical Gear, bilateral Forearm Crutches, and single-sided L/R Arm & Leg Prosthetics
 ##
 ## Loaded lazily by path from mpfb2_character_creator.gd (+0 boot_graph scripts; 0 theme bypasses).
 
@@ -72,7 +72,11 @@ const GEAR_FILTERS := [
 	[&"ranged", "Ranged", "Show bows, carbines, and arrow quivers"],
 	[&"arcane", "Arcane", "Show staves, wands, orbs, grimoires, and arcane packs"],
 	[&"scifi", "Sci-Fi", "Show energy sabers and tactical pulse carbines"],
-	[&"mobility_aids", "Mobility & Aids", "Show walking canes, crutches, and medical body gear"],
+	[
+		&"mobility_aids",
+		"Mobility & Aids",
+		"Show walking canes, crutches, prosthetics, and medical body gear"
+	],
 ]
 
 const RIGID_HEADGEAR_TAGS: Dictionary = {
@@ -366,10 +370,10 @@ static func build_gear_pane(on_prop: Callable, on_garment: Callable = Callable()
 
 	if on_garment.is_valid():
 		for pspec in [
-			["prosthetic_arm_l", "Left Arm Prosthetic"],
 			["prosthetic_arm_r", "Right Arm Prosthetic"],
-			["prosthetic_leg_l", "Left Leg Prosthetic"],
+			["prosthetic_arm_l", "Left Arm Prosthetic"],
 			["prosthetic_leg_r", "Right Leg Prosthetic"],
+			["prosthetic_leg_l", "Left Leg Prosthetic"],
 		]:
 			var psid := String(pspec[0])
 			var ptitle := String(pspec[1])

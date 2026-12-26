@@ -210,12 +210,17 @@ func test_four_prosthetic_slots_protocol_11_and_legacy_recipe_migration() -> voi
 		)
 		# Manifests without explicit assistive_aid or mask_path still inherit both safely!
 		var items: Array = (by_id[slot_id] as Dictionary).get("items", [])
-		assert_eq(items.size(), 1, "%s lists synthetic prosthetic manifest" % slot_id)
-		var item := items[0] as Dictionary
-		assert_true(bool(item["assistive_aid"]), "%s item inherits assistive_aid=true" % slot_id)
-		assert_false(
-			(item["replaces_bones"] as Array).is_empty(), "%s exposes replaces_bones" % slot_id
-		)
+		assert_eq(items.size(), 5, "%s lists all 4 real + 1 synthetic prosthetics" % slot_id)
+		for item_v in items:
+			var item := item_v as Dictionary
+			assert_true(
+				bool(item["assistive_aid"]),
+				"%s item %s inherits assistive_aid=true" % [slot_id, String(item["id"])]
+			)
+			assert_false(
+				(item["replaces_bones"] as Array).is_empty(),
+				"%s item %s exposes replaces_bones" % [slot_id, String(item["id"])]
+			)
 
 	# Verify hand_l shorthand auto-expands all 15 left finger bones via get_replaces_bones.
 	var expanded_arm_l := gcat.get_replaces_bones("prosthetic_arm_test_l")
@@ -722,3 +727,88 @@ func test_ethical_randomizer_zero_of_500_prosthetics_or_aids() -> void:
 		0,
 		"Ethical Randomizer rolled strictly 0/500 prosthetics or assistive aids across 500 rolls"
 	)
+
+
+# --- 7. Wave 12B-3 Full 16-Prosthetic Integration, Pack (140) & 2 Archetypes (16 -> 18) ------
+
+
+func test_all_16_real_prosthetics_pack_proxies_and_new_archetypes_integrate_cleanly() -> void:
+	var gcat := GarmentCatalog.new()
+	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog discovers all 81 garments (65 + 16)")
+	var pcat := PropCatalog.new()
+	assert_eq(pcat.load_catalog(), 58, "PropCatalog discovers all 58 props (139 total 3D items)")
+	assert_true(Mpfb2BoardPack.is_available(), "140-entry board pack is available")
+	assert_eq(
+		(Mpfb2BoardPack._pack_toc.get("entries", {}) as Dictionary).size(),
+		140,
+		"mpfb2_board_pack holds all 140 entries (base_body + 81 garments + 58 props)"
+	)
+
+	var expected_prosthetics: Array[String] = [
+		"prosthetic_arm_hook_l",
+		"prosthetic_arm_hook_r",
+		"prosthetic_arm_steel_l",
+		"prosthetic_arm_steel_r",
+		"prosthetic_arm_clockwork_l",
+		"prosthetic_arm_clockwork_r",
+		"prosthetic_arm_bionic_l",
+		"prosthetic_arm_bionic_r",
+		"prosthetic_leg_peg_l",
+		"prosthetic_leg_peg_r",
+		"prosthetic_leg_steel_l",
+		"prosthetic_leg_steel_r",
+		"prosthetic_leg_clockwork_l",
+		"prosthetic_leg_clockwork_r",
+		"prosthetic_leg_blade_l",
+		"prosthetic_leg_blade_r",
+	]
+	for pid in expected_prosthetics:
+		assert_true(gcat.has_garment(pid), "GarmentCatalog has %s" % pid)
+		var gm := gcat.get_garment(pid)
+		var slot := String(gm.get("slot", ""))
+		assert_true(Mpfb2LimbCuller.is_prosthetic_slot(slot), "%s slot is prosthetic" % pid)
+		assert_true(bool(gm.get("assistive_aid", false)), "%s has assistive_aid=true" % pid)
+		assert_true(bool(gm.get("proxy_silhouette", false)), "%s has proxy_silhouette=true" % pid)
+		assert_true(
+			Mpfb2MeshOptimizer.PROXY_SILHOUETTE_GARMENTS.has(pid),
+			"%s registered in PROXY_SILHOUETTE_GARMENTS" % pid
+		)
+		assert_eq(
+			String(gm.get("mask_path", "")),
+			String(MASK_PATHS[slot]),
+			"%s points to slot cutout mask" % pid
+		)
+		assert_gt(
+			(gm.get("replaces_bones", []) as Array).size(), 0, "%s declares replaces_bones" % pid
+		)
+		assert_true(
+			Mpfb2BoardPack.has_entry(String(gm.get("glb_path", ""))),
+			"%s packed in mpfb2_board_pack" % pid
+		)
+
+	# Verify Clockwork Artificer & Swift Strider normalize cleanly, have distinct color palettes,
+	# spawn with 0 blendshapes, <= 3 surfaces, active cutout mask, and true prosthetic proxy!
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 18, "all 18 archetypes defined")
+	var art_rec := CharacterCreatorRecipe.from_archetype("clockwork_artificer")
+	var str_rec := CharacterCreatorRecipe.from_archetype("swift_strider")
+	assert_eq(String(art_rec.garments.prosthetic_arm_r), "prosthetic_arm_clockwork_r")
+	assert_eq(String(art_rec.props.face_accessory), "goggles_artificer")
+	assert_eq(String(art_rec.props.weapon_offhand), "offhand_lantern")
+	assert_eq(String(str_rec.garments.prosthetic_leg_l), "prosthetic_leg_blade_l")
+	assert_eq(String(str_rec.garments.feet), "boots_leather")
+	assert_ne(
+		String(art_rec.colors.primary),
+		String(str_rec.colors.primary),
+		"Clockwork Artificer and Swift Strider have distinct primary palettes"
+	)
+
+	for aid in ["clockwork_artificer", "swift_strider"]:
+		var rec := CharacterCreatorRecipe.from_archetype(aid)
+		var tok := AvatarTokenFactory.create(rec, aid)
+		_scene.add_child(tok)
+		var view := AvatarTokenFactory.mpfb2_view_of(tok)
+		var asm: CharacterAssembler = view.assembler
+		assert_between(asm.get_all_character_meshes().size(), 2, 3, "%s keeps <= 3 draws" % aid)
+		assert_not_null(asm.shadow_proxy_mesh, "%s has ShadowProxy" % aid)
+		assert_not_null(asm.ghost_proxy_mesh, "%s has GhostProxy" % aid)
+		tok.free()

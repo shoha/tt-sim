@@ -212,32 +212,56 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"id": "prosthetic_arm_l",
-		"label": "Left Arm Prosthetic",
-		"optional": true,
-		"assistive_aid": true,
-		"items": [],
-	},
-	{
 		"id": "prosthetic_arm_r",
 		"label": "Right Arm Prosthetic",
 		"optional": true,
 		"assistive_aid": true,
-		"items": [],
+		"items":
+		[
+			{"id": "prosthetic_arm_hook_r", "label": "Wood & Iron Hook"},
+			{"id": "prosthetic_arm_steel_r", "label": "Forged Steel"},
+			{"id": "prosthetic_arm_clockwork_r", "label": "Clockwork Brass"},
+			{"id": "prosthetic_arm_bionic_r", "label": "Carbon Bionic"},
+		],
 	},
 	{
-		"id": "prosthetic_leg_l",
-		"label": "Left Leg Prosthetic",
+		"id": "prosthetic_arm_l",
+		"label": "Left Arm Prosthetic",
 		"optional": true,
 		"assistive_aid": true,
-		"items": [],
+		"items":
+		[
+			{"id": "prosthetic_arm_hook_l", "label": "Wood & Iron Hook"},
+			{"id": "prosthetic_arm_steel_l", "label": "Forged Steel"},
+			{"id": "prosthetic_arm_clockwork_l", "label": "Clockwork Brass"},
+			{"id": "prosthetic_arm_bionic_l", "label": "Carbon Bionic"},
+		],
 	},
 	{
 		"id": "prosthetic_leg_r",
 		"label": "Right Leg Prosthetic",
 		"optional": true,
 		"assistive_aid": true,
-		"items": [],
+		"items":
+		[
+			{"id": "prosthetic_leg_peg_r", "label": "Carved Peg Leg"},
+			{"id": "prosthetic_leg_steel_r", "label": "Forged Steel"},
+			{"id": "prosthetic_leg_clockwork_r", "label": "Clockwork Brass"},
+			{"id": "prosthetic_leg_blade_r", "label": "Running Blade"},
+		],
+	},
+	{
+		"id": "prosthetic_leg_l",
+		"label": "Left Leg Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items":
+		[
+			{"id": "prosthetic_leg_peg_l", "label": "Carved Peg Leg"},
+			{"id": "prosthetic_leg_steel_l", "label": "Forged Steel"},
+			{"id": "prosthetic_leg_clockwork_l", "label": "Clockwork Brass"},
+			{"id": "prosthetic_leg_blade_l", "label": "Running Blade"},
+		],
 	},
 ]
 

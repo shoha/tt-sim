@@ -52,6 +52,22 @@ const PROXY_SILHOUETTE_GARMENTS: Dictionary = {
 	"head_turban": 260,
 	"head_dastar": 260,
 	"head_headwrap": 280,
+	"prosthetic_arm_hook_l": 220,
+	"prosthetic_arm_hook_r": 220,
+	"prosthetic_arm_steel_l": 240,
+	"prosthetic_arm_steel_r": 240,
+	"prosthetic_arm_clockwork_l": 240,
+	"prosthetic_arm_clockwork_r": 240,
+	"prosthetic_arm_bionic_l": 240,
+	"prosthetic_arm_bionic_r": 240,
+	"prosthetic_leg_peg_l": 210,
+	"prosthetic_leg_peg_r": 210,
+	"prosthetic_leg_steel_l": 220,
+	"prosthetic_leg_steel_r": 220,
+	"prosthetic_leg_clockwork_l": 230,
+	"prosthetic_leg_clockwork_r": 230,
+	"prosthetic_leg_blade_l": 220,
+	"prosthetic_leg_blade_r": 220,
 }
 const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950
