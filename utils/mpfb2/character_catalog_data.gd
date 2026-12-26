@@ -211,7 +211,51 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 			},
 		],
 	},
+	{
+		"id": "prosthetic_arm_l",
+		"label": "Left Arm Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items": [],
+	},
+	{
+		"id": "prosthetic_arm_r",
+		"label": "Right Arm Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items": [],
+	},
+	{
+		"id": "prosthetic_leg_l",
+		"label": "Left Leg Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items": [],
+	},
+	{
+		"id": "prosthetic_leg_r",
+		"label": "Right Leg Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items": [],
+	},
 ]
+
+## Skinned single-sided L/R prosthetic garment slots (Wave 12B).
+const PROSTHETIC_SLOT_IDS: PackedStringArray = [
+	"prosthetic_arm_l",
+	"prosthetic_arm_r",
+	"prosthetic_leg_l",
+	"prosthetic_leg_r",
+]
+
+## Shared 512x512 L8 UV0 cutout masks for single-sided L/R prosthetics (0% pairwise overlap).
+const PROSTHETIC_MASK_PATHS: Dictionary = {
+	"prosthetic_arm_l": "res://assets/materials/prosthetic_masks/mask_cutout_arm_l.png",
+	"prosthetic_arm_r": "res://assets/materials/prosthetic_masks/mask_cutout_arm_r.png",
+	"prosthetic_leg_l": "res://assets/materials/prosthetic_masks/mask_cutout_leg_l.png",
+	"prosthetic_leg_r": "res://assets/materials/prosthetic_masks/mask_cutout_leg_r.png",
+}
 
 ## Rigid 1-bone prop slot definitions (items are merged dynamically from PropCatalog).
 const PROP_SLOTS: Array[Dictionary] = [

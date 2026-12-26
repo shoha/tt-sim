@@ -59,6 +59,7 @@ static var _live_lod1_refs: Dictionary = {}  # lod_key -> WeakRef(ArrayMesh)
 static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh (bounded hot LRU)
 static var _live_proxy_refs: Dictionary = {}  # proxy_key -> WeakRef(ArrayMesh)
 static var _live_hood_hair_cache: Dictionary = {}  # "hair_glb|hood_glb" -> Array[Mesh]
+static var _live_culled_garment_cache: Dictionary = {}  # "glb|rb_sig" -> Array[Mesh]
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -89,6 +90,7 @@ static func release_live_creator_templates() -> void:
 	_base_live_templates.clear()
 	_garment_live_templates.clear()
 	_live_hood_hair_cache.clear()
+	_live_culled_garment_cache.clear()
 
 
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
@@ -99,6 +101,7 @@ static func clear_caches() -> void:
 	_garment_templates.clear()
 	_garment_live_templates.clear()
 	_live_hood_hair_cache.clear()
+	_live_culled_garment_cache.clear()
 	_cpu_surface_cache.clear()
 	_sparse_decoded_lru.clear()
 	_proxy_topo_cache.clear()
@@ -891,6 +894,39 @@ static func get_or_build_live_hood_clipped_hair_meshes(
 			clipped.append(Mpfb2HoodHairClipper.clip_live_mesh(src_mesh, hood_frame))
 	_live_hood_hair_cache[key] = clipped
 	return clipped.duplicate()
+
+
+## Returns or builds cached live 50-blendshape garment meshes with replaced-limb triangles
+## culled for Character Creator preview (`keep_live_morphs = true`), preserving every morph
+## target on kept vertices while leaving the opposite organic limb's clothing 100% intact.
+static func get_or_build_live_limb_culled_garment_meshes(
+	garment_glb_path: String, replaced_info: Dictionary, skeleton: Skeleton3D
+) -> Array[Mesh]:
+	var sig := String(replaced_info.get("signature", ""))
+	if garment_glb_path.is_empty() or sig.is_empty() or skeleton == null:
+		return []
+	var key := "%s|%s" % [garment_glb_path, sig]
+	if _live_culled_garment_cache.has(key):
+		return (_live_culled_garment_cache[key] as Array[Mesh]).duplicate()
+
+	var tpl := get_garment_template(garment_glb_path, true)
+	if tpl.is_empty():
+		return []
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+	var culled: Array[Mesh] = []
+	for entry_v in tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var src_mesh := entry.get("mesh") as Mesh
+		if src_mesh == null:
+			continue
+		var skin_binds: Array = entry.get("skin_binds", []) as Array
+		culled.append(
+			Mpfb2LimbCuller.cull_garment_mesh_for_replaced_bones(
+				src_mesh, skin_binds, bone_map, replaced_info
+			)
+		)
+	_live_culled_garment_cache[key] = culled
+	return culled.duplicate()
 
 
 ## Loads and caches a garment's meshes, pre-resolved bone-name skin binds, and materials.
