@@ -37,8 +37,6 @@ const SCALE_MIN := 0.25
 const SCALE_MAX := 2.0
 
 static var _quad_mesh: ArrayMesh = null
-static var _shadow_proxy_mesh: ArrayMesh = null
-static var _shadow_proxy_mat: StandardMaterial3D = null
 ## Process-wide cache of baked/loaded archetype records keyed by "<species>:<0|1>".
 static var _session_cache: Dictionary = {}
 
@@ -67,6 +65,8 @@ var tactical_shadows_active := false
 var trunk_shadow_active := false
 ## Whether bare-winter limb ribbon shadows are dropped past TACTICAL_BARE_LIMB_CUTOFF_M.
 var bare_limbs_dropped := false
+## Whether wood limb ribbons (`nodes[1]`) currently use the discard-free TREE_FAST material.
+var fast_limbs_active := false
 ## Tactical small-solid shadow-caster gate (>= 48 m, 6% hysteresis) on large maps.
 var solids_shadow := PainterSolidsShadow.new()
 ## The shared impostor ShaderMaterial (synced with PainterTrees._all_materials()).
@@ -98,13 +98,13 @@ var _trunk_shadow_dirty := true
 var _cells_shadow_dirty := true
 var _needs_prepare := true
 var _needs_prepare_bushes := true
+var _fast_limb_mat: ShaderMaterial = null
 
 
 ## Clears the process-wide baked atlas cache (called by PainterStateReset between test scripts).
 static func clear_cache() -> void:
 	_session_cache.clear()
-	_shadow_proxy_mesh = null
-	_shadow_proxy_mat = null
+	PainterTreeFast.clear_proxy_cache()
 
 
 ## Shared unit quad mesh (LAYOUT_TREE: vertex, uv, uv2, index) centered on the billboard.
@@ -133,65 +133,11 @@ static func quad_mesh() -> ArrayMesh:
 ## Shared 8-triangle unit octahedron used for full-board overview crown shadow proxies (245x fewer
 ## triangles than multi-ellipsoid crown shadow twins while preserving directional canopy shadows).
 static func shadow_proxy_mesh() -> ArrayMesh:
-	if _shadow_proxy_mesh != null:
-		return _shadow_proxy_mesh
-	var a: Array = []
-	a.resize(Mesh.ARRAY_MAX)
-	var verts := PackedVector3Array(
-		[
-			Vector3(0.0, 1.0, 0.0),
-			Vector3(1.0, 0.0, 0.0),
-			Vector3(0.0, 0.0, 1.0),
-			Vector3(-1.0, 0.0, 0.0),
-			Vector3(0.0, 0.0, -1.0),
-			Vector3(0.0, -1.0, 0.0),
-		]
-	)
-	a[Mesh.ARRAY_VERTEX] = verts
-	a[Mesh.ARRAY_NORMAL] = verts
-	a[Mesh.ARRAY_INDEX] = PackedInt32Array(
-		[
-			0,
-			1,
-			2,
-			0,
-			2,
-			3,
-			0,
-			3,
-			4,
-			0,
-			4,
-			1,
-			5,
-			2,
-			1,
-			5,
-			3,
-			2,
-			5,
-			4,
-			3,
-			5,
-			1,
-			4,
-		]
-	)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
-	_shadow_proxy_mesh = mesh
-	return _shadow_proxy_mesh
+	return PainterTreeFast.shadow_proxy_mesh()
 
 
 static func _shadow_proxy_material() -> StandardMaterial3D:
-	if _shadow_proxy_mat != null:
-		return _shadow_proxy_mat
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_BACK
-	_shadow_proxy_mat = m
-	return _shadow_proxy_mat
+	return PainterTreeFast.shadow_proxy_material()
 
 
 ## Creates the impostor ShaderMaterial copying base tree uniforms from `source` (block-in slot 0).
@@ -304,6 +250,8 @@ func prepare_for_camera(
 ) -> bool:
 	_bare = bare
 	_map_extent_m = map_extent_of(trees_host)
+	if fast_limbs_active and _fast_limb_mat != null and trees_host.materials().size() > 1:
+		PainterTreeFast.sync_limb_material(_fast_limb_mat, trees_host.materials()[1])
 	if (
 		enabled
 		and _map_extent_m >= ShadowCascades.OVERVIEW_LARGE_MAP_MIN_M
@@ -812,12 +760,16 @@ func update_zoom(
 		and _bare
 		and PainterTreeFast.should_drop_bare_limb_shadows(camera, bare_limbs_dropped)
 	)
+	var use_fast_limbs := PainterTreeFast.should_use_fast_limbs(
+		enabled, is_ortho, _bare, fade_active
+	)
 	overview_shadows_gated = gate_overview
 	sparse_shadows_thinned = thin_sparse
 	shadow_proxy_active = use_proxy
 	tactical_shadows_active = use_tactical
 	trunk_shadow_active = use_trunk_proxy
 	bare_limbs_dropped = drop_bare_limbs
+	fast_limbs_active = use_fast_limbs
 	_applied_bare = _bare
 	var cells_dirty := _cells_shadow_dirty
 	_cells_shadow_dirty = false
@@ -839,9 +791,13 @@ func update_zoom(
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			)
 			tgi.visible = use_trunk_proxy
-	var full_mat: ShaderMaterial = (
-		trees_host.materials()[0] if not trees_host.materials().is_empty() else null
-	)
+	var mats := trees_host.materials()
+	var full_mat: ShaderMaterial = mats[0] if not mats.is_empty() else null
+	var limb_full: ShaderMaterial = mats[1] if mats.size() > 1 else null
+	if use_fast_limbs and limb_full != null:
+		if _fast_limb_mat == null:
+			_fast_limb_mat = PainterTreeFast.make_limb_material(limb_full)
+		PainterTreeFast.sync_limb_material(_fast_limb_mat, limb_full)
 	var fast_mat: ShaderMaterial = trees_host.fast_material
 	var use_fast_twin := gate_overview or use_tactical
 	for cell: Vector2i in trees_host.cells:
@@ -869,6 +825,7 @@ func update_zoom(
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				)
 				limb.visible = true
+			PainterTreeFast.set_limb_material(nodes, use_fast_limbs, _fast_limb_mat, limb_full)
 		for k in range(2, 5):
 			if nodes[k] != null and is_instance_valid(nodes[k]):
 				(nodes[k] as Node3D).visible = (
@@ -905,7 +862,11 @@ func update_zoom(
 func needs_take_sync(bush: bool) -> bool:
 	return (
 		enabled
-		and ((not bush and has_any_atlas()) or tactical_shadows_active or trunk_shadow_active)
+		and (
+			(not bush and (has_any_atlas() or fast_limbs_active))
+			or tactical_shadows_active
+			or trunk_shadow_active
+		)
 	)
 
 
@@ -922,6 +883,7 @@ func has_active_state() -> bool:
 		or tactical_shadows_active
 		or trunk_shadow_active
 		or bare_limbs_dropped
+		or fast_limbs_active
 		or solids_shadow.active
 	)
 
@@ -1018,6 +980,11 @@ func needs_zoom_update(camera: Camera3D, fade_active: bool = false) -> bool:
 	)
 	if want_bare_drop != bare_limbs_dropped:
 		return true
+	var want_fast_limbs := PainterTreeFast.should_use_fast_limbs(
+		enabled, is_ortho, _bare, fade_active
+	)
+	if want_fast_limbs != fast_limbs_active or (want_fast_limbs and _cells_shadow_dirty):
+		return true
 	return solids_shadow.needs_update(_map_extent_m, camera, fade_active or not enabled)
 
 
@@ -1105,6 +1072,8 @@ func release_nodes() -> void:
 	tactical_shadows_active = false
 	trunk_shadow_active = false
 	bare_limbs_dropped = false
+	fast_limbs_active = false
+	_fast_limb_mat = null
 	_applied_bare = false
 	_map_extent_m = 0.0
 	_trunk_shadow_dirty = true

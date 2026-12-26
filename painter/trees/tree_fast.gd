@@ -39,6 +39,75 @@ const TACTICAL_BARE_LIMB_CUTOFF_M := 48.0
 const TACTICAL_BARE_LIMB_EXIT_M := TACTICAL_BARE_LIMB_CUTOFF_M * (1.0 - OVERVIEW_SHADOW_HYSTERESIS)
 const _META_FULL_SHADOW_MM := &"tactical_full_shadow_mm"
 const _META_LOW_SHADOW_MM := &"tactical_low_shadow_mm"
+## Uniforms mirrored from PainterTrees.materials()[1] onto the discard-free TREE_FAST limb
+## material so retone(), table updates, and water give-way stay in step without coupling
+## PainterTrees._all_materials().
+const _LIMB_SYNC_PARAMS: Array[StringName] = [
+	&"palette",
+	&"role_params",
+	&"mass_tex",
+	&"tree_tex",
+	&"row_map",
+	&"occ_tex",
+	&"crown_occ",
+	&"leaf_fall",
+	&"haze_col17",
+	&"tone_lo",
+	&"tone_hi",
+	&"cut_amp",
+	&"cast_amount",
+	&"deposit",
+	&"lod_level",
+	&"water_clock",
+]
+
+static var _shadow_proxy_mesh: ArrayMesh = null
+static var _shadow_proxy_mat: StandardMaterial3D = null
+
+
+## Clears cached overview shadow proxy resources (called from PainterTreeImpostor.clear_cache).
+static func clear_proxy_cache() -> void:
+	_shadow_proxy_mesh = null
+	_shadow_proxy_mat = null
+
+
+## Shared 8-triangle unit octahedron used for full-board overview crown shadow proxies.
+static func shadow_proxy_mesh() -> ArrayMesh:
+	if _shadow_proxy_mesh != null:
+		return _shadow_proxy_mesh
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	var verts := PackedVector3Array(
+		[
+			Vector3(0.0, 1.0, 0.0),
+			Vector3(1.0, 0.0, 0.0),
+			Vector3(0.0, 0.0, 1.0),
+			Vector3(-1.0, 0.0, 0.0),
+			Vector3(0.0, 0.0, -1.0),
+			Vector3(0.0, -1.0, 0.0),
+		]
+	)
+	a[Mesh.ARRAY_VERTEX] = verts
+	a[Mesh.ARRAY_NORMAL] = verts
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array(
+		[0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1, 5, 2, 1, 5, 3, 2, 5, 4, 3, 5, 1, 4]
+	)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
+	_shadow_proxy_mesh = mesh
+	return _shadow_proxy_mesh
+
+
+## Shared unshaded back-face-culled material for low-poly crown & trunk shadow proxies.
+static func shadow_proxy_material() -> StandardMaterial3D:
+	if _shadow_proxy_mat != null:
+		return _shadow_proxy_mat
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	_shadow_proxy_mat = m
+	return _shadow_proxy_mat
 
 
 ## The shader the camera masses draw with: the discard-free variant, or (`fading`, a canopy fade is
@@ -203,3 +272,47 @@ static func set_shadow_twin_state(
 	else:
 		twin.visible = false
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Whether wood limb ribbons (`nodes[1]`) should draw with the discard-free TREE_FAST shader
+## (in-leaf orthographic views with no canopy fade active; bare winter keeps full snow-overhang
+## and twig-break discards). Pure.
+static func should_use_fast_limbs(
+	is_enabled: bool, is_ortho: bool, is_bare: bool, fade_active: bool
+) -> bool:
+	return is_enabled and is_ortho and not is_bare and not fade_active
+
+
+## Builds a discard-free TREE_FAST limb material copying `source` (PainterTrees.materials()[1]:
+## `kind10 = 1.0`, `cast_tint = BARK_CAST_TINT`, and all shared tree uniforms).
+static func make_limb_material(source: ShaderMaterial) -> ShaderMaterial:
+	var fast := source.duplicate() as ShaderMaterial
+	fast.shader = load(SHADER) as Shader
+	fast.set_shader_parameter(&"fast_look", true)
+	for meta: StringName in source.get_meta_list():
+		fast.set_meta(meta, source.get_meta(meta))
+	return fast
+
+
+## Mirrors dynamic tone/table/clock uniforms from `source` (`materials()[1]`) onto `fast_limb`
+## when any value has changed.
+static func sync_limb_material(fast_limb: ShaderMaterial, source: ShaderMaterial) -> void:
+	if fast_limb == null or source == null:
+		return
+	for param: StringName in _LIMB_SYNC_PARAMS:
+		var want: Variant = source.get_shader_parameter(param)
+		if fast_limb.get_shader_parameter(param) != want:
+			fast_limb.set_shader_parameter(param, want)
+
+
+## Assigns the discard-free `fast_limb` or full `full_limb` material onto a tree cell's limb
+## ribbon node (`nodes[1]`).
+static func set_limb_material(
+	nodes: Array, use_fast: bool, fast_limb: ShaderMaterial, full_limb: ShaderMaterial
+) -> void:
+	if nodes.size() < 2 or nodes[1] == null or not is_instance_valid(nodes[1]):
+		return
+	var want: ShaderMaterial = fast_limb if (use_fast and fast_limb != null) else full_limb
+	var limb := nodes[1] as GeometryInstance3D
+	if want != null and limb.material_override != want:
+		limb.material_override = want

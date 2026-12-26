@@ -418,7 +418,12 @@ void vertex() {
 				sa *= (1.0 - 0.75 * twig) * (1.0 - smoothstep(0.82, 1.0, along));
 			}
 			bool drift = stem && snow_drift19 > 0.0 && limb_snow17 > 0.0 && deposit > 0.0 && h19 < snow_drift19 * 2.2;
+#ifdef TREE_FAST
+			// Discard-free limb variant draws exact radius width without fragment margin trimming.
+			float marg = 1.0;
+#else
 			float marg = 1.4 + (sa > 0.0 ? snow_over19 * 1.5 : 0.0) + (drift ? 0.8 : 0.0);
+#endif
 			float xa = (UV.x * 2.0 - 1.0) * marg;
 			p = pos + (latw * (xa * rr) + vcw * rr) * m3w;
 			n = normalize(vcw * m3w);
@@ -441,90 +446,6 @@ void vertex() {
 			wood_fn = vec3(along * max(h0.x, 0.05), along, pf.w);
 			wood_form = 2.0 + twig + (capd ? 2.0 : 0.0);
 			wood_axis = wc;
-		}
-	} else if (idx < int(t0.w + 0.5) && (INSTANCE_CUSTOM.z < 0.5 || idx < int(INSTANCE_CUSTOM.z + 0.5))) {
-		vec4 sg = mt(base + int(t1.x + 0.5) + idx, layer);
-		int hdr = base + int(sg.x + 0.5);
-		vec4 h0 = mt(hdr, layer);
-		vec4 h1 = mt(hdr + 1, layer);
-		int np = int(h1.x + 0.5);
-		int hfl = int(h1.y + 0.5);
-		int pi = int(sg.y + 0.5) + int(UV.y + 0.5);
-		vec4 pc = mt(hdr + 2 + pi, layer);
-		vec4 pp = mt(hdr + 2 + max(pi - 1, 0), layer);
-		vec4 pn = mt(hdr + 2 + min(pi + 1, np - 1), layer);
-		vec4 pf = mt(hdr + 2, layer);
-		// Round 17 (bare-limb): a bare tree is drawn down to its main branches; the finest twigs go.
-		bool bare17 = texelFetch(role_params, ivec2(int(row_of(0.0, inst) + 0.5), 6), 0).z > 0.5;
-		alive = pf.w >= max(min_r10, bare17 ? bare_limb17 : 0.0);
-		// Round 18 (limb-wide, limb-px, limb-taper, limb-far): a bare tree in a painter's hand. Fewer
-		// limbs (the cut rises with distance), each wider than grown, never under a least width on
-		// screen, narrowing strongly to its tip.
-		float px18 = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		bool paint18 = bare17 && limb_wide18 > 0.0;
-		float rr18 = pc.w;
-		if (paint18) {
-			alive = pf.w >= limb_cut18(px18);
-			rr18 = limb_r18(pc.w, pf.w, float(pi) / float(max(np - 1, 1)), px18);
-		}
-		vec3 tg = normalize(pn.xyz - pp.xyz);
-		vec3 ref = abs(tg.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-		vec3 b1 = normalize(cross(tg, ref));
-		vec3 b2 = normalize(cross(tg, b1));
-		float ang = UV.x * 6.2832;
-		if ((fix & 2) != 0) {
-			vec3 wc = (MODEL_MATRIX * vec4(pc.xyz, 1.0)).xyz;
-			vec3 vcw = PROJECTION_MATRIX[3][3] == 0.0 ? normalize(INV_VIEW_MATRIX[3].xyz - wc) : normalize(INV_VIEW_MATRIX[2].xyz);
-			vec3 vc = vcw * mat3(MODEL_MATRIX);
-			vec3 lat = cross(tg, vc);
-			if (dot(lat, lat) > 1e-4) {
-				b1 = -normalize(lat);
-				b2 = normalize(cross(tg, b1));
-			}
-		}
-		n = b1 * cos(ang) + b2 * sin(ang);
-		float flare = pi == 0 ? 1.5 : 1.0;
-		if ((fix & 1) != 0 && (hfl & 8) == 0) {
-			flare = 1.0;
-		}
-		p = pc.xyz + n * rr18 * flare;
-		v_tg = normalize(mat3(MODEL_MATRIX) * tg);
-		v_lr = rr18;
-		if (limb_snow17 > 0.0 && deposit > 0.0) {
-			// Round 17 (limb-snow): snow lies along the upper side of a limb as one ridge. The limb's
-			// outline swells on its up side by the snow's depth, and the fragment stage draws that
-			// side in the snow's tones. How much: by how level the limb is; more in the crotch where
-			// a limb leaves its parent and on the end of a stub or a broken top.
-			mat3 m3s = mat3(MODEL_MATRIX);
-			vec3 wcs = (MODEL_MATRIX * vec4(pc.xyz, 1.0)).xyz;
-			// Round 18: lumps and ridges (snow_amt18), a heap in every fork, a cap on a stub's end;
-			// deeper (snow-lump of the painted radius), and it overhangs (snow_bnd18).
-			float h18 = wcs.y - MODEL_MATRIX[3].y;
-			float sa = snow_amt18(v_tg, wcs, h18);
-			float lie17 = 1.0 - abs(v_tg.y);
-			if (pi == 0 && (hfl & 8) == 0) {
-				sa = max(sa, 1.25 * limb_snow17 * deposit * smoothstep(0.04, 0.3, lie17) * smoothstep(0.4, 0.9, h18));
-			}
-			if (pi == np - 1 && pc.w > 0.028) {
-				sa = max(sa, 1.1 * limb_snow17 * deposit * smoothstep(0.04, 0.3, lie17));
-			}
-			vec3 upw = snow_up17(v_tg);
-			float sc = dot(normalize(m3s * n), upw);
-			float deep = snow_deep18(rr18, sa, px18) * max(sc, 0.0);
-			p += (upw * m3s) * (deep / max(dot(m3s[1], m3s[1]), 0.0001));
-			v_snow = vec3(sc, sa, (hfl & 8) != 0 ? 1.0 : 0.0);
-		}
-		v_bseed = fract(h1.w * 0.01371);
-		v_rise = t3.w > 0.5 ? max((t3.y - t4.y) * 0.62, 0.8) : 1000.0;
-		fnv = n;
-		role = 1.0;
-		wphase = h0.y;
-		ww_v = h0.z;
-		under = (hfl & 2) != 0 ? 1.0 : 0.0;
-		if ((hfl & 4) != 0) {
-			float fa = pow(clamp(distance(p, pf.xyz) / max(h0.x, 0.01), 0.0, 1.0), 1.5);
-			ww_v = mix(h0.z, h0.w, fa);
-			rho_v = clamp(length((p - t3.xyz) / t4.xyz), 0.0, 1.0) * fa;
 		}
 	}
 
@@ -788,6 +709,29 @@ void fragment() {
 				discard;
 			}
 		}
+		w_n = normalize(w_lat * an + frn * sqrt(max(1.0 - an * an, 0.0)) + vec3(0.0, 1e-5, 0.0));
+	}
+#endif
+#ifdef TREE_FAST
+	// Discard-free limb shading path for in-leaf tabletop views: computes the exact cylindrical
+	// limb normal, coordinates, and bark pattern inputs without any fragment discard so Forward+
+	// keeps early-Z / HSR enabled for wood limbs as well as crown masses.
+	if (wood) {
+		bool w_cap = v_form > 3.5;
+		w_twig = clamp(v_form - (w_cap ? 4.0 : 2.0), 0.0, 1.0);
+		w_a = v_snow.x;
+		w_s = v_fn.x;
+		w_sa = v_snow.y;
+		w_sd = v_bseed * 53.0;
+		w_wl = max(v_fn.z * 5.0, 0.1);
+		w_px = v_fn.z * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y / (PROJECTION_MATRIX[3][3] == 0.0 ? max(distance(INV_VIEW_MATRIX[3].xyz, v_wp), 0.1) : 1.0);
+		vec3 tgw = normalize(v_tg);
+		vec3 vcw = PROJECTION_MATRIX[3][3] == 0.0 ? normalize(INV_VIEW_MATRIX[3].xyz - v_wp) : normalize(INV_VIEW_MATRIX[2].xyz);
+		w_lat = cross(tgw, vcw);
+		w_lat = dot(w_lat, w_lat) > 1e-5 ? normalize(w_lat) : normalize(INV_VIEW_MATRIX[0].xyz);
+		vec3 frn = cross(w_lat, tgw);
+		w_up = snow_up17(tgw);
+		float an = clamp(w_a, -1.0, 1.0);
 		w_n = normalize(w_lat * an + frn * sqrt(max(1.0 - an * an, 0.0)) + vec3(0.0, 1e-5, 0.0));
 	}
 #endif

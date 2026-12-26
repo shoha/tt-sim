@@ -1710,15 +1710,21 @@ void vertex() {
 	VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep((MODEL_MATRIX * vec4(foot.x, VERTEX.y, foot.y, 1.0)).xyz));
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wy = wp.y;
-	// Toward the eye along the pixel's ray (an orthographic camera's is its direction): the
-	// vertex stays on its pixel and only its depth changes, to win the tie with the ground and
-	// to order overlapping patches by their value.
-	float value = dab_value_of(UV, CUSTOM3.w).x / DAB_BAND_M - CUSTOM3.y;
-	float ahead = DAB_TIE_M + DAB_ORDER_M * clamp(value + 1.0, 0.0, 2.5);
-	vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5
-		? -CAMERA_DIRECTION_WORLD
-		: normalize(CAMERA_POSITION_WORLD - wp);
-	VERTEX += (vec4(to_eye * ahead, 0.0) * MODEL_MATRIX).xyz;
+	if (room_cut.z > 0.0 && wp.y > ink_y() - 0.05) {
+		// Vertex-collapsed NaN cull drops enclosed-room dabs above the ink cut without any
+		// fragment discard, preserving Forward+ depth pre-pass early-Z on all outdoor maps.
+		VERTEX = vec3(uintBitsToFloat(0x7fc00000u));
+	} else {
+		// Toward the eye along the pixel's ray (an orthographic camera's is its direction): the
+		// vertex stays on its pixel and only its depth changes, to win the tie with the ground and
+		// to order overlapping patches by their value.
+		float value = dab_value_of(UV, CUSTOM3.w).x / DAB_BAND_M - CUSTOM3.y;
+		float ahead = DAB_TIE_M + DAB_ORDER_M * clamp(value + 1.0, 0.0, 2.5);
+		vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5
+			? -CAMERA_DIRECTION_WORLD
+			: normalize(CAMERA_POSITION_WORLD - wp);
+		VERTEX += (vec4(to_eye * ahead, 0.0) * MODEL_MATRIX).xyz;
+	}
 #else
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wy = wp.y;
@@ -1776,13 +1782,10 @@ vec3 contact_at(vec3 p, vec2 xz) {
 		// off with height before the brush's threshold, so that edge is a brush's too.
 		float up = abs(v_wy - f.b / max(f.a, 1.0e-4)) * f.a;
 		vec2 s = f.rg * (1.0 - smoothstep(1.0, 2.0, up));
+#ifdef PAINTER_DAB
 		vec2 w = vec2(p_noise(p * 1.3 + 80.0), p_noise(p * 2.7 + 95.0)) - 0.5;
-		// A firm edge whatever the field's gradient: the step is a pixel wide, at most the 0.1 of
-		// the field it used to be (round a group of stones the field falls slowly, and a 0.1 step
-		// of it was a soft-edged dark block, the one tonal edge of the ground that was no brush's).
 		vec2 v = s + w * 0.3 - 0.45;
 		occ.xy = clamp(v / clamp(fwidth(v), vec2(1.0e-4), vec2(0.1)) + 0.5, 0.0, 1.0) * occ_k.xy;
-#ifdef PAINTER_DAB
 		// A small stone's dab is a seam and, in the shade, a pool, as a boulder's foot is (with the
 		// seam alone it was fainter than the boulders' marks under a low sun): the same noise, in
 		// the dab's own units (a share of the stone's radius, so a pebble's edge is not moved by
@@ -1791,6 +1794,15 @@ vec3 contact_at(vec3 p, vec2 xz) {
 		float dv = (dab.x / dab.y) - v_loss + w.y * 0.3;
 		float cover = clamp(dv / clamp(fwidth(dv), 1.0e-4, 0.6) + 0.5, 0.0, 1.0);
 		occ.xy = max(occ.xy, cover * occ_k.xy);
+#else
+		// Pixels well outside any occlusion footprint (s <= 0.10 -> v <= -0.20, always clamping
+		// to 0.0 even at maximum fwidth) skip both 3D noise evaluations; fwidth runs uniformly.
+		vec2 v = vec2(-0.45);
+		if (max(s.x, s.y) > 0.10) {
+			vec2 w = vec2(p_noise(p * 1.3 + 80.0), p_noise(p * 2.7 + 95.0)) - 0.5;
+			v = s + w * 0.3 - 0.45;
+		}
+		occ.xy = clamp(v / clamp(fwidth(v), vec2(1.0e-4), vec2(0.1)) + 0.5, 0.0, 1.0) * occ_k.xy;
 #endif
 	}
 	if (tok_grid_present) {
@@ -2515,11 +2527,6 @@ void fragment() {
 		bool dark_side = skirt || (below_top && (on_rim || out_face));
 		float ink_a = dark_side ? 1.0 : 0.0;
 		vec3 ink = dark_side ? INK_COL * SIDE_DARK : ink_at(xz, v_wy, ink_a);
-#ifdef PAINTER_DAB
-		if (v_wy > ink_y() - 0.05) {
-			discard;
-		}
-#endif
 		if (ink_a > 0.0) {
 			ALBEDO = vec3(0.0);
 			EMISSION = ink;
