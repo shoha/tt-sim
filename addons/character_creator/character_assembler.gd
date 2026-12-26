@@ -711,6 +711,25 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 		var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_manifests(live_manifests)
 		var has_replaced := not String(replaced_info.get("signature", "")).is_empty()
+		var live_sole_slot := Mpfb2LimbCuller.unilateral_leg_prosthetic_slot(live_manifests)
+		var live_sole_drop := 0.0
+		if not live_sole_slot.is_empty() and live_manifests.has("feet"):
+			var live_resolved := (
+				morph_controller.resolve_weights(recipe.morph_weights, true)
+				if morph_controller != null
+				else recipe.morph_weights.duplicate()
+			)
+			live_sole_drop = float(
+				(
+					_compute_unilateral_sole_match_from_manifests(
+						live_manifests["feet"] as Dictionary,
+						live_manifests[live_sole_slot] as Dictionary,
+						live_sole_slot,
+						live_resolved
+					)
+					. get("drop_y", 0.0)
+				)
+			)
 
 		for slot in slots:
 			var slot_s := str(slot)
@@ -723,11 +742,23 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 				mesh_ov = Mpfb2AssetCache.get_or_build_live_hood_clipped_hair_meshes(
 					hair_glb, hood_glb_path
 				)
-			elif has_replaced and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest):
-				var g_glb := str(manifest.get("glb_path", "")).strip_edges()
-				mesh_ov = Mpfb2AssetCache.get_or_build_live_limb_culled_garment_meshes(
-					g_glb, replaced_info, skeleton
+			elif (
+				slot_s == live_sole_slot
+				and live_sole_drop < -Mpfb2LimbCuller.FOOTWEAR_SOLE_MATCH_MIN_DROP_M
+			):
+				var p_glb := str(manifest.get("glb_path", "")).strip_edges()
+				mesh_ov = Mpfb2AssetCache.get_or_build_live_sole_matched_prosthetic_meshes(
+					p_glb, live_sole_drop
 				)
+			elif has_replaced and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest):
+				var eff_replaced := Mpfb2LimbCuller.filter_replaced_info_for_garment(
+					slot_s, manifest, replaced_info
+				)
+				if not String(eff_replaced.get("signature", "")).is_empty():
+					var g_glb := str(manifest.get("glb_path", "")).strip_edges()
+					mesh_ov = Mpfb2AssetCache.get_or_build_live_limb_culled_garment_meshes(
+						g_glb, eff_replaced, skeleton
+					)
 			var eq_err := equip_garment(manifest, mesh_ov, true, true)
 			if eq_err != OK:
 				if mask_compositor != null:
@@ -924,6 +955,21 @@ func apply_recipe_baked(
 		if (not use_merged and not _baked_replaced_sig.is_empty())
 		else {}
 	)
+	var unmerged_sole_slot := (
+		Mpfb2LimbCuller.unilateral_leg_prosthetic_slot(manifests_by_slot)
+		if (not use_merged and manifests_by_slot.has("feet"))
+		else ""
+	)
+	var unmerged_sole_match: Dictionary = (
+		_compute_unilateral_sole_match_from_manifests(
+			manifests_by_slot["feet"] as Dictionary,
+			manifests_by_slot[unmerged_sole_slot] as Dictionary,
+			unmerged_sole_slot,
+			resolved_morphs
+		)
+		if not unmerged_sole_slot.is_empty()
+		else {}
+	)
 
 	for slot_s in ordered_slots:
 		var manifest: Dictionary = manifests_by_slot[slot_s]
@@ -953,9 +999,21 @@ func apply_recipe_baked(
 			var baked_meshes: Array[Mesh] = []
 			if not bool(manifest.get("mask_only", false)):
 				var tpl := Mpfb2AssetCache.get_garment_template(glb_path, true)
-				var cull_this := (
-					not _baked_replaced_sig.is_empty()
-					and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest)
+				var eff_replaced := (
+					Mpfb2LimbCuller.filter_replaced_info_for_garment(
+						slot_s, manifest, replaced_info
+					)
+					if (
+						not _baked_replaced_sig.is_empty()
+						and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest)
+					)
+					else {}
+				)
+				var cull_this := not String(eff_replaced.get("signature", "")).is_empty()
+				var unmerged_drop := (
+					float(unmerged_sole_match.get("drop_y", 0.0))
+					if slot_s == unmerged_sole_slot
+					else 0.0
 				)
 				if not tpl.is_empty():
 					var tpl_entries: Array = tpl["meshes"]
@@ -967,12 +1025,19 @@ func apply_recipe_baked(
 						)
 						if unmerged_hood_front and slot_s == "hair":
 							baked = Mpfb2HoodHairClipper.clip_live_mesh(baked, unmerged_hood_frame)
+						elif unmerged_drop < -Mpfb2LimbCuller.FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+							baked = Mpfb2LimbCuller.extend_live_prosthetic_leg_mesh_for_sole_drop(
+								baked,
+								unmerged_drop,
+								float(unmerged_sole_match.get("knee_y", 0.0)),
+								float(unmerged_sole_match.get("ankle_y", 0.0))
+							)
 						elif cull_this:
 							baked = Mpfb2LimbCuller.cull_garment_mesh_for_replaced_bones(
 								baked,
 								entry.get("skin_binds", []) as Array,
 								unmerged_bone_map,
-								replaced_info
+								eff_replaced
 							)
 						baked_meshes.append(baked)
 			var eq_err := equip_garment(manifest, baked_meshes, true, false)
@@ -1224,6 +1289,54 @@ func _build_ephemeral_garment_items(
 			)
 		)
 	return items
+
+
+static func _compute_unilateral_sole_match_from_manifests(
+	feet_manifest: Dictionary,
+	pros_manifest: Dictionary,
+	pros_slot: String,
+	resolved_morphs: Dictionary
+) -> Dictionary:
+	var feet_glb := String(feet_manifest.get("glb_path", "")).strip_edges()
+	var pros_glb := String(pros_manifest.get("glb_path", "")).strip_edges()
+	if feet_glb.is_empty() or pros_glb.is_empty():
+		return {}
+	var feet_tpl := Mpfb2AssetCache.get_garment_template(feet_glb, false)
+	var pros_tpl := Mpfb2AssetCache.get_garment_template(pros_glb, false)
+	if feet_tpl.is_empty() or pros_tpl.is_empty():
+		return {}
+	var feet_entry := (feet_tpl["meshes"] as Array)[0] as Dictionary
+	var pros_entry := (pros_tpl["meshes"] as Array)[0] as Dictionary
+	var feet_mesh := feet_entry.get("mesh") as Mesh
+	var pros_mesh := pros_entry.get("mesh") as Mesh
+	var feet_sc := int(
+		feet_entry.get("surface_count", feet_mesh.get_surface_count() if feet_mesh != null else 0)
+	)
+	var pros_sc := int(
+		pros_entry.get("surface_count", pros_mesh.get_surface_count() if pros_mesh != null else 0)
+	)
+	var feet_surfs: Array = []
+	for s in feet_sc:
+		feet_surfs.append(
+			Mpfb2AssetCache.bake_surface_arrays_cpu(
+				"g|%s|0|%d" % [feet_glb, s], feet_mesh, s, resolved_morphs
+			)
+		)
+	var pros_surfs: Array = []
+	for s in pros_sc:
+		pros_surfs.append(
+			Mpfb2AssetCache.bake_surface_arrays_cpu(
+				"g|%s|0|%d" % [pros_glb, s], pros_mesh, s, resolved_morphs
+			)
+		)
+	var pros_side := "l" if pros_slot == "prosthetic_leg_l" else "r"
+	var organic_side := "r" if pros_side == "l" else "l"
+	var feet_profile := Mpfb2LimbCuller.measure_footwear_sole_profile(
+		feet_surfs, feet_entry.get("skin_binds", []) as Array, organic_side
+	)
+	return Mpfb2LimbCuller.compute_prosthetic_sole_match(
+		feet_profile, pros_surfs, pros_entry.get("skin_binds", []) as Array, pros_side
+	)
 
 
 func _install_merged_and_proxy_meshes(

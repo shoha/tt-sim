@@ -347,13 +347,16 @@ func test_four_cutout_masks_zero_overlap_and_zero_upper_limb_masking() -> void:
 					dom_b = sbones[base + k]
 			var px := clampi(int(uv0[vi].x * 512.0), 0, 511)
 			var py := clampi(int(uv0[vi].y * 512.0), 0, 511)
+			var rx := clampi(int(round(uv0[vi].x * 511.0)), 0, 511)
+			var ry := clampi(int(round(uv0[vi].y * 511.0)), 0, 511)
 			var masked := raw[py * 512 + px] >= 128
+			var masked_rnd := raw[ry * 512 + rx] >= 128
 			if rep_ids.has(dom_b):
-				if masked:
+				if masked and masked_rnd:
 					rep_hits += 1
 				else:
 					rep_misses += 1
-			elif masked:
+			elif masked or masked_rnd:
 				non_rep_hits += 1
 		assert_gt(rep_hits, 1400, "%s masks all replaced vertices (%d)" % [slot_id, rep_hits])
 		assert_eq(rep_misses, 0, "%s misses 0 replaced vertices" % slot_id)
@@ -812,3 +815,281 @@ func test_all_16_real_prosthetics_pack_proxies_and_new_archetypes_integrate_clea
 		assert_not_null(asm.shadow_proxy_mesh, "%s has ShadowProxy" % aid)
 		assert_not_null(asm.ghost_proxy_mesh, "%s has GhostProxy" % aid)
 		tok.free()
+
+
+# --- 8. QA Round 1 Regression Gates (P1-1, P1-2, P1-3, P2-1, P2-2) ----------------------------
+
+
+func test_all_16_prosthetics_zero_dot001_material_suffixes_and_lr_preset_parity() -> void:
+	var gcat := GarmentCatalog.new()
+	gcat.load_catalog()
+	var families := [
+		"prosthetic_arm_hook",
+		"prosthetic_arm_steel",
+		"prosthetic_arm_clockwork",
+		"prosthetic_arm_bionic",
+		"prosthetic_leg_peg",
+		"prosthetic_leg_steel",
+		"prosthetic_leg_clockwork",
+		"prosthetic_leg_blade",
+	]
+	for fam in families:
+		var sigs: Array[PackedStringArray] = []
+		for side in ["_l", "_r"]:
+			var pid := "%s%s" % [fam, side]
+			var gm := gcat.get_garment(pid)
+			var tints: Array = gm.get("tint_materials", [])
+			var mtypes: Dictionary = gm.get("material_types", {})
+			var mroles: Dictionary = gm.get("material_roles", {})
+			var dcols: Dictionary = gm.get("default_colors", {})
+			var tpl := Mpfb2AssetCache.get_garment_template(String(gm["glb_path"]), false)
+			var sig := PackedStringArray()
+			for m_v in (tpl["meshes"][0] as Dictionary)["materials"] as Array:
+				var mn := (m_v as Material).resource_name
+				assert_false(mn.contains(".00"), "%s no .00x suffix (%s)" % [pid, mn])
+				assert_true(
+					tints.has(mn) and mtypes.has(mn) and mroles.has(mn) and dcols.has(mn),
+					"%s manifest keys match GLB mat %s" % [pid, mn]
+				)
+				var preset := MaterialLibrary.resolve_preset_id(mn, gm)
+				assert_eq(preset, String(mtypes[mn]), "%s %s preset" % [pid, mn])
+				sig.append("%s=%s" % [mn, preset])
+			sigs.append(sig)
+		assert_eq(sigs[0], sigs[1], "L/R material & preset parity for %s" % fam)
+
+
+func test_shadow_proxy_preserves_full_prosthetic_hands_blades_pegs_and_sockets() -> void:
+	var gcat := GarmentCatalog.new()
+	gcat.load_catalog()
+	var asm := CharacterAssembler.new()
+	_scene.add_child(asm)
+	assert_eq(asm.load_base_character(), OK)
+	var bmap := Mpfb2MeshOptimizer.skeleton_bone_map(asm.skeleton)
+	var morphs := CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.duplicate()
+	var specs := [
+		["prosthetic_arm_r", "prosthetic_arm_hook_r", "upperarm_r"],
+		["prosthetic_arm_l", "prosthetic_arm_steel_l", "upperarm_l"],
+		["prosthetic_arm_r", "prosthetic_arm_clockwork_r", "upperarm_r"],
+		["prosthetic_arm_l", "prosthetic_arm_bionic_l", "upperarm_l"],
+		["prosthetic_leg_l", "prosthetic_leg_peg_l", "thigh_l"],
+		["prosthetic_leg_r", "prosthetic_leg_steel_r", "thigh_r"],
+		["prosthetic_leg_l", "prosthetic_leg_clockwork_l", "thigh_l"],
+		["prosthetic_leg_l", "prosthetic_leg_blade_l", "thigh_l"],
+	]
+	for sp in specs:
+		var slot: String = sp[0]
+		var pid: String = sp[1]
+		var gm := gcat.get_garment(pid)
+		var rec := CharacterRecipe.new()
+		rec.morph_weights = morphs.duplicate()
+		rec.equip_garment("torso", "tunic_basic")
+		rec.equip_garment("legs", "trousers_basic")
+		rec.equip_garment(slot, pid)
+		assert_eq(asm.apply_recipe_baked(rec, gcat, true, false, true), OK)
+		var parr := asm.shadow_proxy_mesh.mesh.surface_get_arrays(0)
+		assert_lte(
+			(parr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3,
+			Mpfb2MeshOptimizer.PROXY_TOTAL_CAP_TRIS,
+			"%s proxy <= cap" % pid
+		)
+		var flo := Vector3(99.0, 99.0, 99.0)
+		var fhi := Vector3(-99.0, -99.0, -99.0)
+		var tpl := Mpfb2AssetCache.get_garment_template(String(gm["glb_path"]), false)
+		var entry := tpl["meshes"][0] as Dictionary
+		for s in int(entry["surface_count"]):
+			var sa := Mpfb2AssetCache.bake_surface_arrays_cpu(
+				"g|%s|0|%d" % [String(gm["glb_path"]), s], entry.get("mesh") as Mesh, s, morphs
+			)
+			for v in sa[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+				flo = flo.min(v)
+				fhi = fhi.max(v)
+		var rep_ids := Mpfb2LimbCuller.resolve_bone_index_set(
+			Mpfb2LimbCuller.default_replaced_bones_for_slot(slot), bmap
+		)
+		var par_id: int = bmap[String(sp[2])]
+		var pv: PackedVector3Array = parr[Mesh.ARRAY_VERTEX]
+		var pb: PackedInt32Array = parr[Mesh.ARRAY_BONES]
+		var pw: PackedFloat32Array = parr[Mesh.ARRAY_WEIGHTS]
+		var plo := Vector3(99.0, 99.0, 99.0)
+		var phi := Vector3(-99.0, -99.0, -99.0)
+		for vi in pv.size():
+			var db := -1
+			var dw := -1.0
+			for k in 4:
+				if pw[vi * 4 + k] > dw:
+					dw = pw[vi * 4 + k]
+					db = pb[vi * 4 + k]
+			var v := pv[vi]
+			if rep_ids.has(db) or (db == par_id and v.y <= fhi.y + 0.01 and v.y >= flo.y - 0.01):
+				plo = plo.min(v)
+				phi = phi.max(v)
+		var sy := maxf(plo.y - flo.y, fhi.y - phi.y)
+		var sxz := maxf(maxf(plo.x - flo.x, fhi.x - phi.x), maxf(plo.z - flo.z, fhi.z - phi.z))
+		assert_lte(sy, 0.012, "%s proxy Y shrink %.1fmm <= 12mm" % [pid, sy * 1000.0])
+		assert_lte(sxz, 0.015, "%s proxy XZ shrink %.1fmm <= 15mm" % [pid, sxz * 1000.0])
+
+
+static func _posed_foot_min_y_lr(asm: CharacterAssembler) -> Vector2:
+	asm.play_animation("battlewait01", 1.0, 0.0)
+	asm.animation_player.seek(0.0, true)
+	asm.skeleton.force_update_all_bone_transforms()
+	var skel := asm.skeleton
+	var min_l := 999.0
+	var min_r := 999.0
+	for mi in asm.get_all_character_meshes():
+		if mi.mesh == null or mi.skin == null:
+			continue
+		var bc := mi.skin.get_bind_count()
+		var xfs: Array[Transform3D] = []
+		xfs.resize(bc)
+		for bi in bc:
+			var bn := String(mi.skin.get_bind_name(bi))
+			var sbi := skel.find_bone(bn) if not bn.is_empty() else mi.skin.get_bind_bone(bi)
+			xfs[bi] = (
+				skel.get_bone_global_pose(sbi) * mi.skin.get_bind_pose(bi)
+				if sbi >= 0
+				else Transform3D.IDENTITY
+			)
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var base_v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var verts := base_v
+			if mi.get_blend_shape_count() > 0:
+				var bsa := mi.mesh.surface_get_blend_shape_arrays(s)
+				verts = base_v.duplicate()
+				for bi in mini(mi.get_blend_shape_count(), bsa.size()):
+					var w := mi.get_blend_shape_value(bi)
+					if absf(w) > 0.0005:
+						var bv: PackedVector3Array = bsa[bi][Mesh.ARRAY_VERTEX]
+						for vi in verts.size():
+							verts[vi] += (bv[vi] - base_v[vi]) * w
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var stride := bones.size() / maxi(1, verts.size())
+			for vi in verts.size():
+				if verts[vi].y > 0.14:
+					continue
+				var p := Vector3.ZERO
+				var base := vi * stride
+				for k in mini(stride, 4):
+					var w := weights[base + k]
+					if w > 0.0001:
+						p += (xfs[bones[base + k]] * verts[vi]) * w
+				if verts[vi].x >= 0.0:
+					min_l = minf(min_l, p.y)
+				else:
+					min_r = minf(min_r, p.y)
+	return Vector2(min_l, min_r)
+
+
+func test_unilateral_sole_clearance_and_live_s2_s3_tint_parity() -> void:
+	var view_scr: Variant = load(MPFB2_VIEW_PATH)
+	var dwarf := {"build": 0.5, "stature": -0.5, "power": 0.75, "frame": 0.7, "lineage": 0.9}
+	var cases := [
+		["swift_baked", "swift_strider", false, {}, "", "", "", 0.002],
+		["swift_live", "swift_strider", true, {}, "", "", "", 0.002],
+		["peg_boots", "", false, {}, "boots_leather", "prosthetic_leg_peg_l", "", 0.002],
+		["dwarf_peg_boots", "", false, dwarf, "boots_leather", "prosthetic_leg_peg_l", "", 0.002],
+		["steel_sabatons", "", false, {}, "sabatons_plate", "prosthetic_leg_steel_l", "", 0.003],
+		[
+			"clock_sandals",
+			"",
+			false,
+			{},
+			"sandals_traveler",
+			"prosthetic_leg_clockwork_l",
+			"",
+			0.003
+		],
+		["blade_bare", "", false, {}, "", "prosthetic_leg_blade_l", "", 0.0025],
+		[
+			"bilat_blades",
+			"",
+			false,
+			{},
+			"boots_leather",
+			"prosthetic_leg_blade_l",
+			"prosthetic_leg_blade_r",
+			0.001
+		],
+	]
+	for c in cases:
+		var rd := (
+			CharacterCreatorRecipe.from_archetype(String(c[1]))
+			if not String(c[1]).is_empty()
+			else CharacterCreatorRecipe.default_recipe()
+		)
+		if not (c[3] as Dictionary).is_empty():
+			for sk in (c[3] as Dictionary).keys():
+				(rd["sliders"] as Dictionary)[sk] = (c[3] as Dictionary)[sk]
+		if String(c[1]).is_empty():
+			(rd["garments"] as Dictionary)["feet"] = String(c[4])
+			(rd["garments"] as Dictionary)["prosthetic_leg_l"] = String(c[5])
+			(rd["garments"] as Dictionary)["prosthetic_leg_r"] = String(c[6])
+		var view: Node3D = view_scr.new()
+		view.set("keep_live_morphs", bool(c[2]))
+		_scene.add_child(view)
+		assert_true(bool(view.call("apply_recipe", rd)), "applied %s" % String(c[0]))
+		var asm: CharacterAssembler = view.get("assembler")
+		var lr := _posed_foot_min_y_lr(asm)
+		var diff := absf(lr.x - lr.y)
+		assert_lte(diff, float(c[7]), "%s sole L-R %.1fmm" % [String(c[0]), diff * 1000.0])
+		if String(c[0]) == "swift_live":
+			var bmi := asm.get_equipped_meshes("prosthetic_leg_l")[0]
+			var s2m := bmi.get_surface_override_material(2) as ShaderMaterial
+			var s3m := bmi.get_surface_override_material(3) as ShaderMaterial
+			assert_eq(int(s2m.get_shader_parameter("tint_slot")), 2, "s2 uses tint_2")
+			assert_eq(int(s3m.get_shader_parameter("tint_slot")), -1, "s3 uses tint_slot=-1")
+			var s2c := bmi.get_instance_shader_parameter(&"tint_2") as Color
+			assert_gt(s2c.r, 0.70, "Swift Strider live s2 gold blade stripe intact")
+			assert_true(
+				asm.set_garment_material_tint("prosthetic_leg_blade_l", "BladeLegGrip", Color.CYAN)
+			)
+			assert_true(
+				(bmi.get_instance_shader_parameter(&"tint_2") as Color).is_equal_approx(s2c)
+			)
+			assert_true(
+				(s3m.get_shader_parameter("albedo_color") as Color).is_equal_approx(Color.CYAN)
+			)
+		view.free()
+
+
+func test_fitted_sleeve_coats_cull_forearm_only_preserving_wide_robes() -> void:
+	var gcat := GarmentCatalog.new()
+	gcat.load_catalog()
+	for fid in ["coat_tactical", "coat_noble", "doublet_bard", "flightsuit_scifi"]:
+		var gm := gcat.get_garment(fid)
+		assert_true(Mpfb2LimbCuller.is_forearm_sleeve_cullable(String(gm["slot"]), gm), fid)
+	for wid in ["torso_kaftan", "torso_kimono", "torso_hanfu", "robe_archmage", "outer_poncho"]:
+		var gm := gcat.get_garment(wid)
+		assert_false(Mpfb2LimbCuller.is_cullable_garment(String(gm["slot"]), gm), wid)
+
+	var asm := CharacterAssembler.new()
+	_scene.add_child(asm)
+	assert_eq(asm.load_base_character(), OK)
+	var bmap := Mpfb2MeshOptimizer.skeleton_bone_map(asm.skeleton)
+	var arm_l := Mpfb2LimbCuller.default_replaced_bones_for_slot("prosthetic_arm_l")
+	var arm_r := Mpfb2LimbCuller.default_replaced_bones_for_slot("prosthetic_arm_r")
+	for pair in [
+		["outer", "coat_tactical", "prosthetic_arm_l", "prosthetic_arm_bionic_l", arm_l, arm_r],
+		["torso", "coat_noble", "prosthetic_arm_r", "prosthetic_arm_steel_r", arm_r, arm_l],
+	]:
+		var rec := CharacterRecipe.new()
+		rec.morph_weights = CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.duplicate()
+		rec.equip_garment(String(pair[0]), String(pair[1]))
+		rec.equip_garment(String(pair[2]), String(pair[3]))
+		assert_eq(asm.apply_recipe(rec, gcat), OK)
+		var mi := asm.get_equipped_meshes(String(pair[0]))[0]
+		var tpl := Mpfb2AssetCache.get_garment_template(
+			String(gcat.get_garment(String(pair[1]))["glb_path"]), true
+		)
+		var binds: Array = (tpl["meshes"][0] as Dictionary)["skin_binds"]
+		assert_eq(_count_tris_with_bones(mi.mesh, binds, bmap, pair[4])["matched"], 0, pair[1])
+		assert_gt(_count_tris_with_bones(mi.mesh, binds, bmap, pair[5])["matched"], 150, pair[1])
+		var leg_rec := CharacterRecipe.new()
+		leg_rec.morph_weights = CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.duplicate()
+		leg_rec.equip_garment(String(pair[0]), String(pair[1]))
+		leg_rec.equip_garment("prosthetic_leg_l", "prosthetic_leg_blade_l")
+		assert_eq(asm.apply_recipe(leg_rec, gcat), OK)
+		var mi_leg := asm.get_equipped_meshes(String(pair[0]))[0]
+		assert_gt(_count_tris_with_bones(mi_leg.mesh, binds, bmap, arm_l)["matched"], 150, pair[1])

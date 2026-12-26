@@ -334,7 +334,7 @@
           ],
           "limb_min": [
             0.0985,
-            -0.0,
+            0.0,
             -0.0497
           ],
           "limb_max": [
@@ -377,7 +377,7 @@
           "limb_min": [
             0.0985,
             -0.2053,
-            -0.0
+            0.0
           ],
           "limb_max": [
             0.234,
@@ -458,7 +458,7 @@
           ],
           "limb_min": [
             -0.234,
-            -0.0,
+            0.0,
             -0.0497
           ],
           "limb_max": [
@@ -501,7 +501,7 @@
           "limb_min": [
             -0.234,
             -0.2053,
-            -0.0
+            0.0
           ],
           "limb_max": [
             -0.0985,
@@ -812,7 +812,7 @@
           ],
           "limb_min": [
             0.0952,
-            -0.0,
+            0.0,
             -0.0618
           ],
           "limb_max": [
@@ -855,7 +855,7 @@
           "limb_min": [
             0.0952,
             -0.2062,
-            -0.0
+            0.0
           ],
           "limb_max": [
             0.2389,
@@ -912,7 +912,7 @@
           ],
           "limb_min": [
             -0.2389,
-            -0.0,
+            0.0,
             -0.0618
           ],
           "limb_max": [
@@ -955,7 +955,7 @@
           "limb_min": [
             -0.2389,
             -0.2062,
-            -0.0
+            0.0
           ],
           "limb_max": [
             -0.0952,
@@ -1237,12 +1237,12 @@
           ],
           "seam_upper_max": [
             0.2041,
-            0.3723,
+            0.3724,
             0.0956
           ],
           "limb_min": [
             0.0871,
-            -0.0,
+            0.0,
             -0.0845
           ],
           "limb_max": [
@@ -1280,12 +1280,12 @@
           "seam_upper_max": [
             0.2041,
             0.0312,
-            0.3723
+            0.3724
           ],
           "limb_min": [
             0.0871,
             -0.1958,
-            -0.0
+            0.0
           ],
           "limb_max": [
             0.2539,
@@ -1342,7 +1342,7 @@
           ],
           "limb_min": [
             -0.2539,
-            -0.0,
+            0.0,
             -0.0847
           ],
           "limb_max": [
@@ -1385,7 +1385,7 @@
           "limb_min": [
             -0.2539,
             -0.1958,
-            -0.0
+            0.0
           ],
           "limb_max": [
             -0.0871,
@@ -1672,7 +1672,7 @@
           ],
           "limb_min": [
             0.1078,
-            -0.0,
+            0.0,
             -0.0601
           ],
           "limb_max": [
@@ -1715,7 +1715,7 @@
           "limb_min": [
             0.1078,
             -0.2154,
-            -0.0
+            0.0
           ],
           "limb_max": [
             0.2574,
@@ -1772,7 +1772,7 @@
           ],
           "limb_min": [
             -0.2574,
-            -0.0,
+            0.0,
             -0.0601
           ],
           "limb_max": [
@@ -1815,7 +1815,7 @@
           "limb_min": [
             -0.2574,
             -0.2154,
-            -0.0
+            0.0
           ],
           "limb_max": [
             -0.1078,
@@ -1857,8 +1857,8 @@
       "replaced_verts": 2084,
       "strictly_replaced_tris": 3660,
       "seam_tris": 48,
-      "white_pixels": 7829,
-      "coverage_pct": 2.987,
+      "white_pixels": 7863,
+      "coverage_pct": 2.999,
       "non_replaced_vert_hits": 0
     },
     "arm_r": {
@@ -1884,8 +1884,8 @@
       "replaced_verts": 2084,
       "strictly_replaced_tris": 3660,
       "seam_tris": 48,
-      "white_pixels": 7839,
-      "coverage_pct": 2.99,
+      "white_pixels": 7872,
+      "coverage_pct": 3.003,
       "non_replaced_vert_hits": 0
     },
     "leg_l": {
@@ -1897,8 +1897,8 @@
       "replaced_verts": 1470,
       "strictly_replaced_tris": 2569,
       "seam_tris": 46,
-      "white_pixels": 10550,
-      "coverage_pct": 4.025,
+      "white_pixels": 10569,
+      "coverage_pct": 4.032,
       "non_replaced_vert_hits": 0
     },
     "leg_r": {
@@ -1910,8 +1910,8 @@
       "replaced_verts": 1470,
       "strictly_replaced_tris": 2569,
       "seam_tris": 46,
-      "white_pixels": 10574,
-      "coverage_pct": 4.034,
+      "white_pixels": 10600,
+      "coverage_pct": 4.044,
       "non_replaced_vert_hits": 0
     }
   }

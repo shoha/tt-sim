@@ -87,25 +87,25 @@
     "HookBrassBand"
   ],
   "default_colors": {
-    "HookForgedIron.001": [
+    "HookForgedIron": [
       0.46,
       0.51,
       0.58,
       1.0
     ],
-    "HookWoodSocket.001": [
+    "HookWoodSocket": [
       0.44,
       0.25,
       0.13,
       1.0
     ],
-    "HookLeatherCuff.001": [
+    "HookLeatherCuff": [
       0.34,
       0.2,
       0.12,
       1.0
     ],
-    "HookBrassBand.001": [
+    "HookBrassBand": [
       0.84,
       0.65,
       0.24,

@@ -5,6 +5,7 @@
   "layer": 1,
   "mask_mode": "conservative",
   "fit_mode": "fitted",
+  "cull_forearm_sleeve": true,
   "bind_target": "TorsoClothCage",
   "glb_path": "res://assets/garments/doublet_bard/doublet_bard.glb",
   "mask_path": "res://assets/garments/doublet_bard/doublet_bard_mask.png",

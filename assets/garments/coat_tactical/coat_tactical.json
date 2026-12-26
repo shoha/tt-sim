@@ -5,6 +5,7 @@
   "layer": 2,
   "mask_mode": "conservative",
   "fit_mode": "skirt",
+  "cull_forearm_sleeve": true,
   "bind_target": "TorsoClothCage",
   "glb_path": "res://assets/garments/coat_tactical/coat_tactical.glb",
   "mask_path": "res://assets/garments/coat_tactical/coat_tactical_mask.png",

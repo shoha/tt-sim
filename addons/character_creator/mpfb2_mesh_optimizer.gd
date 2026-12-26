@@ -52,22 +52,22 @@ const PROXY_SILHOUETTE_GARMENTS: Dictionary = {
 	"head_turban": 260,
 	"head_dastar": 260,
 	"head_headwrap": 280,
-	"prosthetic_arm_hook_l": 220,
-	"prosthetic_arm_hook_r": 220,
-	"prosthetic_arm_steel_l": 240,
-	"prosthetic_arm_steel_r": 240,
-	"prosthetic_arm_clockwork_l": 240,
-	"prosthetic_arm_clockwork_r": 240,
-	"prosthetic_arm_bionic_l": 240,
-	"prosthetic_arm_bionic_r": 240,
-	"prosthetic_leg_peg_l": 210,
-	"prosthetic_leg_peg_r": 210,
-	"prosthetic_leg_steel_l": 220,
-	"prosthetic_leg_steel_r": 220,
-	"prosthetic_leg_clockwork_l": 230,
-	"prosthetic_leg_clockwork_r": 230,
-	"prosthetic_leg_blade_l": 220,
-	"prosthetic_leg_blade_r": 220,
+	"prosthetic_arm_hook_l": 240,
+	"prosthetic_arm_hook_r": 240,
+	"prosthetic_arm_steel_l": 360,
+	"prosthetic_arm_steel_r": 360,
+	"prosthetic_arm_clockwork_l": 360,
+	"prosthetic_arm_clockwork_r": 360,
+	"prosthetic_arm_bionic_l": 360,
+	"prosthetic_arm_bionic_r": 360,
+	"prosthetic_leg_peg_l": 260,
+	"prosthetic_leg_peg_r": 260,
+	"prosthetic_leg_steel_l": 260,
+	"prosthetic_leg_steel_r": 260,
+	"prosthetic_leg_clockwork_l": 260,
+	"prosthetic_leg_clockwork_r": 260,
+	"prosthetic_leg_blade_l": 260,
+	"prosthetic_leg_blade_r": 260,
 }
 const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950
@@ -155,15 +155,24 @@ static func merge_baked_garments(
 
 	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
 	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+	var sole_match := Mpfb2LimbCuller.resolve_unilateral_sole_match_from_items(garment_items)
+	var sole_match_slot := String(sole_match.get("slot", ""))
+	var sole_drop_y := float(sole_match.get("drop_y", 0.0))
+	var sole_knee_y := float(sole_match.get("knee_y", 0.0))
+	var sole_ankle_y := float(sole_match.get("ankle_y", 0.0))
 
 	for item in garment_items:
 		var gid := String(item["id"])
 		var slot := String(item["slot"])
 		var manifest: Dictionary = item["manifest"]
-		var cull_for_limbs := (
-			not replaced_bone_indices.is_empty()
-			and Mpfb2LimbCuller.is_cullable_garment(slot, manifest)
+		var garment_replaced_indices := (
+			Mpfb2LimbCuller.resolve_garment_replaced_bone_indices(
+				slot, manifest, replaced_info, bone_map
+			)
+			if not replaced_bone_indices.is_empty()
+			else {}
 		)
+		var cull_for_limbs := not garment_replaced_indices.is_empty()
 		var baked_meshes: Array = item.get("baked_meshes", [])
 		var baked_surfaces: Array = item.get("baked_surfaces", [])
 		var use_cpu_surfaces := not baked_surfaces.is_empty()
@@ -220,10 +229,14 @@ static func merge_baked_garments(
 						continue
 				if cull_for_limbs:
 					arr = Mpfb2LimbCuller.cull_surface_arrays_for_replaced_bones(
-						arr, remap, replaced_bone_indices
+						arr, remap, garment_replaced_indices
 					)
 					if arr.is_empty():
 						continue
+				if not sole_match_slot.is_empty() and slot == sole_match_slot:
+					arr = Mpfb2LimbCuller.extend_prosthetic_leg_arrays_for_sole_drop(
+						arr, sole_drop_y, sole_knee_y, sole_ankle_y
+					)
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var vcount := verts.size()
 				if vcount == 0:
@@ -525,6 +538,352 @@ static func _resolve_bone_global_rest(
 	return g
 
 
+## Builds a multi-surface, anatomical-bone-stratified decimated proxy topology for prosthetic
+## limbs so `ShadowProxy` & `TokenGhost A2` include ALL surfaces (sockets, iron hooks, leather
+## cuffs, brass bands, ferrules, rubber grips) and preserve full hand/finger & sole bounds
+## without `ImporterMesh.generate_lods()` collapsing disconnected finger or socket shells.
+static func build_prosthetic_proxy_topology(
+	surf_arrs: Array, skin_binds: Array, target_tris: int
+) -> Dictionary:
+	if surf_arrs.is_empty() or target_tris <= 0:
+		return {}
+
+	var bind_bucket := PackedInt32Array()
+	bind_bucket.resize(skin_binds.size())
+	for bi in skin_binds.size():
+		bind_bucket[bi] = _prosthetic_proxy_bucket_for_bone(
+			String((skin_binds[bi] as Dictionary).get("name", ""))
+		)
+
+	# Bucket index: 0=socket, 1=mid, 2=distal, 3=tip/thumb, 4=index, 5=middle, 6=ring, 7=pinky
+	const NUM_BUCKETS := 8
+	var bucket_tris: Array = []
+	for _b in NUM_BUCKETS:
+		bucket_tris.append([])
+
+	var valid_surfs: Array[Array] = []
+	for s in surf_arrs.size():
+		var arr_v: Variant = surf_arrs[s]
+		if not (arr_v is Array):
+			valid_surfs.append([])
+			continue
+		var arr := arr_v as Array
+		valid_surfs.append(arr)
+		if arr.size() <= Mesh.ARRAY_INDEX:
+			continue
+		var verts_v: Variant = arr[Mesh.ARRAY_VERTEX]
+		var idx_v: Variant = arr[Mesh.ARRAY_INDEX]
+		var bones_v: Variant = arr[Mesh.ARRAY_BONES]
+		var weights_v: Variant = arr[Mesh.ARRAY_WEIGHTS]
+		if (
+			not (verts_v is PackedVector3Array)
+			or not (idx_v is PackedInt32Array)
+			or not (bones_v is PackedInt32Array)
+			or not (weights_v is PackedFloat32Array)
+		):
+			continue
+		var verts := verts_v as PackedVector3Array
+		var indices := idx_v as PackedInt32Array
+		var bones := bones_v as PackedInt32Array
+		var weights := weights_v as PackedFloat32Array
+		var vcount := verts.size()
+		if vcount == 0 or indices.is_empty() or bones.is_empty():
+			continue
+		var stride := bones.size() / vcount
+		var vert_bucket := PackedInt32Array()
+		vert_bucket.resize(vcount)
+		var blen := bind_bucket.size()
+		for vi in vcount:
+			var base := vi * stride
+			var dom_b := -1
+			var dom_w := -1.0
+			for k in mini(stride, 4):
+				var w := weights[base + k]
+				if w > dom_w:
+					dom_w = w
+					dom_b = bones[base + k]
+			vert_bucket[vi] = bind_bucket[dom_b] if (dom_b >= 0 and dom_b < blen) else 1
+		for ti in range(0, indices.size(), 3):
+			var i0 := indices[ti]
+			var i1 := indices[ti + 1]
+			var i2 := indices[ti + 2]
+			var b0 := vert_bucket[i0]
+			var b1 := vert_bucket[i1]
+			var b2 := vert_bucket[i2]
+			var tb := b0 if (b0 == b1 or b0 == b2) else (b1 if b1 == b2 else maxi(b0, maxi(b1, b2)))
+			(bucket_tris[tb] as Array).append(Vector4i(s, i0, i1, i2))
+
+	var bucket_floors := PackedInt32Array([45, 75, 55, 32, 32, 32, 32, 32])
+	var non_empty: Array[int] = []
+	var total_orig := 0
+	var floor_sum := 0
+	for b in NUM_BUCKETS:
+		var tc := (bucket_tris[b] as Array).size()
+		if tc > 0:
+			non_empty.append(b)
+			total_orig += tc
+			floor_sum += mini(tc, bucket_floors[b])
+	if total_orig == 0:
+		return {}
+
+	var bucket_targets := PackedInt32Array()
+	bucket_targets.resize(NUM_BUCKETS)
+	var extra := maxi(target_tris - floor_sum, 0)
+	var floor_scale := (
+		minf(1.0, float(target_tris) / float(maxi(floor_sum, 1))) if floor_sum > 0 else 1.0
+	)
+	for b in non_empty:
+		var tc := (bucket_tris[b] as Array).size()
+		var fl := int(round(float(mini(tc, bucket_floors[b])) * floor_scale))
+		var share := int(round(float(extra) * (float(tc) / float(total_orig))))
+		bucket_targets[b] = mini(tc, maxi(fl + share, 12))
+
+	var out_surfs := PackedByteArray()
+	var out_verts := PackedInt32Array()
+	var out_bones := PackedInt32Array()
+	var out_weights := PackedFloat32Array()
+	var out_indices := PackedInt32Array()
+
+	for b in non_empty:
+		var btris: Array = bucket_tris[b]
+		var btarget := bucket_targets[b]
+		# Weld coincident same-hemisphere seam/bevel vertices within the same bucket (0.5 mm grid)
+		# so ImporterMesh.generate_lods() simplifies beveled metal shells cleanly without creating
+		# non-manifold edges across double-sided inner/outer cuff linings.
+		var weld_buckets: Dictionary = {}
+		var local_surfs := PackedByteArray()
+		var local_old_v := PackedInt32Array()
+		var local_verts := PackedVector3Array()
+		var local_src_norms := PackedVector3Array()
+		var local_bones := PackedInt32Array()
+		var local_weights := PackedFloat32Array()
+		var local_idx := PackedInt32Array()
+		for ti in btris.size():
+			var t4 := btris[ti] as Vector4i
+			var s := t4.x
+			var sarr := valid_surfs[s]
+			var sverts: PackedVector3Array = sarr[Mesh.ARRAY_VERTEX]
+			var snorms_v: Variant = sarr[Mesh.ARRAY_NORMAL]
+			var has_sn := (
+				snorms_v is PackedVector3Array
+				and (snorms_v as PackedVector3Array).size() == sverts.size()
+			)
+			var snorms: PackedVector3Array = (
+				snorms_v as PackedVector3Array if has_sn else PackedVector3Array()
+			)
+			var sbones: PackedInt32Array = sarr[Mesh.ARRAY_BONES]
+			var sweights: PackedFloat32Array = sarr[Mesh.ARRAY_WEIGHTS]
+			var sstride := sbones.size() / sverts.size()
+			var vs := [t4.y, t4.z, t4.w]
+			var tri_l := [0, 0, 0]
+			for c in 3:
+				var vi: int = vs[c]
+				var vp := sverts[vi]
+				var vn := snorms[vi] if has_sn else Vector3.UP
+				var wkey := Vector3i(
+					roundi(vp.x * NORMAL_WELD_QUANT),
+					roundi(vp.y * NORMAL_WELD_QUANT),
+					roundi(vp.z * NORMAL_WELD_QUANT)
+				)
+				var li := -1
+				if weld_buckets.has(wkey):
+					for cand_li in weld_buckets[wkey] as PackedInt32Array:
+						if not has_sn or local_src_norms[cand_li].dot(vn) > 0.15:
+							li = cand_li
+							break
+				if li < 0:
+					li = local_verts.size()
+					if not weld_buckets.has(wkey):
+						weld_buckets[wkey] = PackedInt32Array([li])
+					else:
+						(weld_buckets[wkey] as PackedInt32Array).append(li)
+					local_surfs.append(s)
+					local_old_v.append(vi)
+					local_verts.append(vp)
+					local_src_norms.append(vn)
+					var ob := vi * sstride
+					for k in 4:
+						local_bones.append(sbones[ob + k] if k < sstride else 0)
+						local_weights.append(sweights[ob + k] if k < sstride else 0.0)
+				tri_l[c] = li
+			if tri_l[0] != tri_l[1] and tri_l[1] != tri_l[2] and tri_l[2] != tri_l[0]:
+				local_idx.append(tri_l[0])
+				local_idx.append(tri_l[1])
+				local_idx.append(tri_l[2])
+		if local_idx.is_empty():
+			continue
+
+		var local_norms := _compute_welded_smooth_normals(local_verts, local_src_norms, local_idx)
+		var barr: Array = []
+		barr.resize(Mesh.ARRAY_MAX)
+		barr[Mesh.ARRAY_VERTEX] = local_verts
+		barr[Mesh.ARRAY_NORMAL] = local_norms
+		barr[Mesh.ARRAY_BONES] = local_bones
+		barr[Mesh.ARRAY_WEIGHTS] = local_weights
+		barr[Mesh.ARRAY_INDEX] = local_idx
+
+		var bucket_diag := _indices_aabb(local_verts, local_idx).size.length()
+		var max_shrink := clampf(bucket_diag * 0.028, 0.006, 0.012)
+		var kept_idx := _decimate_indices_preserving_aabb(barr, btarget, max_shrink)
+		if kept_idx.is_empty():
+			continue
+
+		# Compact kept bucket vertices into the unified multi-surface output topology.
+		var remap := PackedInt32Array()
+		remap.resize(local_verts.size())
+		remap.fill(-1)
+		var base_out := out_verts.size()
+		var i_off := out_indices.size()
+		out_indices.resize(i_off + kept_idx.size())
+		var kept_local := PackedInt32Array()
+		for i in kept_idx.size():
+			var li := kept_idx[i]
+			var ni := remap[li]
+			if ni < 0:
+				ni = kept_local.size()
+				remap[li] = ni
+				kept_local.append(li)
+			out_indices[i_off + i] = base_out + ni
+
+		var kn := kept_local.size()
+		out_surfs.resize(base_out + kn)
+		out_verts.resize(base_out + kn)
+		var b_off := out_bones.size()
+		out_bones.resize(b_off + kn * 4)
+		out_weights.resize(b_off + kn * 4)
+		for ni in kn:
+			var li := kept_local[ni]
+			out_surfs[base_out + ni] = local_surfs[li]
+			out_verts[base_out + ni] = local_old_v[li]
+			var lb := li * 4
+			var db := b_off + ni * 4
+			for k in 4:
+				out_bones[db + k] = local_bones[lb + k]
+				out_weights[db + k] = local_weights[lb + k]
+
+	if out_verts.is_empty() or out_indices.is_empty():
+		return {}
+	return {
+		"old_surfs": out_surfs,
+		"old_verts": out_verts,
+		"indices": out_indices,
+		"bones": out_bones,
+		"weights": out_weights,
+	}
+
+
+static func _prosthetic_proxy_bucket_for_bone(bname: String) -> int:
+	if bname.begins_with("upperarm_") or bname.begins_with("thigh_"):
+		return 0
+	if bname.begins_with("lowerarm_") or bname.begins_with("calf_"):
+		return 1
+	if bname.begins_with("hand_") or bname.begins_with("foot_"):
+		return 2
+	if bname.begins_with("ball_") or bname.begins_with("thumb_"):
+		return 3
+	if bname.begins_with("index_"):
+		return 4
+	if bname.begins_with("middle_"):
+		return 5
+	if bname.begins_with("ring_"):
+		return 6
+	if bname.begins_with("pinky_"):
+		return 7
+	return 1
+
+
+static func _indices_aabb(verts: PackedVector3Array, indices: PackedInt32Array) -> AABB:
+	if indices.is_empty():
+		return AABB()
+	var lo := verts[indices[0]]
+	var hi := lo
+	for i in range(1, indices.size()):
+		var v := verts[indices[i]]
+		if v.x < lo.x:
+			lo.x = v.x
+		elif v.x > hi.x:
+			hi.x = v.x
+		if v.y < lo.y:
+			lo.y = v.y
+		elif v.y > hi.y:
+			hi.y = v.y
+		if v.z < lo.z:
+			lo.z = v.z
+		elif v.z > hi.z:
+			hi.z = v.z
+	return AABB(lo, hi - lo)
+
+
+static func _aabb_max_shrink(orig: AABB, cand: AABB) -> float:
+	var orig_end := orig.position + orig.size
+	var cand_end := cand.position + cand.size
+	return maxf(
+		maxf(
+			maxf(cand.position.x - orig.position.x, orig_end.x - cand_end.x),
+			maxf(cand.position.y - orig.position.y, orig_end.y - cand_end.y)
+		),
+		maxf(cand.position.z - orig.position.z, orig_end.z - cand_end.z)
+	)
+
+
+## Decimates one anatomical sub-mesh via `ImporterMesh.generate_lods()` while rejecting any LOD
+## that shrinks its AABB by more than `max_shrink_m` on any face (prevents fingertip/ferrule drop).
+static func _decimate_indices_preserving_aabb(
+	arr: Array, target_tris: int, max_shrink_m: float = 0.008
+) -> PackedInt32Array:
+	var orig_idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var orig_tris := orig_idx.size() / 3
+	if orig_tris <= target_tris:
+		return orig_idx
+
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var orig_aabb := _indices_aabb(verts, orig_idx)
+
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(PI, PI, [])
+	var lod_count := im.get_surface_lod_count(0)
+	if lod_count <= 0:
+		return orig_idx
+
+	var best_valid := PackedInt32Array()
+	var best_valid_diff := 999999
+	var best_valid_within_cap := false
+	var fallback_cand := PackedInt32Array()
+	var fallback_shrink := 0.015
+	var cap_tris := float(target_tris) * 1.25
+
+	for li in lod_count:
+		var cand := im.get_surface_lod_indices(0, li)
+		var cand_tris := cand.size() / 3
+		if cand_tris <= 0:
+			continue
+		var shrink := _aabb_max_shrink(orig_aabb, _indices_aabb(verts, cand))
+		if shrink > max_shrink_m:
+			if shrink <= fallback_shrink and (fallback_cand.is_empty() or shrink < fallback_shrink):
+				fallback_shrink = shrink
+				fallback_cand = cand
+			continue
+		var diff := absi(cand_tris - target_tris)
+		if float(cand_tris) <= cap_tris:
+			if not best_valid_within_cap or diff < best_valid_diff:
+				best_valid_within_cap = true
+				best_valid_diff = diff
+				best_valid = cand
+		elif (
+			not best_valid_within_cap
+			and (best_valid.is_empty() or cand_tris < best_valid.size() / 3)
+		):
+			best_valid_diff = diff
+			best_valid = cand
+
+	if not best_valid.is_empty():
+		return best_valid
+	if not fallback_cand.is_empty():
+		return fallback_cand
+	return orig_idx
+
+
 ## Fast proxy builder reusing morph-invariant cached proxy topologies (`BaseBody` + silhouette
 ## garments): gathers baked CPU vertex positions directly in ~2 ms with zero `ImporterMesh` work.
 static func build_shadow_ghost_proxy_fast(
@@ -542,6 +901,11 @@ static func build_shadow_ghost_proxy_fast(
 
 	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
 	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+	var sole_match := Mpfb2LimbCuller.resolve_unilateral_sole_match_from_items(garment_items)
+	var sole_match_slot := String(sole_match.get("slot", ""))
+	var sole_drop_y := float(sole_match.get("drop_y", 0.0))
+	var sole_knee_y := float(sole_match.get("knee_y", 0.0))
+	var sole_ankle_y := float(sole_match.get("ankle_y", 0.0))
 
 	if not unstripped_body_arrays.is_empty() and not body_topo.is_empty():
 		var eff_body_topo := (
@@ -563,7 +927,17 @@ static func build_shadow_ghost_proxy_fast(
 				p_indices
 			)
 
+	# Process prosthetic limbs before outer cloaks/hats so prosthetic hands, hooks, blades, and
+	# sockets never lose silhouette budget under `PROXY_TOTAL_CAP_TRIS`.
+	var ordered_items: Array[Dictionary] = []
 	for item in garment_items:
+		if Mpfb2LimbCuller.is_prosthetic_slot(String(item.get("slot", ""))):
+			ordered_items.append(item)
+	for item in garment_items:
+		if not Mpfb2LimbCuller.is_prosthetic_slot(String(item.get("slot", ""))):
+			ordered_items.append(item)
+
+	for item in ordered_items:
 		var gid := String(item["id"])
 		var gslot := String(item.get("slot", ""))
 		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
@@ -579,48 +953,97 @@ static func build_shadow_ghost_proxy_fast(
 			continue
 		var entry := tpl_entries[0] as Dictionary
 		var src_tpl_mesh := entry.get("mesh") as Mesh
-		var arr: Array = []
+		var skin_binds: Array = entry.get("skin_binds", []) as Array
+		var surf_list: Array = []
 		var baked_surfaces: Array = item.get("baked_surfaces", [])
 		if not baked_surfaces.is_empty() and not (baked_surfaces[0] as Array).is_empty():
-			arr = (baked_surfaces[0] as Array)[0] as Array
+			surf_list = baked_surfaces[0] as Array
 		else:
 			var baked_meshes: Array = item.get("baked_meshes", [])
 			if not baked_meshes.is_empty() and baked_meshes[0] is Mesh:
 				var bm := baked_meshes[0] as Mesh
-				if bm.get_surface_count() > 0:
-					arr = bm.surface_get_arrays(0)
-		if arr.is_empty():
+				for s in bm.get_surface_count():
+					surf_list.append(bm.surface_get_arrays(s))
+		if surf_list.is_empty() or (surf_list[0] as Array).is_empty():
 			continue
+		if not sole_match_slot.is_empty() and gslot == sole_match_slot:
+			var extended_list: Array = []
+			for s_arr in surf_list:
+				extended_list.append(
+					Mpfb2LimbCuller.extend_prosthetic_leg_arrays_for_sole_drop(
+						s_arr as Array, sole_drop_y, sole_knee_y, sole_ankle_y
+					)
+				)
+			surf_list = extended_list
 		var glb_path := String(item.get("glb_path", gid))
-		var surface_key := "g|%s|0|0" % glb_path
+		var is_prosthetic := Mpfb2LimbCuller.is_prosthetic_slot(gslot)
 		var g_topo: Dictionary = {}
-		if target_tris < default_target:
-			var default_topo := Mpfb2AssetCache.get_cached_proxy_topology(
-				"%s|%d" % [surface_key, default_target]
-			)
-			if not default_topo.is_empty():
-				var default_tris := (default_topo["indices"] as PackedInt32Array).size() / 3
-				if default_tris <= target_tris:
-					g_topo = default_topo
-		if g_topo.is_empty():
-			g_topo = Mpfb2AssetCache.get_or_build_proxy_topology(
-				"%s|%d" % [surface_key, target_tris], surface_key, src_tpl_mesh, 0, target_tris, []
-			)
+		if is_prosthetic:
+			var multi_prefix := "g|%s|0|all" % glb_path
+			if target_tris < default_target:
+				var default_topo := Mpfb2AssetCache.get_cached_proxy_topology(
+					"%s|%d" % [multi_prefix, default_target]
+				)
+				if not default_topo.is_empty():
+					var default_tris := (default_topo["indices"] as PackedInt32Array).size() / 3
+					if default_tris <= target_tris:
+						g_topo = default_topo
+			if g_topo.is_empty():
+				g_topo = Mpfb2AssetCache.get_or_build_prosthetic_proxy_topology(
+					"%s|%d" % [multi_prefix, target_tris],
+					glb_path,
+					src_tpl_mesh,
+					surf_list.size(),
+					skin_binds,
+					target_tris
+				)
+		else:
+			var surface_key := "g|%s|0|0" % glb_path
+			if target_tris < default_target:
+				var default_topo := Mpfb2AssetCache.get_cached_proxy_topology(
+					"%s|%d" % [surface_key, default_target]
+				)
+				if not default_topo.is_empty():
+					var default_tris := (default_topo["indices"] as PackedInt32Array).size() / 3
+					if default_tris <= target_tris:
+						g_topo = default_topo
+			if g_topo.is_empty():
+				g_topo = Mpfb2AssetCache.get_or_build_proxy_topology(
+					"%s|%d" % [surface_key, target_tris],
+					surface_key,
+					src_tpl_mesh,
+					0,
+					target_tris,
+					[]
+				)
 		if g_topo.is_empty():
 			continue
-		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
-		if (
-			not replaced_bone_indices.is_empty()
-			and Mpfb2LimbCuller.is_cullable_garment(gslot, gmanifest)
-		):
-			g_topo = Mpfb2LimbCuller.filter_proxy_topology_for_replaced_bones(
-				g_topo, replaced_bone_indices, remap
+		var remap := build_bone_remap(skin_binds, bone_map)
+		if not replaced_bone_indices.is_empty():
+			var garment_rep := Mpfb2LimbCuller.resolve_garment_replaced_bone_indices(
+				gslot, gmanifest, replaced_info, bone_map
 			)
-			if g_topo.is_empty():
-				continue
-		_append_proxy_from_topo(
-			arr, g_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
-		)
+			if not garment_rep.is_empty():
+				g_topo = Mpfb2LimbCuller.filter_proxy_topology_for_replaced_bones(
+					g_topo, garment_rep, remap
+				)
+				if g_topo.is_empty():
+					continue
+		if g_topo.has("old_surfs"):
+			_append_proxy_from_topo_multi(
+				surf_list, g_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
+			)
+		else:
+			_append_proxy_from_topo(
+				surf_list[0] as Array,
+				g_topo,
+				remap,
+				p_verts,
+				p_src_norms,
+				p_bones,
+				p_weights,
+				p_indices
+			)
 
 	# Append rigid 1-bone prop ProxyHulls so ShadowProxy & TokenGhost A2 outlines include
 	# swords, shields, backpacks, and wings at +0 draw calls & +0 extra nodes!
@@ -717,6 +1140,67 @@ static func _append_proxy_from_topo(
 		dst_indices[i_off + i] = base_v + part_indices[i]
 
 
+static func _append_proxy_from_topo_multi(
+	surf_list: Array,
+	topo: Dictionary,
+	bone_remap: PackedInt32Array,
+	dst_verts: PackedVector3Array,
+	dst_src_norms: PackedVector3Array,
+	dst_bones: PackedInt32Array,
+	dst_weights: PackedFloat32Array,
+	dst_indices: PackedInt32Array
+) -> void:
+	var old_surfs: PackedByteArray = topo["old_surfs"]
+	var old_verts: PackedInt32Array = topo["old_verts"]
+	var part_indices: PackedInt32Array = topo["indices"]
+	var topo_bones: PackedInt32Array = topo["bones"]
+	var topo_weights: PackedFloat32Array = topo["weights"]
+	var nv := old_verts.size()
+	if nv == 0 or part_indices.is_empty() or old_surfs.size() != nv:
+		return
+
+	var sc := surf_list.size()
+	var s_verts: Array[PackedVector3Array] = []
+	var s_norms: Array[PackedVector3Array] = []
+	var s_has_n: Array[bool] = []
+	for s in sc:
+		var arr := surf_list[s] as Array
+		var sv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var sn_v: Variant = arr[Mesh.ARRAY_NORMAL]
+		var hn := sn_v is PackedVector3Array and (sn_v as PackedVector3Array).size() == sv.size()
+		s_verts.append(sv)
+		s_norms.append(sn_v as PackedVector3Array if hn else PackedVector3Array())
+		s_has_n.append(hn)
+
+	var base_v := dst_verts.size()
+	dst_verts.resize(base_v + nv)
+	dst_src_norms.resize(base_v + nv)
+	for ni in nv:
+		var si := old_surfs[ni]
+		var oi := old_verts[ni]
+		dst_verts[base_v + ni] = s_verts[si][oi]
+		dst_src_norms[base_v + ni] = s_norms[si][oi] if s_has_n[si] else Vector3.UP
+
+	var b_off := dst_bones.size()
+	dst_bones.resize(b_off + nv * 4)
+	dst_weights.resize(b_off + nv * 4)
+	var remap_len := bone_remap.size()
+	if remap_len > 0:
+		for i in nv * 4:
+			var bid := topo_bones[i]
+			dst_bones[b_off + i] = bone_remap[bid] if (bid >= 0 and bid < remap_len) else bid
+			dst_weights[b_off + i] = topo_weights[i]
+	else:
+		for i in nv * 4:
+			dst_bones[b_off + i] = topo_bones[i]
+			dst_weights[b_off + i] = topo_weights[i]
+
+	var i_off := dst_indices.size()
+	dst_indices.resize(i_off + part_indices.size())
+	for i in part_indices.size():
+		dst_indices[i_off + i] = base_v + part_indices[i]
+
+
 ## Builds one ~1.5K-2.4K-tri smooth-normal skinned proxy mesh combining watertight unstripped
 ## `BaseBody` + silhouette-defining garments (excluding hair cards & tiny inner trims), sharing
 ## the token's canonical 53-bone `Skin`. Used for both `SHADOWS_ONLY` shadows and A2 ghosting.
@@ -734,6 +1218,11 @@ static func build_shadow_ghost_proxy(
 
 	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_items(garment_items)
 	var replaced_bone_indices := Mpfb2LimbCuller.resolve_bone_index_set(replaced_info, bone_map)
+	var sole_match := Mpfb2LimbCuller.resolve_unilateral_sole_match_from_items(garment_items)
+	var sole_match_slot := String(sole_match.get("slot", ""))
+	var sole_drop_y := float(sole_match.get("drop_y", 0.0))
+	var sole_knee_y := float(sole_match.get("knee_y", 0.0))
+	var sole_ankle_y := float(sole_match.get("ankle_y", 0.0))
 
 	# 1. Watertight decimated BaseBody hull (~1.5K tris) with bone-radial outward winding fix
 	# (base_body.glb has inward winding on garment-covered torso/limb shells; flipping those
@@ -752,9 +1241,17 @@ static func build_shadow_ghost_proxy(
 		if skeleton != null:
 			_fix_body_proxy_winding_outward(p_verts, p_bones, p_weights, p_indices, skeleton)
 
-	# 2. Only silhouette-defining outer garments (cloaks, robes, dresses, coats, wizard hat,
-	# pauldrons) — excluding hair cards & fitted inner garments already covered by BaseBody.
+	# 2. Silhouette-defining garments: prosthetics first (combining ALL surfaces & preserving
+	# hands/blades/pegs/sockets), then outer garments (cloaks, robes, dresses, coats, hats).
+	var ordered_items: Array[Dictionary] = []
 	for item in garment_items:
+		if Mpfb2LimbCuller.is_prosthetic_slot(String(item.get("slot", ""))):
+			ordered_items.append(item)
+	for item in garment_items:
+		if not Mpfb2LimbCuller.is_prosthetic_slot(String(item.get("slot", ""))):
+			ordered_items.append(item)
+
+	for item in ordered_items:
 		var gid := String(item["id"])
 		var gslot := String(item.get("slot", ""))
 		var gmanifest: Dictionary = item.get("manifest", {}) as Dictionary
@@ -773,19 +1270,36 @@ static func build_shadow_ghost_proxy(
 		if mesh == null or mesh.get_surface_count() == 0:
 			continue
 		var entry := tpl_entries[0] as Dictionary
-		var remap := build_bone_remap(entry.get("skin_binds", []) as Array, bone_map)
+		var skin_binds: Array = entry.get("skin_binds", []) as Array
+		var remap := build_bone_remap(skin_binds, bone_map)
+		if Mpfb2LimbCuller.is_prosthetic_slot(gslot):
+			var surf_list: Array = []
+			for s in mesh.get_surface_count():
+				var sarr := mesh.surface_get_arrays(s)
+				if not sole_match_slot.is_empty() and gslot == sole_match_slot:
+					sarr = Mpfb2LimbCuller.extend_prosthetic_leg_arrays_for_sole_drop(
+						sarr, sole_drop_y, sole_knee_y, sole_ankle_y
+					)
+				surf_list.append(sarr)
+			var p_topo := build_prosthetic_proxy_topology(surf_list, skin_binds, target_tris)
+			if not p_topo.is_empty():
+				_append_proxy_from_topo_multi(
+					surf_list, p_topo, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices
+				)
+			continue
 		# Surface 0 holds the main cloth/felt/armor hull (trim/clasp/band are secondary surfaces).
 		var arr := mesh.surface_get_arrays(0)
 		if arr.is_empty():
 			continue
 		var g_idx := _decimate_indices_importer(arr, target_tris)
-		if (
-			not replaced_bone_indices.is_empty()
-			and Mpfb2LimbCuller.is_cullable_garment(gslot, gmanifest)
-		):
-			g_idx = Mpfb2LimbCuller.filter_indices_for_replaced_bones(
-				arr, g_idx, remap, replaced_bone_indices
+		if not replaced_bone_indices.is_empty():
+			var garment_rep := Mpfb2LimbCuller.resolve_garment_replaced_bone_indices(
+				gslot, gmanifest, replaced_info, bone_map
 			)
+			if not garment_rep.is_empty():
+				g_idx = Mpfb2LimbCuller.filter_indices_for_replaced_bones(
+					arr, g_idx, remap, garment_rep
+				)
 		_append_proxy_part(arr, g_idx, remap, p_verts, p_src_norms, p_bones, p_weights, p_indices)
 
 	if p_verts.is_empty() or p_indices.is_empty():

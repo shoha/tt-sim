@@ -86,19 +86,19 @@
     "BionicAccentTrim"
   ],
   "default_colors": {
-    "BionicCarbonShell.001": [
+    "BionicCarbonShell": [
       0.19,
       0.22,
       0.28,
       1.0
     ],
-    "BionicTitaniumJoint.001": [
+    "BionicTitaniumJoint": [
       0.64,
       0.7,
       0.77,
       1.0
     ],
-    "BionicAccentTrim.001": [
+    "BionicAccentTrim": [
       0.2,
       0.8,
       0.94,

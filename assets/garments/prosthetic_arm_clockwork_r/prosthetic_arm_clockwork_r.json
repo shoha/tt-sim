@@ -86,19 +86,19 @@
     "ClockworkLeather"
   ],
   "default_colors": {
-    "ClockworkBrass.001": [
+    "ClockworkBrass": [
       0.82,
       0.62,
       0.22,
       1.0
     ],
-    "ClockworkSteel.001": [
+    "ClockworkSteel": [
       0.46,
       0.51,
       0.58,
       1.0
     ],
-    "ClockworkLeather.001": [
+    "ClockworkLeather": [
       0.34,
       0.2,
       0.11,

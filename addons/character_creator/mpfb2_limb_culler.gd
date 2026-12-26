@@ -28,6 +28,19 @@ const CULLABLE_GARMENT_SLOTS: PackedStringArray = [
 	"legs",
 ]
 
+## Fitted long-sleeve coats/tops whose forearm cuffs clip bulky arm prosthetics unless culled
+## back to the elbow socket (wide-sleeve robes, kimonos, hanfus, kaftans & ponchos stay untouched).
+const FITTED_SLEEVE_GARMENT_IDS: PackedStringArray = [
+	"coat_tactical",
+	"coat_noble",
+	"doublet_bard",
+	"flightsuit_scifi",
+]
+
+const FOOTWEAR_SOLE_MATCH_MIN_DROP_M := 0.002
+const PROSTHETIC_KNEE_RAMP_FRAC := 0.78
+const PROSTHETIC_ANKLE_RAMP_FRAC := 0.20
+
 const LEFT_FINGER_BONES: PackedStringArray = [
 	"index_01_l",
 	"index_02_l",
@@ -141,10 +154,29 @@ static func default_replaced_bones_for_slot(slot_id: String) -> PackedStringArra
 	return out
 
 
+## True when a fitted long-sleeve outer/torso garment opts into forearm-only sleeve culling
+## (`cull_forearm_sleeve: true` in manifest or registered in `FITTED_SLEEVE_GARMENT_IDS`).
+## Wide-sleeve robes, kimonos, hanfus, kaftans, ponchos, and short-sleeve tunics return false.
+static func is_forearm_sleeve_cullable(slot: String, manifest: Dictionary = {}) -> bool:
+	var sid := slot.strip_edges().to_lower()
+	if sid.is_empty() or is_prosthetic_slot(sid):
+		return false
+	if bool(manifest.get("assistive_aid", false)):
+		return false
+	var rb: Variant = manifest.get("replaces_bones", [])
+	if rb is Array and not (rb as Array).is_empty():
+		return false
+	if bool(manifest.get("cull_forearm_sleeve", false)):
+		return true
+	var gid := String(manifest.get("id", "")).strip_edges().to_lower()
+	return not gid.is_empty() and FITTED_SLEEVE_GARMENT_IDS.has(gid)
+
+
 ## True when a bilateral garment in `slot` should have triangles dominated by `replaced_bones`
-## culled: covers `feet`, `hands`, and non-skirt `legs` (`trousers_basic`, `greaves_armored`,
-## `legs_hakama`, `legs_sirwal`), while never stripping `prosthetic_*` garments, assistive aids,
-## skirts (`fit_mode == "skirt"`), or upper torso/outer layers.
+## culled: covers `feet`, `hands`, non-skirt `legs` (`trousers_basic`, `greaves_armored`,
+## `legs_hakama`, `legs_sirwal`), and opt-in fitted-sleeve coats (`coat_tactical`, `coat_noble`,
+## `doublet_bard`, `flightsuit_scifi`), while never stripping `prosthetic_*` garments, assistive
+## aids, skirts (`fit_mode == "skirt"` in `legs`), or wide-sleeve robes/cultural garments.
 static func is_cullable_garment(slot: String, manifest: Dictionary = {}) -> bool:
 	var sid := slot.strip_edges().to_lower()
 	if sid.is_empty() or is_prosthetic_slot(sid):
@@ -154,6 +186,8 @@ static func is_cullable_garment(slot: String, manifest: Dictionary = {}) -> bool
 	var rb: Variant = manifest.get("replaces_bones", [])
 	if rb is Array and not (rb as Array).is_empty():
 		return false
+	if is_forearm_sleeve_cullable(sid, manifest):
+		return true
 	if not CULLABLE_GARMENT_SLOTS.has(sid):
 		return false
 	if sid == "legs":
@@ -161,6 +195,39 @@ static func is_cullable_garment(slot: String, manifest: Dictionary = {}) -> bool
 		if fit_mode == "skirt":
 			return false
 	return true
+
+
+## Narrows `replaced_info` to the bones applicable to a specific garment: for opt-in
+## `cull_forearm_sleeve` coats/tops, retains strictly arm bones (`lowerarm_*`, `hand_*`, fingers)
+## so lower coat tails are never affected by leg prosthetics.
+static func filter_replaced_info_for_garment(
+	slot: String, manifest: Dictionary, replaced_info: Dictionary
+) -> Dictionary:
+	if replaced_info.is_empty():
+		return _empty_replaced_info()
+	if not is_forearm_sleeve_cullable(slot, manifest):
+		return replaced_info
+	var bone_set: Dictionary = {}
+	var raw_bones: Variant = replaced_info.get("bones", PackedStringArray())
+	var arm_l_bones: Array = SLOT_DEFAULT_REPLACED_BONES["prosthetic_arm_l"] as Array
+	var arm_r_bones: Array = SLOT_DEFAULT_REPLACED_BONES["prosthetic_arm_r"] as Array
+	for b_v in raw_bones:
+		var bname := String(b_v)
+		if arm_l_bones.has(bname) or arm_r_bones.has(bname):
+			bone_set[bname] = true
+	return _finalize_replaced_info(bone_set)
+
+
+## Resolves the garment-scoped skeleton bone indices to cull for `(slot, manifest)`.
+static func resolve_garment_replaced_bone_indices(
+	slot: String, manifest: Dictionary, replaced_info: Dictionary, bone_map: Dictionary
+) -> Dictionary:
+	if not is_cullable_garment(slot, manifest):
+		return {}
+	var eff_info := filter_replaced_info_for_garment(slot, manifest, replaced_info)
+	if String(eff_info.get("signature", "")).is_empty():
+		return {}
+	return resolve_bone_index_set(eff_info, bone_map)
 
 
 ## Collects the exact set of replaced bone names from equipped prosthetics in `recipe`
@@ -418,12 +485,28 @@ static func filter_proxy_topology_for_replaced_bones(
 			new_bones[db + k] = bones[ob + k]
 			new_weights[db + k] = weights[ob + k]
 
-	return {
+	var new_old_surfs := PackedByteArray()
+	var old_surfs_v: Variant = topo.get("old_surfs", null)
+	var has_surfs := (
+		old_surfs_v is PackedByteArray and (old_surfs_v as PackedByteArray).size() == nv
+	)
+	var old_surfs: PackedByteArray = (
+		old_surfs_v as PackedByteArray if has_surfs else PackedByteArray()
+	)
+	if has_surfs:
+		new_old_surfs.resize(kn)
+		for ni in kn:
+			new_old_surfs[ni] = old_surfs[kept_local[ni]]
+
+	var out_topo := {
 		"old_verts": new_old_verts,
 		"indices": new_indices,
 		"bones": new_bones,
 		"weights": new_weights,
 	}
+	if has_surfs:
+		out_topo["old_surfs"] = new_old_surfs
+	return out_topo
 
 
 ## Filters a flat triangle index buffer on raw `src_arr` (used by `build_shadow_ghost_proxy()`).
@@ -494,6 +577,363 @@ static func collect_foot_sole_meshes(assembler: CharacterAssembler) -> Array[Mes
 		for mi in assembler.get_equipped_meshes(slot):
 			if not out.has(mi):
 				out.append(mi)
+	return out
+
+
+## Returns `"prosthetic_leg_l"` or `"prosthetic_leg_r"` when strictly ONE leg prosthetic is
+## equipped (unilateral), or `""` for organic or bilateral leg-prosthetic setups.
+static func unilateral_leg_prosthetic_slot(equipped_or_manifests: Dictionary) -> String:
+	var has_l := _slot_is_equipped(equipped_or_manifests, "prosthetic_leg_l")
+	var has_r := _slot_is_equipped(equipped_or_manifests, "prosthetic_leg_r")
+	if has_l and not has_r:
+		return "prosthetic_leg_l"
+	if has_r and not has_l:
+		return "prosthetic_leg_r"
+	return ""
+
+
+static func _slot_is_equipped(d: Dictionary, slot: String) -> bool:
+	if not d.has(slot):
+		return false
+	var v: Variant = d[slot]
+	if v is Dictionary:
+		return not (v as Dictionary).is_empty()
+	return not String(v).strip_edges().is_empty()
+
+
+## Measures the morphed sole depth profile (`min_y`, `heel_y`, `ball_y`) of the kept organic
+## side (`"l"` or `"r"`) of an equipped `feet` garment from its CPU surface arrays.
+static func measure_footwear_sole_profile(
+	surf_arrays: Array, skin_binds: Array, organic_side: String
+) -> Dictionary:
+	var side := organic_side.strip_edges().to_lower()
+	var foot_name := "foot_%s" % side
+	var ball_name := "ball_%s" % side
+	var foot_bi := -1
+	var ball_bi := -1
+	for i in skin_binds.size():
+		var bn := String((skin_binds[i] as Dictionary).get("name", ""))
+		if bn == foot_name:
+			foot_bi = i
+		elif bn == ball_name:
+			ball_bi = i
+	var side_sign := 1.0 if side == "l" else -1.0
+	var min_y := 999.0
+	var heel_y := 999.0
+	var ball_y := 999.0
+	for arr_v in surf_arrays:
+		if not (arr_v is Array):
+			continue
+		var arr := arr_v as Array
+		if arr.size() <= Mesh.ARRAY_VERTEX or not (arr[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var vcount := verts.size()
+		if vcount == 0:
+			continue
+		var bones_v: Variant = arr[Mesh.ARRAY_BONES]
+		var weights_v: Variant = arr[Mesh.ARRAY_WEIGHTS]
+		var has_bw := (
+			bones_v is PackedInt32Array
+			and weights_v is PackedFloat32Array
+			and (bones_v as PackedInt32Array).size() == (weights_v as PackedFloat32Array).size()
+			and not (bones_v as PackedInt32Array).is_empty()
+		)
+		var bones: PackedInt32Array = bones_v as PackedInt32Array if has_bw else PackedInt32Array()
+		var weights: PackedFloat32Array = (
+			weights_v as PackedFloat32Array if has_bw else PackedFloat32Array()
+		)
+		var stride := bones.size() / vcount if has_bw else 0
+		for vi in vcount:
+			var v := verts[vi]
+			if v.x * side_sign < -0.005:
+				continue
+			if v.y < min_y:
+				min_y = v.y
+			if has_bw and (foot_bi >= 0 or ball_bi >= 0):
+				var wf := 0.0
+				var wb := 0.0
+				var base := vi * stride
+				for k in mini(stride, 4):
+					var w := weights[base + k]
+					if w <= 0.0001:
+						continue
+					var b := bones[base + k]
+					if b == foot_bi:
+						wf += w
+					elif b == ball_bi:
+						wb += w
+				if wf >= wb and wf > 0.30 and v.y < heel_y:
+					heel_y = v.y
+				elif wb > wf and wb > 0.30 and v.y < ball_y:
+					ball_y = v.y
+	if min_y > 10.0:
+		return {"min_y": 0.0, "heel_y": 0.0, "ball_y": 0.0}
+	if heel_y > 10.0:
+		heel_y = min_y
+	if ball_y > 10.0:
+		ball_y = min_y
+	return {"min_y": min_y, "heel_y": heel_y, "ball_y": ball_y}
+
+
+## Computes the vertical sole drop (`<= 0.0`) and knee/ankle ramp bounds to seat a unilateral
+## leg prosthetic flush with an equipped footwear garment without disturbing its knee socket.
+## Ball-less peg ferrules match the footwear's lowest sole `min_y`; footed/bladed prosthetics
+## match the footwear's heel-to-ball average sole plane so battlewait01/walk/run stay <= 2 mm.
+static func compute_prosthetic_sole_match(
+	feet_profile: Dictionary,
+	pros_surf_arrays: Array,
+	pros_skin_binds: Array,
+	pros_side: String,
+) -> Dictionary:
+	var none := {"drop_y": 0.0, "knee_y": 0.42, "ankle_y": 0.10}
+	if feet_profile.is_empty() or pros_surf_arrays.is_empty():
+		return none
+	var side := pros_side.strip_edges().to_lower()
+	var ball_name := "ball_%s" % side
+	var ball_bi := -1
+	for i in pros_skin_binds.size():
+		if String((pros_skin_binds[i] as Dictionary).get("name", "")) == ball_name:
+			ball_bi = i
+			break
+
+	var pros_min_y := 999.0
+	var pros_max_y := -999.0
+	var has_ball := false
+	for arr_v in pros_surf_arrays:
+		if not (arr_v is Array):
+			continue
+		var arr := arr_v as Array
+		if arr.size() <= Mesh.ARRAY_VERTEX or not (arr[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var vcount := verts.size()
+		if vcount == 0:
+			continue
+		var bones_v: Variant = arr[Mesh.ARRAY_BONES]
+		var weights_v: Variant = arr[Mesh.ARRAY_WEIGHTS]
+		var check_ball := (
+			not has_ball
+			and ball_bi >= 0
+			and bones_v is PackedInt32Array
+			and weights_v is PackedFloat32Array
+			and (bones_v as PackedInt32Array).size() == (weights_v as PackedFloat32Array).size()
+			and not (bones_v as PackedInt32Array).is_empty()
+		)
+		var bones: PackedInt32Array = (
+			bones_v as PackedInt32Array if check_ball else PackedInt32Array()
+		)
+		var weights: PackedFloat32Array = (
+			weights_v as PackedFloat32Array if check_ball else PackedFloat32Array()
+		)
+		var stride := bones.size() / vcount if check_ball else 0
+		for vi in vcount:
+			var y := verts[vi].y
+			if y < pros_min_y:
+				pros_min_y = y
+			if y > pros_max_y:
+				pros_max_y = y
+			if check_ball and not has_ball and y < 0.10:
+				var base := vi * stride
+				for k in mini(stride, 4):
+					if bones[base + k] == ball_bi and weights[base + k] >= 0.35:
+						has_ball = true
+						break
+	if pros_min_y > 10.0 or pros_max_y <= pros_min_y + 0.10:
+		return none
+
+	var heel_y := float(feet_profile.get("heel_y", 0.0))
+	var ball_y := float(feet_profile.get("ball_y", 0.0))
+	var min_y := float(feet_profile.get("min_y", 0.0))
+	var target_y := lerpf(heel_y, ball_y, 0.45) if has_ball else minf(min_y, minf(heel_y, ball_y))
+	var drop_y := target_y - pros_min_y
+	if drop_y >= -FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+		return none
+	drop_y = clampf(drop_y, -0.035, 0.0)
+	var span := pros_max_y - pros_min_y
+	return {
+		"drop_y": drop_y,
+		"knee_y": pros_min_y + span * PROSTHETIC_KNEE_RAMP_FRAC,
+		"ankle_y": pros_min_y + span * PROSTHETIC_ANKLE_RAMP_FRAC,
+	}
+
+
+## Resolves unilateral footwear sole-matching (`{"slot", "drop_y", "knee_y", "ankle_y"}`)
+## directly from `Mpfb2MeshOptimizer` garment_items (supports both `baked_surfaces` from sparse
+## board pack and `baked_meshes` from live GLBs so sparse-vs-dense parity stays exact).
+static func resolve_unilateral_sole_match_from_items(
+	garment_items: Array[Dictionary]
+) -> Dictionary:
+	var by_slot: Dictionary = {}
+	for item in garment_items:
+		by_slot[String(item.get("slot", ""))] = item
+	var pros_slot := unilateral_leg_prosthetic_slot(by_slot)
+	if pros_slot.is_empty() or not by_slot.has("feet"):
+		return {}
+	var feet_item := by_slot["feet"] as Dictionary
+	var pros_item := by_slot[pros_slot] as Dictionary
+	var feet_surfs := _item_first_mesh_surface_arrays(feet_item)
+	var pros_surfs := _item_first_mesh_surface_arrays(pros_item)
+	var feet_tpls: Array = feet_item.get("tpl_entries", [])
+	var pros_tpls: Array = pros_item.get("tpl_entries", [])
+	if (
+		feet_surfs.is_empty()
+		or pros_surfs.is_empty()
+		or feet_tpls.is_empty()
+		or pros_tpls.is_empty()
+	):
+		return {}
+	var pros_side := "l" if pros_slot == "prosthetic_leg_l" else "r"
+	var organic_side := "r" if pros_side == "l" else "l"
+	var feet_profile := measure_footwear_sole_profile(
+		feet_surfs, (feet_tpls[0] as Dictionary).get("skin_binds", []) as Array, organic_side
+	)
+	var sole_match := compute_prosthetic_sole_match(
+		feet_profile,
+		pros_surfs,
+		(pros_tpls[0] as Dictionary).get("skin_binds", []) as Array,
+		pros_side
+	)
+	if float(sole_match.get("drop_y", 0.0)) >= -FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+		return {}
+	sole_match["slot"] = pros_slot
+	return sole_match
+
+
+static func _item_first_mesh_surface_arrays(item: Dictionary) -> Array:
+	var baked_surfaces: Array = item.get("baked_surfaces", [])
+	if not baked_surfaces.is_empty() and not (baked_surfaces[0] as Array).is_empty():
+		return baked_surfaces[0] as Array
+	var baked_meshes: Array = item.get("baked_meshes", [])
+	if not baked_meshes.is_empty() and baked_meshes[0] is Mesh:
+		var bm := baked_meshes[0] as Mesh
+		var out: Array = []
+		for s in bm.get_surface_count():
+			out.append(bm.surface_get_arrays(s))
+		return out
+	return []
+
+
+## Smoothly extends a baked CPU prosthetic leg surface below `knee_y` by `drop_y` (rigid below
+## `ankle_y`, untouched above `knee_y` so the thigh socket cuff stays 100% sealed).
+static func extend_prosthetic_leg_arrays_for_sole_drop(
+	surf_arr: Array, drop_y: float, knee_y: float, ankle_y: float
+) -> Array:
+	if surf_arr.is_empty() or drop_y >= -FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+		return surf_arr
+	var verts_v: Variant = surf_arr[Mesh.ARRAY_VERTEX]
+	if not (verts_v is PackedVector3Array):
+		return surf_arr
+	var src_verts := verts_v as PackedVector3Array
+	var span := maxf(knee_y - ankle_y, 0.05)
+	var dst_verts := src_verts.duplicate()
+	for vi in dst_verts.size():
+		var v := dst_verts[vi]
+		if v.y < knee_y:
+			var t := clampf((knee_y - v.y) / span, 0.0, 1.0)
+			v.y += drop_y * t
+			dst_verts[vi] = v
+	var out_arr := surf_arr.duplicate()
+	out_arr[Mesh.ARRAY_VERTEX] = dst_verts
+	return out_arr
+
+
+## Smoothly extends a live 50-blendshape (or static) prosthetic leg `Mesh` below `knee_y` by
+## `drop_y`, preserving all blendshape deltas so live Character Creator preview matches board bake.
+static func extend_live_prosthetic_leg_mesh_for_sole_drop(
+	src_mesh: Mesh, drop_y: float, knee_y: float = 0.0, ankle_y: float = 0.0
+) -> ArrayMesh:
+	if src_mesh == null:
+		return ArrayMesh.new()
+	if drop_y >= -FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+		return src_mesh as ArrayMesh if src_mesh is ArrayMesh else _copy_as_array_mesh(src_mesh)
+
+	var eff_knee := knee_y
+	var eff_ankle := ankle_y
+	if eff_knee <= 0.0:
+		var min_y := 999.0
+		var max_y := -999.0
+		for s in src_mesh.get_surface_count():
+			var sarr := src_mesh.surface_get_arrays(s)
+			if sarr.size() > Mesh.ARRAY_VERTEX and sarr[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+				for v in sarr[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+					if v.y < min_y:
+						min_y = v.y
+					if v.y > max_y:
+						max_y = v.y
+		if min_y < 10.0 and max_y > min_y + 0.10:
+			var yspan := max_y - min_y
+			eff_knee = min_y + yspan * PROSTHETIC_KNEE_RAMP_FRAC
+			eff_ankle = min_y + yspan * PROSTHETIC_ANKLE_RAMP_FRAC
+		else:
+			eff_knee = 0.42
+			eff_ankle = 0.10
+
+	var am := src_mesh as ArrayMesh
+	var bs_count: int = am.get_blend_shape_count() if am != null else 0
+	var bs_mode: Mesh.BlendShapeMode = (
+		am.blend_shape_mode if am != null else Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	)
+	var is_norm := bs_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	var span := maxf(eff_knee - eff_ankle, 0.05)
+
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = bs_mode
+	for bi in bs_count:
+		out.add_blend_shape(am.get_blend_shape_name(bi))
+
+	for s in src_mesh.get_surface_count():
+		var src_arr := src_mesh.surface_get_arrays(s)
+		if src_arr.is_empty():
+			continue
+		var src_verts: PackedVector3Array = src_arr[Mesh.ARRAY_VERTEX]
+		var vcount := src_verts.size()
+		var dys := PackedFloat32Array()
+		dys.resize(vcount)
+		var dst_verts := src_verts.duplicate()
+		for vi in vcount:
+			var y := src_verts[vi].y
+			if y < eff_knee:
+				var dy := drop_y * clampf((eff_knee - y) / span, 0.0, 1.0)
+				dys[vi] = dy
+				var v := dst_verts[vi]
+				v.y += dy
+				dst_verts[vi] = v
+		var dst_arr := src_arr.duplicate()
+		dst_arr[Mesh.ARRAY_VERTEX] = dst_verts
+
+		var flags := 0
+		var b_v: Variant = dst_arr[Mesh.ARRAY_BONES]
+		if b_v is PackedInt32Array and vcount > 0:
+			if (b_v as PackedInt32Array).size() / vcount == 8:
+				flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+
+		var dst_bs: Array[Array] = []
+		if bs_count > 0:
+			var src_bs := src_mesh.surface_get_blend_shape_arrays(s)
+			for bi in mini(bs_count, src_bs.size()):
+				var bsa := (src_bs[bi] as Array).duplicate()
+				if is_norm:
+					var bv_v: Variant = bsa[Mesh.ARRAY_VERTEX]
+					if bv_v is PackedVector3Array and (bv_v as PackedVector3Array).size() == vcount:
+						var dbv := (bv_v as PackedVector3Array).duplicate()
+						for vi in vcount:
+							var dy := dys[vi]
+							if dy != 0.0:
+								var pv := dbv[vi]
+								pv.y += dy
+								dbv[vi] = pv
+						bsa[Mesh.ARRAY_VERTEX] = dbv
+				dst_bs.append(bsa)
+
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arr, dst_bs, {}, flags)
+		var mat := src_mesh.surface_get_material(s)
+		if mat != null:
+			out.surface_set_material(s, mat)
+		var sname := am.surface_get_name(s) if am != null else ""
+		if not sname.is_empty():
+			out.surface_set_name(s, sname)
+
 	return out
 
 

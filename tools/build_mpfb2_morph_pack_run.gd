@@ -255,11 +255,20 @@ func _build_garment_entry(glb_path: String, gid: String, manifest: Dictionary = 
 		var surfaces := _extract_surfaces(src_mesh, mi_idx, surf_blobs)
 
 		if mi_idx == 0 and target_tris > 0 and not surfaces.is_empty():
-			var topo_key := "g|%s|0|0|%d" % [glb_path, target_tris]
-			var base_arr: Array = (surfaces[0] as Dictionary)["arrays"]
-			proxy_topos[topo_key] = Mpfb2MeshOptimizer.build_proxy_topology_from_arrays(
-				base_arr, target_tris, []
-			)
+			if Mpfb2LimbCuller.is_prosthetic_slot(String(manifest.get("slot", ""))):
+				var topo_key := "g|%s|0|all|%d" % [glb_path, target_tris]
+				var surf_arrs: Array = []
+				for srec_v in surfaces:
+					surf_arrs.append((srec_v as Dictionary)["arrays"])
+				proxy_topos[topo_key] = Mpfb2MeshOptimizer.build_prosthetic_proxy_topology(
+					surf_arrs, e["skin_binds"] as Array, target_tris
+				)
+			else:
+				var topo_key := "g|%s|0|0|%d" % [glb_path, target_tris]
+				var base_arr: Array = (surfaces[0] as Dictionary)["arrays"]
+				proxy_topos[topo_key] = Mpfb2MeshOptimizer.build_proxy_topology_from_arrays(
+					base_arr, target_tris, []
+				)
 
 		(
 			packed_meshes

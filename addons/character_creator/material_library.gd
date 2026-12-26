@@ -744,14 +744,25 @@ static func apply_garment_materials(
 					)
 				)
 				var hem_w := 0.85 if is_flowing else 0.0
-				var slot_idx := clampi(surf_idx, 0, 2)
-				var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
-					preset, std.resource_name, slot_idx, hem_w, std.albedo_texture
-				)
-				mi.set_surface_override_material(surf_idx, pmat)
-				mi.set_instance_shader_parameter(
-					Mpfb2AssetCache.tint_param_name(slot_idx), std.albedo_color
-				)
+				if surf_idx < 3:
+					var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
+						preset, std.resource_name, surf_idx, hem_w, std.albedo_texture
+					)
+					mi.set_surface_override_material(surf_idx, pmat)
+					mi.set_instance_shader_parameter(
+						Mpfb2AssetCache.tint_param_name(surf_idx), std.albedo_color
+					)
+				else:
+					# Surface 3+ on 4-surface garments (e.g. blade grip, peg ferrule, hook brass):
+					# bind a per-surface ShaderMaterial with tint_slot = -1 so surface 3 never
+					# clobbers surface 2's tint_2 instance uniform in live Creator preview.
+					var pmat := create_garment_painted_material(
+						preset, std.albedo_color, std.albedo_texture
+					)
+					pmat.resource_name = std.resource_name
+					pmat.set_shader_parameter("tint_slot", -1)
+					pmat.set_shader_parameter("inertia_hem_weight", hem_w)
+					mi.set_surface_override_material(surf_idx, pmat)
 				count += 1
 				continue
 

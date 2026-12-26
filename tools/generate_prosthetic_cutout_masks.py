@@ -326,6 +326,12 @@ def _uv_to_px(uv: np.ndarray, res: int) -> tuple[np.ndarray, np.ndarray]:
     return px, py
 
 
+def _uv_to_px_round(uv: np.ndarray, res: int) -> tuple[np.ndarray, np.ndarray]:
+    px = np.clip(np.round(uv[:, 0] * float(res - 1)).astype(np.int32), 0, res - 1)
+    py = np.clip(np.round(uv[:, 1] * float(res - 1)).astype(np.int32), 0, res - 1)
+    return px, py
+
+
 def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarray], dict]:
     joint_index: dict[str, int] = body["joint_index"]
     children_by_name: dict[str, list[str]] = body["children_by_name"]
@@ -344,6 +350,7 @@ def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarra
         resolved_bones[slot_key] = subtree
 
     px_all, py_all = _uv_to_px(uv0, res)
+    px_rnd, py_rnd = _uv_to_px_round(uv0, res)
     slot_keys = list(resolved_bones.keys())
     slot_data: dict[str, dict] = {}
     cur_masks: dict[str, np.ndarray] = {}
@@ -359,9 +366,11 @@ def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarra
         strictly_out_tris = indices[~np.any(tri_in, axis=1)]
         seam_tris = indices[np.any(tri_in, axis=1) & (~np.all(tri_in, axis=1))]
 
-        # 1. Core mask: all strictly-replaced limb triangles + all replaced vertex pixels.
+        # 1. Core mask: all strictly-replaced limb triangles + all replaced vertex pixels
+        #    under both floor(uv * res) (CPU strip check) and round(uv * (res - 1)) (texel center).
         core = _rasterize_triangles_conservative(uv0, strictly_in_tris, res, SUPERSAMPLE)
         core[py_all[vert_in], px_all[vert_in]] = True
+        core[py_rnd[vert_in], px_rnd[vert_in]] = True
 
         # 2. Keep-clear exclusion mask: all strictly-non-replaced triangles + all non-replaced
         #    vertex pixels (plus 1-px 4-connected safety halo so bilinear sampling at
@@ -369,6 +378,7 @@ def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarra
         keep_clear = _rasterize_triangles_conservative(uv0, strictly_out_tris, res, SUPERSAMPLE)
         out_verts = ~vert_in
         keep_clear[py_all[out_verts], px_all[out_verts]] = True
+        keep_clear[py_rnd[out_verts], px_rnd[out_verts]] = True
         kc_pad = np.pad(keep_clear, 1, mode="constant", constant_values=False)
         keep_clear_dilated = (
             kc_pad[1:-1, 1:-1]
@@ -379,6 +389,7 @@ def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarra
         )
 
         core[py_all[out_verts], px_all[out_verts]] = False
+        core[py_rnd[out_verts], px_rnd[out_verts]] = False
         cur_masks[slot_key] = core
         keep_clears[slot_key] = keep_clear_dilated
         slot_data[slot_key] = {
@@ -415,19 +426,28 @@ def generate_masks(body: dict, res: int = MASK_RES) -> tuple[dict[str, np.ndarra
         seam_tris = sd["seam_tris"]
         final_mask = cur_masks[slot_key]
         final_mask[py_all[vert_in], px_all[vert_in]] = True
+        final_mask[py_rnd[vert_in], px_rnd[vert_in]] = True
         final_mask[py_all[out_verts], px_all[out_verts]] = False
+        final_mask[py_rnd[out_verts], px_rnd[out_verts]] = False
 
         # Verify 100% of strictly-replaced triangles pass Mpfb2AssetCache's strip check
-        # (all 3 vertices + centroid masked) and 0 non-replaced vertices sample masked.
+        # (all 3 vertices + centroid masked) and 0 non-replaced vertices sample masked under
+        # both floor(uv * res) and round(uv * (res - 1)) texel addressing.
         out_hits = int(np.sum(final_mask[py_all[out_verts], px_all[out_verts]]))
+        out_hits_rnd = int(np.sum(final_mask[py_rnd[out_verts], px_rnd[out_verts]]))
         in_misses = int(np.sum(~final_mask[py_all[vert_in], px_all[vert_in]]))
+        in_misses_rnd = int(np.sum(~final_mask[py_rnd[vert_in], px_rnd[vert_in]]))
         centroids = uv0[strictly_in_tris].mean(axis=1)
         cpx, cpy = _uv_to_px(centroids, res)
         centroid_misses = int(np.sum(~final_mask[cpy, cpx]))
-        if out_hits != 0:
-            raise AssertionError(f"{slot_key}: {out_hits} non-replaced vertices were masked!")
-        if in_misses != 0:
-            raise AssertionError(f"{slot_key}: {in_misses} replaced vertices were missed!")
+        if out_hits != 0 or out_hits_rnd != 0:
+            raise AssertionError(
+                f"{slot_key}: non-replaced vertices masked (floor={out_hits}, round={out_hits_rnd})!"
+            )
+        if in_misses != 0 or in_misses_rnd != 0:
+            raise AssertionError(
+                f"{slot_key}: replaced vertices missed (floor={in_misses}, round={in_misses_rnd})!"
+            )
         if centroid_misses != 0:
             raise AssertionError(
                 f"{slot_key}: {centroid_misses} strictly-replaced triangle centroids missed!"

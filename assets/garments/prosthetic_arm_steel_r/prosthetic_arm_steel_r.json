@@ -86,19 +86,19 @@
     "SteelArmBrassTrim"
   ],
   "default_colors": {
-    "SteelArmPlate.001": [
+    "SteelArmPlate": [
       0.48,
       0.54,
       0.62,
       1.0
     ],
-    "SteelArmLeather.001": [
+    "SteelArmLeather": [
       0.3,
       0.18,
       0.11,
       1.0
     ],
-    "SteelArmBrassTrim.001": [
+    "SteelArmBrassTrim": [
       0.84,
       0.65,
       0.25,
