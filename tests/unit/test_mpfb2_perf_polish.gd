@@ -354,8 +354,8 @@ func test_sparse_morph_pack_slashes_ram_matches_dense_parity_and_keeps_creator_l
 	assert_true(Mpfb2BoardPack.is_available(), "pre-packed sparse mpfb2_board_pack is available")
 	assert_eq(
 		(Mpfb2BoardPack._pack_toc.get("entries", {}) as Dictionary).size(),
-		140,
-		"sparse board pack holds all 140 entries (base_body + 81 garments + 58 props)"
+		143,
+		"sparse board pack holds all 143 entries (base_body + 81 garments + 61 props)"
 	)
 
 	# Measure cold first Paladin spawn from the pre-packed sparse board pack.

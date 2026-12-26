@@ -301,15 +301,18 @@ func _build_prop_entry(glb_path: String, _pid: String) -> Dictionary:
 		return {}
 	var mat_specs := _extract_material_specs(tpl.get("materials", []) as Array)
 	var visual_surfaces: Array = tpl.get("visual_surfaces", []) as Array
+	var payload := {
+		"kind": "prop",
+		"visual_surfaces": visual_surfaces,
+		"materials": mat_specs,
+		"proxy_arrays": tpl.get("proxy_arrays", []) as Array,
+	}
+	var proxy_parts: Array = tpl.get("proxy_parts", []) as Array
+	if proxy_parts.size() > 1:
+		payload["proxy_parts"] = proxy_parts
 	return {
 		"glb_path": glb_path,
-		"payload":
-		{
-			"kind": "prop",
-			"visual_surfaces": visual_surfaces,
-			"materials": mat_specs,
-			"proxy_arrays": tpl.get("proxy_arrays", []) as Array,
-		},
+		"payload": payload,
 		"surf_blobs": [],
 	}
 

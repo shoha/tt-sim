@@ -24,6 +24,7 @@ const BASE_PLINTH_PATH := "res://utils/mpfb2/mpfb2_base_plinth.gd"
 const CONTACT_SHADOW_BATCH_PATH := "res://scenes/board_token/mpfb2_contact_shadow_batch.gd"
 const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
 const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
+const SEATED_MODIFIER_PATH := "res://utils/mpfb2/seated_mobility_modifier.gd"
 const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
 const LIVING_MODIFIER_PATH := "res://utils/mpfb2/living_motion_modifier.gd"
 const EXPRESSION_CONTROLLER_PATH := "res://scenes/board_token/mpfb2_expression_controller.gd"
@@ -63,6 +64,7 @@ static var _base_plinth_script: Variant = null
 static var _shadow_batch_script: Variant = null
 static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
+static var _seated_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
 static var _living_mod_script: Variant = null
 static var _expression_ctrl_script: Variant = null
@@ -80,6 +82,7 @@ var keep_live_morphs := false
 var disable_cutout_when_stripped := false
 
 var ground_modifier: SkeletonModifier3D = null
+var seated_modifier: SkeletonModifier3D = null
 var inertia_modifier: SkeletonModifier3D = null
 var living_modifier: SkeletonModifier3D = null
 var expression_controller: RefCounted = null
@@ -333,6 +336,11 @@ func has_contact_shadow() -> bool:
 			_is_dragging
 		)
 	)
+
+
+## Whether this miniature is seated in an equipped `props.mobility_chair`.
+func is_seated() -> bool:
+	return seated_modifier != null and is_instance_valid(seated_modifier) and seated_modifier.active
 
 
 ## Returns the computed 7-slider MotionProfile Dictionary for this miniature.
@@ -599,6 +607,8 @@ func _sync_clip_state_to_modifiers(delta: float = 0.0) -> void:
 		if clen > 0.001:
 			norm_t = fposmod(ap.current_animation_position / clen, 1.0)
 	ground_modifier.set("current_clip_norm_t", norm_t)
+	if seated_modifier != null and is_instance_valid(seated_modifier):
+		seated_modifier.call("sync_clip_state", active_clip, norm_t)
 
 	if expression_controller != null:
 		if delta > 0.0:
@@ -723,7 +733,12 @@ func measure_bounds() -> Dictionary:
 			var garments: Dictionary = recipe.get("garments", {})
 			if String(garments.get("head", "")) == "hat_wizard":
 				headroom += WIZARD_HAT_HEADROOM_M
-			figure_top = maxf(head_y + headroom, MIN_FIGURE_HEIGHT_M)
+			if is_seated():
+				figure_top = float(
+					seated_modifier.call("compute_seated_figure_top", skel, headroom)
+				)
+			else:
+				figure_top = maxf(head_y + headroom, MIN_FIGURE_HEIGHT_M)
 	return {
 		"bottom": 0.0,
 		"top": figure_top + base_h,
@@ -888,6 +903,13 @@ func _refresh_motion_profile_and_contacts(mesh_changed: bool = true) -> void:
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.call("apply_motion_profile", motion_profile)
 		living_modifier.set("hip_ratio", skel.motion_scale)
+
+	if CharacterCreatorRecipe.has_mobility_chair(recipe) or seated_modifier != null:
+		if _seated_mod_script == null:
+			_seated_mod_script = load(SEATED_MODIFIER_PATH)
+		seated_modifier = _seated_mod_script.call(
+			"sync_on_view", self, skel, recipe, ground_modifier, inertia_modifier, living_modifier
+		)
 
 	if _animation_tree != null and is_instance_valid(_animation_tree):
 		if _animation_tree.has_method(&"set_cadence_scale"):

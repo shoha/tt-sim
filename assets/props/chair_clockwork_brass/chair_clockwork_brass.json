@@ -1,0 +1,100 @@
+{
+  "id": "chair_clockwork_brass",
+  "display_name": "Clockwork Brass Wheelchair",
+  "slot": "mobility_chair",
+  "attach_bone": "Root",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "seat_y": 0.42,
+  "seat_z": -0.025,
+  "base_seat_half_width": 0.21,
+  "axle_x": 0.27,
+  "wheel_r": 0.27,
+  "axle_z": -0.085,
+  "footrest_y": 0.085,
+  "footrest_z": 0.275,
+  "backrest_z": -0.155,
+  "armrest_y": 0.635,
+  "wheel_camber_deg": 0.0,
+  "wheels_in_chair_space": true,
+  "part_bones": {
+    "Frame": "Root",
+    "WheelL": "wheel_l",
+    "WheelR": "wheel_r",
+    "ProxyFrame": "Root",
+    "ProxyWheelL": "wheel_l",
+    "ProxyWheelR": "wheel_r"
+  },
+  "glb_path": "res://assets/props/chair_clockwork_brass/chair_clockwork_brass.glb",
+  "tint_materials": [
+    "ClockworkChairBrass",
+    "ClockworkChairSteel",
+    "ClockworkChairVelvet",
+    "ClockworkChairRune"
+  ],
+  "material_types": {
+    "ClockworkChairBrass": "metal_gold",
+    "ClockworkChairSteel": "metal_steel",
+    "ClockworkChairVelvet": "cloth_velvet",
+    "ClockworkChairRune": "visor_glass"
+  },
+  "material_roles": {
+    "ClockworkChairVelvet": "primary",
+    "ClockworkChairRune": "accent"
+  },
+  "default_colors": {
+    "ClockworkChairBrass": [
+      0.74,
+      0.52,
+      0.17,
+      1.0
+    ],
+    "ClockworkChairSteel": [
+      0.24,
+      0.27,
+      0.33,
+      1.0
+    ],
+    "ClockworkChairVelvet": [
+      0.46,
+      0.14,
+      0.24,
+      1.0
+    ],
+    "ClockworkChairRune": [
+      0.28,
+      0.84,
+      0.96,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "fantasy",
+    "arcane",
+    "steampunk"
+  ],
+  "visual_tris": 3138,
+  "proxy_tris": 416,
+  "part_tris": {
+    "Frame": 1570,
+    "WheelL": 784,
+    "WheelR": 784,
+    "ProxyFrame": 200,
+    "ProxyWheelL": 108,
+    "ProxyWheelR": 108
+  }
+}

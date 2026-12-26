@@ -1,0 +1,100 @@
+{
+  "id": "chair_wood_iron",
+  "display_name": "Wood & Iron Wheelchair",
+  "slot": "mobility_chair",
+  "attach_bone": "Root",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "seat_y": 0.42,
+  "seat_z": -0.025,
+  "base_seat_half_width": 0.21,
+  "axle_x": 0.27,
+  "wheel_r": 0.27,
+  "axle_z": -0.085,
+  "footrest_y": 0.085,
+  "footrest_z": 0.275,
+  "backrest_z": -0.155,
+  "armrest_y": 0.635,
+  "wheel_camber_deg": 0.0,
+  "wheels_in_chair_space": true,
+  "part_bones": {
+    "Frame": "Root",
+    "WheelL": "wheel_l",
+    "WheelR": "wheel_r",
+    "ProxyFrame": "Root",
+    "ProxyWheelL": "wheel_l",
+    "ProxyWheelR": "wheel_r"
+  },
+  "glb_path": "res://assets/props/chair_wood_iron/chair_wood_iron.glb",
+  "tint_materials": [
+    "WoodChairTimber",
+    "WoodChairIron",
+    "WoodChairLeather",
+    "WoodChairTire"
+  ],
+  "material_types": {
+    "WoodChairTimber": "wood_grain",
+    "WoodChairIron": "metal_steel",
+    "WoodChairLeather": "leather",
+    "WoodChairTire": "leather"
+  },
+  "material_roles": {
+    "WoodChairTimber": "wood",
+    "WoodChairIron": "metal",
+    "WoodChairLeather": "leather"
+  },
+  "default_colors": {
+    "WoodChairTimber": [
+      0.5,
+      0.31,
+      0.17,
+      1.0
+    ],
+    "WoodChairIron": [
+      0.42,
+      0.45,
+      0.5,
+      1.0
+    ],
+    "WoodChairLeather": [
+      0.43,
+      0.25,
+      0.14,
+      1.0
+    ],
+    "WoodChairTire": [
+      0.17,
+      0.18,
+      0.21,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "fantasy",
+    "folk"
+  ],
+  "visual_tris": 2968,
+  "proxy_tris": 416,
+  "part_tris": {
+    "Frame": 1552,
+    "WheelL": 708,
+    "WheelR": 708,
+    "ProxyFrame": 200,
+    "ProxyWheelL": 108,
+    "ProxyWheelR": 108
+  }
+}

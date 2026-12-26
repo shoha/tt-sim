@@ -17,6 +17,25 @@ extends RefCounted
 const LIVE_ATTACHMENT_PREFIX := "PropMount_"
 const LIVE_MESH_PREFIX := "Prop_"
 const RIGID_PROP_FLOOR_CLAMP_UV2_Y := -1.0
+const WHEELCHAIR_FLOOR_CLAMP_UV2_Y := 0.0
+const MOBILITY_CHAIR_SLOT := "mobility_chair"
+const WHEEL_BONE_L := "wheel_l"
+const WHEEL_BONE_R := "wheel_r"
+const MIN_SEAT_HALF_WIDTH_M := 0.210
+const SEAT_HIP_CLEARANCE_M := 0.035
+const MAX_AXLE_HALF_TRACK_M := 0.315
+const AXLE_FRAME_CLEARANCE_PAD_M := 0.005
+const DEFAULT_SEAT_Y_M := 0.420
+const DEFAULT_SEAT_Z_M := -0.025
+const DEFAULT_AXLE_X_M := 0.270
+const DEFAULT_WHEEL_R_M := 0.270
+const DEFAULT_AXLE_Z_M := -0.085
+const DEFAULT_FOOTREST_Y_M := 0.085
+const DEFAULT_FOOTREST_Z_M := 0.275
+const DEFAULT_BACKREST_Z_M := -0.155
+const DEFAULT_BACKREST_REAR_Z_M := -0.201
+const ALL_TERRAIN_BACKREST_REAR_Z_M := -0.304
+const DEFAULT_ARMREST_Y_M := 0.635
 
 static var _shared_catalog: PropCatalog = null
 
@@ -34,11 +53,48 @@ static func clear_caches() -> void:
 	Mpfb2PropCache.clear_caches()
 
 
+## Resolves effective attachment bone for `manifest` given `equipped_props`.
+## When seated in a `mobility_chair`, rear backpacks/quivers/satchels hang on the chair backrest
+## (`Root`) while `pack_baby_carrier` (front chest sling) and `wings_*` stay on `spine_03`.
+static func resolve_effective_attach_bone(
+	manifest: Dictionary, equipped_props: Dictionary = {}
+) -> String:
+	var bone := String(manifest.get("attach_bone", ""))
+	if (
+		equipped_props.has(MOBILITY_CHAIR_SLOT)
+		and not String(equipped_props.get(MOBILITY_CHAIR_SLOT, "")).strip_edges().is_empty()
+		and String(manifest.get("slot", "")) == "back_item"
+		and bone == "spine_03"
+	):
+		var pid := String(manifest.get("id", ""))
+		if pid != "pack_baby_carrier" and not pid.begins_with("wings_"):
+			return "Root"
+	return bone
+
+
+## True when a `back_item` prop is chair-mounted in upright chair/skeleton space (`Root`).
+static func is_chair_mounted_back_item(
+	manifest: Dictionary, equipped_props: Dictionary = {}
+) -> bool:
+	return (
+		String(manifest.get("slot", "")) == "back_item"
+		and resolve_effective_attach_bone(manifest, equipped_props) == "Root"
+	)
+
+
 ## Deterministic bone-local anchor Transform3D matching Blender validate_garments.py 1:1.
 ## Scales spine_03 back depth by build/power/stout + equipped armor/outer layers so backpacks
-## and wings never clip Stout Dwarf, Heavy Hero, Plate Cuirass, or Traveler Cloak.
+## and wings never clip Stout Dwarf, Heavy Hero, Plate Cuirass, or Traveler Cloak. When a
+## `mobility_chair` is equipped, repositions `back_item` props cleanly clear of the backrest:
+##   - Packs, quivers & satchels -> hung on the chair rear (`Root` behind `backrest_rear_z`)
+##   - `pack_baby_carrier` -> rotated 180 deg into a warm front chest sling on `spine_03`
+##   - `wings_*` -> lifted slightly and offset cleanly behind `backrest_rear_z` on `spine_03`
 static func compute_prop_anchor_transform(
-	manifest: Dictionary, sliders: Dictionary, equipped_garments: Dictionary
+	manifest: Dictionary,
+	sliders: Dictionary,
+	equipped_garments: Dictionary,
+	equipped_props: Dictionary = {},
+	chair_metrics: Dictionary = {}
 ) -> Transform3D:
 	var off_arr: Array = manifest.get("anchor_offset", [0.0, 0.0, 0.0])
 	var offset := (
@@ -78,19 +134,68 @@ static func compute_prop_anchor_transform(
 	var has_cloak := outer_id == "cloak_traveler" or outer_id.begins_with("cape_")
 	var has_coat := not outer_id.is_empty() and not has_cloak and not has_poncho
 
+	var chair_id := String(equipped_props.get(MOBILITY_CHAIR_SLOT, "")).strip_edges()
+	var is_seated := not chair_id.is_empty()
+
 	var scale_vec := Vector3.ONE
 	if bone == "spine_03" and slot == "back_item":
-		var base_z := minf(offset.z, -0.078)
-		var pad_z := 0.024 * bulk
-		if has_armor:
-			pad_z += 0.036 + 0.012 * bulk
-		if has_cloak:
-			pad_z += 0.072
-		elif has_poncho:
-			pad_z += 0.042
-		elif has_coat:
-			pad_z += 0.024
-		offset = Vector3(offset.x, offset.y + 0.008 * stout, base_z - pad_z)
+		if is_seated:
+			var back_rear_z := _resolve_backrest_rear_z(chair_id, chair_metrics)
+			if prop_id == "pack_baby_carrier":
+				# Front chest carry sling facing forward on spine_03 (0% backrest clipping).
+				var chest_z := 0.136 + 0.028 * bulk
+				if has_armor:
+					chest_z += 0.032 + 0.010 * bulk
+				elif has_flowing_robe or has_poncho:
+					chest_z += 0.018
+				elif has_coat:
+					chest_z += 0.012
+				offset = Vector3(0.0, -0.004 + 0.008 * stout, chest_z)
+				rot_rad = Vector3(rot_rad.x, rot_rad.y + PI, rot_rad.z)
+			elif prop_id.begins_with("wings_"):
+				# Clear backrest rear & top bar cleanly on all 3 chairs (including All-Terrain).
+				var spine_seated_z := -0.046
+				var cloak_pad := 0.022 if has_cloak else 0.0
+				var target_z := (back_rear_z - 0.024 - cloak_pad) - spine_seated_z
+				offset = Vector3(
+					offset.x,
+					offset.y + 0.095 + 0.008 * stout,
+					minf(offset.z - 0.024 * bulk, target_z)
+				)
+			else:
+				# Chair-mounted rear bag/quiver/satchel in upright chair space (`Root`):
+				# hangs off the rear backrest at push-handle height with 0% backrest intersection
+				# and fits strictly inside both rear wheels and the 0.51 m plinth radius.
+				var cloak_pad := 0.018 if has_cloak else 0.0
+				var hang_z := back_rear_z - 0.015 - cloak_pad
+				var hang_x := 0.0
+				var hang_y := 0.655
+				var pack_scale := 1.0
+				if prop_id == "quiver_arrows":
+					hang_x = 0.045
+					hang_y = 0.720
+					hang_z = back_rear_z - 0.018 - cloak_pad
+				elif prop_id == "satchel_alchemist":
+					hang_x = -0.030
+					hang_y = 0.655
+					if back_rear_z < -0.25:
+						pack_scale = 0.90
+				elif back_rear_z < -0.25:
+					pack_scale = 0.88
+				offset = Vector3(hang_x, hang_y, hang_z)
+				scale_vec = Vector3(pack_scale, pack_scale, pack_scale)
+		else:
+			var base_z := minf(offset.z, -0.078)
+			var pad_z := 0.024 * bulk
+			if has_armor:
+				pad_z += 0.036 + 0.012 * bulk
+			if has_cloak:
+				pad_z += 0.072
+			elif has_poncho:
+				pad_z += 0.042
+			elif has_coat:
+				pad_z += 0.024
+			offset = Vector3(offset.x, offset.y + 0.008 * stout, base_z - pad_z)
 	elif bone == "hand_r" and slot == "weapon_main" and prop_id.ends_with("_cane"):
 		# Scale mobility canes smoothly with stature and Stout Dwarf proportions so shafts stay
 		# above y = 0 during upright stances and walk cycles without shrinking palm grip fit.
@@ -180,7 +285,8 @@ static func apply_view_tints(
 	update_live_prop_tints(assembler, prop_tints, assembler.get_shading_mode())
 
 
-## Appends rigid-prop hosting meshes (`MergedGarments` or live props) to `out` for supine floor clamp.
+## Appends prop hosting meshes (`MergedGarments` or live props) to `out` for supine floor clamp.
+## Skips live `mobility_chair` meshes so seated cloak clearance never lifts wheelchair wheels.
 static func append_prop_floor_clamp_meshes(
 	assembler: CharacterAssembler, equipped_props: Dictionary, out: Array[MeshInstance3D]
 ) -> void:
@@ -189,8 +295,181 @@ static func append_prop_floor_clamp_meshes(
 	if assembler._merged_garments_mesh != null and not out.has(assembler._merged_garments_mesh):
 		out.append(assembler._merged_garments_mesh)
 	for pmi in get_live_prop_meshes(assembler):
+		if String(pmi.get_meta(&"prop_slot", "")) == MOBILITY_CHAIR_SLOT:
+			continue
 		if not out.has(pmi):
 			out.append(pmi)
+
+
+## Estimates morphed character hip half-width (meters) from macro sliders & optional skeleton.
+static func estimate_hip_half_width(sliders: Dictionary, skeleton: Skeleton3D = null) -> float:
+	var build := clampf(float(sliders.get("build", 0.0)), -1.0, 1.0)
+	var stature := clampf(float(sliders.get("stature", 0.0)), -1.0, 1.0)
+	var frame := clampf(float(sliders.get("frame", 0.0)), -1.0, 1.0)
+	var lineage := clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0)
+	var hip := 0.186
+	hip += 0.020 * maxf(build, 0.0) + 0.012 * minf(build, 0.0)
+	hip += 0.015 * maxf(-frame, 0.0)
+	hip += 0.022 * maxf(lineage, 0.0)
+	hip += 0.016 * maxf(stature, 0.0)
+	if skeleton != null and is_instance_valid(skeleton):
+		var tl := skeleton.find_bone("thigh_l")
+		if tl >= 0:
+			var th_x := absf(skeleton.get_bone_global_rest(tl).origin.x)
+			hip = maxf(hip, th_x + 0.083)
+	return clampf(hip, 0.165, 0.235)
+
+
+## Resolves chair rear backrest Z boundary (chair space) so rear packs, cloaks, and wings clear
+## all 3 chairs cleanly (including All-Terrain's built-in rear support brace at z = -0.304).
+static func _resolve_backrest_rear_z(chair_id: String, chair_metrics: Dictionary) -> float:
+	if chair_metrics.has("backrest_rear_z"):
+		return float(chair_metrics["backrest_rear_z"])
+	if chair_id == "chair_all_terrain":
+		return ALL_TERRAIN_BACKREST_REAR_Z_M
+	return DEFAULT_BACKREST_REAR_Z_M
+
+
+## Computes canonical parametric wheelchair seat & wheel-axle metrics for `manifest` + `sliders`.
+## `seat_half_width = maxf(0.21, hip_half_width + 0.035)` widens frame cleanly across Slender Elf,
+## Neutral Human, Feminine, Heavy, and Stout Dwarf while preserving positive frame-to-wheel
+## clearance even at theoretical max-all-sliders (`hip_hw = 0.235`) inside the 1.02 m plinth.
+static func compute_wheelchair_metrics(
+	manifest: Dictionary, sliders: Dictionary, skeleton: Skeleton3D = null
+) -> Dictionary:
+	var hip_hw := estimate_hip_half_width(sliders, skeleton)
+	var seat_hw := maxf(MIN_SEAT_HALF_WIDTH_M, hip_hw + SEAT_HIP_CLEARANCE_M)
+	var base_seat_hw := maxf(
+		float(manifest.get("base_seat_half_width", MIN_SEAT_HALF_WIDTH_M)), 0.15
+	)
+	var width_scale := seat_hw / base_seat_hw
+	var base_axle_x := float(manifest.get("axle_x", DEFAULT_AXLE_X_M))
+	var linear_axle_x := base_axle_x + (seat_hw - base_seat_hw) * 0.72
+	# Keep at least +5 mm lateral clearance between the widest X-scaled frame rail (0.235 * ws)
+	# and spinning wheel inner rim even at theoretical max-all-sliders (`ws = 1.286`).
+	var frame_clear_axle_x := (
+		base_axle_x + (width_scale - 1.0) * 0.235 - 0.023 + AXLE_FRAME_CLEARANCE_PAD_M
+	)
+	var axle_x := clampf(
+		maxf(linear_axle_x, frame_clear_axle_x), base_axle_x, MAX_AXLE_HALF_TRACK_M
+	)
+	var wheel_r := maxf(float(manifest.get("wheel_r", DEFAULT_WHEEL_R_M)), 0.12)
+	var axle_z := float(manifest.get("axle_z", DEFAULT_AXLE_Z_M))
+	var chair_id := String(manifest.get("id", ""))
+	var default_rear_z := (
+		ALL_TERRAIN_BACKREST_REAR_Z_M
+		if chair_id == "chair_all_terrain"
+		else DEFAULT_BACKREST_REAR_Z_M
+	)
+	return {
+		"chair_id": chair_id,
+		"hip_half_width": hip_hw,
+		"seat_half_width": seat_hw,
+		"base_seat_half_width": base_seat_hw,
+		"width_scale": width_scale,
+		"base_axle_x": base_axle_x,
+		"axle_x": axle_x,
+		"half_track": axle_x,
+		"wheel_r": wheel_r,
+		"axle_z": axle_z,
+		"seat_y": float(manifest.get("seat_y", DEFAULT_SEAT_Y_M)),
+		"seat_z": float(manifest.get("seat_z", DEFAULT_SEAT_Z_M)),
+		"footrest_y": float(manifest.get("footrest_y", DEFAULT_FOOTREST_Y_M)),
+		"footrest_z": float(manifest.get("footrest_z", DEFAULT_FOOTREST_Z_M)),
+		"backrest_z": float(manifest.get("backrest_z", DEFAULT_BACKREST_Z_M)),
+		"backrest_rear_z": float(manifest.get("backrest_rear_z", default_rear_z)),
+		"armrest_y": float(manifest.get("armrest_y", DEFAULT_ARMREST_Y_M)),
+		"wheel_camber_deg": float(manifest.get("wheel_camber_deg", 0.0)),
+		"wheels_in_chair_space": bool(manifest.get("wheels_in_chair_space", true)),
+	}
+
+
+## Injects or updates procedural `wheel_l` and `wheel_r` child bones under `Root` on `skeleton`
+## at exact axle centers `(±axle_x, wheel_r, axle_z)` with zero edits to `base_body.glb`.
+static func ensure_wheel_axle_bones(skeleton: Skeleton3D, metrics: Dictionary) -> Dictionary:
+	if skeleton == null or not is_instance_valid(skeleton):
+		return {}
+	var root_idx := skeleton.find_bone("Root")
+	if root_idx < 0:
+		root_idx = 0
+	var wl_idx := skeleton.find_bone(WHEEL_BONE_L)
+	if wl_idx < 0:
+		wl_idx = skeleton.add_bone(WHEEL_BONE_L)
+		skeleton.set_bone_parent(wl_idx, root_idx)
+	var wr_idx := skeleton.find_bone(WHEEL_BONE_R)
+	if wr_idx < 0:
+		wr_idx = skeleton.add_bone(WHEEL_BONE_R)
+		skeleton.set_bone_parent(wr_idx, root_idx)
+
+	var root_inv := skeleton.get_bone_global_rest(root_idx).affine_inverse()
+	var camber_rad := deg_to_rad(float(metrics.get("wheel_camber_deg", 0.0)))
+	var basis_l := Basis(Quaternion(Vector3.BACK, camber_rad))
+	var basis_r := Basis(Quaternion(Vector3.BACK, -camber_rad))
+	var axle_x := float(metrics.get("axle_x", DEFAULT_AXLE_X_M))
+	var wheel_r := float(metrics.get("wheel_r", DEFAULT_WHEEL_R_M))
+	var axle_z := float(metrics.get("axle_z", DEFAULT_AXLE_Z_M))
+
+	var rest_l := root_inv * Transform3D(basis_l, Vector3(axle_x, wheel_r, axle_z))
+	var rest_r := root_inv * Transform3D(basis_r, Vector3(-axle_x, wheel_r, axle_z))
+	skeleton.set_bone_rest(wl_idx, rest_l)
+	skeleton.set_bone_pose_position(wl_idx, rest_l.origin)
+	skeleton.set_bone_pose_rotation(wl_idx, rest_l.basis.get_rotation_quaternion().normalized())
+	skeleton.set_bone_rest(wr_idx, rest_r)
+	skeleton.set_bone_pose_position(wr_idx, rest_r.origin)
+	skeleton.set_bone_pose_rotation(wr_idx, rest_r.basis.get_rotation_quaternion().normalized())
+	return {"wheel_l": wl_idx, "wheel_r": wr_idx, "root": root_idx}
+
+
+## Extends `skin` with named binds for every bone on `skeleton` (e.g. procedural `wheel_l` /
+## `wheel_r`) and refreshes their inverse bind poses so `MergedGarments`, `ShadowProxy`, and
+## `GhostProxy` skin all 55 bones cleanly with +0 extra draws.
+static func ensure_skin_has_skeleton_binds(skin: Skin, skeleton: Skeleton3D) -> Skin:
+	if skin == null or skeleton == null or not is_instance_valid(skeleton):
+		return skin
+	var bcount := skeleton.get_bone_count()
+	var existing_by_name: Dictionary = {}
+	var existing_by_bone: Dictionary = {}
+	for k in skin.get_bind_count():
+		var bn := String(skin.get_bind_name(k))
+		if not bn.is_empty():
+			existing_by_name[bn] = k
+		else:
+			var b_idx := skin.get_bind_bone(k)
+			if b_idx >= 0:
+				existing_by_bone[b_idx] = k
+	for bi in bcount:
+		var bname := skeleton.get_bone_name(bi)
+		var inv_pose := skeleton.get_bone_global_rest(bi).affine_inverse()
+		if existing_by_name.has(bname):
+			skin.set_bind_pose(int(existing_by_name[bname]), inv_pose)
+		elif existing_by_bone.has(bi):
+			skin.set_bind_pose(int(existing_by_bone[bi]), inv_pose)
+		else:
+			skin.add_named_bind(bname, inv_pose)
+	return skin
+
+
+## Ensures procedural `wheel_l`/`wheel_r` bones & Skin binds exist whenever `mobility_chair` is
+## equipped (including `MergedGarments` cache hits!). Returns computed wheelchair metrics or `{}`.
+static func ensure_wheelchair_rig(
+	skeleton: Skeleton3D,
+	skin: Skin,
+	equipped_props: Dictionary,
+	sliders: Dictionary,
+	catalog: PropCatalog = null
+) -> Dictionary:
+	if skeleton == null or not is_instance_valid(skeleton) or equipped_props.is_empty():
+		return {}
+	var cid := String(equipped_props.get(MOBILITY_CHAIR_SLOT, "")).strip_edges()
+	if cid.is_empty():
+		return {}
+	var cat := catalog if catalog != null else shared_catalog()
+	var manifest := cat.get_prop(cid) if (cat != null and cat.has_prop(cid)) else {}
+	var metrics := compute_wheelchair_metrics(manifest, sliders, skeleton)
+	ensure_wheel_axle_bones(skeleton, metrics)
+	if skin != null:
+		ensure_skin_has_skeleton_binds(skin, skeleton)
+	return metrics
 
 
 ## Deterministic cache signature for equipped rigid props + dynamic anchor dependencies.
@@ -218,6 +497,12 @@ static func prop_signature(
 	var st := roundi(clampf(float(sliders.get("stature", 0.0)), -1.0, 1.0) * 100.0)
 	var p := roundi(clampf(float(sliders.get("power", 0.25)), 0.0, 1.0) * 100.0)
 	var l := roundi(clampf(float(sliders.get("lineage", 0.0)), -1.0, 1.0) * 100.0)
+	if equipped_props.has(MOBILITY_CHAIR_SLOT):
+		var f := roundi(clampf(float(sliders.get("frame", 0.0)), -1.0, 1.0) * 100.0)
+		return (
+			"%s|a%d|r%d|o%s|s%d,%d,%d,%d,%d"
+			% [";".join(parts), has_armor, has_robe, outer_id, b, st, p, l, f]
+		)
 	return (
 		"%s|a%d|r%d|o%s|s%d,%d,%d,%d"
 		% [";".join(parts), has_armor, has_robe, outer_id, b, st, p, l]
@@ -357,16 +642,48 @@ static func attach_live_props(
 
 	var skel := assembler.skeleton
 	var cat := catalog if catalog != null else shared_catalog()
+	var chair_metrics: Dictionary = {}
+	if equipped_props.has(MOBILITY_CHAIR_SLOT):
+		var chair_id := String(equipped_props.get(MOBILITY_CHAIR_SLOT, "")).strip_edges()
+		if not chair_id.is_empty():
+			var cman_pre := cat.get_prop(chair_id) if cat.has_prop(chair_id) else {}
+			chair_metrics = compute_wheelchair_metrics(cman_pre, sliders, skel)
 	var slots: Array = equipped_props.keys()
 	slots.sort()
 
 	for slot_v in slots:
+		var slot_s := String(slot_v)
 		var pid := String(equipped_props[slot_v]).strip_edges()
-		if pid.is_empty() or not cat.has_prop(pid):
+		if pid.is_empty():
+			continue
+		if slot_s == MOBILITY_CHAIR_SLOT:
+			var cman := cat.get_prop(pid) if cat.has_prop(pid) else {}
+			var cmetrics := (
+				chair_metrics
+				if not chair_metrics.is_empty()
+				else compute_wheelchair_metrics(cman, sliders, skel)
+			)
+			ensure_wheel_axle_bones(skel, cmetrics)
+			if assembler.body_mesh != null and assembler.body_mesh.skin != null:
+				ensure_skin_has_skeleton_binds(assembler.body_mesh.skin, skel)
+			if cat.has_prop(pid):
+				var tints_c: Dictionary = (
+					prop_material_tints[pid] as Dictionary
+					if (prop_material_tints.has(pid) and prop_material_tints[pid] is Dictionary)
+					else {}
+				)
+				out.append_array(
+					_attach_live_wheelchair_prop(
+						skel, pid, cman, cmetrics, tints_c, sliders, equipped_garments, shading_mode
+					)
+				)
+			continue
+		if not cat.has_prop(pid):
 			continue
 		var manifest := cat.get_prop(pid)
-		var bone_name := String(manifest.get("attach_bone", ""))
-		if skel.find_bone(bone_name) < 0:
+		var bone_name := resolve_effective_attach_bone(manifest, equipped_props)
+		var bone_idx := skel.find_bone(bone_name)
+		if bone_idx < 0:
 			continue
 		var glb_path := String(manifest.get("glb_path", ""))
 		var tpl := Mpfb2PropCache.get_prop_template(glb_path)
@@ -380,10 +697,16 @@ static func attach_live_props(
 		var mi := MeshInstance3D.new()
 		mi.name = "%s%s" % [LIVE_MESH_PREFIX, pid]
 		mi.mesh = vmesh
-		mi.transform = compute_prop_anchor_transform(manifest, sliders, equipped_garments)
+		var anchor_xf := compute_prop_anchor_transform(
+			manifest, sliders, equipped_garments, equipped_props, chair_metrics
+		)
+		if is_chair_mounted_back_item(manifest, equipped_props):
+			mi.transform = skel.get_bone_global_rest(bone_idx).affine_inverse() * anchor_xf
+		else:
+			mi.transform = anchor_xf
 		mi.extra_cull_margin = 1.5
 		mi.set_meta(&"prop_id", pid)
-		mi.set_meta(&"prop_slot", String(slot_v))
+		mi.set_meta(&"prop_slot", slot_s)
 		ba.add_child(mi)
 
 		var tints: Dictionary = (
@@ -407,20 +730,52 @@ static func update_live_prop_transforms(
 ) -> void:
 	if assembler == null or assembler.skeleton == null:
 		return
+	var skel := assembler.skeleton
 	var cat := catalog if catalog != null else shared_catalog()
-	for child in assembler.skeleton.get_children():
+	var chair_metrics: Dictionary = {}
+	if equipped_props.has(MOBILITY_CHAIR_SLOT):
+		chair_metrics = ensure_wheelchair_rig(
+			skel,
+			assembler.body_mesh.skin if assembler.body_mesh != null else null,
+			equipped_props,
+			sliders,
+			cat
+		)
+		if not chair_metrics.is_empty():
+			assembler.refresh_live_seated_garments(chair_metrics, sliders)
+	for child in skel.get_children():
 		if not (child is BoneAttachment3D) or not child.name.begins_with(LIVE_ATTACHMENT_PREFIX):
 			continue
 		for pchild in child.get_children():
 			if not (pchild is MeshInstance3D) or not pchild.has_meta(&"prop_id"):
 				continue
 			var pid := String(pchild.get_meta(&"prop_id"))
-			if cat.has_prop(pid):
-				var manifest := cat.get_prop(pid)
-				(pchild as MeshInstance3D).transform = compute_prop_anchor_transform(
-					manifest, sliders, equipped_garments
+			if not cat.has_prop(pid):
+				continue
+			var manifest := cat.get_prop(pid)
+			if String(pchild.get_meta(&"prop_slot", "")) == MOBILITY_CHAIR_SLOT:
+				var pbone := String(pchild.get_meta(&"chair_part_bone", "Root"))
+				var m := (
+					chair_metrics
+					if not chair_metrics.is_empty()
+					else compute_wheelchair_metrics(manifest, sliders, skel)
 				)
-	var _unused := equipped_props
+				(pchild as MeshInstance3D).transform = _live_wheelchair_part_transform(
+					skel, pbone, manifest, m, sliders, equipped_garments
+				)
+			else:
+				var anchor_xf := compute_prop_anchor_transform(
+					manifest, sliders, equipped_garments, equipped_props, chair_metrics
+				)
+				if is_chair_mounted_back_item(manifest, equipped_props):
+					var ri := skel.find_bone("Root")
+					(pchild as MeshInstance3D).transform = (
+						skel.get_bone_global_rest(ri).affine_inverse() * anchor_xf
+						if ri >= 0
+						else anchor_xf
+					)
+				else:
+					(pchild as MeshInstance3D).transform = anchor_xf
 
 
 ## Updates live prop material tints without detaching or rebuilding meshes.
@@ -496,16 +851,46 @@ static func build_baked_prop_items(
 	if skeleton == null or equipped_props.is_empty():
 		return items
 	var cat := catalog if catalog != null else shared_catalog()
+	var chair_metrics: Dictionary = {}
+	if equipped_props.has(MOBILITY_CHAIR_SLOT):
+		var chair_id := String(equipped_props.get(MOBILITY_CHAIR_SLOT, "")).strip_edges()
+		if not chair_id.is_empty():
+			var cman_pre := cat.get_prop(chair_id) if cat.has_prop(chair_id) else {}
+			chair_metrics = compute_wheelchair_metrics(cman_pre, sliders, skeleton)
 	var slots: Array = equipped_props.keys()
 	slots.sort()
 
 	for slot_v in slots:
 		var slot_s := String(slot_v)
 		var pid := String(equipped_props[slot_v]).strip_edges()
-		if pid.is_empty() or not cat.has_prop(pid):
+		if pid.is_empty():
+			continue
+		if slot_s == MOBILITY_CHAIR_SLOT:
+			var cman := cat.get_prop(pid) if cat.has_prop(pid) else {}
+			var cmetrics := (
+				chair_metrics
+				if not chair_metrics.is_empty()
+				else compute_wheelchair_metrics(cman, sliders, skeleton)
+			)
+			var bone_ids := ensure_wheel_axle_bones(skeleton, cmetrics)
+			if cat.has_prop(pid):
+				var citem := _bake_wheelchair_prop_item(
+					skeleton,
+					pid,
+					cman,
+					cmetrics,
+					bone_ids,
+					prop_material_tints,
+					sliders,
+					equipped_garments
+				)
+				if not citem.is_empty():
+					items.append(citem)
+			continue
+		if not cat.has_prop(pid):
 			continue
 		var manifest := cat.get_prop(pid)
-		var bone_name := String(manifest.get("attach_bone", ""))
+		var bone_name := resolve_effective_attach_bone(manifest, equipped_props)
 		var bone_idx := skeleton.find_bone(bone_name)
 		if bone_idx < 0:
 			continue
@@ -514,10 +899,19 @@ static func build_baked_prop_items(
 		if tpl.is_empty():
 			continue
 
-		var anchor_xf := compute_prop_anchor_transform(manifest, sliders, equipped_garments)
-		# Bind-space transform: M_global_rest[bi] * T_anchor cancels M_bind_pose[bi] = M_global_rest[bi]^-1
-		# during Godot skinning so posed vertex = M_global_pose[bi] * T_anchor * v_prop!
-		var char_xf := skeleton.get_bone_global_rest(bone_idx) * anchor_xf
+		var anchor_xf := compute_prop_anchor_transform(
+			manifest, sliders, equipped_garments, equipped_props, chair_metrics
+		)
+		# Bind-space transform: chair-mounted back items live directly in upright chair space
+		# bound to `Root`; other rigid props use `M_global_rest[bi] * T_anchor` so posed vertex
+		# equals `M_global_pose[bi] * T_anchor * v_prop`.
+		var chair_mounted := is_chair_mounted_back_item(manifest, equipped_props)
+		var char_xf := (
+			anchor_xf if chair_mounted else (skeleton.get_bone_global_rest(bone_idx) * anchor_xf)
+		)
+		var uv2_y_val := (
+			WHEELCHAIR_FLOOR_CLAMP_UV2_Y if chair_mounted else RIGID_PROP_FLOOR_CLAMP_UV2_Y
+		)
 
 		var tints: Dictionary = (
 			prop_material_tints[pid] as Dictionary
@@ -543,7 +937,7 @@ static func build_baked_prop_items(
 						"arrays": skinned,
 						"preset": preset,
 						"color": col,
-						"uv2_y": RIGID_PROP_FLOOR_CLAMP_UV2_Y,
+						"uv2_y": uv2_y_val,
 					}
 				)
 			)
@@ -568,6 +962,246 @@ static func build_baked_prop_items(
 		)
 
 	return items
+
+
+static func _resolve_wheelchair_part_bone(
+	part_rec: Dictionary, manifest: Dictionary, default_bone: String
+) -> String:
+	var explicit: Variant = manifest.get("part_bones", {})
+	if explicit is Dictionary:
+		var exp_d := explicit as Dictionary
+		var nname := String(part_rec.get("node_name", ""))
+		if not nname.is_empty() and exp_d.has(nname):
+			return String(exp_d[nname])
+		var sname := String(part_rec.get("name", ""))
+		if not sname.is_empty() and exp_d.has(sname):
+			return String(exp_d[sname])
+	var bname := String(part_rec.get("bone_name", ""))
+	if not bname.is_empty():
+		return bname
+	return default_bone
+
+
+static func _wheelchair_part_bind_transform(
+	skeleton: Skeleton3D,
+	part_bone: String,
+	bone_idx: int,
+	manifest: Dictionary,
+	metrics: Dictionary,
+	sliders: Dictionary,
+	equipped_garments: Dictionary
+) -> Transform3D:
+	var width_scale := float(metrics.get("width_scale", 1.0))
+	var base_axle_x := float(metrics.get("base_axle_x", DEFAULT_AXLE_X_M))
+	var axle_x := float(metrics.get("axle_x", DEFAULT_AXLE_X_M))
+	var dx_axle := axle_x - base_axle_x
+	var in_chair_space := bool(metrics.get("wheels_in_chair_space", true))
+	if part_bone == WHEEL_BONE_L:
+		if in_chair_space:
+			return Transform3D(Basis.IDENTITY, Vector3(dx_axle, 0.0, 0.0))
+		return skeleton.get_bone_global_rest(bone_idx)
+	if part_bone == WHEEL_BONE_R:
+		if in_chair_space:
+			return Transform3D(Basis.IDENTITY, Vector3(-dx_axle, 0.0, 0.0))
+		return skeleton.get_bone_global_rest(bone_idx)
+	var anchor_xf := compute_prop_anchor_transform(manifest, sliders, equipped_garments)
+	return Transform3D(Basis.from_scale(Vector3(width_scale, 1.0, 1.0)), Vector3.ZERO) * anchor_xf
+
+
+static func _live_wheelchair_part_transform(
+	skeleton: Skeleton3D,
+	part_bone: String,
+	manifest: Dictionary,
+	metrics: Dictionary,
+	sliders: Dictionary,
+	equipped_garments: Dictionary
+) -> Transform3D:
+	var bi := skeleton.find_bone(part_bone)
+	if bi < 0:
+		bi = skeleton.find_bone("Root")
+	if bi < 0:
+		bi = 0
+	var bind_xf := _wheelchair_part_bind_transform(
+		skeleton, part_bone, bi, manifest, metrics, sliders, equipped_garments
+	)
+	return skeleton.get_bone_global_rest(bi).affine_inverse() * bind_xf
+
+
+static func _attach_live_wheelchair_prop(
+	skel: Skeleton3D,
+	pid: String,
+	manifest: Dictionary,
+	metrics: Dictionary,
+	tints: Dictionary,
+	sliders: Dictionary,
+	equipped_garments: Dictionary,
+	shading_mode: String
+) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var glb_path := String(manifest.get("glb_path", ""))
+	var tpl := Mpfb2PropCache.get_prop_template(glb_path)
+	if tpl.is_empty():
+		return out
+	var default_bone := String(manifest.get("attach_bone", "Root"))
+	if default_bone.is_empty():
+		default_bone = "Root"
+	var by_bone: Dictionary = {}
+	var mats: Array = tpl.get("materials", []) as Array
+	var raw_surfs: Array = tpl.get("visual_surfaces", []) as Array
+	for s in raw_surfs.size():
+		var srec := raw_surfs[s] as Dictionary
+		var arr: Array = srec.get("arrays", [])
+		if arr.is_empty():
+			continue
+		var pbone := _resolve_wheelchair_part_bone(srec, manifest, default_bone)
+		if skel.find_bone(pbone) < 0:
+			pbone = default_bone
+		if not by_bone.has(pbone):
+			by_bone[pbone] = []
+		var mat_stub: Material = mats[s] if s < mats.size() else null
+		(by_bone[pbone] as Array).append({"srec": srec, "mat": mat_stub})
+
+	for pbone_v in by_bone.keys():
+		var pbone := String(pbone_v)
+		var group: Array = by_bone[pbone] as Array
+		var am := ArrayMesh.new()
+		for item_v in group:
+			var item := item_v as Dictionary
+			var srec := item["srec"] as Dictionary
+			var ds := am.get_surface_count()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, srec["arrays"] as Array)
+			var sname := String(srec.get("name", ""))
+			if not sname.is_empty():
+				am.surface_set_name(ds, sname)
+			var mat := item["mat"] as Material
+			if mat == null:
+				var stub := StandardMaterial3D.new()
+				stub.resource_name = String(srec.get("material_name", ""))
+				stub.albedo_color = srec.get("albedo", Color.WHITE) as Color
+				mat = stub
+			am.surface_set_material(ds, mat)
+		if am.get_surface_count() == 0:
+			continue
+		var ba := _get_or_create_bone_attachment(skel, pbone)
+		var mi := MeshInstance3D.new()
+		mi.name = "%s%s_%s" % [LIVE_MESH_PREFIX, pid, pbone]
+		mi.mesh = am
+		mi.transform = _live_wheelchair_part_transform(
+			skel, pbone, manifest, metrics, sliders, equipped_garments
+		)
+		mi.extra_cull_margin = 1.5
+		mi.set_meta(&"prop_id", pid)
+		mi.set_meta(&"prop_slot", MOBILITY_CHAIR_SLOT)
+		mi.set_meta(&"chair_part_bone", pbone)
+		ba.add_child(mi)
+		_apply_live_prop_materials(mi, manifest, tints, shading_mode)
+		out.append(mi)
+	return out
+
+
+static func _bake_wheelchair_prop_item(
+	skeleton: Skeleton3D,
+	pid: String,
+	manifest: Dictionary,
+	metrics: Dictionary,
+	bone_ids: Dictionary,
+	prop_material_tints: Dictionary,
+	sliders: Dictionary,
+	equipped_garments: Dictionary
+) -> Dictionary:
+	var glb_path := String(manifest.get("glb_path", ""))
+	var tpl := Mpfb2PropCache.get_prop_template(glb_path)
+	if tpl.is_empty():
+		return {}
+	var default_bone := String(manifest.get("attach_bone", "Root"))
+	if default_bone.is_empty():
+		default_bone = "Root"
+	var root_idx := int(bone_ids.get("root", skeleton.find_bone(default_bone)))
+	if root_idx < 0:
+		root_idx = 0
+	var tints: Dictionary = (
+		prop_material_tints[pid] as Dictionary
+		if (prop_material_tints.has(pid) and prop_material_tints[pid] is Dictionary)
+		else {}
+	)
+	var baked_surfaces: Array[Dictionary] = []
+	for srec_v in tpl.get("visual_surfaces", []):
+		var srec := srec_v as Dictionary
+		var src_arr: Array = srec.get("arrays", [])
+		if src_arr.is_empty():
+			continue
+		var pbone := _resolve_wheelchair_part_bone(srec, manifest, default_bone)
+		var bidx := skeleton.find_bone(pbone)
+		if bidx < 0:
+			bidx = root_idx
+			pbone = default_bone
+		var char_xf := _wheelchair_part_bind_transform(
+			skeleton, pbone, bidx, manifest, metrics, sliders, equipped_garments
+		)
+		var mname := String(srec.get("material_name", ""))
+		var preset := MaterialLibrary.resolve_preset_id(mname, manifest)
+		var col: Color = _resolve_prop_tint(
+			mname, srec.get("albedo", Color.WHITE) as Color, manifest, tints
+		)
+		var skinned := _bake_single_bone_arrays(src_arr, char_xf, bidx)
+		(
+			baked_surfaces
+			. append(
+				{
+					"arrays": skinned,
+					"preset": preset,
+					"color": col,
+					"uv2_y": WHEELCHAIR_FLOOR_CLAMP_UV2_Y,
+					"bone_name": pbone,
+					"bone_idx": bidx,
+				}
+			)
+		)
+
+	var proxy_parts_baked: Array[Dictionary] = []
+	var proxy_baked: Array = []
+	if bool(manifest.get("proxy_silhouette", true)):
+		var raw_parts: Array = tpl.get("proxy_parts", []) as Array
+		if not raw_parts.is_empty():
+			for rp_v in raw_parts:
+				var rp := rp_v as Dictionary
+				var parr: Array = rp.get("arrays", [])
+				if parr.is_empty():
+					continue
+				var pbone := _resolve_wheelchair_part_bone(rp, manifest, default_bone)
+				var bidx := skeleton.find_bone(pbone)
+				if bidx < 0:
+					bidx = root_idx
+					pbone = default_bone
+				var pxf := _wheelchair_part_bind_transform(
+					skeleton, pbone, bidx, manifest, metrics, sliders, equipped_garments
+				)
+				var baked_p := _bake_single_bone_arrays(parr, pxf, bidx)
+				proxy_parts_baked.append({"bone_name": pbone, "bone_idx": bidx, "arrays": baked_p})
+				if proxy_baked.is_empty():
+					proxy_baked = baked_p
+		else:
+			var raw_proxy: Array = tpl.get("proxy_arrays", []) as Array
+			if not raw_proxy.is_empty():
+				var fxf := _wheelchair_part_bind_transform(
+					skeleton, default_bone, root_idx, manifest, metrics, sliders, equipped_garments
+				)
+				proxy_baked = _bake_single_bone_arrays(raw_proxy, fxf, root_idx)
+				proxy_parts_baked.append(
+					{"bone_name": default_bone, "bone_idx": root_idx, "arrays": proxy_baked}
+				)
+
+	return {
+		"id": pid,
+		"slot": MOBILITY_CHAIR_SLOT,
+		"bone_idx": root_idx,
+		"manifest": manifest,
+		"metrics": metrics,
+		"seated_ctx": Mpfb2SeatedGarmentFitter.build_seated_context(skeleton, metrics, sliders),
+		"surfaces": baked_surfaces,
+		"proxy_arrays": proxy_baked,
+		"proxy_parts": proxy_parts_baked,
+	}
 
 
 static func _bake_single_bone_arrays(src_arr: Array, char_xf: Transform3D, bone_idx: int) -> Array:

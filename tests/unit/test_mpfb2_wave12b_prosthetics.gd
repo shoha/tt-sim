@@ -169,7 +169,7 @@ static func _count_tris_with_bones(
 
 
 func test_four_prosthetic_slots_protocol_11_and_legacy_recipe_migration() -> void:
-	assert_eq(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to 11 for Wave 12B")
+	assert_gte(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to >= 11 for Wave 12B")
 	assert_eq(
 		_count_instance_uniforms(BODY_SHADER_PATH),
 		10,
@@ -739,12 +739,12 @@ func test_all_16_real_prosthetics_pack_proxies_and_new_archetypes_integrate_clea
 	var gcat := GarmentCatalog.new()
 	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog discovers all 81 garments (65 + 16)")
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 58, "PropCatalog discovers all 58 props (139 total 3D items)")
-	assert_true(Mpfb2BoardPack.is_available(), "140-entry board pack is available")
+	assert_eq(pcat.load_catalog(), 61, "PropCatalog discovers all 61 props (142 total 3D items)")
+	assert_true(Mpfb2BoardPack.is_available(), "143-entry board pack is available")
 	assert_eq(
 		(Mpfb2BoardPack._pack_toc.get("entries", {}) as Dictionary).size(),
-		140,
-		"mpfb2_board_pack holds all 140 entries (base_body + 81 garments + 58 props)"
+		143,
+		"mpfb2_board_pack holds all 143 entries (base_body + 81 garments + 61 props)"
 	)
 
 	var expected_prosthetics: Array[String] = [
@@ -791,7 +791,7 @@ func test_all_16_real_prosthetics_pack_proxies_and_new_archetypes_integrate_clea
 
 	# Verify Clockwork Artificer & Swift Strider normalize cleanly, have distinct color palettes,
 	# spawn with 0 blendshapes, <= 3 surfaces, active cutout mask, and true prosthetic proxy!
-	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 18, "all 18 archetypes defined")
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 19, "all 19 archetypes defined")
 	var art_rec := CharacterCreatorRecipe.from_archetype("clockwork_artificer")
 	var str_rec := CharacterCreatorRecipe.from_archetype("swift_strider")
 	assert_eq(String(art_rec.garments.prosthetic_arm_r), "prosthetic_arm_clockwork_r")

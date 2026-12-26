@@ -62,6 +62,10 @@ var _baked_tuck_sig: String = ""
 var _baked_garment_sig: String = ""
 var _baked_replaced_sig: String = ""
 var _baked_prop_sig: String = ""
+var _live_seated_sig: String = ""
+var _live_seated_base_meshes: Dictionary = {}  # slot -> Array[Mesh] (pre-seated base meshes)
+var _live_seated_extra_sigs: Dictionary = {}  # slot -> String (limb-cull / override sig)
+var _live_tuck_weights: Dictionary = {}
 var _current_animation: String = ""
 var _animation_paused: bool = false
 var _base_speed_scale: float = 1.0
@@ -712,13 +716,42 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 		var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_manifests(live_manifests)
 		var has_replaced := not String(replaced_info.get("signature", "")).is_empty()
 		var live_sole_slot := Mpfb2LimbCuller.unilateral_leg_prosthetic_slot(live_manifests)
+		var live_resolved := (
+			morph_controller.resolve_weights(recipe.morph_weights, true)
+			if morph_controller != null
+			else recipe.morph_weights.duplicate()
+		)
+		var live_tuck_weights := _compute_tuck_weights_for_manifests(live_manifests)
+		_live_tuck_weights = live_tuck_weights.duplicate()
+		_live_seated_base_meshes.clear()
+		_live_seated_extra_sigs.clear()
+		_live_seated_sig = ""
+
+		var live_chair_metrics: Dictionary = {}
+		if recipe.equipped_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+			var live_cid := (
+				String(recipe.equipped_props.get(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT, ""))
+				. strip_edges()
+			)
+			if not live_cid.is_empty():
+				# Update skeleton rest poses before seated containment so Live == Baked 1:1.
+				set_morphs(recipe.morph_weights, true)
+				var pcat_s := Mpfb2PropAttacher.shared_catalog()
+				var cman_s := pcat_s.get_prop(live_cid) if pcat_s.has_prop(live_cid) else {}
+				live_chair_metrics = Mpfb2PropAttacher.compute_wheelchair_metrics(
+					cman_s, recipe.sliders, skeleton
+				)
+				_live_seated_sig = (
+					"%s|%d|%s"
+					% [
+						live_cid,
+						roundi(float(live_chair_metrics.get("seat_half_width", 0.221)) * 1000.0),
+						Mpfb2AssetCache.morph_signature(live_resolved),
+					]
+				)
+
 		var live_sole_drop := 0.0
 		if not live_sole_slot.is_empty() and live_manifests.has("feet"):
-			var live_resolved := (
-				morph_controller.resolve_weights(recipe.morph_weights, true)
-				if morph_controller != null
-				else recipe.morph_weights.duplicate()
-			)
 			live_sole_drop = float(
 				(
 					_compute_unilateral_sole_match_from_manifests(
@@ -736,29 +769,58 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 			if not live_manifests.has(slot_s):
 				continue
 			var manifest: Dictionary = live_manifests[slot_s]
+			var gid_s := str(manifest.get("id", "")).strip_edges()
+			var g_glb := str(manifest.get("glb_path", "")).strip_edges()
 			var mesh_ov: Array[Mesh] = []
+			var extra_sig := ""
 			if hood_front_active and slot_s == "hair":
-				var hair_glb := str(manifest.get("glb_path", "")).strip_edges()
 				mesh_ov = Mpfb2AssetCache.get_or_build_live_hood_clipped_hair_meshes(
-					hair_glb, hood_glb_path
+					g_glb, hood_glb_path
 				)
+				extra_sig = "hood"
 			elif (
 				slot_s == live_sole_slot
 				and live_sole_drop < -Mpfb2LimbCuller.FOOTWEAR_SOLE_MATCH_MIN_DROP_M
 			):
-				var p_glb := str(manifest.get("glb_path", "")).strip_edges()
 				mesh_ov = Mpfb2AssetCache.get_or_build_live_sole_matched_prosthetic_meshes(
-					p_glb, live_sole_drop
+					g_glb, live_sole_drop
 				)
+				extra_sig = "sole"
 			elif has_replaced and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest):
 				var eff_replaced := Mpfb2LimbCuller.filter_replaced_info_for_garment(
 					slot_s, manifest, replaced_info
 				)
-				if not String(eff_replaced.get("signature", "")).is_empty():
-					var g_glb := str(manifest.get("glb_path", "")).strip_edges()
+				var rb_sig := String(eff_replaced.get("signature", ""))
+				if not rb_sig.is_empty():
 					mesh_ov = Mpfb2AssetCache.get_or_build_live_limb_culled_garment_meshes(
 						g_glb, eff_replaced, skeleton
 					)
+					extra_sig = rb_sig
+			if (
+				not live_chair_metrics.is_empty()
+				and not bool(manifest.get("mask_only", false))
+				and Mpfb2SeatedGarmentFitter.needs_containment(gid_s, slot_s, manifest)
+			):
+				_live_seated_base_meshes[slot_s] = mesh_ov.duplicate()
+				_live_seated_extra_sigs[slot_s] = extra_sig
+				mesh_ov = (
+					Mpfb2AssetCache
+					. get_or_build_live_seated_garment_meshes(
+						{
+							"glb_path": g_glb,
+							"id": gid_s,
+							"slot": slot_s,
+							"manifest": manifest,
+							"extra_sig": extra_sig,
+						},
+						mesh_ov,
+						skeleton,
+						live_chair_metrics,
+						recipe.sliders,
+						live_resolved,
+						live_tuck_weights
+					)
+				)
 			var eq_err := equip_garment(manifest, mesh_ov, true, true)
 			if eq_err != OK:
 				if mask_compositor != null:
@@ -784,6 +846,83 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 			shading_mode
 		)
 	return OK
+
+
+## Refreshes seated garment containment on live Creator preview meshes when body sliders change
+## while a wheelchair stays equipped, keeping Live == Baked parity across slider drags.
+func refresh_live_seated_garments(chair_metrics: Dictionary, sliders: Dictionary) -> void:
+	if _meshes_baked or skeleton == null or chair_metrics.is_empty() or _equipped_slots.is_empty():
+		return
+	var morph_weights: Dictionary = (
+		morph_controller._morph_weights if morph_controller != null else {}
+	)
+	var msig := Mpfb2AssetCache.morph_signature(morph_weights)
+	var sig := (
+		"%s|%d|%s"
+		% [
+			String(chair_metrics.get("chair_id", "")),
+			roundi(float(chair_metrics.get("seat_half_width", 0.221)) * 1000.0),
+			msig,
+		]
+	)
+	if sig == _live_seated_sig:
+		return
+	_live_seated_sig = sig
+	var changed_any := false
+	for slot_v in _equipped_slots.keys():
+		var slot_s := String(slot_v)
+		var entry := _equipped_slots[slot_v] as Dictionary
+		var gid := String(entry.get("id", ""))
+		var manifest := entry.get("manifest", {}) as Dictionary
+		if (
+			bool(manifest.get("mask_only", false))
+			or not Mpfb2SeatedGarmentFitter.needs_containment(gid, slot_s, manifest)
+		):
+			continue
+		var g_glb := String(manifest.get("glb_path", "")).strip_edges()
+		if g_glb.is_empty():
+			continue
+		var base_ov: Array[Mesh] = (
+			_live_seated_base_meshes.get(slot_s, [] as Array[Mesh]) as Array[Mesh]
+		)
+		var extra_sig := String(_live_seated_extra_sigs.get(slot_s, ""))
+		var next_meshes := (
+			Mpfb2AssetCache
+			. get_or_build_live_seated_garment_meshes(
+				{
+					"glb_path": g_glb,
+					"id": gid,
+					"slot": slot_s,
+					"manifest": manifest,
+					"extra_sig": extra_sig,
+				},
+				base_ov,
+				skeleton,
+				chair_metrics,
+				sliders,
+				morph_weights,
+				_live_tuck_weights
+			)
+		)
+		var live_mis: Array = entry.get("meshes", []) as Array
+		for i in mini(live_mis.size(), next_meshes.size()):
+			var mi := live_mis[i] as MeshInstance3D
+			var nm := next_meshes[i]
+			if mi == null or not is_instance_valid(mi) or nm == null or mi.mesh == nm:
+				continue
+			var saved_mats: Array[Material] = []
+			if mi.mesh != null:
+				for s in mi.mesh.get_surface_count():
+					saved_mats.append(mi.get_surface_override_material(s))
+			mi.mesh = nm
+			for s in mini(saved_mats.size(), nm.get_surface_count()):
+				if saved_mats[s] != null:
+					mi.set_surface_override_material(s, saved_mats[s])
+			if morph_controller != null:
+				morph_controller._apply_all_blend_shapes_to_mesh(mi)
+			changed_any = true
+	if changed_any:
+		_update_layer_tuck_blend_shapes()
 
 
 ## Applies `recipe` for finalized board tokens and thumbnails: bakes static morphs and
@@ -971,6 +1110,25 @@ func apply_recipe_baked(
 		else {}
 	)
 
+	var unmerged_chair_ctx: Dictionary = {}
+	var unmerged_seated_bmap: Dictionary = {}
+	if not use_merged and recipe.equipped_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+		var u_cid := (
+			String(recipe.equipped_props.get(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT, ""))
+			. strip_edges()
+		)
+		if not u_cid.is_empty():
+			set_morphs(recipe.morph_weights, true)
+			var u_pcat := Mpfb2PropAttacher.shared_catalog()
+			var u_cman := u_pcat.get_prop(u_cid) if u_pcat.has_prop(u_cid) else {}
+			var u_metrics := Mpfb2PropAttacher.compute_wheelchair_metrics(
+				u_cman, recipe.sliders, skeleton
+			)
+			unmerged_chair_ctx = Mpfb2SeatedGarmentFitter.build_seated_context(
+				skeleton, u_metrics, recipe.sliders
+			)
+			unmerged_seated_bmap = Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+
 	for slot_s in ordered_slots:
 		var manifest: Dictionary = manifests_by_slot[slot_s]
 		var gid := str(manifest.get("id", "")).strip_edges()
@@ -1039,6 +1197,19 @@ func apply_recipe_baked(
 								unmerged_bone_map,
 								eff_replaced
 							)
+						if not unmerged_chair_ctx.is_empty():
+							var u_mode := Mpfb2SeatedGarmentFitter.classify_garment(
+								gid, slot_s, manifest
+							)
+							if u_mode != Mpfb2SeatedGarmentFitter.MODE_NONE:
+								baked = Mpfb2SeatedGarmentFitter.build_live_seated_mesh(
+									baked,
+									entry.get("skin_binds", []) as Array,
+									unmerged_seated_bmap,
+									unmerged_chair_ctx,
+									u_mode,
+									Mpfb2SeatedGarmentFitter.is_flowing_skirt_garment(gid, manifest)
+								)
 						baked_meshes.append(baked)
 			var eq_err := equip_garment(manifest, baked_meshes, true, false)
 			if eq_err != OK:
@@ -1170,6 +1341,10 @@ func refresh_merged_tints(
 ) -> void:
 	if not _surfaces_merged or (_baked_garment_specs.is_empty() and _baked_props.is_empty()):
 		return
+	if _baked_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+		Mpfb2PropAttacher.ensure_wheelchair_rig(
+			skeleton, body_mesh.skin if body_mesh != null else null, _baked_props, _baked_sliders
+		)
 	_garment_material_tints.clear()
 	for gid in mat_tints.keys():
 		var sub_v: Variant = mat_tints[gid]
@@ -1198,7 +1373,7 @@ func refresh_merged_tints(
 			skeleton, _baked_props, _baked_prop_tints, _baked_sliders, _baked_garment_slots
 		)
 		merged = Mpfb2AssetCache.get_or_build_merged_garments(
-			merge_key, ephemeral_items, bone_map, prop_items
+			merge_key, ephemeral_items, bone_map, prop_items, skeleton, _baked_sliders
 		)
 	var garments_mesh := merged.get("garments_mesh") as ArrayMesh
 	var hair_mesh := merged.get("hair_mesh") as ArrayMesh
@@ -1346,8 +1521,13 @@ func _install_merged_and_proxy_meshes(
 	morph_sig: String,
 	mask_combo: String
 ) -> void:
-	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
 	var shared_skin: Skin = body_mesh.skin if body_mesh != null else null
+	var chair_metrics: Dictionary = {}
+	if _baked_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+		chair_metrics = Mpfb2PropAttacher.ensure_wheelchair_rig(
+			skeleton, shared_skin, _baked_props, _baked_sliders
+		)
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
 	var merge_key := _merged_color_cache_key()
 	var proxy_key := (
 		"px|%s|%s|%s|%s" % [_base_glb_path, morph_sig, _baked_garment_sig, _baked_tuck_sig]
@@ -1367,9 +1547,13 @@ func _install_merged_and_proxy_meshes(
 			prop_items = Mpfb2PropAttacher.build_baked_prop_items(
 				skeleton, _baked_props, _baked_prop_tints, _baked_sliders, _baked_garment_slots
 			)
+		if not chair_metrics.is_empty():
+			Mpfb2SeatedGarmentFitter.fit_baked_garment_items(
+				ephemeral_items, bone_map, skeleton, chair_metrics, _baked_sliders
+			)
 	if merged.is_empty():
 		merged = Mpfb2AssetCache.get_or_build_merged_garments(
-			merge_key, ephemeral_items, bone_map, prop_items
+			merge_key, ephemeral_items, bone_map, prop_items, skeleton, _baked_sliders
 		)
 
 	var garments_mesh := merged.get("garments_mesh") as ArrayMesh

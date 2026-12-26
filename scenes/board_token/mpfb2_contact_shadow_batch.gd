@@ -18,6 +18,7 @@ const CONTACT_SHADOW_Y_M := 0.008
 const SLOPE_CLEARANCE_Y_M := 0.012
 const MIN_CAPACITY := 16
 const HIDDEN_TRANSPARENCY := 0.6
+const SEATED_SHADOW_SCALE := Vector3(1.05, 1.0, 1.15)
 
 static var _base_plinth_script: Variant = null
 static var _live_batches: Array[WeakRef] = []
@@ -166,6 +167,7 @@ static func sync_view(
 		if target_batch != null and is_instance_valid(target_batch):
 			var opacity := (1.0 - HIDDEN_TRANSPARENCY) if is_hidden else 1.0
 			target_batch.call(&"update_entry", view, want_shadow, opacity)
+			target_batch.call(&"mark_transform_dirty", view)
 		return
 
 	detach_view(view)
@@ -178,6 +180,7 @@ static func sync_view(
 			view.set("contact_shadow_blob", cur_blob)
 	if cur_blob != null and is_instance_valid(cur_blob):
 		cur_blob.visible = want_shadow
+		cur_blob.scale = _shadow_scale_for(view)
 		cur_blob.transparency = HIDDEN_TRANSPARENCY if is_hidden else 0.0
 
 
@@ -356,8 +359,15 @@ func _clear_viewport_meta() -> void:
 			vp.remove_meta(META)
 
 
+static func _shadow_scale_for(view: Node3D) -> Vector3:
+	if view != null and view.has_method(&"is_seated") and bool(view.call(&"is_seated")):
+		return SEATED_SHADOW_SCALE
+	return Vector3.ONE
+
+
 static func _shadow_transform_for(view: Node3D) -> Transform3D:
 	var gx := view.global_transform
+	var s_scale := _shadow_scale_for(view)
 	var ground_n := Vector3.UP
 	var gmod: Variant = view.get("ground_modifier")
 	if gmod != null and is_instance_valid(gmod):
@@ -366,13 +376,13 @@ static func _shadow_transform_for(view: Node3D) -> Transform3D:
 			ground_n = (cn as Vector3).normalized()
 
 	if ground_n.distance_squared_to(Vector3.UP) <= 0.0001:
-		return gx * Transform3D(Basis.IDENTITY, Vector3(0.0, CONTACT_SHADOW_Y_M, 0.0))
+		return gx * Transform3D(Basis.from_scale(s_scale), Vector3(0.0, CONTACT_SHADOW_Y_M, 0.0))
 
 	# On sloped terrain, tilt the quad cleanly onto the sampled ground plane while
 	# preserving the token's XZ footprint scale and yaw.
-	var sx := gx.basis.x.length()
+	var sx := gx.basis.x.length() * s_scale.x
 	var sy := gx.basis.y.length()
-	var sz := gx.basis.z.length()
+	var sz := gx.basis.z.length() * s_scale.z
 	var fwd := gx.basis.z
 	var proj_fwd := fwd - ground_n * fwd.dot(ground_n)
 	if proj_fwd.length_squared() < 1.0e-5:

@@ -539,17 +539,17 @@ func test_sparse_board_pack_prop_entries_match_glb_fallback_parity() -> void:
 		)
 
 
-# --- 7. Full Wave 12B Catalog (81 garments + 58 rigid props + 16 face marks + 18 archetypes) --
+# --- 7. Full Wave 13 Catalog (81 garments + 61 props + 16 face marks + 19 archetypes) --------
 
 
 func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_cleanly() -> void:
-	assert_gte(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to >= 11 for Wave 12B")
+	assert_gte(VersionGate.PROTOCOL, 12, "VersionGate.PROTOCOL bumped to >= 12 for Wave 13")
 	assert_true(Mpfb2BoardPack.is_available(), "final mpfb2_board_pack is available")
 	var pack_entries: Dictionary = Mpfb2BoardPack._pack_toc.get("entries", {})
 	assert_eq(
 		pack_entries.size(),
-		140,
-		"mpfb2_board_pack holds all 140 entries (base_body + 81 garments + 58 props)"
+		143,
+		"mpfb2_board_pack holds all 143 entries (base_body + 81 garments + 61 props)"
 	)
 	var pack_abs := ProjectSettings.globalize_path(Mpfb2BoardPack.PACK_PATH)
 	var pack_mb := float(FileAccess.get_file_as_bytes(pack_abs).size()) / 1048576.0
@@ -611,10 +611,10 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 			"garment %s tints every material" % gid
 		)
 
-	# Verify ALL 58 rigid props exist in PropCatalog, have valid GLB & board pack entry,
-	# and resolve semantic tints cleanly.
+	# Verify ALL 61 props (58 rigid + 3 animated wheelchairs) exist in PropCatalog, have valid
+	# GLB & board pack entry, and resolve semantic tints cleanly.
 	var pcat := PropCatalog.new()
-	assert_eq(pcat.load_catalog(), 58, "PropCatalog discovers all 58 rigid 1-bone props")
+	assert_eq(pcat.load_catalog(), 61, "PropCatalog discovers all 61 props")
 	for p_v in pcat.get_all_props():
 		var pm := p_v as Dictionary
 		var pid := String(pm["id"])
@@ -638,8 +638,8 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 			"face mark %s maps to index %d" % [String(mdef["id"]), idx + 1]
 		)
 
-	# Verify all 18 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
-	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 18, "all 18 archetypes registered")
+	# Verify all 19 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 19, "all 19 archetypes registered")
 	for adef in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		var aid := String(adef["id"])
 		var rec := CharacterCreatorRecipe.from_archetype(aid)
@@ -673,6 +673,7 @@ func test_sparse_lru_parity_across_all_six_new_wave10_archetypes() -> void:
 		"hearthstrider",
 		"clockwork_artificer",
 		"swift_strider",
+		"arcane_navigator",
 	]
 	var base_path := CharacterAssembler.DEFAULT_BASE_BODY_PATH
 	var live_base_tpl := Mpfb2AssetCache.get_base_template(base_path, true)

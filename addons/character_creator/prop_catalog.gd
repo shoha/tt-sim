@@ -51,6 +51,8 @@ func register_manifest(manifest: Dictionary) -> bool:
 	var pid := str(manifest.get("id", "")).strip_edges()
 	var slot := str(manifest.get("slot", "")).strip_edges()
 	var bone := str(manifest.get("attach_bone", "")).strip_edges()
+	if bone.is_empty() and slot == "mobility_chair":
+		bone = "Root"
 	var glb_path := str(manifest.get("glb_path", "")).strip_edges()
 	if pid.is_empty() or slot.is_empty() or bone.is_empty() or glb_path.is_empty():
 		push_warning("PropCatalog: skipping invalid manifest (missing id, slot, bone, or glb_path)")
@@ -67,8 +69,26 @@ func register_manifest(manifest: Dictionary) -> bool:
 	normalized["grip_style"] = str(manifest.get("grip_style", "none")).strip_edges()
 	normalized["two_handed"] = bool(manifest.get("two_handed", false))
 	normalized["hair_mode"] = str(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
-	normalized["proxy_silhouette"] = bool(manifest.get("proxy_silhouette", false))
-	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", false))
+	normalized["proxy_silhouette"] = bool(
+		manifest.get("proxy_silhouette", slot == "mobility_chair")
+	)
+	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", slot == "mobility_chair"))
+	if slot == "mobility_chair":
+		normalized["assistive_aid"] = true
+		normalized["seat_y"] = float(manifest.get("seat_y", 0.420))
+		normalized["seat_z"] = float(manifest.get("seat_z", -0.025))
+		normalized["base_seat_half_width"] = float(manifest.get("base_seat_half_width", 0.210))
+		normalized["axle_x"] = float(manifest.get("axle_x", 0.270))
+		normalized["wheel_r"] = float(manifest.get("wheel_r", 0.270))
+		normalized["axle_z"] = float(manifest.get("axle_z", -0.085))
+		normalized["footrest_y"] = float(manifest.get("footrest_y", 0.085))
+		normalized["footrest_z"] = float(manifest.get("footrest_z", 0.275))
+		normalized["backrest_z"] = float(manifest.get("backrest_z", -0.155))
+		normalized["armrest_y"] = float(manifest.get("armrest_y", 0.635))
+		normalized["wheel_camber_deg"] = float(manifest.get("wheel_camber_deg", 0.0))
+		normalized["wheels_in_chair_space"] = bool(manifest.get("wheels_in_chair_space", true))
+		if not (normalized.get("part_bones", null) is Dictionary):
+			normalized["part_bones"] = {}
 	if not (normalized.get("tint_materials", null) is Array):
 		normalized["tint_materials"] = []
 	if not (normalized.get("material_types", null) is Dictionary):
