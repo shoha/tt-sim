@@ -168,7 +168,8 @@ func update_rig() -> void:
 		return
 
 	var bone_count := skeleton.get_bone_count()
-	if _neutral_rests.size() != bone_count:
+	var neutral_count := _neutral_rests.size()
+	if neutral_count == 0 or bone_count < neutral_count:
 		return
 
 	# Accumulate head_delta (global) and rest_origin_delta (fallback) across active rig morphs.
@@ -179,10 +180,10 @@ func update_rig() -> void:
 	var bone_origin_deltas: Array[Vector3] = []
 	var bone_head_deltas: Array[Vector3] = []
 	var has_head_delta: Array[bool] = []
-	bone_origin_deltas.resize(bone_count)
-	bone_head_deltas.resize(bone_count)
-	has_head_delta.resize(bone_count)
-	for bi in range(bone_count):
+	bone_origin_deltas.resize(neutral_count)
+	bone_head_deltas.resize(neutral_count)
+	has_head_delta.resize(neutral_count)
+	for bi in range(neutral_count):
 		bone_origin_deltas[bi] = Vector3.ZERO
 		bone_head_deltas[bi] = Vector3.ZERO
 		has_head_delta[bi] = false
@@ -196,7 +197,7 @@ func update_rig() -> void:
 		var bmap: Dictionary = _rig_morph_deltas[mid]
 		for bname in bmap.keys():
 			var bi := int(_bone_name_to_idx.get(bname, -1))
-			if bi < 0 or bi >= bone_count:
+			if bi < 0 or bi >= neutral_count:
 				continue
 			var entry: Dictionary = bmap[bname]
 			if entry.has("origin"):
@@ -209,8 +210,8 @@ func update_rig() -> void:
 	# so every joint pivot (including wrists and finger knuckles) lands on the exact morphed
 	# mesh head while animation clips evaluate cleanly without hunch or twist drift.
 	var updated_global_rests: Array[Transform3D] = []
-	updated_global_rests.resize(bone_count)
-	for bi in range(bone_count):
+	updated_global_rests.resize(neutral_count)
+	for bi in range(neutral_count):
 		updated_global_rests[bi] = Transform3D.IDENTITY
 
 	for oi in range(_bone_topo_order.size()):
@@ -221,9 +222,9 @@ func update_rig() -> void:
 
 		var parent_idx := skeleton.get_bone_parent(bi)
 		var updated_origin: Vector3
-		if has_head_delta[bi] and _neutral_global_heads.size() == bone_count:
+		if has_head_delta[bi] and _neutral_global_heads.size() == neutral_count:
 			var target_global_head := _neutral_global_heads[bi] + bone_head_deltas[bi]
-			if parent_idx >= 0 and parent_idx < bone_count:
+			if parent_idx >= 0 and parent_idx < neutral_count:
 				updated_origin = (
 					updated_global_rests[parent_idx].affine_inverse() * target_global_head
 				)
@@ -242,14 +243,14 @@ func update_rig() -> void:
 		skeleton.set_bone_pose_position(bi, updated.origin)
 		skeleton.set_bone_pose_rotation(bi, new_pose_q)
 
-		if parent_idx >= 0 and parent_idx < bone_count:
+		if parent_idx >= 0 and parent_idx < neutral_count:
 			updated_global_rests[bi] = updated_global_rests[parent_idx] * updated
 		else:
 			updated_global_rests[bi] = updated
 
 	# Proportion-safe pelvis translation scaling: child bones stay strictly rotation-only,
 	# while Skeleton3D.motion_scale rescales pelvis TYPE_POSITION_3D tracks by hip height ratio.
-	if _pelvis_bone_idx >= 0 and _pelvis_bone_idx < bone_count and _neutral_pelvis_y > 0.01:
+	if _pelvis_bone_idx >= 0 and _pelvis_bone_idx < neutral_count and _neutral_pelvis_y > 0.01:
 		var cur_pelvis_y := updated_global_rests[_pelvis_bone_idx].origin.y
 		skeleton.motion_scale = clampf(cur_pelvis_y / _neutral_pelvis_y, 0.25, 2.5)
 	else:
@@ -305,6 +306,8 @@ func _update_skin_inverse_binds_for_mesh(mesh_inst: MeshInstance3D) -> void:
 		var bname := skin.get_bind_name(k)
 		if bname != &"":
 			bi = int(_bone_name_to_idx.get(String(bname), -1))
+			if bi < 0:
+				bi = skeleton.find_bone(String(bname))
 		else:
 			bi = skin.get_bind_bone(k)
 		if bi >= 0 and bi < skeleton.get_bone_count():

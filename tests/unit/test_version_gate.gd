@@ -133,6 +133,14 @@ func test_protocol_bumped_for_wave12b_prosthetics() -> void:
 	)
 
 
+func test_protocol_bumped_for_wave13_seated_mobility() -> void:
+	assert_gte(
+		VersionGate.PROTOCOL,
+		12,
+		"VersionGate.PROTOCOL bumped to >= 12 for Wave 13-0 seated mobility & wheelchair foundation"
+	)
+
+
 func test_reported_version_reads_string_or_empty() -> void:
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: "0.1.27"}), "0.1.27")
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: 5}), "")

@@ -71,6 +71,7 @@ const PROXY_SILHOUETTE_GARMENTS: Dictionary = {
 }
 const PROXY_BODY_TARGET_TRIS := 1600
 const PROXY_TOTAL_CAP_TRIS := 2950
+const PROXY_TOTAL_CAP_TRIS_WHEELCHAIR := 3300
 
 const LOD1_BODY_NONFACE_TARGET_TRIS := 2600
 const LOD1_GARMENT_RATIO := 0.45
@@ -687,16 +688,16 @@ static func build_prosthetic_proxy_topology(
 				)
 				var li := -1
 				if weld_buckets.has(wkey):
-					for cand_li in weld_buckets[wkey] as PackedInt32Array:
-						if not has_sn or local_src_norms[cand_li].dot(vn) > 0.15:
-							li = cand_li
+					for cand_li in weld_buckets[wkey] as Array:
+						if not has_sn or local_src_norms[int(cand_li)].dot(vn) > -0.15:
+							li = int(cand_li)
 							break
 				if li < 0:
 					li = local_verts.size()
 					if not weld_buckets.has(wkey):
-						weld_buckets[wkey] = PackedInt32Array([li])
+						weld_buckets[wkey] = [li]
 					else:
-						(weld_buckets[wkey] as PackedInt32Array).append(li)
+						(weld_buckets[wkey] as Array).append(li)
 					local_surfs.append(s)
 					local_old_v.append(vi)
 					local_verts.append(vp)
@@ -763,10 +764,160 @@ static func build_prosthetic_proxy_topology(
 
 	if out_verts.is_empty() or out_indices.is_empty():
 		return {}
+
+	# When bone-bucket cut boundaries prevent ImporterMesh from simplifying down to `target_tris`
+	# (e.g. steel/peg/clockwork leg shells split across thigh/calf/foot), run one unified welded
+	# pass directly on the original surfaces so multi-surface prosthetics compact cleanly within
+	# budget while strictly bounding total AABB shrink (<= 9.5 mm) against original geometry.
+	var bucket_tris_out := out_indices.size() / 3
+	if bucket_tris_out > int(round(float(target_tris) * 1.15)):
+		var unified := _compact_prosthetic_unified(valid_surfs, target_tris)
+		if not unified.is_empty():
+			var uni_tris := (unified["indices"] as PackedInt32Array).size() / 3
+			if uni_tris > 0 and uni_tris < bucket_tris_out:
+				return unified
+
 	return {
 		"old_surfs": out_surfs,
 		"old_verts": out_verts,
 		"indices": out_indices,
+		"bones": out_bones,
+		"weights": out_weights,
+	}
+
+
+static func _compact_prosthetic_unified(valid_surfs: Array[Array], target_tris: int) -> Dictionary:
+	var weld_buckets: Dictionary = {}
+	var u_surfs := PackedByteArray()
+	var u_old_v := PackedInt32Array()
+	var u_verts := PackedVector3Array()
+	var u_src_norms := PackedVector3Array()
+	var u_bones := PackedInt32Array()
+	var u_weights := PackedFloat32Array()
+	var u_idx := PackedInt32Array()
+
+	for s in valid_surfs.size():
+		var sarr := valid_surfs[s]
+		if sarr.size() <= Mesh.ARRAY_INDEX:
+			continue
+		var sverts_v: Variant = sarr[Mesh.ARRAY_VERTEX]
+		var sidx_v: Variant = sarr[Mesh.ARRAY_INDEX]
+		var sbones_v: Variant = sarr[Mesh.ARRAY_BONES]
+		var sweights_v: Variant = sarr[Mesh.ARRAY_WEIGHTS]
+		if (
+			not (sverts_v is PackedVector3Array)
+			or not (sidx_v is PackedInt32Array)
+			or not (sbones_v is PackedInt32Array)
+			or not (sweights_v is PackedFloat32Array)
+		):
+			continue
+		var sverts := sverts_v as PackedVector3Array
+		var sidx := sidx_v as PackedInt32Array
+		var sbones := sbones_v as PackedInt32Array
+		var sweights := sweights_v as PackedFloat32Array
+		var vcount := sverts.size()
+		if vcount == 0 or sidx.is_empty() or sbones.is_empty():
+			continue
+		var sstride := sbones.size() / vcount
+		var snorms_v: Variant = sarr[Mesh.ARRAY_NORMAL]
+		var has_sn := (
+			snorms_v is PackedVector3Array and (snorms_v as PackedVector3Array).size() == vcount
+		)
+		var snorms: PackedVector3Array = (
+			snorms_v as PackedVector3Array if has_sn else PackedVector3Array()
+		)
+		var v_remap := PackedInt32Array()
+		v_remap.resize(vcount)
+		for vi in vcount:
+			var vp := sverts[vi]
+			var vn := snorms[vi] if has_sn else Vector3.UP
+			var wkey := Vector3i(
+				roundi(vp.x * NORMAL_WELD_QUANT),
+				roundi(vp.y * NORMAL_WELD_QUANT),
+				roundi(vp.z * NORMAL_WELD_QUANT)
+			)
+			var li := -1
+			if weld_buckets.has(wkey):
+				for cand_li in weld_buckets[wkey] as Array:
+					if not has_sn or u_src_norms[int(cand_li)].dot(vn) > -0.15:
+						li = int(cand_li)
+						break
+			if li < 0:
+				li = u_verts.size()
+				if not weld_buckets.has(wkey):
+					weld_buckets[wkey] = [li]
+				else:
+					(weld_buckets[wkey] as Array).append(li)
+				u_surfs.append(s)
+				u_old_v.append(vi)
+				u_verts.append(vp)
+				u_src_norms.append(vn)
+				var ob := vi * sstride
+				for k in 4:
+					u_bones.append(sbones[ob + k] if k < sstride else 0)
+					u_weights.append(sweights[ob + k] if k < sstride else 0.0)
+			v_remap[vi] = li
+		for ti in range(0, sidx.size(), 3):
+			var a := v_remap[sidx[ti]]
+			var b := v_remap[sidx[ti + 1]]
+			var c := v_remap[sidx[ti + 2]]
+			if a != b and b != c and c != a:
+				u_idx.append(a)
+				u_idx.append(b)
+				u_idx.append(c)
+	if u_idx.is_empty():
+		return {}
+
+	var barr: Array = []
+	barr.resize(Mesh.ARRAY_MAX)
+	barr[Mesh.ARRAY_VERTEX] = u_verts
+	barr[Mesh.ARRAY_NORMAL] = _compute_welded_smooth_normals(u_verts, u_src_norms, u_idx)
+	barr[Mesh.ARRAY_BONES] = u_bones
+	barr[Mesh.ARRAY_WEIGHTS] = u_weights
+	barr[Mesh.ARRAY_INDEX] = u_idx
+
+	var kept_idx := _decimate_indices_preserving_aabb(barr, target_tris, 0.0095)
+	if kept_idx.is_empty():
+		return {}
+
+	var compact_remap := PackedInt32Array()
+	compact_remap.resize(u_verts.size())
+	compact_remap.fill(-1)
+	var kept_local := PackedInt32Array()
+	var out_idx := PackedInt32Array()
+	out_idx.resize(kept_idx.size())
+	for i in kept_idx.size():
+		var li := kept_idx[i]
+		var ni := compact_remap[li]
+		if ni < 0:
+			ni = kept_local.size()
+			compact_remap[li] = ni
+			kept_local.append(li)
+		out_idx[i] = ni
+
+	var kn := kept_local.size()
+	var out_surfs := PackedByteArray()
+	out_surfs.resize(kn)
+	var out_verts := PackedInt32Array()
+	out_verts.resize(kn)
+	var out_bones := PackedInt32Array()
+	out_bones.resize(kn * 4)
+	var out_weights := PackedFloat32Array()
+	out_weights.resize(kn * 4)
+	for ni in kn:
+		var li := kept_local[ni]
+		out_surfs[ni] = u_surfs[li]
+		out_verts[ni] = u_old_v[li]
+		var lb := li * 4
+		var db := ni * 4
+		for k in 4:
+			out_bones[db + k] = u_bones[lb + k]
+			out_weights[db + k] = u_weights[lb + k]
+
+	return {
+		"old_surfs": out_surfs,
+		"old_verts": out_verts,
+		"indices": out_idx,
 		"bones": out_bones,
 		"weights": out_weights,
 	}
@@ -928,7 +1079,10 @@ static func build_shadow_ghost_proxy_fast(
 			)
 
 	# Process prosthetic limbs before outer cloaks/hats so prosthetic hands, hooks, blades, and
-	# sockets never lose silhouette budget under `PROXY_TOTAL_CAP_TRIS`.
+	# sockets never lose silhouette budget under `effective_proxy_cap_tris()`.
+	var proxy_cap := effective_proxy_cap_tris(prop_items)
+	var chair_reserved_tris := _mobility_chair_proxy_tris(prop_items)
+	var garment_cap := maxi(proxy_cap - chair_reserved_tris, PROXY_BODY_TARGET_TRIS)
 	var ordered_items: Array[Dictionary] = []
 	for item in garment_items:
 		if Mpfb2LimbCuller.is_prosthetic_slot(String(item.get("slot", ""))):
@@ -944,7 +1098,7 @@ static func build_shadow_ghost_proxy_fast(
 		var default_target := proxy_silhouette_target(gid, gmanifest)
 		if default_target <= 0:
 			continue
-		var rem := PROXY_TOTAL_CAP_TRIS - (p_indices.size() / 3)
+		var rem := garment_cap - (p_indices.size() / 3)
 		if rem < 80:
 			break
 		var target_tris := mini(default_target, rem)
@@ -1045,10 +1199,30 @@ static func build_shadow_ghost_proxy_fast(
 				p_indices
 			)
 
-	# Append rigid 1-bone prop ProxyHulls so ShadowProxy & TokenGhost A2 outlines include
-	# swords, shields, backpacks, and wings at +0 draw calls & +0 extra nodes!
+	# Append rigid/multi-bone prop ProxyHulls so ShadowProxy & TokenGhost A2 outlines include
+	# swords, shields, backpacks, wings, and animated wheelchairs at +0 draw calls & +0 nodes!
 	var id_remap := PackedInt32Array()
 	for pitem in prop_items:
+		var pparts: Array = pitem.get("proxy_parts", [])
+		if not pparts.is_empty():
+			for part_v in pparts:
+				var part_arr: Array = (part_v as Dictionary).get("arrays", [])
+				if part_arr.is_empty():
+					continue
+				var pidx_p: Variant = part_arr[Mesh.ARRAY_INDEX]
+				if not (pidx_p is PackedInt32Array) or (pidx_p as PackedInt32Array).is_empty():
+					continue
+				_append_proxy_part(
+					part_arr,
+					pidx_p as PackedInt32Array,
+					id_remap,
+					p_verts,
+					p_src_norms,
+					p_bones,
+					p_weights,
+					p_indices
+				)
+			continue
 		var parr: Array = pitem.get("proxy_arrays", [])
 		if parr.is_empty():
 			continue
@@ -1318,6 +1492,31 @@ static func build_shadow_ghost_proxy(
 	proxy_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
 	proxy_mesh.surface_set_name(0, "ShadowGhostProxy")
 	return proxy_mesh
+
+
+static func effective_proxy_cap_tris(prop_items: Array[Dictionary] = []) -> int:
+	for pitem in prop_items:
+		if String(pitem.get("slot", "")) == "mobility_chair":
+			return PROXY_TOTAL_CAP_TRIS_WHEELCHAIR
+	return PROXY_TOTAL_CAP_TRIS
+
+
+static func _mobility_chair_proxy_tris(prop_items: Array[Dictionary]) -> int:
+	var tris := 0
+	for pitem in prop_items:
+		if String(pitem.get("slot", "")) != "mobility_chair":
+			continue
+		var pparts: Array = pitem.get("proxy_parts", [])
+		if not pparts.is_empty():
+			for part_v in pparts:
+				var parr: Array = (part_v as Dictionary).get("arrays", [])
+				if parr.size() > Mesh.ARRAY_INDEX and parr[Mesh.ARRAY_INDEX] is PackedInt32Array:
+					tris += (parr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		else:
+			var parr: Array = pitem.get("proxy_arrays", [])
+			if parr.size() > Mesh.ARRAY_INDEX and parr[Mesh.ARRAY_INDEX] is PackedInt32Array:
+				tris += (parr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return tris
 
 
 static func proxy_silhouette_target(gid: String, manifest: Dictionary) -> int:
@@ -1872,18 +2071,19 @@ static func _compute_welded_smooth_normals(
 		)
 		keys[i] = k
 		if not buckets.has(k):
-			buckets[k] = PackedInt32Array([i])
+			buckets[k] = [i]
 		else:
-			(buckets[k] as PackedInt32Array).append(i)
+			(buckets[k] as Array).append(i)
 
 	var out := PackedVector3Array()
 	out.resize(vcount)
 	for i in vcount:
 		var ni := base_norms[i]
 		var acc := ni
-		var peers: PackedInt32Array = buckets[keys[i]]
+		var peers: Array = buckets[keys[i]]
 		if peers.size() > 1:
-			for j in peers:
+			for j_v in peers:
+				var j := int(j_v)
 				if j == i:
 					continue
 				var nj := base_norms[j]

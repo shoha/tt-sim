@@ -1170,6 +1170,10 @@ func refresh_merged_tints(
 ) -> void:
 	if not _surfaces_merged or (_baked_garment_specs.is_empty() and _baked_props.is_empty()):
 		return
+	if _baked_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+		Mpfb2PropAttacher.ensure_wheelchair_rig(
+			skeleton, body_mesh.skin if body_mesh != null else null, _baked_props, _baked_sliders
+		)
 	_garment_material_tints.clear()
 	for gid in mat_tints.keys():
 		var sub_v: Variant = mat_tints[gid]
@@ -1346,8 +1350,10 @@ func _install_merged_and_proxy_meshes(
 	morph_sig: String,
 	mask_combo: String
 ) -> void:
-	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
 	var shared_skin: Skin = body_mesh.skin if body_mesh != null else null
+	if _baked_props.has(Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT):
+		Mpfb2PropAttacher.ensure_wheelchair_rig(skeleton, shared_skin, _baked_props, _baked_sliders)
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
 	var merge_key := _merged_color_cache_key()
 	var proxy_key := (
 		"px|%s|%s|%s|%s" % [_base_glb_path, morph_sig, _baked_garment_sig, _baked_tuck_sig]

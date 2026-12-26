@@ -361,6 +361,14 @@ static func prosthetic_mask_path_for_slot(slot_id: String) -> String:
 	return String(PROSTHETIC_MASK_PATHS.get(slot_id.strip_edges().to_lower(), ""))
 
 
+## True when `recipe` equips a wheelchair in `props.mobility_chair`.
+static func has_mobility_chair(recipe: Dictionary) -> bool:
+	var props: Variant = recipe.get("props", {})
+	if not (props is Dictionary):
+		return false
+	return not String((props as Dictionary).get("mobility_chair", "")).strip_edges().is_empty()
+
+
 ## True when `slot_id` is reserved for mobility, prosthetic, or medical assistive aids.
 static func is_assistive_slot(slot_id: String) -> bool:
 	var sid := slot_id.strip_edges().to_lower()
@@ -545,7 +553,8 @@ static func prop_slots_with_items(prop_catalog: RefCounted = null) -> Array[Dict
 							"label": String(pm.get("display_name", pm.get("id", ""))),
 							"two_handed": bool(pm.get("two_handed", false)),
 							"hair_mode": String(pm.get("hair_mode", "keep")),
-							"assistive_aid": bool(pm.get("assistive_aid", false)),
+							"assistive_aid":
+							bool(pm.get("assistive_aid", false)) or is_assistive_slot(sid),
 							"aesthetic_tags": (pm.get("aesthetic_tags", []) as Array).duplicate(),
 						}
 					)

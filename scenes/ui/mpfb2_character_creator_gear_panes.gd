@@ -327,6 +327,7 @@ static func build_gear_pane(on_prop: Callable, on_garment: Callable = Callable()
 		["weapon_main", "Main Hand", false],
 		["weapon_offhand", "Off-Hand", false],
 		["back_item", "Back & Packs", false],
+		["mobility_chair", "Wheelchair", true],
 		["aid_body", "Body & Medical Gear", true],
 		["aid_crutch_r", "Right Crutch", true],
 		["aid_crutch_l", "Left Crutch", true],
