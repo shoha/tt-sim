@@ -117,6 +117,8 @@ const SLIDER_DEFS: Array[Dictionary] = [
 ## Public facade constants delegated from split data modules (zero caller rewrites).
 const ARCHETYPE_DEFS: Array[Dictionary] = CharacterArchetypes.ARCHETYPE_DEFS
 const WARDROBE_SLOTS: Array[Dictionary] = CharacterCatalogData.WARDROBE_SLOTS
+const PROSTHETIC_SLOT_IDS: PackedStringArray = CharacterCatalogData.PROSTHETIC_SLOT_IDS
+const PROSTHETIC_MASK_PATHS: Dictionary = CharacterCatalogData.PROSTHETIC_MASK_PATHS
 const PROP_SLOTS: Array[Dictionary] = CharacterCatalogData.PROP_SLOTS
 const FACE_MARK_DEFS: Array[Dictionary] = CharacterCatalogData.FACE_MARK_DEFS
 const FACE_STYLES: Array[Dictionary] = CharacterCatalogData.FACE_STYLES
@@ -349,6 +351,16 @@ static func is_skinned_garment(item_id: String, garment_catalog: RefCounted = nu
 	return GARMENT_MATERIALS.has(gid)
 
 
+## True when `slot_id` is one of the 4 skinned single-sided L/R prosthetic garment slots.
+static func is_prosthetic_slot(slot_id: String) -> bool:
+	return PROSTHETIC_SLOT_IDS.has(slot_id.strip_edges().to_lower())
+
+
+## Shared 512x512 L8 UV0 cutout mask path for prosthetic `slot_id`, or `""` if not prosthetic.
+static func prosthetic_mask_path_for_slot(slot_id: String) -> String:
+	return String(PROSTHETIC_MASK_PATHS.get(slot_id.strip_edges().to_lower(), ""))
+
+
 ## True when `slot_id` is reserved for mobility, prosthetic, or medical assistive aids.
 static func is_assistive_slot(slot_id: String) -> bool:
 	var sid := slot_id.strip_edges().to_lower()
@@ -432,6 +444,7 @@ static func wardrobe_slots_with_items(garment_catalog: RefCounted = null) -> Arr
 			"id": sid,
 			"label": String(slot_def.get("label", sid.capitalize())),
 			"optional": bool(slot_def.get("optional", true)),
+			"assistive_aid": bool(slot_def.get("assistive_aid", is_assistive_slot(sid))),
 			"items": _merge_wardrobe_slot_items(sid, slot_def.get("items", []) as Array, gcat),
 		}
 		out.append(entry)
@@ -449,6 +462,7 @@ static func wardrobe_slots_with_items(garment_catalog: RefCounted = null) -> Arr
 						"id": sid,
 						"label": sid.replace("_", " ").capitalize(),
 						"optional": true,
+						"assistive_aid": is_assistive_slot(sid),
 						"items": _merge_wardrobe_slot_items(sid, [], gcat),
 					}
 				)
@@ -494,6 +508,7 @@ static func _merge_wardrobe_slot_items(
 
 static func _wardrobe_item_from_manifest(gm: Dictionary, label_override: String) -> Dictionary:
 	var gid := String(gm.get("id", ""))
+	var slot := String(gm.get("slot", ""))
 	var label := (
 		label_override if not label_override.is_empty() else String(gm.get("display_name", gid))
 	)
@@ -504,7 +519,8 @@ static func _wardrobe_item_from_manifest(gm: Dictionary, label_override: String)
 		"tall_crown": bool(gm.get("tall_crown", false)),
 		"flowing": bool(gm.get("flowing", false)),
 		"proxy_silhouette": bool(gm.get("proxy_silhouette", false)),
-		"assistive_aid": bool(gm.get("assistive_aid", false)),
+		"assistive_aid": bool(gm.get("assistive_aid", false)) or is_assistive_slot(slot),
+		"replaces_bones": (gm.get("replaces_bones", []) as Array).duplicate(),
 		"aesthetic_tags": (gm.get("aesthetic_tags", []) as Array).duplicate(),
 	}
 

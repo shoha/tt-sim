@@ -716,10 +716,12 @@ func _build_wardrobe_tab() -> Control:
 
 
 func _build_gear_tab() -> Control:
-	var built: Dictionary = _gear_panes().build_gear_pane(pick_prop)
+	var built: Dictionary = _gear_panes().build_gear_pane(pick_prop, pick_garment)
 	gear_filter_pills = built.filter_pills
 	for sid in (built.prop_rows as Dictionary).keys():
 		prop_rows[sid] = built.prop_rows[sid]
+	for sid in (built.get("garment_rows", {}) as Dictionary).keys():
+		wardrobe_rows[sid] = (built["garment_rows"] as Dictionary)[sid]
 	offhand_badge = built.offhand_badge
 	offhand_item_ids = built.offhand_item_ids
 	return built.pane as Control

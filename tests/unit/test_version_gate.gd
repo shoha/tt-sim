@@ -125,6 +125,14 @@ func test_protocol_bumped_for_wave11_face_styles() -> void:
 	)
 
 
+func test_protocol_bumped_for_wave12b_prosthetics() -> void:
+	assert_gte(
+		VersionGate.PROTOCOL,
+		11,
+		"VersionGate.PROTOCOL bumped to >= 11 for Wave 12B prosthetics foundation"
+	)
+
+
 func test_reported_version_reads_string_or_empty() -> void:
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: "0.1.27"}), "0.1.27")
 	assert_eq(VersionGate.reported_version({VersionGate.PLAYER_INFO_KEY: 5}), "")
