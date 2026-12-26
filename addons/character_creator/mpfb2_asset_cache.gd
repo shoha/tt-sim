@@ -61,6 +61,7 @@ static var _live_proxy_refs: Dictionary = {}  # proxy_key -> WeakRef(ArrayMesh)
 static var _live_hood_hair_cache: Dictionary = {}  # "hair_glb|hood_glb" -> Array[Mesh]
 static var _live_culled_garment_cache: Dictionary = {}  # "glb|rb_sig" -> Array[Mesh]
 static var _live_sole_matched_cache: Dictionary = {}  # "glb|drop_tenths_mm" -> Array[Mesh]
+static var _live_seated_garment_cache: Dictionary = {}  # bounded LRU -> Array[Mesh]
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -93,6 +94,7 @@ static func release_live_creator_templates() -> void:
 	_live_hood_hair_cache.clear()
 	_live_culled_garment_cache.clear()
 	_live_sole_matched_cache.clear()
+	_live_seated_garment_cache.clear()
 
 
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
@@ -105,6 +107,7 @@ static func clear_caches() -> void:
 	_live_hood_hair_cache.clear()
 	_live_culled_garment_cache.clear()
 	_live_sole_matched_cache.clear()
+	_live_seated_garment_cache.clear()
 	_cpu_surface_cache.clear()
 	_sparse_decoded_lru.clear()
 	_proxy_topo_cache.clear()
@@ -340,12 +343,16 @@ static func get_or_build_merged_garments(
 	merge_key: String,
 	garment_items: Array[Dictionary],
 	bone_map: Dictionary,
-	prop_items: Array[Dictionary] = []
+	prop_items: Array[Dictionary] = [],
+	skeleton: Skeleton3D = null,
+	sliders: Dictionary = {}
 ) -> Dictionary:
 	var cached := get_cached_merged_garments(merge_key)
 	if not cached.is_empty():
 		return cached
-	var res := Mpfb2MeshOptimizer.merge_baked_garments(garment_items, bone_map, prop_items)
+	var res := Mpfb2MeshOptimizer.merge_baked_garments(
+		garment_items, bone_map, prop_items, skeleton, sliders
+	)
 	_store_merged_garments(merge_key, res)
 	return res
 
@@ -986,6 +993,68 @@ static func get_or_build_live_sole_matched_prosthetic_meshes(
 		)
 	_live_sole_matched_cache[key] = extended
 	return extended.duplicate()
+
+
+## Returns or builds cached live 50-blendshape garment meshes contained cleanly inside a
+## wheelchair's seated envelope (`|seated`), preserving 100% Live == Baked parity with
+## `Mpfb2MeshOptimizer.merge_baked_garments()`.
+static func get_or_build_live_seated_garment_meshes(
+	garment_spec: Dictionary,
+	base_meshes: Array[Mesh],
+	skeleton: Skeleton3D,
+	chair_metrics: Dictionary,
+	sliders: Dictionary,
+	morph_weights: Dictionary,
+	tuck_weights: Dictionary
+) -> Array[Mesh]:
+	var garment_glb_path := String(garment_spec.get("glb_path", ""))
+	var garment_id := String(garment_spec.get("id", ""))
+	var slot := String(garment_spec.get("slot", ""))
+	var manifest: Dictionary = garment_spec.get("manifest", {}) as Dictionary
+	var extra_sig := String(garment_spec.get("extra_sig", ""))
+	var mode := Mpfb2SeatedGarmentFitter.classify_garment(garment_id, slot, manifest)
+	if mode == Mpfb2SeatedGarmentFitter.MODE_NONE or skeleton == null or chair_metrics.is_empty():
+		return base_meshes
+	var tpl := get_garment_template(garment_glb_path, true)
+	if tpl.is_empty():
+		return base_meshes
+	var cid := String(chair_metrics.get("chair_id", ""))
+	var sw_mm := roundi(float(chair_metrics.get("seat_half_width", 0.221)) * 1000.0)
+	var br_mm := roundi(float(chair_metrics.get("backrest_rear_z", -0.201)) * 1000.0)
+	var msig := morph_signature(morph_weights)
+	var key := "%s|seated|%s|%d|%d|%s|%s" % [garment_glb_path, cid, sw_mm, br_mm, msig, extra_sig]
+	if _live_seated_garment_cache.has(key):
+		return (_lru_get_value(_live_seated_garment_cache, key) as Array[Mesh]).duplicate()
+
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+	var ctx := Mpfb2SeatedGarmentFitter.build_seated_context(skeleton, chair_metrics, sliders)
+	var flowing_skirt := Mpfb2SeatedGarmentFitter.is_flowing_skirt_garment(garment_id, manifest)
+	var entries: Array = tpl["meshes"] as Array
+	var out: Array[Mesh] = []
+	for i in entries.size():
+		var entry := entries[i] as Dictionary
+		var src_mesh: Mesh = (
+			base_meshes[i]
+			if (i < base_meshes.size() and base_meshes[i] != null)
+			else (entry.get("mesh") as Mesh)
+		)
+		if src_mesh == null:
+			continue
+		var skin_binds: Array = entry.get("skin_binds", []) as Array
+		out.append(
+			Mpfb2SeatedGarmentFitter.build_live_seated_mesh(
+				src_mesh,
+				skin_binds,
+				bone_map,
+				ctx,
+				mode,
+				flowing_skirt,
+				morph_weights,
+				tuck_weights
+			)
+		)
+	_lru_put(_live_seated_garment_cache, key, out, RECIPE_CACHE_MAX_ENTRIES * 2)
+	return out.duplicate()
 
 
 ## Loads and caches a garment's meshes, pre-resolved bone-name skin binds, and materials.

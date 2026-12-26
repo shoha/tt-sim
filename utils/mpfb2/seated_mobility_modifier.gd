@@ -627,16 +627,16 @@ func _apply_push_rim_cadence(skel: Skeleton3D, phase_01: float) -> void:
 	var stroke_y: float
 	var torso_lean_deg: float
 	if u < 0.58:
-		# Power stroke: grip upper-rear rim and push forward along the top arc.
+		# Power stroke: grip upper-outer push-rim crown and sweep forward cleanly outside armrests.
 		var t := _smoothstep01(u / 0.58)
-		stroke_z = lerpf(-0.075, 0.145, t)
-		stroke_y = sin(t * PI) * 0.025
+		stroke_z = lerpf(-0.035, 0.155, t)
+		stroke_y = sin(t * PI) * 0.032
 		torso_lean_deg = lerpf(3.0, 9.0, sin(t * PI))
 	else:
-		# Smooth recovery arc back to rear-top of push rim.
+		# Smooth recovery arc over the outer push-rim crown back to rear-top grip.
 		var t := _smoothstep01((u - 0.58) / 0.42)
-		stroke_z = lerpf(0.145, -0.075, t)
-		stroke_y = sin(t * PI) * 0.048
+		stroke_z = lerpf(0.155, -0.035, t)
+		stroke_y = sin(t * PI) * 0.056
 		torso_lean_deg = lerpf(3.0, 1.5, sin(t * PI))
 
 	if _spine_02_idx >= 0:
@@ -646,13 +646,23 @@ func _apply_push_rim_cadence(skel: Skeleton3D, phase_01: float) -> void:
 			skel, _spine_03_idx, Quaternion(Vector3.RIGHT, deg_to_rad(torso_lean_deg * 0.6))
 		)
 
-	var rim_x := axle_x + 0.022
-	var rim_y := wheel_r + wheel_r * 0.84 + stroke_y
+	var armrest_outer_x := seat_half_width * 1.12
+	var rim_x := maxf(axle_x + 0.034, armrest_outer_x + 0.048)
+	var rim_y := maxf(wheel_r * 1.85, 0.500) + stroke_y
 	var rim_z := axle_z + stroke_z
-	var w_l := 0.25 if hold_left_prop else 0.92
-	var w_r := 0.25 if hold_right_prop else 0.92
+	var w_l := 0.25 if hold_left_prop else 1.0
+	var w_r := 0.25 if hold_right_prop else 1.0
+	var pole_l := Vector3(0.92, 0.14, -0.34).normalized()
+	var pole_r := Vector3(-0.92, 0.14, -0.34).normalized()
 	_pose_arm_to_target(
-		skel, _upperarm_l_idx, _lowerarm_l_idx, _hand_l_idx, Vector3(rim_x, rim_y, rim_z), 1.0, w_l
+		skel,
+		_upperarm_l_idx,
+		_lowerarm_l_idx,
+		_hand_l_idx,
+		Vector3(rim_x, rim_y, rim_z),
+		1.0,
+		w_l,
+		pole_l
 	)
 	_pose_arm_to_target(
 		skel,
@@ -661,7 +671,8 @@ func _apply_push_rim_cadence(skel: Skeleton3D, phase_01: float) -> void:
 		_hand_r_idx,
 		Vector3(-rim_x, rim_y, rim_z),
 		-1.0,
-		w_r
+		w_r,
+		pole_r
 	)
 
 
@@ -700,7 +711,8 @@ func _pose_arm_to_target(
 	ha_i: int,
 	hand_target: Vector3,
 	side_sign: float,
-	blend: float
+	blend: float,
+	pole_override: Vector3 = Vector3.ZERO
 ) -> void:
 	if ua_i < 0 or la_i < 0 or ha_i < 0 or blend <= 0.001:
 		return
@@ -715,7 +727,11 @@ func _pose_arm_to_target(
 	var d_raw := d_vec.length()
 	var d := clampf(d_raw, absf(l1 - l2) + 0.025, (l1 + l2) * 0.97)
 	var u := d_vec / maxf(d_raw, 1.0e-5)
-	var pole := Vector3(side_sign * 0.72, -0.20, -0.66).normalized()
+	var pole := (
+		pole_override.normalized()
+		if pole_override.length_squared() > 1.0e-5
+		else Vector3(side_sign * 0.72, -0.20, -0.66).normalized()
+	)
 	var perp := pole - u * pole.dot(u)
 	perp = perp.normalized() if perp.length_squared() > 1.0e-6 else Vector3.BACK
 

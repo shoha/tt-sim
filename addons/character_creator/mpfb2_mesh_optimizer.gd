@@ -118,10 +118,27 @@ static func build_bone_remap(skin_binds: Array, bone_map: Dictionary) -> PackedI
 ## "garment_slots": Array[String], "hair_slots": Array[String],
 ## "has_flowing_garments": bool, "tint_colors": PackedColorArray}`.
 static func merge_baked_garments(
-	garment_items: Array[Dictionary], bone_map: Dictionary, prop_items: Array[Dictionary] = []
+	garment_items: Array[Dictionary],
+	bone_map: Dictionary,
+	prop_items: Array[Dictionary] = [],
+	skeleton: Skeleton3D = null,
+	sliders: Dictionary = {}
 ) -> Dictionary:
 	var g_buf := _make_merge_buf(true)
 	var h_buf := _make_merge_buf(false)
+
+	var seated_ctx: Dictionary = {}
+	if not prop_items.is_empty():
+		for pitem in prop_items:
+			if String(pitem.get("slot", "")) == Mpfb2PropAttacher.MOBILITY_CHAIR_SLOT:
+				seated_ctx = pitem.get("seated_ctx", {}) as Dictionary
+				if seated_ctx.is_empty() and skeleton != null:
+					var chair_metrics: Dictionary = pitem.get("metrics", {}) as Dictionary
+					if not chair_metrics.is_empty():
+						seated_ctx = Mpfb2SeatedGarmentFitter.build_seated_context(
+							skeleton, chair_metrics, sliders
+						)
+				break
 
 	# Detect active `hair_mode: "hood_front"` garment or prop and compute its morphed hood frame
 	# once so hair surfaces clip cleanly to front bangs & cheek locks (+0 extra draws!).
@@ -183,6 +200,19 @@ static func merge_baked_garments(
 		var tint_names: Array = manifest.get("tint_materials", [])
 		var is_flowing := bool(manifest.get("flowing", false)) or FLOWING_GARMENT_IDS.has(gid)
 		var hem_w := 0.85 if is_flowing else 0.0
+		var apply_seated_fit := (
+			not seated_ctx.is_empty() and not bool(item.get("seated_fitted", false))
+		)
+		var seated_mode := (
+			Mpfb2SeatedGarmentFitter.classify_garment(gid, slot, manifest)
+			if apply_seated_fit
+			else Mpfb2SeatedGarmentFitter.MODE_NONE
+		)
+		var seated_flowing := (
+			Mpfb2SeatedGarmentFitter.is_flowing_skirt_garment(gid, manifest)
+			if seated_mode != Mpfb2SeatedGarmentFitter.MODE_NONE
+			else false
+		)
 		var mi_count := (
 			mini(baked_surfaces.size(), tpl_entries.size())
 			if use_cpu_surfaces
@@ -237,6 +267,10 @@ static func merge_baked_garments(
 				if not sole_match_slot.is_empty() and slot == sole_match_slot:
 					arr = Mpfb2LimbCuller.extend_prosthetic_leg_arrays_for_sole_drop(
 						arr, sole_drop_y, sole_knee_y, sole_ankle_y
+					)
+				if seated_mode != Mpfb2SeatedGarmentFitter.MODE_NONE:
+					arr = Mpfb2SeatedGarmentFitter.contain_surface_arrays(
+						arr, remap, seated_ctx, seated_mode, seated_flowing
 					)
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var vcount := verts.size()

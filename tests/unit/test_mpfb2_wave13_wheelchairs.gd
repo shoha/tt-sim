@@ -798,3 +798,320 @@ func test_all_three_real_wheelchairs_143_pack_and_arcane_navigator_integrate_cle
 	assert_gte(nav_asm.skeleton.find_bone("wheel_r"), 0, "Arcane Navigator has wheel_r")
 	_scene.remove_child(nav_tok)
 	nav_tok.free()
+
+
+# --- 9. Wave 13 QA Rework 1 Regressions (P1-1, P1-2, P2-1, P2-2) ------------------------------
+
+
+static func _cpu_skin_live_mesh(mi: MeshInstance3D, skel: Skeleton3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var baked := ArrayMesh.new()
+	mi.bake_mesh_from_current_blend_shape_mix(baked)
+	var bcount := mi.skin.get_bind_count()
+	var mats: Array[Transform3D] = []
+	mats.resize(bcount)
+	var is_arm := PackedByteArray()
+	is_arm.resize(bcount)
+	for k in bcount:
+		var bn := String(mi.skin.get_bind_name(k))
+		var bi := skel.find_bone(bn) if not bn.is_empty() else mi.skin.get_bind_bone(k)
+		mats[k] = (
+			skel.get_bone_global_pose(bi) * mi.skin.get_bind_pose(k)
+			if bi >= 0
+			else Transform3D.IDENTITY
+		)
+		for pfx in Mpfb2SeatedGarmentFitter.ARM_BONE_PREFIXES:
+			if bn.begins_with(pfx):
+				is_arm[k] = 1
+				break
+	for s in mi.mesh.get_surface_count():
+		var orig := mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = baked.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = orig[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = orig[Mesh.ARRAY_WEIGHTS]
+		var vcount := verts.size()
+		var stride := bones.size() / maxi(vcount, 1)
+		for i in vcount:
+			var v := verts[i]
+			var p := Vector3.ZERO
+			var wsum := 0.0
+			var aw := 0.0
+			var base := i * stride
+			for j in mini(stride, 4):
+				var w := weights[base + j]
+				if w > 0.0001:
+					var k := bones[base + j]
+					if k >= 0 and k < bcount:
+						p += (mats[k] * v) * w
+						wsum += w
+						if is_arm[k] != 0:
+							aw += w
+			out.append({"p": p / wsum if wsum > 0.0001 else v, "arm_w": aw / maxf(wsum, 0.0001)})
+	return out
+
+
+func test_p1_1_seated_garment_containment_and_live_baked_parity() -> void:
+	var view: Node3D = load(MPFB2_VIEW_PATH).new()
+	view.keep_live_morphs = true
+	view.set_living_idle_enabled(false)
+	_scene.add_child(view)
+
+	# A. Arcane Navigator #19 (`torso_kaftan` on `chair_clockwork_brass`) Live vs Baked parity
+	#    plus strict lateral armrest, wheel, backrest, and under-seat containment!
+	var nav_rec := CharacterCreatorRecipe.from_archetype("arcane_navigator")
+	assert_true(view.apply_recipe(nav_rec))
+	var nav_skel: Skeleton3D = view.assembler.skeleton
+	var nav_pts: Array[Dictionary] = []
+	var nav_fn := func() -> void:
+		if nav_pts.is_empty():
+			var mi: MeshInstance3D = view.assembler.get_equipped_meshes("torso")[0]
+			nav_pts.assign(_cpu_skin_live_mesh(mi, nav_skel))
+	nav_skel.skeleton_updated.connect(nav_fn)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if nav_skel.skeleton_updated.is_connected(nav_fn):
+		nav_skel.skeleton_updated.disconnect(nav_fn)
+	assert_gt(nav_pts.size(), 500, "captured posed Arcane Navigator kaftan vertices")
+	var seat_hw := float(view.seated_modifier.get("seat_half_width"))
+	var arm_inner_x := seat_hw * 0.965
+	var nav_arm_clip := 0
+	var nav_back_clip := 0
+	var nav_max_z := -99.0
+	for rec_pt in nav_pts:
+		var p := rec_pt["p"] as Vector3
+		var aw := float(rec_pt["arm_w"])
+		nav_max_z = maxf(nav_max_z, p.z)
+		if aw < 0.35 and p.y > 0.05 and p.y < 0.66 and p.z > -0.25 and p.z < 0.30:
+			if absf(p.x) > arm_inner_x:
+				nav_arm_clip += 1
+		if aw < 0.35 and p.y > 0.42 and p.y < 0.88 and absf(p.x) < seat_hw and p.z < -0.155:
+			nav_back_clip += 1
+	assert_eq(nav_arm_clip, 0, "Arcane Navigator kaftan skirt stays inside armrests/wheels")
+	assert_eq(nav_back_clip, 0, "Arcane Navigator kaftan stays forward of backrest")
+	assert_lt(nav_max_z, 0.50, "Arcane Navigator kaftan drapes over shins (z < 0.50 m)")
+
+	# Live == Baked parity on Arcane Navigator torso_kaftan (< 0.1 mm).
+	var baked_view: Node3D = load(MPFB2_VIEW_PATH).new()
+	baked_view.keep_live_morphs = false
+	baked_view.set_living_idle_enabled(false)
+	_scene.add_child(baked_view)
+	assert_true(baked_view.apply_recipe(nav_rec))
+	var live_mi: MeshInstance3D = view.assembler.get_equipped_meshes("torso")[0]
+	var live_baked := ArrayMesh.new()
+	live_mi.bake_mesh_from_current_blend_shape_mix(live_baked)
+	var live_v: PackedVector3Array = live_baked.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var merged_v: PackedVector3Array = (
+		baked_view.assembler._merged_garments_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	)
+	var grid := {}
+	for v in merged_v:
+		var k := Vector3i(roundi(v.x * 100.0), roundi(v.y * 100.0), roundi(v.z * 100.0))
+		(grid.get_or_add(k, []) as Array).append(v)
+	var max_diff := 0.0
+	for v in live_v:
+		var ck := Vector3i(roundi(v.x * 100.0), roundi(v.y * 100.0), roundi(v.z * 100.0))
+		var best := 999.0
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					for bv in grid.get(ck + Vector3i(dx, dy, dz), []):
+						best = minf(best, v.distance_to(bv))
+		max_diff = maxf(max_diff, best)
+	assert_lt(max_diff, 0.0005, "Arcane Navigator Live == Baked kaftan diff %.4f m" % max_diff)
+	_scene.remove_child(baked_view)
+	baked_view.free()
+
+	# B. `outer_poncho`, `cloak_traveler`, and `coat_tactical` containment.
+	for spec in [
+		["outer_poncho", "chair_all_terrain", false],
+		["cloak_traveler", "chair_wood_iron", true],
+		["coat_tactical", "chair_clockwork_brass", false],
+	]:
+		var rec := (
+			CharacterCreatorRecipe
+			. normalized(
+				{
+					"garments":
+					{"torso": "tunic_basic", "legs": "trousers_basic", "outer": spec[0]},
+					"props": {"mobility_chair": spec[1]},
+					"stance": "idle",
+				}
+			)
+		)
+		assert_true(view.apply_recipe(rec))
+		var skel: Skeleton3D = view.assembler.skeleton
+		var pts: Array[Dictionary] = []
+		var fn := func() -> void:
+			if pts.is_empty():
+				pts.assign(
+					_cpu_skin_live_mesh(view.assembler.get_equipped_meshes("outer")[0], skel)
+				)
+		skel.skeleton_updated.connect(fn)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if skel.skeleton_updated.is_connected(fn):
+			skel.skeleton_updated.disconnect(fn)
+		var g_arm := 0
+		var g_back := 0
+		var g_behind := 0
+		for rec_pt in pts:
+			var p := rec_pt["p"] as Vector3
+			if float(rec_pt["arm_w"]) >= 0.35:
+				continue
+			if p.y > 0.05 and p.y < 0.66 and p.z > -0.25 and p.z < 0.30 and absf(p.x) > 0.214:
+				g_arm += 1
+			if p.y > 0.42 and p.y < 0.86 and absf(p.x) < 0.22:
+				if p.z < -0.155 and p.z > -0.201:
+					g_back += 1
+				elif p.z <= -0.201:
+					g_behind += 1
+		assert_eq(g_arm, 0, "%s stays inside armrests & wheels" % spec[0])
+		assert_eq(g_back, 0, "%s does not pierce backrest slats" % spec[0])
+		if bool(spec[2]):
+			assert_gt(g_behind, 400, "%s drapes cleanly behind backrest" % spec[0])
+
+
+func test_p1_2_seated_back_item_props_clear_backrest_with_zero_intersection() -> void:
+	var view: Node3D = load(MPFB2_VIEW_PATH).new()
+	view.keep_live_morphs = true
+	view.set_living_idle_enabled(false)
+	_scene.add_child(view)
+	var props_to_check: Array[String] = [
+		"pack_adventurer_bedroll",
+		"quiver_arrows",
+		"pack_baby_carrier",
+		"satchel_alchemist",
+		"wings_angelic",
+		"wings_bat_fiend",
+		"wings_fairy",
+	]
+	for cid in ["chair_wood_iron", "chair_clockwork_brass", "chair_all_terrain"]:
+		var back_rear_z := (
+			Mpfb2PropAttacher.ALL_TERRAIN_BACKREST_REAR_Z_M
+			if cid == "chair_all_terrain"
+			else Mpfb2PropAttacher.DEFAULT_BACKREST_REAR_Z_M
+		)
+		for pid in props_to_check:
+			var rec := (
+				CharacterCreatorRecipe
+				. normalized(
+					{
+						"garments": {"torso": "tunic_basic", "legs": "trousers_basic"},
+						"props": {"mobility_chair": cid, "back_item": pid},
+						"stance": "idle",
+					}
+				)
+			)
+			assert_true(view.apply_recipe(rec))
+			var skel: Skeleton3D = view.assembler.skeleton
+			var stats: Array = []
+			var fn := func() -> void:
+				if not stats.is_empty():
+					return
+				var in_back := 0
+				var min_z := 99.0
+				var max_z := -99.0
+				var max_r := 0.0
+				var attach_bone := ""
+				for pmi in Mpfb2PropAttacher.get_live_prop_meshes(view.assembler):
+					if String(pmi.get_meta(&"prop_id", "")) != pid:
+						continue
+					attach_bone = (pmi.get_parent() as BoneAttachment3D).bone_name
+					var gxf := (
+						skel.get_bone_global_pose(skel.find_bone(attach_bone)) * pmi.transform
+					)
+					for s in pmi.mesh.get_surface_count():
+						for v in pmi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+							var wp: Vector3 = gxf * (v as Vector3)
+							min_z = minf(min_z, wp.z)
+							max_z = maxf(max_z, wp.z)
+							max_r = maxf(max_r, sqrt(wp.x * wp.x + wp.z * wp.z))
+							if (
+								wp.y >= 0.425
+								and wp.y <= 0.885
+								and absf(wp.x) <= 0.235
+								and wp.z >= back_rear_z
+								and wp.z <= -0.150
+							):
+								in_back += 1
+				stats.append([attach_bone, in_back, min_z, max_z, max_r])
+			skel.skeleton_updated.connect(fn)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if skel.skeleton_updated.is_connected(fn):
+				skel.skeleton_updated.disconnect(fn)
+			var r: Array = stats[0]
+			assert_eq(int(r[1]), 0, "%s on %s has 0 backrest intersection" % [pid, cid])
+			if pid == "pack_baby_carrier":
+				assert_eq(String(r[0]), "spine_03", "baby carrier stays on spine_03")
+				assert_gt(float(r[2]), 0.04, "baby carrier sits cleanly on front chest")
+			elif pid.begins_with("wings_"):
+				assert_eq(String(r[0]), "spine_03", "%s stays on spine_03" % pid)
+				assert_lt(float(r[3]), back_rear_z, "%s clears backrest rear on %s" % [pid, cid])
+			else:
+				assert_eq(String(r[0]), "Root", "%s hangs on chair Root" % pid)
+				assert_lt(float(r[3]), back_rear_z, "%s hangs behind backrest on %s" % [pid, cid])
+				assert_lt(float(r[4]), 0.51, "%s on %s fits inside 0.51 m plinth" % [pid, cid])
+
+
+func test_p2_1_seated_push_rim_walk_forearms_clear_armrests() -> void:
+	var view: Node3D = load(MPFB2_VIEW_PATH).new()
+	view.keep_live_morphs = false
+	view.set_living_idle_enabled(false)
+	_scene.add_child(view)
+	for spec in [
+		["Neutral", {}],
+		["StoutDwarf", {"build": 0.45, "stature": -0.55, "frame": 0.45, "lineage": 1.0}],
+		["Heavy", {"build": 1.0, "stature": 0.2, "frame": 0.6, "lineage": 0.0}],
+	]:
+		var rec := CharacterCreatorRecipe.normalized(
+			{"sliders": spec[1], "props": {"mobility_chair": "chair_wood_iron"}, "stance": "idle"}
+		)
+		assert_true(view.apply_recipe(rec))
+		var skel: Skeleton3D = view.assembler.skeleton
+		var smod: SkeletonModifier3D = view.seated_modifier
+		var arm_outer_x := float(smod.get("seat_half_width")) * (0.234 / 0.210)
+		for phase in [0.05, 0.25, 0.35, 0.58, 0.80]:
+			smod.call("sync_clip_state", "walk", phase)
+			var posed := await _capture_gpu_skeleton_pose(skel, ["lowerarm_l", "hand_l"])
+			var el := (posed["lowerarm_l"] as Transform3D).origin
+			var ha := (posed["hand_l"] as Transform3D).origin
+			for k in 9:
+				var sp := el.lerp(ha, float(k) / 8.0)
+				if sp.y <= 0.665:
+					assert_gt(sp.x, arm_outer_x + 0.020, "%s t=%.2f clear" % [spec[0], phase])
+
+
+func test_p2_2_max_all_sliders_wheelchairs_preserve_positive_frame_wheel_clearance() -> void:
+	var pcat := Mpfb2PropAttacher.shared_catalog()
+	var max_sliders := {"build": 1.0, "stature": 1.0, "frame": -1.0, "lineage": 1.0}
+	for cid in ["chair_wood_iron", "chair_clockwork_brass", "chair_all_terrain"]:
+		var manifest := pcat.get_prop(cid)
+		var m := Mpfb2PropAttacher.compute_wheelchair_metrics(manifest, max_sliders)
+		assert_almost_eq(float(m["hip_half_width"]), 0.235, 0.0005)
+		var ws := float(m["width_scale"])
+		var dx := float(m["axle_x"]) - float(m["base_axle_x"])
+		var tpl := Mpfb2PropCache.get_prop_template(String(manifest["glb_path"]))
+		var f_pts: Array[Vector3] = []
+		var w_pts: Array[Vector3] = []
+		var max_r := 0.0
+		for sr in tpl["visual_surfaces"]:
+			var bn := String((sr as Dictionary).get("bone_name", ""))
+			for p in (sr as Dictionary)["arrays"][Mesh.ARRAY_VERTEX]:
+				var v := p as Vector3
+				var off_hub := Vector2(v.y - 0.27, v.z + 0.085).length() > 0.048
+				if bn == "wheel_l":
+					max_r = maxf(max_r, sqrt((v.x + dx) * (v.x + dx) + v.z * v.z))
+					if off_hub:
+						w_pts.append(Vector3(v.x + dx, v.y, v.z))
+				elif bn.is_empty():
+					max_r = maxf(max_r, sqrt((v.x * ws) * (v.x * ws) + v.z * v.z))
+					if v.x > 0.18 and v.y < 0.56 and off_hub:
+						f_pts.append(Vector3(v.x * ws, v.y, v.z))
+		var min_gap := 999.0
+		for v in f_pts:
+			for w in w_pts:
+				if absf(w.y - v.y) < 0.025 and absf(w.z - v.z) < 0.025:
+					min_gap = minf(min_gap, w.x - v.x)
+		assert_gt(min_gap, 0.005, "%s max-sliders gap %.2f mm > 5 mm" % [cid, min_gap * 1000.0])
+		assert_lt(max_r, 0.510, "%s max-sliders plinth %.4f < 0.510 m" % [cid, max_r])
