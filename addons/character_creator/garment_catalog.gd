@@ -54,10 +54,12 @@ func register_manifest(manifest: Dictionary) -> bool:
 	var gid := str(manifest.get("id", "")).strip_edges()
 	var slot := str(manifest.get("slot", "")).strip_edges()
 	var glb_path := str(manifest.get("glb_path", "")).strip_edges()
-	if gid.is_empty() or slot.is_empty() or glb_path.is_empty():
+	var mask_only := bool(manifest.get("mask_only", false))
+	if gid.is_empty() or slot.is_empty() or (glb_path.is_empty() and not mask_only):
 		push_warning("GarmentCatalog: skipping invalid manifest (missing id, slot, or glb_path)")
 		return false
 
+	var is_prosthetic := Mpfb2LimbCuller.is_prosthetic_slot(slot)
 	var normalized := manifest.duplicate(true)
 	normalized["id"] = gid
 	normalized["display_name"] = str(manifest.get("display_name", gid))
@@ -66,10 +68,15 @@ func register_manifest(manifest: Dictionary) -> bool:
 	normalized["mask_mode"] = str(manifest.get("mask_mode", "conservative"))
 	normalized["fit_mode"] = str(manifest.get("fit_mode", "fitted"))
 	normalized["glb_path"] = glb_path
-	normalized["mask_path"] = str(manifest.get("mask_path", ""))
+	normalized["mask_only"] = mask_only
+	var raw_mask_path := str(manifest.get("mask_path", "")).strip_edges()
+	if raw_mask_path.is_empty() and is_prosthetic and String(normalized["mask_mode"]) != "none":
+		raw_mask_path = Mpfb2LimbCuller.mask_path_for_slot(slot)
+	normalized["mask_path"] = raw_mask_path
 	normalized["hair_mode"] = str(manifest.get("hair_mode", "keep")).strip_edges().to_lower()
 	normalized["flowing"] = bool(manifest.get("flowing", false))
-	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", false))
+	normalized["assistive_aid"] = bool(manifest.get("assistive_aid", false)) or is_prosthetic
+	normalized["skip_finger_grip"] = bool(manifest.get("skip_finger_grip", false))
 	var raw_ps: Variant = manifest.get("proxy_silhouette", false)
 	var ps_enabled := false
 	var ps_tris := 0
@@ -97,8 +104,16 @@ func register_manifest(manifest: Dictionary) -> bool:
 		normalized["default_colors"] = {}
 	if not (normalized.get("aesthetic_tags", null) is Array):
 		normalized["aesthetic_tags"] = []
-	if not (normalized.get("replaces_bones", null) is Array):
-		normalized["replaces_bones"] = []
+	var clean_replaced: Array[String] = []
+	var raw_rb: Variant = manifest.get("replaces_bones", [])
+	if raw_rb is Array:
+		var seen_rb: Dictionary = {}
+		for b_v in raw_rb as Array:
+			var bname := str(b_v).strip_edges()
+			if not bname.is_empty() and not seen_rb.has(bname):
+				seen_rb[bname] = true
+				clean_replaced.append(bname)
+	normalized["replaces_bones"] = clean_replaced
 	var tags_arr: Array = normalized["aesthetic_tags"]
 	normalized["tall_crown"] = bool(manifest.get("tall_crown", tags_arr.has("tall_crown")))
 
@@ -184,6 +199,16 @@ func get_proxy_silhouette_tris(garment_id: String) -> int:
 	if not _garments_by_id.has(garment_id):
 		return 0
 	return int((_garments_by_id[garment_id] as Dictionary).get("proxy_silhouette_tris", 0))
+
+
+func get_replaces_bones(garment_id: String) -> PackedStringArray:
+	if not _garments_by_id.has(garment_id):
+		return PackedStringArray()
+	var gm := _garments_by_id[garment_id] as Dictionary
+	var info := Mpfb2LimbCuller.collect_replaced_bones_from_manifests(
+		{String(gm.get("slot", "")): gm}
+	)
+	return info["bones"] as PackedStringArray
 
 
 static func _find_first_json(folder_path: String) -> String:

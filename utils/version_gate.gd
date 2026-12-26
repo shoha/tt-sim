@@ -29,8 +29,10 @@ class_name VersionGate
 ## encoding, and hill/ridge stamp profile flags; 8: Wave 10 MPFB2 customization catalog (47
 ## garments, 42 rigid 1-bone props, 8 UV2 face marks, and 12 archetypes); 9: Wave 11 H4 planar
 ## head & selectable 2D face styles (minimal_mini, graphic_cel, sculpted_iconic); 10: Wave 12A
-## foundation (16-tile 4x4 UV2 face marks stride 32, combinable ear_accessory & aid prop slots).
-const PROTOCOL := 10
+## foundation (16-tile 4x4 UV2 face marks stride 32, combinable ear_accessory & aid prop slots);
+## 11: Wave 12B prosthetics foundation (prosthetic_arm_l/r & prosthetic_leg_l/r skinned slots,
+## manifest replaces_bones bilateral garment/proxy limb culling, shared UV0 cutout masks).
+const PROTOCOL := 11
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

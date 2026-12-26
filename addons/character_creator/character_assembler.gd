@@ -60,6 +60,7 @@ var _baked_garment_slots: Dictionary = {}
 var _baked_morph_sig: String = ""
 var _baked_tuck_sig: String = ""
 var _baked_garment_sig: String = ""
+var _baked_replaced_sig: String = ""
 var _baked_prop_sig: String = ""
 var _current_animation: String = ""
 var _animation_paused: bool = false
@@ -377,7 +378,8 @@ func equip_garment(
 	var gid := str(manifest.get("id", "")).strip_edges()
 	var slot := str(manifest.get("slot", "")).strip_edges()
 	var glb_path := str(manifest.get("glb_path", "")).strip_edges()
-	if gid.is_empty() or slot.is_empty() or glb_path.is_empty():
+	var mask_only := bool(manifest.get("mask_only", false))
+	if gid.is_empty() or slot.is_empty() or (glb_path.is_empty() and not mask_only):
 		push_error("CharacterAssembler: invalid garment manifest (missing id, slot, or glb_path)")
 		return ERR_INVALID_PARAMETER
 
@@ -385,52 +387,53 @@ func equip_garment(
 	if _equipped_slots.has(slot):
 		unequip_slot(slot)
 
-	var tpl := Mpfb2AssetCache.get_garment_template(glb_path, mesh_overrides.is_empty())
-	if tpl.is_empty():
-		push_error("CharacterAssembler: failed to load garment GLB: %s" % glb_path)
-		return ERR_CANT_OPEN
-
-	var mesh_entries: Array = tpl["meshes"]
-	if mesh_entries.is_empty():
-		push_error("CharacterAssembler: garment GLB contains no MeshInstance3D: %s" % glb_path)
-		return ERR_INVALID_DATA
-
-	var use_skin_cache := _base_glb_path == DEFAULT_BASE_BODY_PATH
 	var attached_meshes: Array[MeshInstance3D] = []
-	for i in range(mesh_entries.size()):
-		var entry := mesh_entries[i] as Dictionary
-		var mi := MeshInstance3D.new()
-		if mesh_entries.size() == 1:
-			mi.name = "Garment_%s" % gid
-		else:
-			mi.name = "Garment_%s_%d" % [gid, i]
+	if not mask_only:
+		var tpl := Mpfb2AssetCache.get_garment_template(glb_path, mesh_overrides.is_empty())
+		if tpl.is_empty():
+			push_error("CharacterAssembler: failed to load garment GLB: %s" % glb_path)
+			return ERR_CANT_OPEN
 
-		if i < mesh_overrides.size() and mesh_overrides[i] != null:
-			mi.mesh = mesh_overrides[i]
-		else:
-			mi.mesh = entry["mesh"] as Mesh
+		var mesh_entries: Array = tpl["meshes"]
+		if mesh_entries.is_empty():
+			push_error("CharacterAssembler: garment GLB contains no MeshInstance3D: %s" % glb_path)
+			return ERR_INVALID_DATA
 
-		# Remap Skin binds to the single shared Skeleton3D by bone name.
-		if bool(entry["has_skin"]):
-			var skin_key := "%s|%d" % [glb_path, i] if use_skin_cache else ""
-			mi.skin = Mpfb2AssetCache.build_remapped_skin(
-				entry["skin_binds"] as Array, skeleton, skin_key
+		var use_skin_cache := _base_glb_path == DEFAULT_BASE_BODY_PATH
+		for i in range(mesh_entries.size()):
+			var entry := mesh_entries[i] as Dictionary
+			var mi := MeshInstance3D.new()
+			if mesh_entries.size() == 1:
+				mi.name = "Garment_%s" % gid
+			else:
+				mi.name = "Garment_%s_%d" % [gid, i]
+
+			if i < mesh_overrides.size() and mesh_overrides[i] != null:
+				mi.mesh = mesh_overrides[i]
+			else:
+				mi.mesh = entry["mesh"] as Mesh
+
+			# Remap Skin binds to the single shared Skeleton3D by bone name.
+			if bool(entry["has_skin"]):
+				var skin_key := "%s|%d" % [glb_path, i] if use_skin_cache else ""
+				mi.skin = Mpfb2AssetCache.build_remapped_skin(
+					entry["skin_binds"] as Array, skeleton, skin_key
+				)
+
+			# Apply tactile PBR / painterly presets from MaterialLibrary (explicit manifest
+			# material_types or smart material-name inference).
+			MaterialLibrary.apply_garment_materials(
+				mi, manifest, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
 			)
 
-		# Apply tactile PBR / painterly presets from MaterialLibrary (explicit manifest
-		# material_types or smart material-name inference).
-		MaterialLibrary.apply_garment_materials(
-			mi, manifest, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
-		)
+			skeleton.add_child(mi)
+			mi.skeleton = NodePath("..")
+			mi.transform = Transform3D.IDENTITY
 
-		skeleton.add_child(mi)
-		mi.skeleton = NodePath("..")
-		mi.transform = Transform3D.IDENTITY
+			if morph_controller != null:
+				morph_controller.register_mesh(mi)
 
-		if morph_controller != null:
-			morph_controller.register_mesh(mi)
-
-		attached_meshes.append(mi)
+			attached_meshes.append(mi)
 
 	_equipped_slots[slot] = {
 		"id": gid,
@@ -442,6 +445,8 @@ func equip_garment(
 	if apply_mask and mask_compositor != null:
 		var mask_mode := str(manifest.get("mask_mode", "conservative")).strip_edges()
 		var mask_path := str(manifest.get("mask_path", "")).strip_edges()
+		if mask_path.is_empty() and Mpfb2LimbCuller.is_prosthetic_slot(slot):
+			mask_path = Mpfb2LimbCuller.mask_path_for_slot(slot)
 		if mask_mode != "none" and not mask_path.is_empty():
 			mask_compositor.set_mask_from_path(gid, mask_path)
 			body_material = mask_compositor.get_bound_material()
@@ -692,6 +697,7 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 		var slots: Array = recipe.equipped_garments.keys()
 		slots.sort()
+		var live_manifests: Dictionary = {}
 		for slot in slots:
 			var gid := str(recipe.equipped_garments[slot])
 			if gid.is_empty():
@@ -701,12 +707,26 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 					"CharacterAssembler.apply_recipe: garment '%s' not found in catalog" % gid
 				)
 				continue
-			var manifest := catalog.get_garment(gid)
+			live_manifests[str(slot)] = catalog.get_garment(gid)
+
+		var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_manifests(live_manifests)
+		var has_replaced := not String(replaced_info.get("signature", "")).is_empty()
+
+		for slot in slots:
+			var slot_s := str(slot)
+			if not live_manifests.has(slot_s):
+				continue
+			var manifest: Dictionary = live_manifests[slot_s]
 			var mesh_ov: Array[Mesh] = []
-			if hood_front_active and str(slot) == "hair":
+			if hood_front_active and slot_s == "hair":
 				var hair_glb := str(manifest.get("glb_path", "")).strip_edges()
 				mesh_ov = Mpfb2AssetCache.get_or_build_live_hood_clipped_hair_meshes(
 					hair_glb, hood_glb_path
+				)
+			elif has_replaced and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest):
+				var g_glb := str(manifest.get("glb_path", "")).strip_edges()
+				mesh_ov = Mpfb2AssetCache.get_or_build_live_limb_culled_garment_meshes(
+					g_glb, replaced_info, skeleton
 				)
 			var eq_err := equip_garment(manifest, mesh_ov, true, true)
 			if eq_err != OK:
@@ -798,6 +818,8 @@ func apply_recipe_baked(
 			if mask_compositor != null:
 				var mask_mode := str(manifest.get("mask_mode", "conservative")).strip_edges()
 				var mask_path := str(manifest.get("mask_path", "")).strip_edges()
+				if mask_path.is_empty() and Mpfb2LimbCuller.is_prosthetic_slot(slot_s):
+					mask_path = Mpfb2LimbCuller.mask_path_for_slot(slot_s)
 				if mask_mode != "none" and not mask_path.is_empty():
 					mask_compositor.set_mask_from_path(gid, mask_path)
 
@@ -895,6 +917,14 @@ func apply_recipe_baked(
 					unmerged_hood_frame = Mpfb2HoodHairClipper.compute_hood_frame_from_verts(hverts)
 				break
 
+	var replaced_info := Mpfb2LimbCuller.collect_replaced_bones_from_manifests(manifests_by_slot)
+	_baked_replaced_sig = String(replaced_info.get("signature", ""))
+	var unmerged_bone_map := (
+		Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+		if (not use_merged and not _baked_replaced_sig.is_empty())
+		else {}
+	)
+
 	for slot_s in ordered_slots:
 		var manifest: Dictionary = manifests_by_slot[slot_s]
 		var gid := str(manifest.get("id", "")).strip_edges()
@@ -920,18 +950,31 @@ func apply_recipe_baked(
 				)
 			)
 		else:
-			var tpl := Mpfb2AssetCache.get_garment_template(glb_path, true)
 			var baked_meshes: Array[Mesh] = []
-			if not tpl.is_empty():
-				var tpl_entries: Array = tpl["meshes"]
-				for i in tpl_entries.size():
-					var src_mesh: Mesh = (tpl_entries[i] as Dictionary)["mesh"] as Mesh
-					var baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
-						glb_path, i, src_mesh, resolved_morphs, morph_sig, tuck_weights
-					)
-					if unmerged_hood_front and slot_s == "hair":
-						baked = Mpfb2HoodHairClipper.clip_live_mesh(baked, unmerged_hood_frame)
-					baked_meshes.append(baked)
+			if not bool(manifest.get("mask_only", false)):
+				var tpl := Mpfb2AssetCache.get_garment_template(glb_path, true)
+				var cull_this := (
+					not _baked_replaced_sig.is_empty()
+					and Mpfb2LimbCuller.is_cullable_garment(slot_s, manifest)
+				)
+				if not tpl.is_empty():
+					var tpl_entries: Array = tpl["meshes"]
+					for i in tpl_entries.size():
+						var entry := tpl_entries[i] as Dictionary
+						var src_mesh: Mesh = entry["mesh"] as Mesh
+						var baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
+							glb_path, i, src_mesh, resolved_morphs, morph_sig, tuck_weights
+						)
+						if unmerged_hood_front and slot_s == "hair":
+							baked = Mpfb2HoodHairClipper.clip_live_mesh(baked, unmerged_hood_frame)
+						elif cull_this:
+							baked = Mpfb2LimbCuller.cull_garment_mesh_for_replaced_bones(
+								baked,
+								entry.get("skin_binds", []) as Array,
+								unmerged_bone_map,
+								replaced_info
+							)
+						baked_meshes.append(baked)
 			var eq_err := equip_garment(manifest, baked_meshes, true, false)
 			if eq_err != OK:
 				return eq_err
@@ -1138,7 +1181,12 @@ func _build_ephemeral_garment_items(
 	var items: Array[Dictionary] = []
 	for spec in _baked_garment_specs:
 		var glb_path := String(spec["glb_path"])
-		var tpl := Mpfb2AssetCache.get_garment_template(glb_path, false)
+		var manifest := spec["manifest"] as Dictionary
+		var tpl := (
+			{}
+			if (glb_path.is_empty() or bool(manifest.get("mask_only", false)))
+			else Mpfb2AssetCache.get_garment_template(glb_path, false)
+		)
 		var baked_surfaces: Array = []
 		var tpl_entries: Array = []
 		if not tpl.is_empty():
@@ -1191,6 +1239,8 @@ func _install_merged_and_proxy_meshes(
 	var proxy_key := (
 		"px|%s|%s|%s|%s" % [_base_glb_path, morph_sig, _baked_garment_sig, _baked_tuck_sig]
 	)
+	if not _baked_replaced_sig.is_empty():
+		proxy_key += "|rb:%s" % _baked_replaced_sig
 	if not _baked_prop_sig.is_empty():
 		proxy_key += "|p:%s" % _baked_prop_sig
 
@@ -1341,6 +1391,8 @@ func _merged_color_cache_key() -> String:
 	var base_key := (
 		"%s|%s|%s|%s" % [_baked_morph_sig, _baked_garment_sig, _baked_tuck_sig, ";".join(cparts)]
 	)
+	if not _baked_replaced_sig.is_empty():
+		base_key += "|rb:%s" % _baked_replaced_sig
 	if not _baked_prop_sig.is_empty():
 		var pt_sig := Mpfb2PropAttacher.prop_tint_signature(_baked_props, _baked_prop_tints)
 		base_key += "|p:%s|%s" % [_baked_prop_sig, pt_sig]
@@ -1385,6 +1437,7 @@ func _clear_merged_and_proxy_meshes() -> void:
 	_baked_prop_tints.clear()
 	_baked_sliders.clear()
 	_baked_garment_slots.clear()
+	_baked_replaced_sig = ""
 	_baked_prop_sig = ""
 
 

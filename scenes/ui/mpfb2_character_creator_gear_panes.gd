@@ -302,9 +302,9 @@ static func build_clothing_pane(on_garment: Callable, on_headgear: Callable) -> 
 	}
 
 
-## Builds Tab 5 (Gear): SegmentPills sub-filter + Main Hand (13), Off-Hand (8, auto-disabled
-## with badge when 2H weapon is equipped), and Back & Packs (6).
-static func build_gear_pane(on_prop: Callable) -> Dictionary:
+## Builds Tab 5 (Gear): SegmentPills sub-filter + Main Hand, Off-Hand (auto-disabled with badge
+## when 2H weapon is equipped), Back & Packs, assistive props, and skinned L/R prosthetics.
+static func build_gear_pane(on_prop: Callable, on_garment: Callable = Callable()) -> Dictionary:
 	var pane := _pane_box("GearPane")
 	pane.add_child(_title_row("Gear"))
 
@@ -312,7 +312,9 @@ static func build_gear_pane(on_prop: Callable) -> Dictionary:
 	pane.add_child(pills)
 
 	var prop_by_slot := _prop_slots_by_id()
+	var garment_by_slot := _wardrobe_slots_by_id()
 	var prop_rows: Dictionary = {}
+	var garment_rows: Dictionary = {}
 	var filter_entries: Array[Dictionary] = []
 	var offhand_badge: Label = null
 	var offhand_item_ids: Array[String] = []
@@ -362,6 +364,38 @@ static func build_gear_pane(on_prop: Callable) -> Dictionary:
 			)
 		)
 
+	if on_garment.is_valid():
+		for pspec in [
+			["prosthetic_arm_l", "Left Arm Prosthetic"],
+			["prosthetic_arm_r", "Right Arm Prosthetic"],
+			["prosthetic_leg_l", "Left Leg Prosthetic"],
+			["prosthetic_leg_r", "Right Leg Prosthetic"],
+		]:
+			var psid := String(pspec[0])
+			var ptitle := String(pspec[1])
+			var pitems: Array = (
+				(garment_by_slot[psid] as Dictionary).get("items", []) as Array
+				if garment_by_slot.has(psid)
+				else []
+			)
+			if pitems.is_empty():
+				continue
+			var pbuilt := _build_slot_section(
+				pane, psid, ptitle, pitems, func(id: String) -> void: on_garment.call(psid, id)
+			)
+			var ptiles := pbuilt["tiles"] as TileRow
+			garment_rows[psid] = ptiles
+			(
+				filter_entries
+				. append(
+					{
+						"field": pbuilt["field"],
+						"tiles": ptiles,
+						"items": pitems,
+					}
+				)
+			)
+
 	var apply_filter := func(filter_id: StringName) -> void:
 		_apply_section_filter(filter_entries, filter_id, true)
 
@@ -375,6 +409,7 @@ static func build_gear_pane(on_prop: Callable) -> Dictionary:
 		"pane": pane,
 		"filter_pills": pills,
 		"prop_rows": prop_rows,
+		"garment_rows": garment_rows,
 		"offhand_badge": offhand_badge,
 		"offhand_item_ids": offhand_item_ids,
 		"apply_filter": apply_filter,
