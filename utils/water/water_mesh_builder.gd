@@ -108,6 +108,10 @@ const HOLD_SLACK_M := 0.3
 const PERCHED_SLOPE := 2.4
 ## Side of the square tiles a body's WaterZone footprint is split into (meters).
 const ZONE_TILE_M := 5.0
+## Arc-length chunk size (meters) splitting moved rivers into tight sub-rects for scatter regen.
+const RIVER_DIFF_CHUNK_M := 12.0
+## Sample bucket size (~10 m at 0.25 m spacing) grouping changed pond mask pixels into sub-rects.
+const POND_DIFF_BUCKET_SAMPLES := 40
 
 ## The water of `doc`: {"arrays": Mesh arrays of the merged surface ([] with no water; CUSTOM0
 ## and CUSTOM1 hold each vertex's fall frame, WaterFallFrames, so add them with
@@ -635,9 +639,259 @@ static func _chamfer(d: PackedFloat32Array, size: Vector2i, step: Vector2) -> vo
 
 ## The index into doc.water_bodies of the body owning each sample (the highest level among
 ## the bodies whose area holds it; a river not over the mask of a pond it feeds,
-## WaterGeometry.fed_ponds()), -1 where none does.
-static func sample_owners(doc: MapDocument) -> PackedInt32Array:
+## WaterGeometry.fed_ponds()), -1 where none does. When `region` (document samples) is non-empty,
+## computes exact owners for every sample inside `region` (bit-identical to the full scan) and
+## leaves samples outside `region` as -1, skipping rivers outside `region` and scanning pond_mask
+## only over `region`.
+static func sample_owners(doc: MapDocument, region: Rect2i = Rect2i()) -> PackedInt32Array:
+	if region.has_area():
+		return _owners_in_region(doc, region)
 	return _owners(doc)[0]
+
+
+@warning_ignore("integer_division")
+static func _owners_in_region(doc: MapDocument, region: Rect2i) -> PackedInt32Array:
+	var columns := doc.samples_x()
+	var rows := doc.samples_z()
+	var count := columns * rows
+	var owner := PackedInt32Array()
+	owner.resize(count)
+	owner.fill(-1)
+	var reg := region.intersection(Rect2i(0, 0, columns, rows))
+	if not reg.has_area() or doc.water_bodies.is_empty():
+		return owner
+	var rx0 := reg.position.x
+	var rz0 := reg.position.y
+	var rx1 := reg.end.x
+	var rz1 := reg.end.y
+	var rw := reg.size.x
+	var best := PackedFloat32Array()
+	best.resize(rw * reg.size.y)
+	best.fill(WaterGeometry.DRY)
+	var fed := WaterGeometry.fed_ponds(doc)
+	var reg_world := MaskBrush.sample_rect_to_world(doc, reg)
+	var pond_index := {}
+	var has_mask := doc.pond_mask.size() == count
+	for b in doc.water_bodies.size():
+		var body := doc.water_bodies[b]
+		if not body.is_river():
+			pond_index[body.id] = b
+			continue
+		if body.points.is_empty():
+			continue
+		var widest := WaterBody.MIN_HALF_WIDTH_M
+		for w in body.half_widths:
+			widest = maxf(widest, w)
+		var box := WaterGeometry.bounds(body.points, widest + WaterGeometry.RIVER_BANK_M)
+		if not box.intersects(reg_world, true):
+			continue
+		var fed_id: int = fed.get(body.id, 0)
+		for i in WaterGeometry.body_area(doc, body):
+			var sz := i / columns
+			var sx := i - sz * columns
+			if sx < rx0 or sx >= rx1 or sz < rz0 or sz >= rz1:
+				continue
+			if fed_id != 0 and has_mask and doc.pond_mask[i] == fed_id:
+				continue
+			var rk := (sz - rz0) * rw + (sx - rx0)
+			if body.level_m > best[rk]:
+				best[rk] = body.level_m
+				owner[i] = b
+	if not pond_index.is_empty() and has_mask:
+		var mask := doc.pond_mask
+		for sz in range(rz0, rz1):
+			var row := sz * columns
+			var rrow := (sz - rz0) * rw
+			for sx in range(rx0, rx1):
+				var pid := mask[row + sx]
+				if pid == 0 or not pond_index.has(pid):
+					continue
+				var b: int = pond_index[pid]
+				var lv := doc.water_bodies[b].level_m
+				var rk := rrow + (sx - rx0)
+				var at := row + sx
+				if lv > best[rk] or (lv == best[rk] and (owner[at] < 0 or b < owner[at])):
+					best[rk] = lv
+					owner[at] = b
+	return owner
+
+
+## Computes the exact changed document sample region and tight sub-rects between two water models,
+## matching rivers by content (ID-agnostic) and ponds by per-sample (depth, level_m) so adding a
+## river never flags untouched renumbered ponds as changed and diagonal rivers emit tight polyline
+## chunks instead of empty AABB corners. Pure; safe on any thread.
+static func changed_water_region(
+	doc: MapDocument,
+	old_bodies: Array[WaterBody],
+	old_mask: PackedByteArray,
+	new_bodies: Array[WaterBody],
+	new_mask: PackedByteArray
+) -> Dictionary:
+	var nx := doc.samples_x()
+	var nz := doc.samples_z()
+	var grid := Rect2i(0, 0, nx, nz)
+	var rects: Array[Rect2i] = []
+	var union_rect := Rect2i()
+
+	var old_rivers: Array[WaterBody] = []
+	var new_rivers: Array[WaterBody] = []
+	var old_depth := PackedInt32Array()
+	old_depth.resize(256)
+	old_depth.fill(-1)
+	var old_level := PackedFloat32Array()
+	old_level.resize(256)
+	old_level.fill(WaterGeometry.DRY)
+	var new_depth := PackedInt32Array()
+	new_depth.resize(256)
+	new_depth.fill(-1)
+	var new_level := PackedFloat32Array()
+	new_level.resize(256)
+	new_level.fill(WaterGeometry.DRY)
+	for body: WaterBody in old_bodies:
+		if body.is_river():
+			old_rivers.append(body)
+		elif body.id >= 0 and body.id < 256:
+			old_depth[body.id] = int(body.depth)
+			old_level[body.id] = body.level_m
+	for body: WaterBody in new_bodies:
+		if body.is_river():
+			new_rivers.append(body)
+		elif body.id >= 0 and body.id < 256:
+			new_depth[body.id] = int(body.depth)
+			new_level[body.id] = body.level_m
+
+	var matched_new := PackedByteArray()
+	matched_new.resize(new_rivers.size())
+	var moved_rivers: Array[WaterBody] = []
+	for ob: WaterBody in old_rivers:
+		var found := false
+		for j in new_rivers.size():
+			if matched_new[j] == 0 and _same_water_body(ob, new_rivers[j]):
+				matched_new[j] = 1
+				found = true
+				break
+		if not found:
+			moved_rivers.append(ob)
+	for j in new_rivers.size():
+		if matched_new[j] == 0:
+			moved_rivers.append(new_rivers[j])
+
+	for body: WaterBody in moved_rivers:
+		for r: Rect2i in _river_chunk_rects(doc, body, grid):
+			rects.append(r)
+		if body.points.is_empty():
+			continue
+		var widest := WaterBody.MIN_HALF_WIDTH_M
+		for w in body.half_widths:
+			widest = maxf(widest, w)
+		var rb := WaterGeometry.bounds(body.points, widest + WaterCarve.BANK_REACH_M)
+		if rb.has_area():
+			var rfirst := Vector2i(doc.world_to_sample(rb.position).floor())
+			var rlast := Vector2i(doc.world_to_sample(rb.end).ceil())
+			var rrect := Rect2i(rfirst, rlast - rfirst + Vector2i.ONE).intersection(grid)
+			if rrect.has_area():
+				union_rect = rrect if not union_rect.has_area() else union_rect.merge(rrect)
+
+	var count := nx * nz
+	if not (old_mask.is_empty() and new_mask.is_empty()):
+		var same_id_props := true
+		for id in range(1, 256):
+			if old_depth[id] != new_depth[id] or old_level[id] != new_level[id]:
+				same_id_props = false
+				break
+		if not (same_id_props and old_mask == new_mask):
+			var empty := PackedByteArray()
+			empty.resize(nx)
+			var buckets := {}
+			var have_old := old_mask.size() == count
+			var have_new := new_mask.size() == count
+			for z in nz:
+				var a := old_mask.slice(z * nx, (z + 1) * nx) if have_old else empty
+				var b := new_mask.slice(z * nx, (z + 1) * nx) if have_new else empty
+				if a == empty and b == empty:
+					continue
+				if same_id_props and a == b:
+					continue
+				@warning_ignore("integer_division")
+				var bz := z / POND_DIFF_BUCKET_SAMPLES
+				for x in nx:
+					var oa := a[x]
+					var nb := b[x]
+					if oa == 0 and nb == 0:
+						continue
+					if (
+						oa != 0
+						and nb != 0
+						and old_depth[oa] == new_depth[nb]
+						and old_level[oa] == new_level[nb]
+					):
+						continue
+					@warning_ignore("integer_division")
+					var bk := Vector2i(x / POND_DIFF_BUCKET_SAMPLES, bz)
+					var cur: Rect2i = buckets.get(bk, Rect2i())
+					var pt := Rect2i(x, z, 1, 1)
+					buckets[bk] = pt if not cur.has_area() else cur.merge(pt)
+			for r: Rect2i in buckets.values():
+				var clipped := r.intersection(grid)
+				if clipped.has_area():
+					rects.append(clipped)
+					union_rect = (
+						clipped if not union_rect.has_area() else union_rect.merge(clipped)
+					)
+
+	return {"region": union_rect, "rects": rects}
+
+
+static func _same_water_body(a: WaterBody, b: WaterBody) -> bool:
+	return (
+		a.kind == b.kind
+		and a.chutes == b.chutes
+		and a.depth == b.depth
+		and a.level_m == b.level_m
+		and a.speed == b.speed
+		and a.points == b.points
+		and a.half_widths == b.half_widths
+		and a.beyond == b.beyond
+		and a.beyond_up == b.beyond_up
+	)
+
+
+static func _river_chunk_rects(doc: MapDocument, body: WaterBody, grid: Rect2i) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	var pts := body.points
+	if pts.is_empty():
+		return out
+	var widest := WaterBody.MIN_HALF_WIDTH_M
+	for w in body.half_widths:
+		widest = maxf(widest, w)
+	var pad := widest + WaterGeometry.RIVER_BANK_M
+	var chunk_lo := pts[0]
+	var chunk_hi := pts[0]
+	var arc := 0.0
+	for i in range(1, pts.size()):
+		var prev := pts[i - 1]
+		var cur := pts[i]
+		arc += prev.distance_to(cur)
+		chunk_lo = chunk_lo.min(cur)
+		chunk_hi = chunk_hi.max(cur)
+		if arc >= RIVER_DIFF_CHUNK_M or i == pts.size() - 1:
+			var box := Rect2(chunk_lo, chunk_hi - chunk_lo).grow(pad)
+			var first := Vector2i(doc.world_to_sample(box.position).floor())
+			var last := Vector2i(doc.world_to_sample(box.end).ceil())
+			var rect := Rect2i(first, last - first + Vector2i.ONE).intersection(grid)
+			if rect.has_area():
+				out.append(rect)
+			chunk_lo = cur
+			chunk_hi = cur
+			arc = 0.0
+	if out.is_empty():
+		var single := Rect2(pts[0], Vector2.ZERO).grow(pad)
+		var first := Vector2i(doc.world_to_sample(single.position).floor())
+		var last := Vector2i(doc.world_to_sample(single.end).ceil())
+		var rect := Rect2i(first, last - first + Vector2i.ONE).intersection(grid)
+		if rect.has_area():
+			out.append(rect)
+	return out
 
 
 ## [sample_owners(), and per sample how many bodies' areas hold it (PackedByteArray, at most

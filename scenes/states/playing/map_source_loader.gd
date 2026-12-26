@@ -92,10 +92,41 @@ var library_canceled: bool = false
 ## The water geometry the authored root's worker built (AuthoredLoadPrep.WATER), for
 ## add_authored_water(); {} otherwise.
 var _prepared_water: Dictionary = {}
+## True while this Play load holds a LoadPacing cover (released on every exit and predelete).
+var _paced: bool = false
+var _pace_token: RefCounted = null
+## Scatter build entries started ahead of TerraSession.attach() so species resolution and cell
+## MultiMesh builds overlap the native terrain derive on worker threads.
+var _prebuild: Array[Dictionary] = []
 
 
 func _init(scene_tree: SceneTree = null) -> void:
 	tree = scene_tree
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		MapSourceLoader._free_scatter_list(_prebuild)
+		if _paced and _pace_token != null:
+			_paced = false
+			LoadPacing.uncover(_pace_token)
+			_pace_token = null
+
+
+func _begin_pacing() -> void:
+	if staged_structures and not _paced:
+		_paced = true
+		if _pace_token == null:
+			_pace_token = RefCounted.new()
+		LoadPacing.cover(_pace_token)
+
+
+func _end_pacing() -> void:
+	if _paced:
+		_paced = false
+		if _pace_token != null:
+			LoadPacing.uncover(_pace_token)
+			_pace_token = null
 
 
 ## The main-thread time a load slice may take this frame: FRAME_BUDGET_USEC, or more while the
@@ -125,6 +156,7 @@ static func warm_painter_ahead() -> void:
 ## per-frame time budget.
 func load_async(glb_path: String, document_path: String) -> Node3D:
 	var cells := {}
+	_begin_pacing()
 	if document_path != "":
 		var work := {}
 		var separate := _apart()
@@ -137,6 +169,7 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 			await tree.process_frame
 		WorkerThreadPool.wait_for_task_completion(task)
 		if is_superseded.call():
+			_end_pacing()
 			return null
 		for warning in work.get("warnings", PackedStringArray()):
 			push_warning("MapSourceLoader: map document: " + warning)
@@ -145,9 +178,12 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 		if document == null:
 			if glb_path == "":
 				push_error("MapSourceLoader: Map document could not be read: " + document_path)
+				_end_pacing()
 				return null
 			report_document_problem("Map document could not be read: " + document_path)
 		else:
+			# Release pacing while an interactive missing-library dialog may prompt the user.
+			_end_pacing()
 			# The libraries the map names against the ones served (MapLibraryGate): renamed
 			# ids, a missing library asked about, never a quiet substitution.
 			library_gate = await MapLibraryGate.run(
@@ -159,12 +195,16 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 				library_canceled = true
 				document = null
 				return null
+			_begin_pacing()
 			if library_gate["changed"]:
 				cells = cells_of_document(document, props_apart(document, _apart()))
 			cells = await adapt_to_library(document, cells)
 			if is_superseded.call():
+				_end_pacing()
 				return null
-	return await _build_async(glb_path, cells)
+	var built := await _build_async(glb_path, cells)
+	_end_pacing()
+	return built
 
 
 ## build_async() for a document already in memory (a new map, or a GLB being dressed whose
@@ -199,6 +239,14 @@ func _apart() -> bool:
 
 
 func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
+	_begin_pacing()
+	var built := await _build_async_inner(glb_path, cells)
+	_abort_scatter_prebuild()
+	_end_pacing()
+	return built
+
+
+func _build_async_inner(glb_path: String, cells: Dictionary) -> Node3D:
 	var root: Node3D = null
 	if glb_path != "":
 		var result = await GlbUtils.load_map_async(
@@ -216,8 +264,11 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 			return null
 		root = result.scene
 	elif document != null:
+		if not document.needs_derived_regen:
+			_start_scatter_prebuild(document, cells)
 		root = await _create_authored_root_async(document)
 		if root == null:
+			_abort_scatter_prebuild()
 			return null
 		# Recipe-first map.ttmap v7: TerraSession has now derived authoritative heights, water,
 		# hole mask and wet dressing; deterministically regenerate omitted scatter & mass anchors.
@@ -254,24 +305,43 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 	add_cave_view(root, document)
 	add_building_manager(root, document)
 
+	var prebuilt := {}
+	for entry: Dictionary in _prebuild:
+		prebuilt[String(entry.name)] = entry
+	_prebuild.clear()
+
 	var groups: Array = [[SCATTER_NODE, cells.get(SCATTER_NODE, {})]]
 	if _apart() or cells.has(PROPS_NODE):
 		groups.append([PROPS_NODE, cells.get(PROPS_NODE, {})])
 	for group in groups:
+		var group_name: String = group[0]
 		var rows_by_cell: Dictionary = group[1]
 		if rows_by_cell.is_empty() and not _apart():
 			continue
+		if prebuilt.has(group_name):
+			var entry: Dictionary = prebuilt[group_name]
+			prebuilt.erase(group_name)
+			var pre_scatter: AuthoredScatter = entry.scatter
+			root.add_child(pre_scatter)
+			if not bool(entry.done) and not await _finish_scatter_entry_async(entry):
+				pre_scatter.release_prepared()
+				_free_scatter_map(prebuilt)
+				root.free()
+				return null
+			continue
 		var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT, foliage_overrides)
-		scatter.name = group[0]
+		scatter.name = group_name
 		scatter.configure_for_document(document)
 		root.add_child(scatter)
 		if rows_by_cell.is_empty():
 			continue
-		var anchors := mass_anchor_table(document) if group[0] == SCATTER_NODE else {}
+		var anchors := mass_anchor_table(document) if group_name == SCATTER_NODE else {}
 		if not await _build_authored_scatter_async(scatter, rows_by_cell, anchors):
 			scatter.release_prepared()
+			_free_scatter_map(prebuilt)
 			root.free()
 			return null
+	_free_scatter_map(prebuilt)
 	BootTrace.mark("load: scatter built")
 	return root
 
@@ -552,6 +622,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		):
 			spec_prep = _start_lean_prep(doc)
 		while session.attaching() or (not spec_prep.is_empty() and not _lean_prep_done(spec_prep)):
+			_step_scatter_prebuild(frame_budget_usec())
 			await tree.process_frame
 			session.poll()
 			if is_superseded.call():
@@ -576,6 +647,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		use_grid = session.set_painted_async()
 		if use_grid:
 			while not session.is_ready():
+				_step_scatter_prebuild(frame_budget_usec())
 				await tree.process_frame
 				session.poll()
 				if is_superseded.call():
@@ -589,6 +661,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			else:
 				var lean := _start_lean_prep(doc)
 				while not _lean_prep_done(lean):
+					_step_scatter_prebuild(frame_budget_usec())
 					await tree.process_frame
 					if is_superseded.call():
 						_lean_prep_park(lean)
@@ -613,6 +686,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			return await _add_authored_features_async(root, doc, lean_prepared)
 	var prep := AuthoredLoadPrep.start(doc, not use_grid)
 	while not prep.is_done():
+		_step_scatter_prebuild(frame_budget_usec())
 		await tree.process_frame
 	BootTrace.mark("load: ground prep ready")
 	var prepared := prep.finish()
@@ -660,32 +734,41 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 
 
 func _add_authored_features_async(root: Node3D, doc: MapDocument, prepared: Dictionary) -> Node3D:
-	# The crossings in a frame of their own, while their textures are still held.
+	var covered := LoadPacing.is_covered()
+	var slice_start := Time.get_ticks_usec()
+	# The crossings in a frame of their own when uncovered; batched within budget while covered.
 	if not doc.crossings.is_empty():
-		await tree.process_frame
-		if is_superseded.call():
-			root.free()
-			return null
+		if not covered or Time.get_ticks_usec() - slice_start >= frame_budget_usec():
+			await tree.process_frame
+			slice_start = Time.get_ticks_usec()
+			if is_superseded.call():
+				root.free()
+				return null
 		add_authored_crossings(root, doc, false, prepared.get(AuthoredLoadPrep.CROSSINGS, {}))
 	if not doc.walls.is_empty():
-		await tree.process_frame
-		if is_superseded.call():
-			root.free()
-			return null
+		if not covered or Time.get_ticks_usec() - slice_start >= frame_budget_usec():
+			await tree.process_frame
+			slice_start = Time.get_ticks_usec()
+			if is_superseded.call():
+				root.free()
+				return null
 		add_authored_walls(root, doc, prepared.get(AuthoredLoadPrep.WALLS, {}))
 	if not doc.structures.is_empty():
-		await tree.process_frame
-		if is_superseded.call():
-			root.free()
-			return null
+		if not covered or Time.get_ticks_usec() - slice_start >= frame_budget_usec():
+			await tree.process_frame
+			slice_start = Time.get_ticks_usec()
+			if is_superseded.call():
+				root.free()
+				return null
 		add_authored_structures(
 			root, doc, prepared.get(AuthoredLoadPrep.STRUCTURES, {}), staged_structures
 		)
 	if not doc.settlements.is_empty():
-		await tree.process_frame
-		if is_superseded.call():
-			root.free()
-			return null
+		if not covered or Time.get_ticks_usec() - slice_start >= frame_budget_usec():
+			await tree.process_frame
+			if is_superseded.call():
+				root.free()
+				return null
 		add_authored_settlements(root, doc)
 	return root
 
@@ -742,28 +825,48 @@ static func mass_anchor_table(doc: MapDocument) -> Dictionary:
 	return table
 
 
-## Preloads the species `rows_by_cell` uses off the main thread, then builds its cells a
-## few per frame, the scatter node with the grass-mass `anchors` (mass_anchor_table). Returns
-## false when superseded mid-way.
-func _build_authored_scatter_async(
-	scatter: AuthoredScatter, rows_by_cell: Dictionary, anchors: Dictionary = {}
-) -> bool:
+## Starts AuthoredScatter species preloading and batch tables ahead of TerraSession.attach() so
+## the main thread builds scatter MultiMeshes while workers derive terrain heights.
+func _start_scatter_prebuild(doc: MapDocument, cells: Dictionary) -> void:
+	_abort_scatter_prebuild()
+	var groups: Array = [[SCATTER_NODE, cells.get(SCATTER_NODE, {})]]
+	if _apart() or cells.has(PROPS_NODE):
+		groups.append([PROPS_NODE, cells.get(PROPS_NODE, {})])
+	for group in groups:
+		var group_name: String = group[0]
+		var rows_by_cell: Dictionary = group[1]
+		if rows_by_cell.is_empty():
+			continue
+		var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT, foliage_overrides)
+		scatter.name = group_name
+		scatter.configure_for_document(doc)
+		var anchors := mass_anchor_table(doc) if group_name == SCATTER_NODE else {}
+		_prebuild.append(_make_scatter_entry(group_name, scatter, rows_by_cell, anchors))
+
+
+func _make_scatter_entry(
+	group_name: String, scatter: AuthoredScatter, rows_by_cell: Dictionary, anchors: Dictionary
+) -> Dictionary:
 	var assets := {}
 	for cell_rows in rows_by_cell.values():
 		for asset_id in cell_rows:
 			assets[asset_id] = true
 	scatter.prepare_assets(assets.keys())
-	while scatter.has_prepared_species():
-		scatter.resolve_prepared(frame_budget_usec())
-		if scatter.has_prepared_species():
-			await tree.process_frame
-			if is_superseded.call():
-				return false
-	scatter.begin_build()
-	scatter.mass_anchors = anchors if not anchors.is_empty() else ScatterMass.new_compact()
-	# Group 10 m cells by enclosing macro super-cell (solid_render_cell_factor is an exact
-	# multiple of render_cell_factor) so every 20-30 m foliage chunk and 40-60 m solid chunk
-	# builds exactly once during load.
+	var batches := _scatter_batches(scatter, rows_by_cell)
+	return {
+		"name": group_name,
+		"scatter": scatter,
+		"anchors": anchors,
+		"batches": batches,
+		"next": 0,
+		"begun": false,
+		"done": false,
+	}
+
+
+static func _scatter_batches(
+	scatter: AuthoredScatter, rows_by_cell: Dictionary
+) -> Array[Dictionary]:
 	var batches: Array[Dictionary] = []
 	var group_factor := maxi(scatter.render_cell_factor, scatter.solid_render_cell_factor)
 	if group_factor <= 1:
@@ -778,19 +881,85 @@ func _build_authored_scatter_async(
 			grouped[rcell][cell] = rows_by_cell[cell]
 		for batch: Dictionary in grouped.values():
 			batches.append(batch)
-	var next := 0
-	while next < batches.size():
-		var start := Time.get_ticks_usec()
-		var budget := frame_budget_usec()
-		while next < batches.size() and Time.get_ticks_usec() - start < budget:
-			scatter.build_cells(batches[next])
-			next += 1
-		if next < batches.size():
+	return batches
+
+
+func _step_scatter_prebuild(budget_usec: int) -> void:
+	if _prebuild.is_empty():
+		return
+	var start := Time.get_ticks_usec()
+	for entry: Dictionary in _prebuild:
+		if bool(entry.done):
+			continue
+		var elapsed := Time.get_ticks_usec() - start
+		if elapsed >= budget_usec:
+			break
+		_step_scatter_entry(entry, budget_usec - elapsed)
+
+
+func _step_scatter_entry(entry: Dictionary, budget_usec: int) -> void:
+	var scatter: AuthoredScatter = entry.scatter
+	var start := Time.get_ticks_usec()
+	if scatter.has_prepared_species():
+		scatter.resolve_prepared(budget_usec)
+		if scatter.has_prepared_species():
+			return
+	if not bool(entry.begun):
+		scatter.begin_build()
+		var anchors: Dictionary = entry.anchors
+		scatter.mass_anchors = anchors if not anchors.is_empty() else ScatterMass.new_compact()
+		entry.begun = true
+	var batches: Array[Dictionary] = entry.batches
+	var next: int = int(entry.next)
+	while next < batches.size() and Time.get_ticks_usec() - start < budget_usec:
+		scatter.build_cells(batches[next])
+		next += 1
+	entry.next = next
+	if next >= batches.size():
+		scatter.end_build()
+		entry.done = true
+
+
+func _finish_scatter_entry_async(entry: Dictionary) -> bool:
+	while not bool(entry.done):
+		_step_scatter_entry(entry, frame_budget_usec())
+		if not bool(entry.done):
 			await tree.process_frame
 			if is_superseded.call():
 				return false
-	scatter.end_build()
 	return true
+
+
+func _abort_scatter_prebuild() -> void:
+	MapSourceLoader._free_scatter_list(_prebuild)
+
+
+static func _free_scatter_list(list: Array[Dictionary]) -> void:
+	for entry: Dictionary in list:
+		var scatter: AuthoredScatter = entry.scatter
+		if is_instance_valid(scatter):
+			scatter.release_prepared()
+			scatter.free()
+	list.clear()
+
+
+static func _free_scatter_map(prebuilt: Dictionary) -> void:
+	for entry: Dictionary in prebuilt.values():
+		var scatter: AuthoredScatter = entry.scatter
+		if is_instance_valid(scatter):
+			scatter.release_prepared()
+			scatter.free()
+	prebuilt.clear()
+
+
+## Preloads the species `rows_by_cell` uses off the main thread, then builds its cells a
+## few per frame, the scatter node with the grass-mass `anchors` (mass_anchor_table). Returns
+## false when superseded mid-way.
+func _build_authored_scatter_async(
+	scatter: AuthoredScatter, rows_by_cell: Dictionary, anchors: Dictionary = {}
+) -> bool:
+	var entry := _make_scatter_entry(scatter.name, scatter, rows_by_cell, anchors)
+	return await _finish_scatter_entry_async(entry)
 
 
 ## Gives a Blender map's grid overlay its ground (GroundHeightField.for_glb): after install(),

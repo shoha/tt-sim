@@ -138,6 +138,11 @@ var _stage: int = 0  # 0 idle, 1 a strip is drawing, 2 a window is drawing
 var _job: Dictionary = {}
 var _job_level: int = -1
 var _commit_level: int = -1
+var _blit_job: Dictionary = {}
+var _blit_last: bool = true
+var _blit_drawn: int = -1
+var _render_bank: int = 0
+var _cold_fill: bool = false
 var _bind_dirty: bool = true
 var _top: int = 0
 var _map_extent: float = 0.0
@@ -236,13 +241,7 @@ static func suppressed_for(node: Node) -> bool:
 		return false
 	if GroundClipmapSetting.current == GroundClipmapSetting.OFF:
 		return true
-	var at: Node = node
-	while at != null:
-		# By method: GameMap is found without naming it (it would pull the play web into this script).
-		if at.has_method("setup_authoring"):
-			return bool(at.get("authoring_mode"))
-		at = at.get_parent()
-	return false
+	return GroundClipmapStrips.is_authoring_tree(node)
 
 
 ## Bytes of one level: two RGBA8 windows.
@@ -341,10 +340,10 @@ func _allocated() -> bool:
 	return _strips.is_made() or _levels.any(func(lv: Variant) -> bool: return lv != null)
 
 
-## How many strip viewports exist now (4 while strips are drawn, 0 once idle), for measurement.
+## How many strip viewports exist now (4 standard, 6 during pipelined cold fill, 0 once idle).
 ## Read by tests.
 func strip_viewport_count() -> int:
-	return _strips.viewports.size() * 2
+	return _strips.viewport_count()
 
 
 ## Retargets this clipmap onto `material` with its own bake, clip and plain shaders (and optional
@@ -382,6 +381,7 @@ func set_target(
 	_override_busy = busy_fn
 	_signature = []
 	_settle = SETTLE_S
+	_cold_fill = false
 	if material == null:
 		_geom_signature = []
 		_steep_gen += 1
@@ -506,7 +506,7 @@ func valid_tiles(l: int) -> Rect2i:
 
 ## True when every held level is fully baked and nothing is drawing.
 func is_settled() -> bool:
-	if _stage != 0 or _settle > 0.0 or _has_dirty:
+	if _stage != 0 or _commit_level >= 0 or not _job.is_empty() or _settle > 0.0 or _has_dirty:
 		return false
 	for lv: Level in _levels:
 		if lv != null and (lv.valid != lv.target or lv.target.size.x <= 0):
@@ -527,15 +527,21 @@ func _process(delta: float) -> void:
 	_sync_shader()
 	_poll_steep_task(false)
 	frame_bake_ms = 0.0
-	if _stage == 2:
-		if DisplayServer.get_name() != "headless" and _drawn_count <= _stage_drawn:
+	var drawn_wait := DisplayServer.get_name() != "headless"
+	if _commit_level >= 0:
+		if drawn_wait and _drawn_count <= _blit_drawn:
 			return
-		_finish_window()
-	elif _stage == 1:
-		if DisplayServer.get_name() != "headless" and _drawn_count <= _stage_drawn:
+		if _finish_window():
+			return
+	if not _job.is_empty() and _commit_level < 0:
+		if drawn_wait and _drawn_count <= _stage_drawn:
 			return
 		_blit()
-		return
+		if (
+			not _job.is_empty()
+			or (_commit_level >= 0 and not _strips.can_pipeline(GroundClipmapPlan.Kind.COLUMN))
+		):
+			return
 	_watch_ground(delta)
 	if not _view():
 		return
@@ -557,12 +563,21 @@ func _process(delta: float) -> void:
 	if _chunks_dirty:
 		_sync_chunk_materials()
 	_start_job()
+	if _cold_fill and is_settled():
+		_cold_fill = false
 	_release_idle(delta)
 
 
 ## Frees the strip viewports once nothing has been drawn for STRIPS_IDLE_S (not while measuring).
 func _release_idle(delta: float) -> void:
-	if _stage != 0 or _patching or _has_dirty or measure:
+	if (
+		_stage != 0
+		or _commit_level >= 0
+		or not _job.is_empty()
+		or _patching
+		or _has_dirty
+		or measure
+	):
 		_idle_s = 0.0
 		return
 	_idle_s += delta
@@ -613,12 +628,25 @@ func _watch_ground(delta: float) -> void:
 	else:
 		sig = [mat.get_instance_id(), chunks]
 	if sig != _signature:
+		var initial := (
+			_signature.is_empty()
+			and rebakes == 0
+			and not GroundClipmapStrips.is_authoring_tree(self)
+			and not _ground_busy()
+		)
 		_signature = sig
-		_settle = SETTLE_S
 		_chunks_dirty = true
 		_clear_edit()
 		_invalidate_state()
-		return
+		if initial:
+			_settle = 0.0
+			_cold_fill = DisplayServer.get_name() != "headless"
+			_restart_strips()
+			rebakes += 1
+		else:
+			_settle = SETTLE_S
+			_cold_fill = false
+			return
 	if _settle > 0.0:
 		_settle -= delta
 		if _settle <= 0.0:
@@ -631,11 +659,24 @@ func _watch_ground(delta: float) -> void:
 func _invalidate_state() -> void:
 	_stage = 0
 	_job = {}
+	_job_level = -1
+	_commit_level = -1
+	_blit_job = {}
 	for lv: Level in _levels:
 		if lv != null:
 			lv.valid = Rect2i()
 	_bind_dirty = true
 	_chunks_dirty = true
+
+
+func _ground_busy() -> bool:
+	return (
+		terrain.stroke_held
+		or terrain.held_surfaces.is_valid()
+		or terrain.has_height_work()
+		or terrain.has_unsettled_chunks()
+		or (_override_busy.is_valid() and bool(_override_busy.call()))
+	)
 
 
 # ---- edits ----
@@ -705,15 +746,7 @@ func _clear_edit() -> void:
 func _tick_edit(delta: float) -> void:
 	if not _has_dirty or _patching:
 		return
-	if (
-		terrain.stroke_held
-		or terrain.held_surfaces.is_valid()
-		or terrain.has_height_work()
-		or terrain.has_unsettled_chunks()
-	):
-		_dirty_quiet = EDIT_QUIET_S
-		return
-	if _override_busy.is_valid() and bool(_override_busy.call()):
+	if _ground_busy():
 		_dirty_quiet = EDIT_QUIET_S
 		return
 	_dirty_quiet -= delta
@@ -755,38 +788,16 @@ func _view() -> bool:
 	var cam := vp.get_camera_3d() if vp != null else null
 	if cam == null:
 		return false
-	var rect := vp.get_visible_rect()
 	var heights := terrain.height_range()
-	var y_ref := (heights.x + heights.y) * 0.5
 	_cam_y = heights.y + 60.0
-	var to_local := terrain.global_transform.affine_inverse()
-	var best := 0.0
-	var found := false
-	for frac in [0.5, 0.9]:
-		var at := Vector2(rect.size.x * 0.5, rect.size.y * frac)
-		var from := to_local * cam.project_ray_origin(at)
-		var dir := (to_local.basis * cam.project_ray_normal(at)).normalized()
-		if absf(dir.y) < 1e-4:
-			continue
-		var t := (y_ref - from.y) / dir.y
-		if t <= 0.0:
-			continue
-		var p := from + dir * t
-		if not found:
-			_focus = Vector2(p.x, p.z)
-			found = true
-		var world_p := terrain.to_global(p)
-		var flat := Vector3(dir.x, 0.0, dir.z)
-		if flat.length() < 1e-4:
-			continue
-		var right := terrain.global_transform.basis * flat.normalized().cross(Vector3.UP)
-		if right.length_squared() < 1e-8:
-			continue
-		var c := cam.unproject_position(world_p)
-		var across := cam.unproject_position(world_p + right * 0.5).distance_to(c) * 2.0
-		best = maxf(best, across)
-	_px_per_m = best
-	return found
+	var info := GroundClipmapPlan.view_focus_density(
+		cam, vp.get_visible_rect(), terrain.global_transform, (heights.x + heights.y) * 0.5
+	)
+	if not bool(info.found):
+		return false
+	_focus = info.focus
+	_px_per_m = info.px_per_m
+	return true
 
 
 func _hold_levels(delta: float) -> void:
@@ -831,15 +842,17 @@ func _hold_levels(delta: float) -> void:
 
 
 func _retarget() -> void:
+	var ext := terrain.document.extent_m()
+	var bounds := Rect2(-ext * 0.5, ext)
 	for l in GroundClipmapPlan.CLIP_LEVELS:
 		var lv: Level = _levels[l]
 		if lv == null:
 			continue
-		var target: Rect2i
-		if lv.is_static:
-			target = GroundClipmapPlan.static_block(l, Vector2.ZERO)
-		else:
-			target = GroundClipmapPlan.target_block(l, _focus, lv.target)
+		var target := (
+			GroundClipmapPlan.static_active_block(l, Vector2.ZERO, bounds)
+			if lv.is_static
+			else GroundClipmapPlan.target_block(l, _focus, lv.target)
+		)
 		if target != lv.target:
 			lv.target = target
 			_chunks_dirty = true
@@ -853,38 +866,47 @@ func _retarget() -> void:
 
 
 ## The next strip: the coarsest incomplete level first, so the map is always covered by the
-## widest level before the finer ones fill.
+## widest level before the finer ones fill. When pipelining a window blit (`_commit_level >= 0`),
+## projects `_blit_job.after` and renders the next COLUMN strip into the alternate bank on the
+## same frame.
 func _start_job() -> void:
-	if _stage != 0:
-		return  # a strip's next part is drawing
-	for l in range(GroundClipmapPlan.CLIP_LEVELS - 1, -1, -1):
-		var lv: Level = _levels[l]
-		if lv == null:
-			continue
-		var job := GroundClipmapPlan.next_job(lv.valid, lv.target)
-		if job.is_empty():
-			continue
-		_begin_job(l, job)
+	if not _job.is_empty():
 		return
-	if _patching:
+	var pipelining := _commit_level >= 0
+	var proj := _blit_job.after as Rect2i if pipelining and _blit_last else Rect2i()
+	var max_cols := _strips.col_tiles if _strips.is_made() else (2 if _cold_fill else 1)
+	var pick := GroundClipmapPlan.next_job_for_levels(
+		_levels, _commit_level if pipelining else -1, proj, max_cols
+	)
+	if not pick.is_empty():
+		var next_job: Dictionary = pick.job
+		if pipelining and not _strips.can_pipeline(int(next_job.kind)):
+			return
+		_begin_job(int(pick.level), next_job, 1 - _render_bank if pipelining else 0)
+		return
+	if _patching and not pipelining:
 		_start_patch_job()
 
 
 ## Starts strip `job` of level `l`: the strip viewports made if they were freed, its parts planned
-## and the first drawn. False when there is no ground to make them from.
-func _begin_job(l: int, job: Dictionary) -> bool:
+## and the first drawn into `bank`. False when there is no ground to make them from.
+func _begin_job(l: int, job: Dictionary, bank: int = 0) -> bool:
 	if not _strips.is_made():
-		_strips.make(self, terrain, measure, _override_material, _override_bake)
+		var tiles := GroundClipmapPlan.TILES if _cold_fill else GroundClipmapPlan.PART_TILES
+		_strips.make(self, terrain, measure, _override_material, _override_bake, tiles, _cold_fill)
 		if not _strips.is_made():
 			return false
 	_job = job
 	_job_level = l
+	_render_bank = bank
 	_parts = GroundClipmapPlan.parts(
-		int(job.get("from", job.span)), int(job.get("count", GroundClipmapPlan.TILES))
+		int(job.get("from", job.span)),
+		int(job.get("count", GroundClipmapPlan.TILES)),
+		_strips.part_tiles
 	)
 	_part = 0
 	_render_part()
-	_stage = 1
+	_stage = 2 if _commit_level >= 0 else 1
 	_stage_drawn = _drawn_count
 	return true
 
@@ -896,17 +918,7 @@ func _start_patch_job() -> void:
 		var item: Dictionary = _patch.pop_front()
 		var lv: Level = _levels[item.level]
 		var job: Dictionary = item.job
-		if lv == null or lv.valid.size.x <= 0 or lv.valid.size.y <= 0:
-			continue
-		var tile: int = job.tile
-		var column: bool = job.kind == GroundClipmapPlan.Kind.COLUMN
-		var inside := (
-			tile >= lv.valid.position.x and tile < lv.valid.end.x
-			if column
-			else tile >= lv.valid.position.y and tile < lv.valid.end.y
-		)
-		var along: int = lv.target.position.y if column else lv.target.position.x
-		if not inside or job.span != along:
+		if lv == null or not GroundClipmapPlan.patch_job_valid(job, lv.valid, lv.target):
 			continue
 		job.after = lv.valid
 		if _begin_job(item.level, job):
@@ -914,73 +926,82 @@ func _start_patch_job() -> void:
 	_end_patch()
 
 
-## Draws the job's current part: both passes' cameras on its PART_TILES tiles, rendered once.
+## Draws the job's current part: both passes' cameras on `_strips.part_tiles` tiles, once.
 func _render_part() -> void:
 	var started := Time.get_ticks_usec()
 	var part: Vector2i = _parts[_part]
-	var rect := GroundClipmapPlan.strip_rect(_job_level, _job.kind, _job.tile, part.x)
-	_strips.frame(_job.kind, rect, _cam_y, true)
-	texels_baked += GroundClipmapPlan.PART_TEXELS
+	var rect := GroundClipmapPlan.strip_rect(
+		_job_level, _job.kind, _job.tile, part.x, _strips.part_tiles, _strips.col_tiles
+	)
+	_strips.frame(_job.kind, rect, _cam_y, true, _render_bank)
+	texels_baked += _strips.part_texels(_job.kind)
 	last_job_usec = Time.get_ticks_usec() - started
 
 
-## The part is drawn: copy its tiles into the level's two windows.
+## The part is drawn: copy its tiles into the level's two windows, overlapping the next part's
+## strip render into the alternate bank when pipelining is available.
 func _blit() -> void:
-	var lv: Level = _levels[_job_level]
-	if lv == null or not _strips.is_made():
-		_stage = 0
+	var lv: Level = _levels[_job_level] if _job_level >= 0 else null
+	if (
+		lv == null
+		or not _strips.is_made()
+		or not GroundClipmapPlan.job_matches_target(_job, lv.target)
+	):
+		_job = {}
+		_job_level = -1
+		_stage = 2 if _commit_level >= 0 else 0
 		return
 	var kind: int = _job.kind
+	var bank := _render_bank
 	if measure:
-		# The strips drew last frame; a timing is only readable the frame after its draw.
-		last_job_ms = _strips.gpu_ms(kind)
+		last_job_ms = _strips.gpu_ms(kind, bank)
 		frame_bake_ms += last_job_ms
 		bake_ms_total += last_job_ms
-	var part: Vector2i = _parts[_part]
-	var pieces := GroundClipmapPlan.blits(kind, _job.tile, part.x, part.y)
-	for p in 2:
-		var tex := _strips.texture(kind, p)
-		var pair: Array = lv.sprites[p]
-		for i in 2:
-			var sprite: Sprite2D = pair[i]
-			sprite.visible = i < pieces.size()
-			if sprite.visible:
-				sprite.texture = tex
-				sprite.region_rect = Rect2(pieces[i].src)
-				sprite.position = Vector2(pieces[i].dst)
-		lv.windows[p].render_target_update_mode = SubViewport.UPDATE_ONCE
+	_strips.blit_window(
+		lv.windows, lv.sprites, kind, _job.tile, _parts[_part], bank, int(_job.get("cols", 1))
+	)
 	_commit_level = _job_level
+	_blit_job = _job
+	_blit_last = _part + 1 >= _parts.size()
+	_blit_drawn = _drawn_count
 	_stage = 2
-	_stage_drawn = _drawn_count
+	if _blit_last:
+		_job = {}
+		_job_level = -1
+	elif _strips.can_pipeline(kind):
+		_part += 1
+		_render_bank = 1 - bank
+		_render_part()
+		_stage_drawn = _drawn_count
+	else:
+		_stage_drawn = -1
 
 
-## The windows were drawn last frame: the next part draws, or after the last the strip's tiles
-## count as baked.
-func _finish_window() -> void:
-	_stage = 0
+## The windows were drawn last frame: commit the strip if its last part just blitted, or start
+## the next part on the non-pipelined path. Returns true when a new non-pipelined part was armed.
+func _finish_window() -> bool:
 	var lv: Level = _levels[_commit_level] if _commit_level >= 0 else null
-	if measure and lv != null and not _job.is_empty():
-		# The windows drew last frame (the strips the frame before, read in _blit).
+	if measure and lv != null and not _blit_job.is_empty():
 		var ms := 0.0
 		for vp: SubViewport in lv.windows:
 			ms += _gpu_ms(vp)
 		last_job_ms += ms
 		frame_bake_ms += ms
 		bake_ms_total += ms
-	if lv != null and not _job.is_empty() and _part + 1 < _parts.size() and _strips.is_made():
+	if lv != null and not _blit_job.is_empty() and _blit_last:
+		lv.valid = GroundClipmapPlan.clip_valid(_blit_job.after, lv.target)
+		_bind_dirty = true
+		jobs_done += 1
+	_commit_level = -1
+	_blit_job = {}
+	if _stage_drawn < 0 and not _job.is_empty() and _part + 1 < _parts.size() and _strips.is_made():
 		_part += 1
 		_render_part()
 		_stage = 1
 		_stage_drawn = _drawn_count
-		return
-	if lv != null and not _job.is_empty():
-		lv.valid = GroundClipmapPlan.clip_valid(_job.after, lv.target)
-		# The job's after was computed from the valid rectangle when it started; a retarget since
-		# may have cut it, and clip_valid keeps it inside the block.
-		_bind_dirty = true
-		jobs_done += 1
-	_job = {}
-	_commit_level = -1
+		return true
+	_stage = 1 if not _job.is_empty() else 0
+	return false
 
 
 # ---- levels, viewports, materials ----
@@ -1055,27 +1076,9 @@ func _make_level(l: int) -> Level:
 	var lv := Level.new()
 	lv.index = l
 	lv.is_static = GroundClipmapPlan.is_static(l, _map_extent) and l == _top
-	for p in 2:
-		var vp := SubViewport.new()
-		vp.name = "ClipL%dP%d" % [l, p]
-		vp.size = Vector2i(GroundClipmapPlan.WINDOW_PX, GroundClipmapPlan.WINDOW_PX)
-		vp.disable_3d = true
-		vp.transparent_bg = true
-		vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
-		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-		var pair: Array = []
-		for i in 2:
-			var sprite := Sprite2D.new()
-			sprite.centered = false
-			sprite.region_enabled = true
-			sprite.visible = false
-			sprite.material = _blit_material
-			vp.add_child(sprite)
-			pair.append(sprite)
-		lv.sprites.append(pair)
-		add_child(vp)
-		lv.windows.append(vp)
+	var built := GroundClipmapStrips.make_windows(self, l, _blit_material)
+	lv.windows = built.windows
+	lv.sprites = built.sprites
 	return lv
 
 
@@ -1087,8 +1090,12 @@ func _free_level(l: int) -> void:
 		vp.queue_free()
 	_levels[l] = null
 	if _job_level == l:
-		_stage = 0
 		_job = {}
+		_job_level = -1
+	if _commit_level == l:
+		_commit_level = -1
+		_blit_job = {}
+	_stage = 2 if _commit_level >= 0 else (1 if not _job.is_empty() else 0)
 
 
 ## The ground changed whole: sync existing strip materials/inputs in place when already allocated
@@ -1113,33 +1120,15 @@ func _bind() -> void:
 	if mats.is_empty():
 		return
 	var bounds := Rect2(-terrain.document.extent_m() * 0.5, terrain.document.extent_m())
-	var valid := PackedVector4Array()
-	var info := PackedVector4Array()
-	var tex_a: Array[Texture2D] = []
-	var tex_b: Array[Texture2D] = []
-	for l in GroundClipmapPlan.CLIP_LEVELS:
-		var lv: Level = _levels[l]
-		var tile := GroundClipmapPlan.tile_m(l)
-		var texel := 1.0 / GroundClipmapPlan.density(l)
-		if lv == null:
-			valid.append(GroundClipmapPlan.valid_rect_m(l, Rect2i(), Rect2()))
-			info.append(Vector4(1.0 / GroundClipmapPlan.extent_m(l), tile, 0.0, 0.0))
-			tex_a.append(null)
-			tex_b.append(null)
-			continue
-		valid.append(
-			GroundClipmapPlan.valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2())
-		)
-		var fade := texel if lv.is_static else tile * 0.5
-		info.append(Vector4(1.0 / GroundClipmapPlan.extent_m(l), fade, texel * 2.0, 0.0))
-		tex_a.append(lv.windows[0].get_texture())
-		tex_b.append(lv.windows[1].get_texture())
+	var packed := GroundClipmapPlan.build_bind_arrays(_levels, bounds)
+	var tex_a: Array[Texture2D] = packed.tex_a
+	var tex_b: Array[Texture2D] = packed.tex_b
 	for mat: ShaderMaterial in mats:
 		for l in GroundClipmapPlan.CLIP_LEVELS:
 			mat.set_shader_parameter("clip_a%d" % l, tex_a[l])
 			mat.set_shader_parameter("clip_b%d" % l, tex_b[l])
-		mat.set_shader_parameter("clip_valid", valid)
-		mat.set_shader_parameter("clip_info", info)
+		mat.set_shader_parameter("clip_valid", packed.valid)
+		mat.set_shader_parameter("clip_info", packed.info)
 		mat.set_shader_parameter("clip_d0", GroundClipmapPlan.D0)
 		mat.set_shader_parameter("clip_top", _top)
 

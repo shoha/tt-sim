@@ -113,6 +113,21 @@ static func static_block(l: int, map_center: Vector2) -> Rect2i:
 	return Rect2i(center - Vector2i(TILES / 2, TILES / 2), Vector2i(TILES, TILES))
 
 
+## The subset of static_block() whose tiles intersect `bounds` (grown by a 2-texel filter margin
+## so edge sampling never reads an unbaked tile). Culls out-of-bounds static border columns/rows
+## while returning the full block when `bounds` is empty. Pure.
+static func static_active_block(l: int, map_center: Vector2, bounds: Rect2) -> Rect2i:
+	var block := static_block(l, map_center)
+	if not bounds.has_area():
+		return block
+	var ts := tile_m(l)
+	var grown := bounds.grow(2.0 / density(l))
+	var lo := Vector2i(floori(grown.position.x / ts), floori(grown.position.y / ts))
+	var hi := Vector2i(floori(grown.end.x / ts), floori(grown.end.y / ts))
+	var active := Rect2i(lo, hi - lo + Vector2i.ONE).intersection(block)
+	return active if active.has_area() else block
+
+
 ## `valid` cut to `target` (what stays correct when the block moves); empty if nothing does.
 static func clip_valid(valid: Rect2i, target: Rect2i) -> Rect2i:
 	var cut := valid.intersection(target)
@@ -123,29 +138,64 @@ static func clip_valid(valid: Rect2i, target: Rect2i) -> Rect2i:
 
 ## The next strip to bake toward `target`, or {} when `valid` is the whole block. A job is
 ## {kind, tile (the column or row index), span (the block's tile range along the strip),
-## after (valid once it is baked)}. Columns first, then rows; the side nearer the block's center.
-static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
+## after (valid once it is baked)}, plus {from, count} when `target` is smaller than TILES along
+## the strip (a culled static block) and {cols} when `max_cols >= 2` pairs two non-wrapping
+## adjacent columns into one wide cold-fill strip. Columns first, then rows; nearer center first.
+static func next_job(valid: Rect2i, target: Rect2i, max_cols: int = 1) -> Dictionary:
+	if not target.has_area():
+		return {}
 	var v := clip_valid(valid, target)
-	var center := target.position + Vector2i(TILES / 2, TILES / 2)
+	@warning_ignore("integer_division")
+	var center := target.position + Vector2i(target.size.x / 2, target.size.y / 2)
 	if v.size.x <= 0:
-		return {
+		var cols := (
+			2
+			if (
+				max_cols >= 2
+				and center.x + 1 < target.end.x
+				and posmod(center.x, TILES) < TILES - 1
+			)
+			else 1
+		)
+		var job := {
 			"kind": Kind.COLUMN,
 			"tile": center.x,
 			"span": target.position.y,
-			"after": Rect2i(center.x, target.position.y, 1, TILES),
+			"after": Rect2i(center.x, target.position.y, cols, target.size.y),
 		}
-	if v.size.x < TILES:
+		if cols > 1:
+			job["cols"] = cols
+		if target.size.y != TILES:
+			job["from"] = target.position.y
+			job["count"] = target.size.y
+		return job
+	if v.size.x < target.size.x:
 		var left := v.position.x - 1
 		var right := v.end.x
 		var take_left := left >= target.position.x
 		if take_left and right < target.end.x:
 			take_left = absi(left - center.x) <= absi(right - center.x)
+		var cols := 1
 		var tile := left if take_left else right
+		if max_cols >= 2:
+			if take_left and left - 1 >= target.position.x and posmod(left - 1, TILES) < TILES - 1:
+				tile = left - 1
+				cols = 2
+			elif not take_left and right + 1 < target.end.x and posmod(right, TILES) < TILES - 1:
+				cols = 2
 		var after := Rect2i(
-			v.position.x - (1 if take_left else 0), v.position.y, v.size.x + 1, v.size.y
+			v.position.x - (cols if take_left else 0), v.position.y, v.size.x + cols, v.size.y
 		)
-		return {"kind": Kind.COLUMN, "tile": tile, "span": target.position.y, "after": after}
-	if v.size.y < TILES:
+		var col_job := {
+			"kind": Kind.COLUMN, "tile": tile, "span": target.position.y, "after": after
+		}
+		if cols > 1:
+			col_job["cols"] = cols
+		if target.size.y != TILES:
+			col_job["from"] = target.position.y
+			col_job["count"] = target.size.y
+		return col_job
+	if v.size.y < target.size.y:
 		var up := v.position.y - 1
 		var down := v.end.y
 		var take_up := up >= target.position.y
@@ -155,8 +205,101 @@ static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
 		var after_row := Rect2i(
 			v.position.x, v.position.y - (1 if take_up else 0), v.size.x, v.size.y + 1
 		)
-		return {"kind": Kind.ROW, "tile": tile_row, "span": target.position.x, "after": after_row}
+		var row_job := {
+			"kind": Kind.ROW, "tile": tile_row, "span": target.position.x, "after": after_row
+		}
+		if target.size.x != TILES:
+			row_job["from"] = target.position.x
+			row_job["count"] = target.size.x
+		return row_job
 	return {}
+
+
+## Picks the next {level, job} across held `levels` (coarsest incomplete level first), projecting
+## an in-flight window blit (`inflight_level`, `inflight_after`) so pipelining can render the next
+## strip while the previous strip blits. Returns {} when all held levels are complete. Pure.
+static func next_job_for_levels(
+	levels: Array, inflight_level: int = -1, inflight_after: Rect2i = Rect2i(), max_cols: int = 1
+) -> Dictionary:
+	for l in range(CLIP_LEVELS - 1, -1, -1):
+		var lv: Variant = levels[l]
+		if lv == null:
+			continue
+		var valid: Rect2i = (
+			clip_valid(inflight_after, lv.target)
+			if l == inflight_level and inflight_after.has_area()
+			else lv.valid
+		)
+		var job := next_job(valid, lv.target, max_cols)
+		if not job.is_empty():
+			return {"level": l, "job": job}
+	return {}
+
+
+## True when `job` still addresses a valid tile and span inside `target` (guards a pipelined
+## strip render if the camera retargeted before its blit). Pure.
+static func job_matches_target(job: Dictionary, target: Rect2i) -> bool:
+	if job.is_empty() or not target.has_area():
+		return false
+	var tile: int = job.tile
+	if job.kind == Kind.COLUMN:
+		var cols := int(job.get("cols", 1))
+		return (
+			tile >= target.position.x
+			and tile + cols <= target.end.x
+			and job.span == target.position.y
+		)
+	return tile >= target.position.y and tile < target.end.y and job.span == target.position.x
+
+
+## True when a queued patch `job` still lies inside `valid` and matches `target`'s strip origin.
+static func patch_job_valid(job: Dictionary, valid: Rect2i, target: Rect2i) -> bool:
+	if valid.size.x <= 0 or valid.size.y <= 0:
+		return false
+	var tile: int = job.tile
+	var column: bool = job.kind == Kind.COLUMN
+	var inside := (
+		tile >= valid.position.x and tile < valid.end.x
+		if column
+		else tile >= valid.position.y and tile < valid.end.y
+	)
+	var along: int = target.position.y if column else target.position.x
+	return inside and job.span == along
+
+
+## Computes the camera's ground focus (map-frame XZ) and screen texels/meter (`px_per_m`) at
+## `y_ref` over `rect`, returning {"found": bool, "focus": Vector2, "px_per_m": float}. Pure.
+static func view_focus_density(
+	cam: Camera3D, rect: Rect2, terrain_xform: Transform3D, y_ref: float
+) -> Dictionary:
+	var to_local := terrain_xform.affine_inverse()
+	var best := 0.0
+	var focus := Vector2.ZERO
+	var found := false
+	for frac: float in [0.5, 0.9]:
+		var at := Vector2(rect.size.x * 0.5, rect.size.y * frac)
+		var from := to_local * cam.project_ray_origin(at)
+		var dir := (to_local.basis * cam.project_ray_normal(at)).normalized()
+		if absf(dir.y) < 1e-4:
+			continue
+		var t := (y_ref - from.y) / dir.y
+		if t <= 0.0:
+			continue
+		var p := from + dir * t
+		if not found:
+			focus = Vector2(p.x, p.z)
+			found = true
+		var world_p := terrain_xform * p
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		if flat.length() < 1e-4:
+			continue
+		var right := terrain_xform.basis * flat.normalized().cross(Vector3.UP)
+		if right.length_squared() < 1e-8:
+			continue
+		var c := cam.unproject_position(world_p)
+		var across := cam.unproject_position(world_p + right * 0.5).distance_to(c) * 2.0
+		best = maxf(best, across)
+	return {"found": found, "focus": focus, "px_per_m": best}
 
 
 ## The strips that rebake what `world` (a rectangle in map-frame meters, an edit) changed in
@@ -207,12 +350,13 @@ static func patch_jobs(l: int, block: Rect2i, valid: Rect2i, world: Rect2) -> Ar
 
 
 ## The draws of a strip covering tiles `from` .. `from + count - 1` along it: Vector2i(first
-## tile, tiles) runs of at most PART_TILES, in order.
-static func parts(from: int, count: int) -> Array[Vector2i]:
+## tile, tiles) runs of at most `max_part` (defaults to PART_TILES), in order.
+static func parts(from: int, count: int, max_part: int = PART_TILES) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	var step := clampi(max_part, 1, TILES)
 	var at := from
 	while at < from + count:
-		var n := mini(PART_TILES, from + count - at)
+		var n := mini(step, from + count - at)
 		out.append(Vector2i(at, n))
 		at += n
 	return out
@@ -221,8 +365,10 @@ static func parts(from: int, count: int) -> Array[Vector2i]:
 ## Where a strip's tiles `first` .. `first + count - 1` along it land in the window, as 1 or 2
 ## pieces (a run that wraps the torus splits): each {src: Rect2i in strip texels, the strip's
 ## first texel being tile `first`'s, dst: Vector2i in window texels}. `kind`, the strip's `tile`
-## index along its short axis.
-static func blits(kind: int, tile: int, first: int, count: int = TILES) -> Array[Dictionary]:
+## index along its short axis (`cols` adjacent columns when kind == COLUMN, non-wrapping on X).
+static func blits(
+	kind: int, tile: int, first: int, count: int = TILES, cols: int = 1
+) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var short_slot := posmod(tile, TILES) * TILE_PX
 	var slot := posmod(first, TILES)
@@ -231,13 +377,14 @@ static func blits(kind: int, tile: int, first: int, count: int = TILES) -> Array
 	var pieces := [[0, slot, head]]
 	if head < count:
 		pieces.append([head, 0, count - head])
+	var col_px := TILE_PX * maxi(cols, 1)
 	for p: Array in pieces:
 		var src_from: int = p[0] * TILE_PX
 		var dst_from: int = p[1] * TILE_PX
 		var run_px: int = p[2] * TILE_PX
 		if kind == Kind.COLUMN:
 			out.append(
-				{"src": Rect2i(0, src_from, TILE_PX, run_px), "dst": Vector2i(short_slot, dst_from)}
+				{"src": Rect2i(0, src_from, col_px, run_px), "dst": Vector2i(short_slot, dst_from)}
 			)
 		else:
 			out.append(
@@ -247,11 +394,13 @@ static func blits(kind: int, tile: int, first: int, count: int = TILES) -> Array
 
 
 ## The world rectangle (position, size in meters) of `count` tiles of a strip of level `l` from
-## tile `first` along it: a part's camera frames PART_TILES of them (the viewport's length).
-static func strip_rect(l: int, kind: int, tile: int, first: int, count: int = PART_TILES) -> Rect2:
+## tile `first` along it: a part's camera frames PART_TILES (or viewport's `cols` x `count`).
+static func strip_rect(
+	l: int, kind: int, tile: int, first: int, count: int = PART_TILES, cols: int = 1
+) -> Rect2:
 	var ts := tile_m(l)
 	if kind == Kind.COLUMN:
-		return Rect2(Vector2(tile, first) * ts, Vector2(1, count) * ts)
+		return Rect2(Vector2(tile, first) * ts, Vector2(maxi(cols, 1), count) * ts)
 	return Rect2(Vector2(first, tile) * ts, Vector2(count, 1) * ts)
 
 
@@ -267,6 +416,30 @@ static func valid_rect_m(l: int, valid: Rect2i, bounds: Rect2) -> Vector4:
 		if r.size.x <= 0.0 or r.size.y <= 0.0:
 			return Vector4(1.0e9, 1.0e9, -1.0e9, -1.0e9)
 	return Vector4(r.position.x, r.position.y, r.end.x, r.end.y)
+
+
+## Builds the per-level shader uniform arrays ({valid, info, tex_a, tex_b}) for GroundClipmap.
+static func build_bind_arrays(levels: Array, bounds: Rect2) -> Dictionary:
+	var valid := PackedVector4Array()
+	var info := PackedVector4Array()
+	var tex_a: Array[Texture2D] = []
+	var tex_b: Array[Texture2D] = []
+	for l in CLIP_LEVELS:
+		var lv: Variant = levels[l]
+		var tile := tile_m(l)
+		var texel := 1.0 / density(l)
+		if lv == null:
+			valid.append(valid_rect_m(l, Rect2i(), Rect2()))
+			info.append(Vector4(1.0 / extent_m(l), tile, 0.0, 0.0))
+			tex_a.append(null)
+			tex_b.append(null)
+			continue
+		valid.append(valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2()))
+		var fade := texel if lv.is_static else tile * 0.5
+		info.append(Vector4(1.0 / extent_m(l), fade, texel * 2.0, 0.0))
+		tex_a.append((lv.windows[0] as SubViewport).get_texture())
+		tex_b.append((lv.windows[1] as SubViewport).get_texture())
+	return {"valid": valid, "info": info, "tex_a": tex_a, "tex_b": tex_b}
 
 
 ## Picks the non-wanted held level to evict immediately so resident VRAM stays within cap:
