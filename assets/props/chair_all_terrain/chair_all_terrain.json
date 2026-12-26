@@ -1,0 +1,102 @@
+{
+  "id": "chair_all_terrain",
+  "display_name": "All-Terrain Wheelchair",
+  "slot": "mobility_chair",
+  "attach_bone": "Root",
+  "anchor_offset": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "anchor_rot_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "grip_style": "none",
+  "two_handed": false,
+  "hair_mode": "keep",
+  "proxy_silhouette": true,
+  "assistive_aid": true,
+  "seat_y": 0.42,
+  "seat_z": -0.025,
+  "base_seat_half_width": 0.21,
+  "axle_x": 0.264,
+  "wheel_r": 0.27,
+  "axle_z": -0.085,
+  "footrest_y": 0.085,
+  "footrest_z": 0.275,
+  "backrest_z": -0.155,
+  "armrest_y": 0.635,
+  "wheel_camber_deg": 2.2,
+  "wheels_in_chair_space": true,
+  "part_bones": {
+    "Frame": "Root",
+    "WheelL": "wheel_l",
+    "WheelR": "wheel_r",
+    "ProxyFrame": "Root",
+    "ProxyWheelL": "wheel_l",
+    "ProxyWheelR": "wheel_r"
+  },
+  "glb_path": "res://assets/props/chair_all_terrain/chair_all_terrain.glb",
+  "tint_materials": [
+    "TerrainChairFrame",
+    "TerrainChairTech",
+    "TerrainChairAccent",
+    "TerrainChairTread"
+  ],
+  "material_types": {
+    "TerrainChairFrame": "metal_steel",
+    "TerrainChairTech": "scifi_tech",
+    "TerrainChairAccent": "scifi_tech",
+    "TerrainChairTread": "leather"
+  },
+  "material_roles": {
+    "TerrainChairFrame": "metal",
+    "TerrainChairTech": "secondary",
+    "TerrainChairAccent": "accent"
+  },
+  "default_colors": {
+    "TerrainChairFrame": [
+      0.34,
+      0.38,
+      0.44,
+      1.0
+    ],
+    "TerrainChairTech": [
+      0.22,
+      0.25,
+      0.3,
+      1.0
+    ],
+    "TerrainChairAccent": [
+      0.9,
+      0.56,
+      0.16,
+      1.0
+    ],
+    "TerrainChairTread": [
+      0.15,
+      0.16,
+      0.18,
+      1.0
+    ]
+  },
+  "aesthetic_tags": [
+    "mobility_aids",
+    "adventure",
+    "modern",
+    "scifi",
+    "athletic"
+  ],
+  "visual_tris": 3026,
+  "proxy_tris": 428,
+  "part_tris": {
+    "Frame": 1418,
+    "WheelL": 804,
+    "WheelR": 804,
+    "ProxyFrame": 212,
+    "ProxyWheelL": 108,
+    "ProxyWheelR": 108
+  }
+}
