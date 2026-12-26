@@ -187,10 +187,10 @@ func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_cont
 func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	var creator: Node = _creator_script.open_for_new(_scene)
 	assert_eq(
-		(creator.get("archetype_buttons") as Dictionary).size(), 16, "all 16 archetype cards built"
+		(creator.get("archetype_buttons") as Dictionary).size(), 18, "all 18 archetype cards built"
 	)
 
-	# Genre filter SegmentPills filters the 16 archetype cards cleanly.
+	# Genre filter SegmentPills filters the 18 archetype cards cleanly.
 	var genre_pills := creator.get("archetype_genre_pills") as SegmentPills
 	assert_not_null(genre_pills, "Archetypes tab exposes Genre SegmentPills")
 	genre_pills.segment(&"scifi").pressed.emit()
@@ -205,6 +205,18 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_eq(String(creator.recipe.archetype), "silver_sage")
 	assert_eq(String(creator.recipe.face_mark), "laugh_lines_age")
 	assert_eq(String(creator.recipe.props.weapon_main), "aid_walking_cane")
+
+	creator.pick_archetype("clockwork_artificer")
+	assert_eq(String(creator.recipe.archetype), "clockwork_artificer")
+	assert_eq(String(creator.recipe.garments.prosthetic_arm_r), "prosthetic_arm_clockwork_r")
+	assert_eq(String(creator.recipe.props.face_accessory), "goggles_artificer")
+	assert_eq(String(creator.recipe.props.weapon_offhand), "offhand_lantern")
+
+	creator.pick_archetype("swift_strider")
+	assert_eq(String(creator.recipe.archetype), "swift_strider")
+	assert_eq(String(creator.recipe.garments.prosthetic_leg_l), "prosthetic_leg_blade_l")
+	assert_eq(String(creator.recipe.garments.hair), "hair_afro_puffs")
+	assert_eq(String(creator.recipe.garments.feet), "boots_leather")
 
 	creator.pick_archetype("archmage")
 	assert_eq(String(creator.recipe.archetype), "archmage")
@@ -319,8 +331,69 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	assert_true(
 		_tile_visible(crutch_l_tiles, "aid_forearm_crutch_l"), "Mobility & Aids shows L crutch"
 	)
+	var wrows := creator.get("wardrobe_rows") as Dictionary
+	for pcheck in [
+		["prosthetic_arm_r", "prosthetic_arm_clockwork_r", "prosthetic_arm_hook_r"],
+		["prosthetic_arm_l", "prosthetic_arm_bionic_l", "prosthetic_arm_steel_l"],
+		["prosthetic_leg_r", "prosthetic_leg_peg_r", "prosthetic_leg_clockwork_r"],
+		["prosthetic_leg_l", "prosthetic_leg_blade_l", "prosthetic_leg_steel_l"],
+	]:
+		var psid := String(pcheck[0])
+		assert_true(wrows.has(psid), "Gear tab registers %s picker" % psid)
+		var ptiles := wrows[psid] as TileRow
+		assert_true(
+			_tile_visible(ptiles, String(pcheck[1])), "Mobility & Aids shows %s" % String(pcheck[1])
+		)
+		assert_true(
+			_tile_visible(ptiles, String(pcheck[2])), "Mobility & Aids shows %s" % String(pcheck[2])
+		)
 	assert_false(_tile_visible(main_tiles, "sword_longsword"), "Mobility & Aids hides sword")
 	gear_pills.segment(&"all").pressed.emit()
+	assert_true(
+		_tile_visible(wrows["prosthetic_arm_r"] as TileRow, "prosthetic_arm_clockwork_r"),
+		"All filter shows prosthetic_arm_clockwork_r"
+	)
+	# Live Creator preview updates both UV0 body cutout AND unilateral boot/trouser culling on
+	# equip and restores full bilateral boots/trousers immediately on clear.
+	creator.pick_archetype("paladin")
+	var live_asm: CharacterAssembler = creator.preview.view.assembler
+	var boot_tris_before: int = (
+		live_asm.get_equipped_meshes("feet")[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+		/ 3
+	)
+	creator.pick_garment("prosthetic_leg_l", "prosthetic_leg_blade_l")
+	assert_eq(String(creator.recipe.garments.prosthetic_leg_l), "prosthetic_leg_blade_l")
+	assert_true(
+		live_asm.mask_compositor._active_mask_paths.has("prosthetic_leg_blade_l"),
+		"live Creator applies prosthetic UV0 body cutout mask immediately"
+	)
+	var boot_tris_culled: int = (
+		live_asm.get_equipped_meshes("feet")[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+		/ 3
+	)
+	assert_lt(
+		boot_tris_culled,
+		boot_tris_before,
+		"live Creator culls left boot immediately when prosthetic_leg_blade_l is picked"
+	)
+	creator.pick_garment("prosthetic_leg_l", "")
+	assert_false(
+		(creator.recipe.garments as Dictionary).has("prosthetic_leg_l"),
+		"clearing prosthetic_leg_l removes slot from recipe"
+	)
+	assert_false(
+		live_asm.mask_compositor._active_mask_paths.has("prosthetic_leg_blade_l"),
+		"clearing prosthetic removes its UV0 body cutout mask immediately"
+	)
+	var boot_tris_restored: int = (
+		live_asm.get_equipped_meshes("feet")[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()
+		/ 3
+	)
+	assert_eq(
+		boot_tris_restored,
+		boot_tris_before,
+		"clearing prosthetic restores bilateral boots immediately"
+	)
 	var back_tiles := (creator.get("prop_rows") as Dictionary)["back_item"] as TileRow
 	assert_true(back_tiles.has_tile(&"pack_baby_carrier"), "Back & Packs exposes pack_baby_carrier")
 	creator.pick_prop("weapon_main", "sword_greatsword")

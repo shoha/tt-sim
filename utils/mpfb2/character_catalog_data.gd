@@ -211,7 +211,75 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 			},
 		],
 	},
+	{
+		"id": "prosthetic_arm_r",
+		"label": "Right Arm Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items":
+		[
+			{"id": "prosthetic_arm_hook_r", "label": "Wood & Iron Hook"},
+			{"id": "prosthetic_arm_steel_r", "label": "Forged Steel"},
+			{"id": "prosthetic_arm_clockwork_r", "label": "Clockwork Brass"},
+			{"id": "prosthetic_arm_bionic_r", "label": "Carbon Bionic"},
+		],
+	},
+	{
+		"id": "prosthetic_arm_l",
+		"label": "Left Arm Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items":
+		[
+			{"id": "prosthetic_arm_hook_l", "label": "Wood & Iron Hook"},
+			{"id": "prosthetic_arm_steel_l", "label": "Forged Steel"},
+			{"id": "prosthetic_arm_clockwork_l", "label": "Clockwork Brass"},
+			{"id": "prosthetic_arm_bionic_l", "label": "Carbon Bionic"},
+		],
+	},
+	{
+		"id": "prosthetic_leg_r",
+		"label": "Right Leg Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items":
+		[
+			{"id": "prosthetic_leg_peg_r", "label": "Carved Peg Leg"},
+			{"id": "prosthetic_leg_steel_r", "label": "Forged Steel"},
+			{"id": "prosthetic_leg_clockwork_r", "label": "Clockwork Brass"},
+			{"id": "prosthetic_leg_blade_r", "label": "Running Blade"},
+		],
+	},
+	{
+		"id": "prosthetic_leg_l",
+		"label": "Left Leg Prosthetic",
+		"optional": true,
+		"assistive_aid": true,
+		"items":
+		[
+			{"id": "prosthetic_leg_peg_l", "label": "Carved Peg Leg"},
+			{"id": "prosthetic_leg_steel_l", "label": "Forged Steel"},
+			{"id": "prosthetic_leg_clockwork_l", "label": "Clockwork Brass"},
+			{"id": "prosthetic_leg_blade_l", "label": "Running Blade"},
+		],
+	},
 ]
+
+## Skinned single-sided L/R prosthetic garment slots (Wave 12B).
+const PROSTHETIC_SLOT_IDS: PackedStringArray = [
+	"prosthetic_arm_l",
+	"prosthetic_arm_r",
+	"prosthetic_leg_l",
+	"prosthetic_leg_r",
+]
+
+## Shared 512x512 L8 UV0 cutout masks for single-sided L/R prosthetics (0% pairwise overlap).
+const PROSTHETIC_MASK_PATHS: Dictionary = {
+	"prosthetic_arm_l": "res://assets/materials/prosthetic_masks/mask_cutout_arm_l.png",
+	"prosthetic_arm_r": "res://assets/materials/prosthetic_masks/mask_cutout_arm_r.png",
+	"prosthetic_leg_l": "res://assets/materials/prosthetic_masks/mask_cutout_leg_l.png",
+	"prosthetic_leg_r": "res://assets/materials/prosthetic_masks/mask_cutout_leg_r.png",
+}
 
 ## Rigid 1-bone prop slot definitions (items are merged dynamically from PropCatalog).
 const PROP_SLOTS: Array[Dictionary] = [

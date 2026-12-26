@@ -1,9 +1,9 @@
 class_name CharacterArchetypes
 extends RefCounted
 
-## Curated tabletop miniature archetype templates (16 total) for MPFB2 CharacterCreatorRecipe.
-## Combines the 12 core archetypes with 4 inclusive global & elder heroes across Fantasy, Folk,
-## and Sci-Fi genres.
+## Curated tabletop miniature archetype templates (18 total) for MPFB2 CharacterCreatorRecipe.
+## Combines the 12 core archetypes with 6 inclusive global, elder, and prosthetic heroes across
+## Fantasy, Folk, and Sci-Fi genres.
 ## Loaded only from CharacterCreatorRecipe (lazy-loaded by path; +0 boot_graph scripts).
 
 const ARCHETYPE_DEFS: Array[Dictionary] = [
@@ -747,6 +747,94 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 			"face_mark": "#d6ad92",
 		},
 		"stance": "wave",
+		"base_style": "none",
+	},
+	{
+		"id": "clockwork_artificer",
+		"label": "Clockwork Artificer",
+		"genre": "fantasy",
+		"description":
+		"Guild artificer with clockwork brass arm, brass goggles, workshop tunic, and lantern.",
+		"sliders":
+		{
+			"build": 0.05,
+			"stature": 0.0,
+			"power": 0.30,
+			"frame": -0.10,
+			"lineage": 0.0,
+			"age": 0.15,
+			"demeanor": 0.55,
+		},
+		"garments":
+		{
+			"hair": "hair_side_swept",
+			"torso": "tunic_basic",
+			"legs": "trousers_basic",
+			"feet": "boots_leather",
+			"prosthetic_arm_r": "prosthetic_arm_clockwork_r",
+		},
+		"props":
+		{
+			"face_accessory": "goggles_artificer",
+			"weapon_offhand": "offhand_lantern",
+		},
+		"face_mark": "",
+		"colors":
+		{
+			"skin": "#d49f79",
+			"eyes": "#c97e28",
+			"hair": "#4f321e",
+			"primary": "#246e70",
+			"secondary": "#4f463c",
+			"accent": "#e8b846",
+			"metal": "#98a8bc",
+			"leather": "#6e462a",
+			"wood": "#7a4e2d",
+			"face_mark": "#8c563a",
+		},
+		"stance": "idle_proud",
+		"base_style": "none",
+	},
+	{
+		"id": "swift_strider",
+		"label": "Swift Strider",
+		"genre": "folk",
+		"description":
+		"Agile trail courier with afro puffs, carbon running blade, traveler tunic, and stride.",
+		"sliders":
+		{
+			"build": -0.20,
+			"stature": 0.15,
+			"power": 0.55,
+			"frame": -0.20,
+			"lineage": 0.0,
+			"age": -0.15,
+			"demeanor": 0.65,
+		},
+		"garments":
+		{
+			"hair": "hair_afro_puffs",
+			"torso": "tunic_basic",
+			"legs": "trousers_basic",
+			"feet": "boots_leather",
+			"prosthetic_leg_l": "prosthetic_leg_blade_l",
+		},
+		"props": {},
+		"face_mark": "",
+		"colors":
+		{
+			"skin": "#3b2318",
+			"eyes": "#c97e28",
+			"hair": "#241d1c",
+			"primary": "#cf8b2e",
+			"secondary": "#2f3644",
+			"accent": "#f0c040",
+			"metal": "#98a8bc",
+			"leather": "#4e392a",
+			"wood": "#7a4e2d",
+			"face_mark": "#24140d",
+		},
+		"stance": "pose_heroic",
 		"base_style": "none",
 	},
 ]

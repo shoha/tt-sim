@@ -300,7 +300,15 @@ static func sync_view_controllers(
 		expression_controller.call("set_face_mark_index", mark_idx)
 	if living_modifier != null and is_instance_valid(living_modifier):
 		var hands := resolve_grip_hands(norm.get("props", {}) as Dictionary)
-		living_modifier.call("set_grip_hands", bool(hands["right"]), bool(hands["left"]))
+		var gmap: Dictionary = norm.get("garments", {}) as Dictionary
+		var gcat: RefCounted = CharacterCreatorRecipe._get_garment_catalog()
+		var right_grip := (
+			bool(hands["right"]) and not Mpfb2LimbCuller.should_skip_finger_grip(gmap, "r", gcat)
+		)
+		var left_grip := (
+			bool(hands["left"]) and not Mpfb2LimbCuller.should_skip_finger_grip(gmap, "l", gcat)
+		)
+		living_modifier.call("set_grip_hands", right_grip, left_grip)
 	var _unused_colors := colors
 
 

@@ -1,11 +1,11 @@
 extends GutTest
 
 ## Unit & integration tests for Wave 12A Foundation & Full Integration (Tickets 72 & 76):
-## 1. Manifest-driven lazy GarmentCatalog covering all 65 garments + 58 props (123 3D items)
+## 1. Manifest-driven lazy GarmentCatalog covering all 81 garments + 58 props (139 3D items)
 ## 2. 16-tile 4x4 UV2 face/skin marks atlas (1024x1024) x all 3 H4 face styles (stride 32, 10/16 IU)
 ## 3. 10 curated skin swatches (porcelain -> deep brown -> ebony + sage/slate-fae) & Colors UI fit
 ## 4. Combinable inclusive prop slots (ear_accessory, aid_body, aid_crutch_r/l) + aid combos
-## 5. 500-iteration Ethical Randomizer test asserting 0/500 aids across the full 123-item catalog
+## 5. 500-iteration Ethical Randomizer test asserting 0/500 aids across the full 139-item catalog
 
 const FACE_MARKS_ATLAS_PATH := "res://assets/materials/face_marks_atlas.png"
 const BODY_SHADER_PATH := "res://addons/character_creator/shaders/body_cutout.gdshader"
@@ -79,7 +79,7 @@ static func _count_instance_uniforms(shader_path: String) -> int:
 
 func test_garment_catalog_backfilled_manifests_and_zero_table_edit_registration() -> void:
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 65, "GarmentCatalog loads all 65 Wave 12A skinned garments")
+	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog loads all 81 skinned garments")
 
 	# Verify Ticket 78 hood_ranger hair_mode: "hood_front", Wave 12A flowing cultural garments,
 	# tall_crown coily hairs, and all 65 material_roles preserved.
@@ -590,27 +590,37 @@ func test_aid_body_and_forearm_crutch_slot_coexistence_and_mutual_exclusion() ->
 	creator.cancel()
 
 
-# --- 5. 500-Iteration Ethical Randomizer Test across FULL 123-Item Catalog -------------------
+# --- 5. 500-Iteration Ethical Randomizer Test across FULL 139-Item Catalog -------------------
 
 
 func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iterations() -> void:
 	var moods: Variant = load(MOODS_PATH)
 
-	# Exercise the REAL full 123-item Wave 12A catalog (65 garments + 58 props) on disk!
+	# Exercise the REAL full 139-item Wave 12B catalog (81 garments + 58 props) on disk!
 	var pcat := PropCatalog.new()
 	assert_eq(pcat.load_catalog(), 58, "full 58-prop catalog loaded for ethical randomizer test")
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 65, "full 65-garment catalog loaded for ethical randomizer test")
+	assert_eq(gcat.load_catalog(), 81, "full 81-garment catalog loaded for ethical randomizer test")
 
 	var real_aid_ids := {}
 	for p_v in pcat.get_all_props():
 		var pm := p_v as Dictionary
 		if bool(pm.get("assistive_aid", false)):
 			real_aid_ids[String(pm["id"])] = true
+	var real_garment_aid_ids := {}
+	for g_v in gcat.get_all_garments():
+		var gm := g_v as Dictionary
+		if bool(gm.get("assistive_aid", false)):
+			real_garment_aid_ids[String(gm["id"])] = true
 	assert_gte(
 		real_aid_ids.size(),
 		9,
 		"real catalog declares >= 9 assistive props (canes, crutches, hearing, cochlear, pump, blindfold)"
+	)
+	assert_eq(
+		real_garment_aid_ids.size(),
+		16,
+		"real catalog declares all 16 skinned L/R prosthetics with assistive_aid=true"
 	)
 
 	var rng := RandomNumberGenerator.new()
@@ -642,6 +652,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 			if (
 				CharacterCreatorRecipe.is_assistive_slot(gslot)
 				or CharacterCreatorRecipe.is_assistive_garment(gid, gcat)
+				or real_garment_aid_ids.has(gid)
 			):
 				assistive_hits += 1
 
@@ -671,7 +682,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 	assert_eq(
 		assistive_hits,
 		0,
-		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids across all 123 items"
+		"Ethical randomizer rolled strictly 0/500 assistive/mobility/medical aids across all 139 items"
 	)
 	assert_eq(
 		skin_seen.size(),
@@ -696,7 +707,7 @@ func test_ethical_surprise_recipe_never_rolls_assistive_aids_across_500_iteratio
 
 func test_rework1_hat_wizard_tuck_poncho_padding_aid_grounding_and_laugh_lines() -> void:
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 65)
+	assert_eq(gcat.load_catalog(), 81)
 	var pcat := PropCatalog.new()
 	assert_eq(pcat.load_catalog(), 58)
 

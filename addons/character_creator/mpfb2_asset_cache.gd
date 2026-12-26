@@ -59,6 +59,8 @@ static var _live_lod1_refs: Dictionary = {}  # lod_key -> WeakRef(ArrayMesh)
 static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh (bounded hot LRU)
 static var _live_proxy_refs: Dictionary = {}  # proxy_key -> WeakRef(ArrayMesh)
 static var _live_hood_hair_cache: Dictionary = {}  # "hair_glb|hood_glb" -> Array[Mesh]
+static var _live_culled_garment_cache: Dictionary = {}  # "glb|rb_sig" -> Array[Mesh]
+static var _live_sole_matched_cache: Dictionary = {}  # "glb|drop_tenths_mm" -> Array[Mesh]
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -89,6 +91,8 @@ static func release_live_creator_templates() -> void:
 	_base_live_templates.clear()
 	_garment_live_templates.clear()
 	_live_hood_hair_cache.clear()
+	_live_culled_garment_cache.clear()
+	_live_sole_matched_cache.clear()
 
 
 ## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
@@ -99,6 +103,8 @@ static func clear_caches() -> void:
 	_garment_templates.clear()
 	_garment_live_templates.clear()
 	_live_hood_hair_cache.clear()
+	_live_culled_garment_cache.clear()
+	_live_sole_matched_cache.clear()
 	_cpu_surface_cache.clear()
 	_sparse_decoded_lru.clear()
 	_proxy_topo_cache.clear()
@@ -446,6 +452,34 @@ static func get_or_build_proxy_topology(
 	var base_arr: Array = cpu["arrays"]
 	var topo := Mpfb2MeshOptimizer.build_proxy_topology_from_arrays(
 		base_arr, target_tris, neutral_bones
+	)
+	_proxy_topo_cache[topo_key] = topo
+	return topo
+
+
+## Returns or builds a multi-surface, bone-stratified proxy topology for prosthetic limbs
+## (preserving all surfaces: sockets, hooks, hands, blades, ferrules, grips).
+static func get_or_build_prosthetic_proxy_topology(
+	topo_key: String,
+	glb_path: String,
+	src_mesh: Mesh,
+	surf_count: int,
+	skin_binds: Array,
+	target_tris: int
+) -> Dictionary:
+	if _proxy_topo_cache.has(topo_key):
+		return _proxy_topo_cache[topo_key] as Dictionary
+	var surf_arrs: Array = []
+	for s in surf_count:
+		var skey := "g|%s|0|%d" % [glb_path, s]
+		var cpu := _get_cpu_surface_entry(skey, src_mesh, s)
+		if cpu.is_empty():
+			return {}
+		surf_arrs.append(cpu["arrays"] as Array)
+	if surf_arrs.is_empty():
+		return {}
+	var topo := Mpfb2MeshOptimizer.build_prosthetic_proxy_topology(
+		surf_arrs, skin_binds, target_tris
 	)
 	_proxy_topo_cache[topo_key] = topo
 	return topo
@@ -891,6 +925,67 @@ static func get_or_build_live_hood_clipped_hair_meshes(
 			clipped.append(Mpfb2HoodHairClipper.clip_live_mesh(src_mesh, hood_frame))
 	_live_hood_hair_cache[key] = clipped
 	return clipped.duplicate()
+
+
+## Returns or builds cached live 50-blendshape garment meshes with replaced-limb triangles
+## culled for Character Creator preview (`keep_live_morphs = true`), preserving every morph
+## target on kept vertices while leaving the opposite organic limb's clothing 100% intact.
+static func get_or_build_live_limb_culled_garment_meshes(
+	garment_glb_path: String, replaced_info: Dictionary, skeleton: Skeleton3D
+) -> Array[Mesh]:
+	var sig := String(replaced_info.get("signature", ""))
+	if garment_glb_path.is_empty() or sig.is_empty() or skeleton == null:
+		return []
+	var key := "%s|%s" % [garment_glb_path, sig]
+	if _live_culled_garment_cache.has(key):
+		return (_live_culled_garment_cache[key] as Array[Mesh]).duplicate()
+
+	var tpl := get_garment_template(garment_glb_path, true)
+	if tpl.is_empty():
+		return []
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+	var culled: Array[Mesh] = []
+	for entry_v in tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var src_mesh := entry.get("mesh") as Mesh
+		if src_mesh == null:
+			continue
+		var skin_binds: Array = entry.get("skin_binds", []) as Array
+		culled.append(
+			Mpfb2LimbCuller.cull_garment_mesh_for_replaced_bones(
+				src_mesh, skin_binds, bone_map, replaced_info
+			)
+		)
+	_live_culled_garment_cache[key] = culled
+	return culled.duplicate()
+
+
+## Returns or builds cached live 50-blendshape unilateral leg prosthetic meshes smoothly extended
+## below the knee to match an equipped footwear sole depth in Character Creator preview.
+static func get_or_build_live_sole_matched_prosthetic_meshes(
+	pros_glb_path: String, drop_y: float
+) -> Array[Mesh]:
+	if pros_glb_path.is_empty() or drop_y >= -Mpfb2LimbCuller.FOOTWEAR_SOLE_MATCH_MIN_DROP_M:
+		return []
+	var drop_q := roundi(drop_y * 10000.0)
+	var key := "%s|%d" % [pros_glb_path, drop_q]
+	if _live_sole_matched_cache.has(key):
+		return (_live_sole_matched_cache[key] as Array[Mesh]).duplicate()
+
+	var tpl := get_garment_template(pros_glb_path, true)
+	if tpl.is_empty():
+		return []
+	var extended: Array[Mesh] = []
+	for entry_v in tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var src_mesh := entry.get("mesh") as Mesh
+		if src_mesh == null:
+			continue
+		extended.append(
+			Mpfb2LimbCuller.extend_live_prosthetic_leg_mesh_for_sole_drop(src_mesh, drop_y)
+		)
+	_live_sole_matched_cache[key] = extended
+	return extended.duplicate()
 
 
 ## Loads and caches a garment's meshes, pre-resolved bone-name skin binds, and materials.

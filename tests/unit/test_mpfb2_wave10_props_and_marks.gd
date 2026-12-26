@@ -539,35 +539,35 @@ func test_sparse_board_pack_prop_entries_match_glb_fallback_parity() -> void:
 		)
 
 
-# --- 7. Full Wave 12A Catalog (65 garments + 58 rigid props + 16 face marks + 16 archetypes) --
+# --- 7. Full Wave 12B Catalog (81 garments + 58 rigid props + 16 face marks + 18 archetypes) --
 
 
 func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_cleanly() -> void:
-	assert_gte(VersionGate.PROTOCOL, 10, "VersionGate.PROTOCOL bumped to >= 10 for Wave 12A")
+	assert_gte(VersionGate.PROTOCOL, 11, "VersionGate.PROTOCOL bumped to >= 11 for Wave 12B")
 	assert_true(Mpfb2BoardPack.is_available(), "final mpfb2_board_pack is available")
 	var pack_entries: Dictionary = Mpfb2BoardPack._pack_toc.get("entries", {})
 	assert_eq(
 		pack_entries.size(),
-		124,
-		"mpfb2_board_pack holds all 124 entries (base_body + 65 garments + 58 props)"
+		140,
+		"mpfb2_board_pack holds all 140 entries (base_body + 81 garments + 58 props)"
 	)
 	var pack_abs := ProjectSettings.globalize_path(Mpfb2BoardPack.PACK_PATH)
 	var pack_mb := float(FileAccess.get_file_as_bytes(pack_abs).size()) / 1048576.0
 	gut.p("Final mpfb2_board_pack.mpfb2cache size = %.2f MB (budget <= 28.0 MB)" % pack_mb)
 	assert_lte(pack_mb, 28.0, "final board pack %.2f MB stays <= 28 MB budget" % pack_mb)
 
-	# Verify ALL 65 skinned garments are discovered via GarmentCatalog, merged into
+	# Verify ALL 81 skinned garments are discovered via GarmentCatalog, merged into
 	# wardrobe_slots_with_items(), packed in mpfb2_board_pack, and resolve live semantic tints.
 	var gcat := GarmentCatalog.new()
-	assert_eq(gcat.load_catalog(), 65, "GarmentCatalog discovers all 65 skinned garments")
+	assert_eq(gcat.load_catalog(), 81, "GarmentCatalog discovers all 81 skinned garments")
 	var registered_garments := {}
 	for sdef in CharacterCreatorRecipe.wardrobe_slots_with_items(gcat):
 		for item_v in sdef.get("items", []):
 			registered_garments[String((item_v as Dictionary)["id"])] = String(sdef["id"])
 	assert_eq(
 		registered_garments.size(),
-		65,
-		"wardrobe_slots_with_items() registers all 65 skinned garments"
+		81,
+		"wardrobe_slots_with_items() registers all 81 skinned garments"
 	)
 
 	var sentinel_rec := CharacterCreatorRecipe.default_recipe()
@@ -638,8 +638,8 @@ func test_full_wave10_catalog_tinting_pack_entries_and_12_archetypes_spawn_clean
 			"face mark %s maps to index %d" % [String(mdef["id"]), idx + 1]
 		)
 
-	# Verify all 16 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
-	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 16, "all 16 archetypes registered")
+	# Verify all 18 archetypes spawn cleanly on board with 0 blendshapes, <= 3 surfaces, 0 extra nodes.
+	assert_eq(CharacterCreatorRecipe.ARCHETYPE_DEFS.size(), 18, "all 18 archetypes registered")
 	for adef in CharacterCreatorRecipe.ARCHETYPE_DEFS:
 		var aid := String(adef["id"])
 		var rec := CharacterCreatorRecipe.from_archetype(aid)
@@ -671,6 +671,8 @@ func test_sparse_lru_parity_across_all_six_new_wave10_archetypes() -> void:
 		"archivist_scholar",
 		"silver_sage",
 		"hearthstrider",
+		"clockwork_artificer",
+		"swift_strider",
 	]
 	var base_path := CharacterAssembler.DEFAULT_BASE_BODY_PATH
 	var live_base_tpl := Mpfb2AssetCache.get_base_template(base_path, true)
